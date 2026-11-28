@@ -47,6 +47,12 @@ typedef struct {
     bool rearme_reciente;  /* rearme de hace 10 min o menos (P20; FR-PER-01, Q-06) */
 } prot_persistente_t;
 
+/* S1-04: deja cada campo leído de NVS dentro de su rango. Un valor fuera de rango (NVS
+ * corrupta o manipulada) se sustituye por el conservador: `cerrada_por` = fuga si hay
+ * `bloqueo_fuga` (si no, ninguno), permiso CORTADA (motivo orden) y n_cortes acotado.
+ * Devuelve true si cambió algo. FR-PER-02: nunca pone `bloqueo_fuga` en 0 ni PERMITIDA. */
+bool prot_persistente_sanear(prot_persistente_t *p);
+
 typedef struct {
     uint32_t t_ms;          /* reloj monótono en ms (las diferencias aguantan el desborde) */
     uint32_t t_s;           /* reloj monótono en s */

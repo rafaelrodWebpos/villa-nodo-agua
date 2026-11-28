@@ -661,6 +661,21 @@ static void vref(void)
     OK(cuantos(&x, PEV_VREF, 0) == 1 && x.p.vref == 3.0f, "vuelve la medida");
 }
 
+/* S1-04: NVS corrupta → valores conservadores, nunca bloqueo_fuga 0 ni PERMITIDA nuevos */
+static void sanear(void)
+{
+    prot_persistente_t p = { true, (val_cerrada_por_t)77, (bom_estado_t)9, (bom_motivo_t)200, 99, false };
+    OK(prot_persistente_sanear(&p), "debía sanear");
+    OK(p.bloqueo_fuga && p.cerrada_por == VCP_FUGA, "cerrada_por con bloqueo");
+    OK(p.bomba == BOM_CORTADA && p.motivo == BMOT_ORDEN, "bomba conservadora");
+    OK(p.n_cortes == BOM_MAX_CORTES, "n_cortes acotado");
+    prot_persistente_t q = { false, (val_cerrada_por_t)6, BOM_PERMITIDA, (bom_motivo_t)5, -3, false };
+    OK(prot_persistente_sanear(&q), "debía sanear q");
+    OK(!q.bloqueo_fuga && q.cerrada_por == VCP_NINGUNO && q.bomba == BOM_PERMITIDA && q.motivo == BMOT_NINGUNO && q.n_cortes == 0, "q");
+    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, true }, r0 = r;
+    OK(!prot_persistente_sanear(&r) && !memcmp(&r, &r0, sizeof r), "válido sin cambios");
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -683,6 +698,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "portal")) portal();
     else if (!strcmp(c, "ordenes")) ordenes();
     else if (!strcmp(c, "fuzz")) fuzz();
+    else if (!strcmp(c, "sanear")) sanear();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

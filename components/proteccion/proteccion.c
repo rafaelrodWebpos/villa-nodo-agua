@@ -43,6 +43,24 @@ void prot_reconfigurar(prot_t *p, const prot_config_t *c)
     p->bom.nivel_critico_pct = c->nivel_critico_pct;
 }
 
+bool prot_persistente_sanear(prot_persistente_t *p)
+{
+    bool cambio = false;
+    if ((unsigned)p->cerrada_por > (unsigned)VCP_SONDAS) {
+        p->cerrada_por = p->bloqueo_fuga ? VCP_FUGA : VCP_NINGUNO; cambio = true;
+    }
+    if ((unsigned)p->bomba > (unsigned)BOM_BLOQUEADA) {
+        p->bomba = BOM_CORTADA; p->motivo = BMOT_ORDEN; cambio = true;
+    }
+    if ((unsigned)p->motivo > (unsigned)BMOT_ORDEN) {
+        p->motivo = p->bomba == BOM_PERMITIDA ? BMOT_NINGUNO : BMOT_ORDEN; cambio = true;
+    }
+    if (p->n_cortes < 0 || p->n_cortes > BOM_MAX_CORTES) {
+        p->n_cortes = p->n_cortes < 0 ? 0 : BOM_MAX_CORTES; cambio = true;
+    }
+    return cambio;
+}
+
 prot_persistente_t prot_persistente(const prot_t *p)
 {
     return (prot_persistente_t){ p->val.bloqueo_fuga, p->val.cerrada_por, p->bom.estado,
