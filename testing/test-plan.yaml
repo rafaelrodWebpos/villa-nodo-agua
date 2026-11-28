@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.11
+fsd_version: 0.8.13
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1754,6 +1754,54 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula, bench-salidas-dut]
     expect: >
       cerrar con motivo=fuga_remota → CERRADA con bloqueo_fuga=false; cada orden de válvula y bomba responde con su state final o con orden_rechazada con motivo
+    impl: null
+    status: not_run
+  - id: TC-ORD-A6
+    shape: atomic
+    kind: security
+    wave: 3
+    phase: 2
+    tier: host
+    verifies: [FR-ORD-05, FR-ORD-06, FR-SEC-A1]
+    needs: [hosted-ci]
+    expect: >
+      limitador: 1 cada 10 s y 30 por hora móvil para config/set, abrir, ejercicio, permitir y rearmar; cerrar y cortar nunca; permitir < 60 s tras cortar rechazado; 6 h de órdenes válidas cada 100 ms sobre el núcleo → ≤ 62 escrituras de NVS por hora, y sin límite > 1000 (detecta el desgaste, S1-01)
+    impl: tests/host/test_ordenes.c (limitador) + tests/host/test_proteccion.c (escenario desgaste)
+    status: not_run
+  - id: TC-PER-A4
+    shape: atomic
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: host
+    verifies: [FR-PER-04]
+    needs: [hosted-ci]
+    expect: >
+      NVS borrada o sin iniciar → permiso CORTADA (motivo orden) y motivo de falla_nvs; el bloqueo leído no se quita; el núcleo arranca con el relé cortado y cierra por fuga; una escritura fallida avisa una sola vez
+    impl: tests/host/test_proteccion.c (escenario nvs_falla)
+    status: not_run
+  - id: TC-ORD-A7
+    shape: atomic
+    kind: security
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-ORD-05, FR-ORD-06]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula]
+    expect: >
+      2.º config/set a los 5 s rechazado (ocupado) y config/state con el 1.º; 31 ciclos abrir → cerrar (un abrir cada 25 s): el 31.º abrir rechazado y cada cerrar ejecutado; permitir a los 30 s de cortar rechazado y a los 61 s ejecutado
+    impl: null
+    status: not_run
+  - id: TC-PER-A5
+    shape: atomic
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-PER-04]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga]
+    expect: >
+      ceros en toda la partición nvs y arranque → falla_nvs (borrada o init), permiso CORTADA, uptime crece 2 min sin reinicios; con la sonda 1 mojada y la válvula ABIERTA, CERRANDO ≤ 1,5 s
     impl: null
     status: not_run
   - id: TC-CIC-A2

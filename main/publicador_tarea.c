@@ -24,6 +24,8 @@ static const char *TAG = "nodo";
 static publicador_ganchos_t s_g;
 static char s_base[TOP];
 static cola_ev_t s_cola;                       /* FR-PUB-04 */
+static ord_limite_t s_lim;                     /* FR-ORD-05/06 (S1-01, S1-02) */
+static uint32_t seg_ahora(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
 static SemaphoreHandle_t s_mux;
 static volatile bool s_entrar;                 /* T11 pidió FR-PUB-02 + cola */
 static volatile bool s_forzar_val, s_forzar_bom;   /* orden ignorada: responder con su state (FR-ORD-01) */
@@ -163,6 +165,7 @@ static void orden_config(const char *p, size_t n)
     config_actual(&c);
     cfg_res_t cr = cfg_aplicar(&c, param, v.tipo == ORDV_BOOL, v.b, v.num, &id, &antes);
     if (cr != CFG_OK) { rechazo("config/set", param, "payload"); return; }        /* FR-CFG-A2/A3/A4 */
+    if (!ord_limite_admitir(&s_lim, ORDL_LIMITADA, seg_ahora())) { rechazo("config/set", param, "ocupado"); return; }   /* FR-ORD-05 */
     if (!config_guardar_y_aplicar(&c)) { rechazo("config/set", param, "payload"); return; }
     ESP_LOGI(TAG, "ord: config/set %s -> ok", param);                                     /* A6 */
     pub_config();
@@ -265,17 +268,21 @@ void publicador_mensaje(const esp_mqtt_event_t *d)
     static const char *const AB[] = { "cortar", "permitir", "rearmar" };
     static const int PV[] = { PORD_CERRAR, PORD_ABRIR, PORD_EJERCICIO, PORD_POSPONER };
     static const int PB[] = { PORD_CORTAR, PORD_PERMITIR, PORD_REARMAR };
-    ord_res_t r; int pord;
+    ord_res_t r; int pord; ord_clase_t clase = ORDL_LIBRE;
     if (orden[0] == 'v') {
         ord_valvula_t a; ord_motivo_t m;
         r = troceado ? ORD_PAYLOAD : ord_valvula(d->data, n, &a, &m);
-        if (r == ORD_OK) { s_accion_val = AV[a]; pord = PV[a]; }
+        if (r == ORD_OK) { s_accion_val = AV[a]; pord = PV[a]; clase = ord_clase_valvula(a); }
     } else {
         ord_bomba_t a;
         r = troceado ? ORD_PAYLOAD : ord_bomba(d->data, n, &a);
-        if (r == ORD_OK) { s_accion_bom = AB[a]; pord = PB[a]; }
+        if (r == ORD_OK) { s_accion_bom = AB[a]; pord = PB[a]; clase = ord_clase_bomba(a); }
     }
     if (r != ORD_OK) { rechazo(orden, "?", ord_motivo(r)); return; }   /* FR-ORD-02 */
+    if (!ord_limite_admitir(&s_lim, clase, seg_ahora())) {           /* FR-ORD-05/06 */
+        rechazo(orden, orden[0] == 'v' ? s_accion_val : s_accion_bom, "ocupado");
+        return;
+    }
     if (!proteccion_orden(pord)) rechazo(orden, orden[0] == 'v' ? s_accion_val : s_accion_bom, "ocupado");
 }
 
@@ -302,5 +309,6 @@ void publicador_iniciar(const publicador_ganchos_t *g, const char *base)
     snprintf(s_base, sizeof s_base, "%s", base);
     s_mux = xSemaphoreCreateMutex();
     cev_iniciar(&s_cola);
+    ord_limite_iniciar(&s_lim);
     xTaskCreate(tarea, "publicador", 6144, NULL, 4, NULL);
 }

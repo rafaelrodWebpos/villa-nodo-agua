@@ -54,6 +54,7 @@
 #include "udplog.h"
 #include "es_hw.h"
 #include "proteccion_tarea.h"
+#include "proteccion.h"
 #include "publicador_tarea.h"
 
 static const char *TAG = "nodo";
@@ -733,9 +734,12 @@ static void wifi_base(void)
     ESP_ERROR_CHECK(udplog_iniciar());   /* FR-LOG-02 en la imagen de banco; nada en producción */
 }
 
+static bool s_nvs_ok = true;                           /* FR-PER-04 */
+
 static void wifi_iniciar(void)
 {
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    if (!s_nvs_ok) cfg.nvs_enable = 0;                      /* FR-PER-04: el Wi-Fi no depende de la NVS */
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, al_evento, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, al_evento, NULL));
@@ -953,16 +957,20 @@ void app_main(void)
     s_eventos_mqtt = xQueueCreate(8, sizeof(con_evento_t));
     xTaskCreate(tarea_gestor, "gestor", 6144, NULL, 6, NULL);   /* T11 serializa Discovery (§10.2) en su pila */
 
+    /* FR-PER-04: sin reinicio en bucle si la NVS falla; la protección arranca con la bomba cortada */
+    int nvs_estado = PNVS_OK;
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
+        nvs_estado = PNVS_BORRADA;
+        err = nvs_flash_erase() == ESP_OK ? nvs_flash_init() : ESP_FAIL;
     }
-    ESP_ERROR_CHECK(err);
+    if (err != ESP_OK) { nvs_estado = PNVS_INIT; s_nvs_ok = false; }
+    if (nvs_estado != PNVS_OK) ESP_LOGE(TAG, "nvs: falla al iniciar (%s)", esp_err_to_name(err));
 
     /* Protección (§5–§9, §12): restaura los bloqueos y corre en todos los estados (FR-HER-02) */
     proteccion_iniciar(&(proteccion_ganchos_t){ .hora = hora_para_proteccion, .conectado = conectado_para_proteccion,
-                                                .wdt_bloquear = &s_wdt_bloquear, .reentrada_portal = reentrada_portal });
+                                                .wdt_bloquear = &s_wdt_bloquear, .reentrada_portal = reentrada_portal,
+                                                .nvs_estado = nvs_estado });
 
     /* El ciclo corre en todos los estados, desde el arranque */
     xTaskCreate(tarea_ciclo, "ciclo", 4096, NULL, 5, NULL);

@@ -8,6 +8,7 @@ typedef struct {
     bool (*conectado)(void);                            /* OPERATIVO (LED, prioridad 4) */
     volatile bool *wdt_bloquear;                        /* E13 wdt-test (NFR-WDT-A1) */
     void (*reentrada_portal)(void);                     /* FR-LOC-06: borra Wi-Fi/MQTT/zona/sitio y reinicia */
+    int nvs_estado;                                     /* FR-PER-04: prot_nvs_t (0 = bien) */
 } proteccion_ganchos_t;
 
 /* Tras nvs_flash_init: restaura los bloqueos (FR-PER-02), escanea el I²C (A7) y arranca
