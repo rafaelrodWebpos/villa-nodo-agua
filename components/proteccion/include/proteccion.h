@@ -53,6 +53,13 @@ typedef struct {
  * Devuelve true si cambió algo. FR-PER-02: nunca pone `bloqueo_fuga` en 0 ni PERMITIDA. */
 bool prot_persistente_sanear(prot_persistente_t *p);
 
+/* FR-PER-04: estado de la NVS al arrancar. Con BORRADA o INIT, permiso CORTADA (motivo orden);
+ * devuelve el `motivo` del evento `falla_nvs`, o NULL si la NVS está bien. */
+typedef enum { PNVS_OK, PNVS_BORRADA, PNVS_INIT } prot_nvs_t;
+const char *prot_arranque_nvs(prot_persistente_t *p, prot_nvs_t e);
+/* FR-PER-04: una escritura fallida; true solo la primera vez del arranque (*ya empieza en false) */
+bool prot_nvs_escritura_fallida(bool *ya);
+
 typedef struct {
     uint32_t t_ms;          /* reloj monótono en ms (las diferencias aguantan el desborde) */
     uint32_t t_s;           /* reloj monótono en s */

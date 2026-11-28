@@ -61,6 +61,21 @@ bool prot_persistente_sanear(prot_persistente_t *p)
     return cambio;
 }
 
+const char *prot_arranque_nvs(prot_persistente_t *p, prot_nvs_t e)
+{
+    if (e == PNVS_OK) return NULL;
+    p->bomba = BOM_CORTADA;
+    p->motivo = BMOT_ORDEN;
+    return e == PNVS_BORRADA ? "borrada" : "init";
+}
+
+bool prot_nvs_escritura_fallida(bool *ya)
+{
+    if (*ya) return false;
+    *ya = true;
+    return true;
+}
+
 prot_persistente_t prot_persistente(const prot_t *p)
 {
     return (prot_persistente_t){ p->val.bloqueo_fuga, p->val.cerrada_por, p->bom.estado,

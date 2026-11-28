@@ -148,6 +148,8 @@ static void cfg_leer(void)                      /* al arrancar: la de NVS si es 
     nvs_close(h);
 }
 
+static void nvs_escritura_fallida(void);           /* FR-PER-04 */
+
 void config_actual(cfg_t *c)
 {
     xSemaphoreTake(s_mux, portMAX_DELAY);
@@ -162,7 +164,7 @@ bool config_guardar_y_aplicar(const cfg_t *c)
     if (nvs_open(CFG_ESPACIO, NVS_READWRITE, &h) != ESP_OK) return false;
     bool ok = nvs_set_blob(h, CFG_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
-    if (!ok) return false;                      /* FR-CFG-A2: sin NVS no se aplica */
+    if (!ok) { nvs_escritura_fallida(); return false; }   /* FR-CFG-A2: sin NVS no se aplica; FR-PER-04 */
     xSemaphoreTake(s_mux, portMAX_DELAY);
     s_cfg = *c;
     s_cfg_nueva = true;
@@ -189,6 +191,15 @@ static void ev_prot(const char *tipo, const char *extra)
     int h; uint32_t ts = 0;
     bool ok = s_g.hora && s_g.hora(&h, &ts);
     med_encolar(tipo, extra, (uint32_t)(esp_timer_get_time() / 1000), ok, ts);
+}
+
+/* FR-PER-04: una escritura de NVS fallida, un solo evento por arranque */
+static void nvs_escritura_fallida(void)
+{
+    static bool ya;
+    if (!prot_nvs_escritura_fallida(&ya)) return;
+    ESP_LOGE(TAG, "eve: falla_nvs motivo=escritura");                                       /* A9 */
+    ev_prot("falla_nvs", "\"motivo\":\"escritura\"");
 }
 
 void proteccion_foto(prot_foto_t *f)
@@ -333,9 +344,10 @@ static void nvs_escribir(const prot_persistente_t *p)
     nvs_blob_t b = { 2, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
                      (uint8_t)p->n_cortes, p->rearme_reciente };
     nvs_handle_t h;
-    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return; }
     if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK)
         ESP_LOGI(TAG, "nvs: bloqueos escritos (%lu)", (unsigned long)++s_escrituras);   /* A5 */
+    else nvs_escritura_fallida();                                                          /* FR-PER-04 */
     nvs_close(h);
 }
 
@@ -546,6 +558,13 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
     s_mcfg.alerta_l = (int)s_cfg.v[CFG_CONSUMO_ALERTA_L]; s_mcfg.ventana_min = (int)s_cfg.v[CFG_CONSUMO_VENTANA_MIN];
     s_mcfg.margen_min = (int)s_cfg.v[CFG_CONSUMO_MARGEN_MIN]; s_mcfg.diario_l = (int)s_cfg.v[CFG_CONSUMO_DIARIO_L];
     prot_persistente_t nvs = nvs_leer();                       /* FR-PER-02 */
+    const char *falla = prot_arranque_nvs(&nvs, (prot_nvs_t)g->nvs_estado);   /* FR-PER-04 */
+    if (falla) {
+        char ex[32];
+        snprintf(ex, sizeof ex, "\"motivo\":\"%s\"", falla);
+        ESP_LOGE(TAG, "eve: falla_nvs motivo=%s", falla);                                   /* A9 */
+        ev_prot("falla_nvs", ex);
+    }
     prot_iniciar(&s_prot, &cfg, &nvs, seg());
     es_hw_salidas(false, false, prot_persistente(&s_prot).bomba != BOM_PERMITIDA, false, false, false);   /* FR-BOM-02 */
     esp_log_level_set("i2c.master", ESP_LOG_NONE);             /* un ADS ausente se informa con falla_adc */

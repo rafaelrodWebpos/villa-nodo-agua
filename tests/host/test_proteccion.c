@@ -676,6 +676,78 @@ static void sanear(void)
     OK(!prot_persistente_sanear(&r) && !memcmp(&r, &r0, sizeof r), "válido sin cambios");
 }
 
+/* FR-ORD-05/06 (S1-01): 6 h de órdenes válidas cada 100 ms → ≤ 62 escrituras de NVS por hora;
+ * sin el límite, la misma secuencia pasa de 1000 (comprueba que la prueba detecta el desgaste) */
+static void desgaste(void)
+{
+    static const char *const SEQ[] = { "config", "abrir", "cerrar", "ejercicio", "permitir", "cortar", "rearmar" };
+    for (int con_limite = 1; con_limite >= 0; con_limite--) {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+        cfg_t cfg; cfg_fabrica(&cfg);
+        ord_limite_t l; ord_limite_iniciar(&l);
+        correr(&x, 2000);
+        int base = x.n_persistir, cfgw = 0, w0 = 0, max_hora = 0, k = 0;
+        uint32_t h0 = x.t, fin = x.t + 6u * 3600u * 1000u;
+        while (x.t < fin) {
+            if (x.t % 100 == 0) {
+                const char *m = SEQ[k++ % 7];
+                ord_clase_t c; int o = PORD_NINGUNA;
+                if (!strcmp(m, "config")) c = ORDL_LIMITADA;
+                else if (!strcmp(m, "abrir")) { c = ord_clase_valvula(OV_ABRIR); o = PORD_ABRIR; }
+                else if (!strcmp(m, "cerrar")) { c = ord_clase_valvula(OV_CERRAR); o = PORD_CERRAR; }
+                else if (!strcmp(m, "ejercicio")) { c = ord_clase_valvula(OV_EJERCICIO); o = PORD_EJERCICIO; }
+                else if (!strcmp(m, "permitir")) { c = ord_clase_bomba(OB_PERMITIR); o = PORD_PERMITIR; }
+                else if (!strcmp(m, "cortar")) { c = ord_clase_bomba(OB_CORTAR); o = PORD_CORTAR; }
+                else { c = ord_clase_bomba(OB_REARMAR); o = PORD_REARMAR; }
+                if (!con_limite || ord_limite_admitir(&l, c, x.t / 1000)) {
+                    if (o == PORD_NINGUNA) {
+                        cfg_id_t id; double antes;
+                        bool v = cfg.v[CFG_ZUMBADOR_ACTIVO] == 0;
+                        if (cfg_aplicar(&cfg, "zumbador_activo", true, v, 0, &id, &antes) == CFG_OK) cfgw++;
+                    } else x.orden = o;
+                }
+            }
+            paso(&x);
+            if (x.t - h0 >= 3600000u) {
+                int w = x.n_persistir - base + cfgw;
+                if (w - w0 > max_hora) max_hora = w - w0;
+                w0 = w; h0 = x.t;
+            }
+        }
+        int total = x.n_persistir - base + cfgw;
+        printf("desgaste %s límite: %d escrituras en 6 h, máximo %d en una hora\n", con_limite ? "con" : "sin", total, max_hora);
+        if (con_limite) OK(max_hora <= 62, "más de 62 escrituras en una hora: %d", max_hora);
+        else OK(total > 1000, "sin límite debería desgastar (%d)", total);
+    }
+}
+
+/* FR-PER-04: NVS fallida al arrancar → CORTADA y falla_nvs; una escritura fallida avisa una vez */
+static void nvs_falla(void)
+{
+    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    OK(prot_arranque_nvs(&p, PNVS_OK) == NULL && p.bomba == BOM_PERMITIDA, "ok: sin cambio");
+    const char *m = prot_arranque_nvs(&p, PNVS_BORRADA);
+    OK(m && !strcmp(m, "borrada") && p.bomba == BOM_CORTADA && p.motivo == BMOT_ORDEN, "borrada");
+    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    m = prot_arranque_nvs(&q, PNVS_INIT);
+    OK(m && !strcmp(m, "init") && q.bomba == BOM_CORTADA, "init");
+    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, false };
+    prot_arranque_nvs(&r, PNVS_INIT);
+    OK(r.bloqueo_fuga && r.bomba == BOM_CORTADA, "init no quita el bloqueo leído");
+    /* con la bomba CORTADA tras la falla, el núcleo arranca con el relé cortado y vigila la fuga */
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    prot_config_t c = x.p.cfg;
+    prot_iniciar(&x.p, &c, &q, 0);
+    correr(&x, 2000);
+    OK(x.s.rele, "relé cortado tras la falla");
+    if (x.p.val.estado != VAL_ABIERTA) { x.orden = PORD_ABRIR; correr(&x, x.t + 9000); }
+    x.pl.sonda[0] = MOJADA;
+    correr(&x, x.t + 8000);
+    OK(x.p.val.estado == VAL_CERRADA && x.p.val.bloqueo_fuga, "fuga vigilada tras la falla (%s)", val_nombre_estado(x.p.val.estado));
+    bool ya = false;
+    OK(prot_nvs_escritura_fallida(&ya) && !prot_nvs_escritura_fallida(&ya), "escritura: un solo aviso");
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -699,6 +771,8 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "ordenes")) ordenes();
     else if (!strcmp(c, "fuzz")) fuzz();
     else if (!strcmp(c, "sanear")) sanear();
+    else if (!strcmp(c, "desgaste")) desgaste();
+    else if (!strcmp(c, "nvs_falla")) nvs_falla();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

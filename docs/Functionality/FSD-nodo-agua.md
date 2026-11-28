@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.12
+fsd_version: 0.8.13
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -138,6 +138,10 @@ change_history:
     las únicas que abren y anota `cerrada_por`=`ninguno` con `bloqueo_fuga`=true como esperado
     (U-04, U-08); observación concreta en la fila de `i_seco_a` vacío (U-05); alcance de «no
     vacío» en §19 (U-06); salida de la Fase 2 con FR-MED-04…10 (U-07). Sin cambio de conducta.
+  - 0.8.13 (2026-11-28): hallazgos S1-01, S1-02 y S1-05 de la auditoría S1 [user, 2026-11-28]:
+    límite de las órdenes que relajan o configuran (FR-ORD-05), 60 s entre `cortar` y
+    `permitir` (FR-ORD-06), arranque seguro si falla la NVS con el evento `falla_nvs`
+    (FR-PER-04) y su aviso de HA (FR-VIG-05).
 ```
 
 ## Convenciones de este documento
@@ -980,7 +984,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 
 - **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, el estado del permiso
   de la bomba, su motivo, los instantes de los cortes por seco de las últimas 24 h y el
-  instante del último rearme (B05, B07, B12; P20) deberán guardarse en NVS en cada cambio y solo en los cambios.
+  instante del último rearme (B05, B07, B12; P20) deberán guardarse en NVS en cada cambio y solo en los cambios (si la NVS falla, FR-PER-04).
 - **FR-PER-02** [Must] [user] D15: tras cualquier reinicio (corte de alimentación,
   watchdog, pánico, OTA), los valores de FR-PER-01 deberán restaurarse; ningún reinicio
   deberá poner `bloqueo_fuga` en 0 ni el permiso en PERMITIDA. Los cortes por seco
@@ -988,6 +992,13 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
   monótono empieza de cero) [user, 2026-11-15; Q-06, 2026-11-28].
 - **FR-PER-03** [Must] [user] D15: si al arrancar hay una sonda activa en `mojada`, la
   fuga deberá confirmarse y tratarse como en marcha (FR-FUG-01/02).
+- **FR-PER-04** [Must] [user] (S1-01, S1-05; 2026-11-28): si al arrancar la NVS no se puede
+  iniciar, o hay que borrarla (sin páginas libres o con formato nuevo), el nodo deberá arrancar
+  sin reiniciarse en bucle, con el permiso de la bomba CORTADA (motivo `orden`), la vigilancia
+  de fugas activa (FR-FUG-01/02, FR-PER-03) y el evento `falla_nvs` con `"motivo":"init"` o
+  `"borrada"`. Una escritura de FR-PER-01 o de `config/set` que falle deberá producir
+  `falla_nvs` con `"motivo":"escritura"`, una sola vez por arranque. Es la única excepción a
+  FR-PER-02: lo guardado que se pierde no se puede restaurar.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
@@ -995,6 +1006,8 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | FR-PER-02 | `bloqueo_fuga`=1 y BLOQUEADA; reinicio por corte, por `esp_restart`, por pánico forzado (imagen de banco) y tras OTA (Fase 3) | Tras cada uno: `bloqueo_fuga`=1, BLOQUEADA, válvula sin movimiento | Cualquier rearme | bench |
 | FR-PER-02 | Lógica pura con reloj simulado: rearme por B12, reinicio a los 2 min, seco a los 3 min del arranque | BLOQUEADA (B15) | CORTADA(seco) por B01 | host |
 | FR-PER-03 | Sonda 4 `mojada` antes del arranque; válvula ABIERTA | CERRANDO ≤ 1,5 s después de terminar el arranque | Seguir abierta | bench |
+| FR-PER-04 | Lógica pura: decisión de arranque con la NVS `ok`, `borrada` e `init`, y una escritura fallida | Con `borrada` e `init`, CORTADA (motivo `orden`) y `falla_nvs` con su motivo; con la escritura fallida, un solo `falla_nvs` (`escritura`) | PERMITIDA tras una falla; dos eventos `escritura` en un arranque | host |
+| FR-PER-04 | Imagen de banco: escribir ceros en toda la partición `nvs` (esptool) y arrancar; luego mojar la sonda 1 con la válvula ABIERTA | `falla_nvs` (`borrada` o `init`); permiso CORTADA; `uptime` crece 2 min sin reinicios; CERRANDO ≤ 1,5 s tras mojar | Reinicio en bucle; PERMITIDA; sin cierre por fuga | bench |
 
 ## 10. Gestor de conectividad — heredado
 
@@ -1111,7 +1124,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `flotador` | → | `{"estado":"agua"\|"sin_agua","ts":…}` | 1 | sí |
 | `red` | → | `{"estado":"presente"\|"ausente","ts":…}` | 1 | sí |
 | `bateria` | → | `{"v":12.9,"u":"V","estado":"ok"\|"baja"\|"critica","ts":…}` | 1 | sí |
-| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"falla_vref"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"l"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3) | 1 | no |
+| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"falla_vref"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"l"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
 | `config/set`, `config/state` | ←, → | §16 | 1 | no, sí |
 | `status`, `cmd/ota` | →, ← | heredados (clima §9.3, §12) | 1 | sí, no |
 
@@ -1127,7 +1140,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 - **FR-PUB-04** [Must] [user] H-93 (P23): un evento crítico (`fuga`, `falla_valvula`,
   `movimiento_manual`, `falla_sonda`, `falla_adc`, `falla_vref`, `bomba_seco`,
   `bomba_bloqueada`, `ciclado_anormal`, `bateria_baja`, `bateria_critica`,
-  `flotador_falla`, `consumo_casa_cerrada`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
+  `flotador_falla`, `consumo_casa_cerrada`, `falla_nvs`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
   publicarse al entrar en OPERATIVO, después de los tópicos de FR-PUB-02, en el orden en
   que ocurrió, con `edad_s` (segundos del reloj monótono desde que ocurrió) y con `ts` solo
   si la hora era válida al ocurrir. La cola no sobrevive a un reinicio: tras un reinicio,
@@ -1147,6 +1160,14 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
   `bomba/set`, `medidor/set` y `config/set` deberán ignorarse.
 - **FR-ORD-04** [Must] [user] D4: la orden `cerrar` con `motivo`=`fuga_remota` deberá
   ejecutar V05 con `cerrada_por`=`orden` y no deberá poner `bloqueo_fuga` en 1.
+- **FR-ORD-05** [Must] [user] (S1-01, 2026-11-28): las órdenes que relajan o configuran
+  (`config/set` con un valor válido de §19, `valvula/set` `abrir` y `ejercicio`, y `bomba/set`
+  `permitir` y `rearmar`) comparten un límite: como máximo una admitida cada 10 s y 30 en
+  cualquier hora móvil. Una que lo exceda deberá rechazarse con `orden_rechazada` (`ocupado`),
+  sin efecto y sin escribir en NVS, y no cuenta para el límite. `cerrar`, `cortar`,
+  `posponer_ejercicio` y `medidor/set` no tienen límite.
+- **FR-ORD-06** [Must] [user] (S1-02, 2026-11-28): un `permitir` que llegue menos de 60 s
+  después del último `cortar` recibido deberá rechazarse con `orden_rechazada` (`ocupado`).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
@@ -1161,6 +1182,9 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | FR-ORD-03 | Publicar `abrir` con retain y reconectar | Sin efecto | Apertura | bench |
 | FR-ORD-03 | Publicar con retain `medidor/set` (`permitir_consumo`) y `config/set` (`casa_cerrada`=false); reconectar | Sin efecto; `config/state` sin cambio | Consumo permitido; `casa_cerrada` cambiado | bench |
 | FR-ORD-04 | Orden `fuga_remota` | CERRADA, `bloqueo_fuga`=false | `bloqueo_fuga`=true | bench |
+| FR-ORD-05 | Lógica pura con reloj simulado: 6 h de ataque, un mensaje cada 100 ms rotando `config/set` (`zumbador_activo` true/false), `abrir`, `cerrar`, `ejercicio`, `permitir`, `cortar` y `rearmar`; contar las escrituras de NVS (FR-PER-01 y `config/set`) | ≤ 62 escrituras en cada hora; la misma secuencia sin el límite pasa de 1000 | Más de 62 escrituras en una hora | host |
+| FR-ORD-05 | Dos `config/set` válidos con 5 s entre ellos; después, 31 ciclos `abrir` → `cerrar`, un `abrir` cada 25 s | El 2.º `config/set` rechazado (`ocupado`) y `config/state` con el 1.º; el 31.º `abrir` rechazado (`ocupado`); cada `cerrar` ejecutado | Un cambio aplicado con el límite excedido; un `cerrar` rechazado | bench |
+| FR-ORD-06 | `cortar`; a los 30 s, `permitir`; a los 61 s, `permitir` otra vez | El 1.º `permitir` rechazado (`ocupado`); el 2.º ejecutado | Relé permitido antes de 60 s | host + bench |
 
 ## 14. Discovery de Home Assistant
 
@@ -1366,6 +1390,9 @@ Con las credenciales del broker, `medidor/set` puede alargar el periodo permitid
 `consumo_casa_cerrada`; cada periodo abierto o alargado genera el evento `consumo_permitido`
 (FR-MED-10) y el aviso de FR-VIG-04, para que un periodo que no abrió el propietario se note
 [user, 2026-11-28, Q-11].
+Una secuencia larga de órdenes válidas no puede gastar la NVS: las que relajan o configuran
+tienen límite (FR-ORD-05, FR-ORD-06), y si la NVS falla el nodo arranca con la bomba cortada y
+avisa (FR-PER-04, FR-VIG-05) [user, 2026-11-28, S1-01].
 
 ### 21.2 Requisitos
 
@@ -1467,12 +1494,16 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 - **FR-VIG-04** [Must] [user] (Q-11, 2026-11-28): cada evento `consumo_permitido` del nodo
   (FR-MED-10) deberá producir un aviso de HA al propietario con la hora de fin del periodo y
   la hora del evento, en **≤ 1 min**.
+- **FR-VIG-05** [Must] [user] (S1-01, 2026-11-28): cada evento `falla_nvs` del nodo
+  (FR-PER-04) deberá producir un aviso de HA al propietario con el motivo y la hora, en
+  **≤ 1 min**.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | C-INS-01 | Puesta en marcha: quitar la luz general | `valvula/state` y `status` siguen llegando a HA durante 30 min de apagón | HA sin datos del nodo durante el apagón | field |
 | C-INS-03 | Instalación: cubeta de 5 galones (18,93 L) por el medidor; leer `total_l` antes y después | Diferencia de 18,93 L ± 2 % tras el ajuste; valor de `galones_por_pulso` anotado en la instalación | Calibración sin anotar; error > 2 % | field |
 | C-INS-02 | Revisión de la configuración de producción (S2) y del router; luego apagar el DNS del router 10 min | `mqtt_host` es IPv4; reservas presentes; el nodo sigue en OPERATIVO | Un nombre en `mqtt_host`; salida de OPERATIVO | field |
+| FR-VIG-05 | HA de la casa; publicar desde otro cliente MQTT un `evento` `falla_nvs` (`init`) con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con el motivo y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-03 | HA de la casa; aprovisionar por el portal con la sonda 8 inactiva | Un aviso en el teléfono en ≤ 1 min con `inactivas`=[8] y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-02 | HA de la casa; cambiar `casa_cerrada` con la escena «Casa cerrada», con «Preparar llegada» y con un `config/set` manual desde otro cliente | Un aviso en el teléfono por cada cambio en ≤ 1 min, con el valor nuevo y la hora del evento | Un cambio sin aviso; aviso a más de 1 min | field |

@@ -41,6 +41,24 @@ int main(void)
     OK(ord_config(L("{\"param\":\"x\",\"v\":1,\"w\":2}"), p, &v) == ORD_PAYLOAD, "campo extra");
     OK(ord_config(L("{\"param\":\"x\",\"v\":1e}"), p, &v) == ORD_PAYLOAD, "número mal formado");
     OK(!strcmp(ord_motivo(ORD_PAYLOAD), "payload") && !strcmp(ord_motivo(ORD_ACCION), "accion"), "motivos");
+    /* FR-ORD-05/06: límite de las que relajan o configuran */
+    ord_limite_t l; ord_limite_iniciar(&l);
+    uint32_t t = 4000000000u;                                  /* cerca del desborde */
+    OK(ord_limite_admitir(&l, ORDL_LIMITADA, t), "1.ª admitida");
+    OK(!ord_limite_admitir(&l, ORDL_LIMITADA, t + 5), "2.ª a los 5 s rechazada");
+    OK(ord_limite_admitir(&l, ORDL_LIBRE, t + 5) && ord_limite_admitir(&l, ORDL_CORTAR, t + 6), "cerrar/cortar nunca se limitan");
+    OK(!ord_limite_admitir(&l, ORDL_PERMITIR, t + 36), "permitir a los 30 s del cortar rechazado");
+    OK(ord_limite_admitir(&l, ORDL_PERMITIR, t + 67), "permitir a los 61 s del cortar admitido");
+    int n = 2;
+    for (uint32_t k = 1; k < 40; k++) n += ord_limite_admitir(&l, ORDL_LIMITADA, t + 67 + 12 * k);
+    OK(n == ORD_LIM_HORA, "30 por hora: %d", n);
+    OK(!ord_limite_admitir(&l, ORDL_LIMITADA, t + 3599), "la 31.ª dentro de la hora rechazada");
+    OK(ord_limite_admitir(&l, ORDL_LIMITADA, t + 3600), "a la hora de la 1.ª vuelve a admitir");
+    OK(ord_clase_valvula(OV_CERRAR) == ORDL_LIBRE && ord_clase_valvula(OV_POSPONER) == ORDL_LIBRE &&
+       ord_clase_valvula(OV_ABRIR) == ORDL_LIMITADA && ord_clase_valvula(OV_EJERCICIO) == ORDL_LIMITADA &&
+       ord_clase_bomba(OB_CORTAR) == ORDL_CORTAR && ord_clase_bomba(OB_PERMITIR) == ORDL_PERMITIR &&
+       ord_clase_bomba(OB_REARMAR) == ORDL_LIMITADA, "clases");
+
     printf("ordenes: %d fallos\n", fallos);
     return fallos != 0;
 }

@@ -145,3 +145,32 @@ ord_res_t ord_config(const char *p, size_t n, char param[ORD_TXT], ord_campo_t *
     *v = *va;
     return ORD_OK;
 }
+
+/* ---- FR-ORD-05/06 ---- */
+void ord_limite_iniciar(ord_limite_t *l) { memset(l, 0, sizeof *l); }
+
+bool ord_limite_admitir(ord_limite_t *l, ord_clase_t c, uint32_t t_s)
+{
+    if (c == ORDL_LIBRE) return true;
+    if (c == ORDL_CORTAR) { l->hay_corte = true; l->t_corte = t_s; return true; }
+    if (c == ORDL_PERMITIR && l->hay_corte && t_s - l->t_corte < ORD_LIM_PERM_S) return false;
+    if (l->n > 0) {
+        uint32_t ultima = l->t[(l->i + ORD_LIM_HORA - 1) % ORD_LIM_HORA];
+        if (t_s - ultima < ORD_LIM_SEP_S) return false;
+    }
+    if (l->n == ORD_LIM_HORA && t_s - l->t[l->i] < 3600u) return false;   /* la más antigua de las 30 */
+    l->t[l->i] = t_s;
+    l->i = (l->i + 1) % ORD_LIM_HORA;
+    if (l->n < ORD_LIM_HORA) l->n++;
+    return true;
+}
+
+ord_clase_t ord_clase_valvula(ord_valvula_t a)
+{
+    return a == OV_ABRIR || a == OV_EJERCICIO ? ORDL_LIMITADA : ORDL_LIBRE;
+}
+
+ord_clase_t ord_clase_bomba(ord_bomba_t a)
+{
+    return a == OB_PERMITIR ? ORDL_PERMITIR : a == OB_REARMAR ? ORDL_LIMITADA : ORDL_CORTAR;
+}
