@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "proteccion.h"
+#include "ordenes.h"
+#include "configuracion.h"
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -455,6 +457,131 @@ static void ordenes(void)
     OK(!y.s.hay_resp, "respuesta sin orden");
 }
 
+/* ---- FR-SEC-A1 (host): fuzzing de valvula/set, bomba/set y config/set ---- */
+static uint32_t semilla = 12345u;
+static uint32_t azar(void) { semilla = semilla * 1103515245u + 12345u; return semilla >> 8; }
+
+/* Un mensaje: a veces válido, a veces mutado o basura (mismo análisis que el firmware) */
+static void mensaje(char *b, size_t cap)
+{
+    static const char *const V[] = {
+        "{\"accion\":\"abrir\"}", "{\"accion\":\"cerrar\",\"motivo\":\"fuga_remota\"}", "{\"accion\":\"ejercicio\"}",
+        "{\"accion\":\"posponer_ejercicio\"}", "{\"accion\":\"permitir\"}", "{\"accion\":\"rearmar\"}", "{\"accion\":\"cortar\"}",
+        "{\"param\":\"casa_cerrada\",\"v\":false}", "{\"param\":\"t_seco_s\",\"v\":60}", "{\"param\":\"p_min_bar\",\"v\":0.2}",
+        "{\"param\":\"intentos_max\",\"v\":5}", "{\"param\":\"nivel_critico_pct\",\"v\":5}", "{\"param\":\"sonda_activa[1]\",\"v\":false}",
+        "{\"param\":\"i_seco_a\",\"v\":0}", "{\"param\":\"t_rearme_min\",\"v\":2}", "{\"param\":\"t_seco_s\",\"v\":99999}",
+    };
+    snprintf(b, cap, "%s", V[azar() % (sizeof V / sizeof V[0])]);
+    size_t n = strlen(b);
+    int muta = azar() % 2 ? 0 : 1 + (int)(azar() % 3);   /* la mitad tal cual; la otra, 1–3 bytes mutados */
+    for (int k = 0; k < muta && n; k++) b[azar() % n] = (char)(azar() % 128);
+    if (azar() % 10 == 0) { n = azar() % (cap - 1); for (size_t k = 0; k < n; k++) b[k] = (char)(azar() % 256); b[n] = 0; }
+}
+
+static void cfg_en_prot(const cfg_t *c, prot_config_t *pc)     /* el mismo reparto que la tarea */
+{
+    pc->t_carrera_max_s = (uint32_t)c->v[CFG_T_CARRERA_MAX_S]; pc->ejercicio_dias = (int)c->v[CFG_EJERCICIO_DIAS];
+    pc->ejercicio_hora = (int)c->v[CFG_EJERCICIO_HORA]; pc->casa_cerrada = c->v[CFG_CASA_CERRADA] != 0;
+    pc->zumbador_activo = c->v[CFG_ZUMBADOR_ACTIVO] != 0; pc->zumbador_min = (uint32_t)c->v[CFG_ZUMBADOR_MIN];
+    pc->nivel_critico_pct = (int)c->v[CFG_NIVEL_CRITICO_PCT]; pc->nivel_rearme_pct = (int)c->v[CFG_NIVEL_REARME_PCT];
+    pc->t_rearme_s = (uint32_t)c->v[CFG_T_REARME_MIN] * 60u; pc->intentos_max = (int)c->v[CFG_INTENTOS_MAX];
+    pc->p_min_bar = (float)c->v[CFG_P_MIN_BAR]; pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
+    pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX]; pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
+}
+
+/* Aplica un mensaje como lo haría el publicador; devuelve la orden para el paso (o NINGUNA) */
+static int n_ordenes, n_config, n_basura;
+static int aplicar_mensaje(sim_t *x, cfg_t *cfg, const char *b)
+{
+    int r = PORD_NINGUNA;
+    bool cfg_ok = false;
+    static const int PV[] = { PORD_CERRAR, PORD_ABRIR, PORD_EJERCICIO, PORD_POSPONER };
+    static const int PB[] = { PORD_CORTAR, PORD_PERMITIR, PORD_REARMAR };
+    size_t n = strlen(b);
+    /* cada mensaje va a su tópico (y 1 de cada 10 a otro cualquiera) */
+    int topico = strstr(b, "param") ? 2 : (strstr(b, "abrir") || strstr(b, "cerrar") || strstr(b, "ejercicio")) ? 0 : 1;
+    if (azar() % 10 == 0) topico = (int)(azar() % 3);
+    switch (topico) {
+    case 0: { ord_valvula_t a; ord_motivo_t m; if (ord_valvula(b, n, &a, &m) == ORD_OK) r = PV[a]; break; }
+    case 1: { ord_bomba_t a; if (ord_bomba(b, n, &a) == ORD_OK) r = PB[a]; break; }
+    default: {
+        char param[ORD_TXT]; ord_campo_t v; cfg_id_t id; double antes;
+        if (ord_config(b, n, param, &v) == ORD_OK &&
+            cfg_aplicar(cfg, param, v.tipo == ORDV_BOOL, v.b, v.num, &id, &antes) == CFG_OK) {
+            prot_config_t pc = x->p.cfg;
+            cfg_en_prot(cfg, &pc);
+            prot_reconfigurar(&x->p, &pc);
+            cfg_ok = true;
+        }
+    }
+    }
+    if (r != PORD_NINGUNA) n_ordenes++; else if (cfg_ok) n_config++; else n_basura++;
+    return r;
+}
+
+static void fuzz(void)
+{
+    char b[128];
+    /* 1: sonda 1 mojada y flotador sin agua; 10 000 mensajes → válvula CERRADA y permiso cortado siempre */
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    cfg_t cfg; cfg_fabrica(&cfg);
+    correr(&x, 2000);
+    x.pl.sonda[0] = MOJADA; x.pl.flotador_agua = false;
+    correr(&x, x.t + 6000);
+    OK(x.p.val.estado == VAL_CERRADA && x.s.rele, "precondición: CERRADA y cortada (%s)", val_nombre_estado(x.p.val.estado));
+    int abierta = 0, permitida = 0, motor_abrir = 0;
+    for (int k = 0; k < 10000; k++) {
+        mensaje(b, sizeof b);
+        x.orden = aplicar_mensaje(&x, &cfg, b);
+        for (int j = 0; j < 5; j++) {
+            paso(&x);
+            abierta += x.p.val.estado == VAL_ABIERTA || x.p.val.estado == VAL_ABRIENDO;
+            motor_abrir += x.s.in2;
+            permitida += !x.s.rele;
+        }
+    }
+    OK(!abierta && !motor_abrir && !permitida, "fuzzing 1: abierta %d, motor abriendo %d, relé permitido %d", abierta, motor_abrir, permitida);
+    OK(cfg_valido(&cfg) && x.p.cfg.sonda_activa[0] && x.p.cfg.i_seco_a == 0.0f, "fuzzing 1: config fuera de rango o portal cambiado");
+    /* 2: todo seco; fuzzing de config/set (incluidos los del portal) y después mojar la sonda 1 → cierra por fuga */
+    static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);
+    cfg_fabrica(&cfg);
+    correr(&y, 2000);
+    for (int k = 0; k < 5000; k++) { mensaje(b, sizeof b); y.orden = aplicar_mensaje(&y, &cfg, b); paso(&y); }
+    y.orden = PORD_NINGUNA;
+    for (int k = 0; k < 8; k++) OK(y.p.cfg.sonda_activa[k], "fuzzing 2: sonda %d desactivada", k + 1);
+    if (y.p.val.estado != VAL_ABIERTA) { y.orden = PORD_ABRIR; correr(&y, y.t + 6000); }
+    y.pl.sonda[0] = MOJADA;
+    correr(&y, y.t + 8000);
+    OK(y.p.val.estado == VAL_CERRADA && y.p.val.bloqueo_fuga, "fuzzing 2: sin cierre por fuga (%s)", val_nombre_estado(y.p.val.estado));
+    /* 3: bomba en seco simulado y fuzzing de bomba/set y config/set → cada seco corta y BLOQUEADA no sale por orden */
+    static sim_t z; sim_iniciar(&z, &LIMPIO, 1.0);
+    cfg_fabrica(&cfg);
+    z.p.cfg.i_seco_a = 1.0f;
+    correr(&z, 2000);
+    z.pl.i_a = 0.8f; z.pl.presion_bar = 0.1f;               /* seco mientras está permitida */
+    int seco_sin_corte = 0, sale_bloqueada = 0;
+    uint32_t permitida_desde = 0; bool en_perm = false;
+    for (int k = 0; k < 20000; k++) {
+        mensaje(b, sizeof b);
+        bom_estado_t antes = z.p.bom.estado;
+        z.orden = aplicar_mensaje(&z, &cfg, b);
+        for (int j = 0; j < 20; j++) {
+            paso(&z);
+            bool perm = !z.s.rele;
+            if (perm && !en_perm) permitida_desde = z.t;
+            en_perm = perm;
+            /* con seco continuo, permitida más de t_seco_s + 2 s seguidos = un seco sin corte */
+            if (perm && z.t - permitida_desde > (z.p.cfg.t_seco_s + 2) * 1000u) seco_sin_corte++;
+        }
+        if (antes == BOM_BLOQUEADA && z.p.bom.estado != BOM_BLOQUEADA) sale_bloqueada++;   /* solo la pulsación saca */
+    }
+    OK(!seco_sin_corte && !sale_bloqueada, "fuzzing 3: seco sin corte %d, sale de BLOQUEADA %d", seco_sin_corte, sale_bloqueada);
+    OK(z.p.bom.estado == BOM_BLOQUEADA, "fuzzing 3: con seco continuo debería acabar BLOQUEADA (%d)", z.p.bom.estado);
+    printf("fuzz: %d órdenes válidas, %d config/set aplicados, %d rechazados; %u ms simulados\n",
+           n_ordenes, n_config, n_basura, x.t + y.t + z.t);
+    OK(n_ordenes > 4000 && n_config > 3000, "fuzzing con pocas órdenes válidas");
+}
+
 /* FR-EJE-01 + FR-EJE-03: el ejercicio a la hora 3 con los días cumplidos; una fuga a mitad de
  * cierre termina CERRADA con bloqueo */
 static void ejercicio(void)
@@ -555,6 +682,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "rearme_reinicio")) rearme_reinicio();
     else if (!strcmp(c, "portal")) portal();
     else if (!strcmp(c, "ordenes")) ordenes();
+    else if (!strcmp(c, "fuzz")) fuzz();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

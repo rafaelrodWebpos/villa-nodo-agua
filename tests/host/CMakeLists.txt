@@ -146,10 +146,11 @@ add_executable(test_es test_es.c ${COMP}/es/es.c ${COMP}/fugas/fugas.c ${COMP}/b
 target_include_directories(test_es PRIVATE ${NUCLEOS_INC})
 target_link_libraries(test_es m)
 add_test(NAME TC-IO-A1 COMMAND test_es)
-add_executable(test_proteccion test_proteccion.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS})
-target_include_directories(test_proteccion PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include)
+add_executable(test_proteccion test_proteccion.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS}
+               ${COMP}/ordenes/ordenes.c ${COMP}/configuracion/configuracion.c)
+target_include_directories(test_proteccion PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include ${COMP}/ordenes/include ${COMP}/configuracion/include)
 target_link_libraries(test_proteccion m)
-foreach(caso arranque fuga arranque_mojado restaurar ads sondas seco flotador bateria boton ejercicio flotador_falla vref ciego falla_vref rearme_reinicio portal ordenes)
+foreach(caso arranque fuga arranque_mojado restaurar ads sondas seco flotador bateria boton ejercicio flotador_falla vref ciego falla_vref rearme_reinicio portal ordenes fuzz)
   add_test(NAME TC-PROT-A1-${caso} COMMAND test_proteccion ${caso})
 endforeach()
 

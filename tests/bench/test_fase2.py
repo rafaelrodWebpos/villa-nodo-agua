@@ -2,6 +2,7 @@
 de E/S). Atómicas: graban la imagen de la CI, aprovisionan (P-NVS-ERASE: la configuración de
 campo parte de fábrica) y dejan el AP, el broker y los retenidos que publican como estaban."""
 import json
+import re
 import time
 
 from benchlib import case
@@ -27,7 +28,7 @@ def _ultimo(msgs, topic, desde=0):
 
 
 def test_tc_ord_a3_payloads(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
-    """TC-ORD-A3 · FR-ORD-02 (bench) — 300 bytes, `{`, {"accion":"x"} y {"accion":5} en valvula/set y
+    """TC-ORD-A3 · FR-ORD-02, FR-OBS-A1 (A6) (bench) — 300 bytes, `{`, {"accion":"x"} y {"accion":5} en valvula/set y
     bomba/set → orden_rechazada (payload, accion, payload) por cada una, sin movimiento ni reinicio."""
     tb = testbench
     nodo = _nodo(dut_mac)
@@ -53,10 +54,13 @@ def test_tc_ord_a3_payloads(testbench, dut_slot, dut_mac, firmware, run_dir, tmp
         motivos = [(p.get("orden"), p.get("motivo")) for _, p in rech]
         esperados = [(top, m) for top in ("valvula/set", "bomba/set") for _, m in cargas]
         movs = [m for m in msgs if m["t"] >= t1 and m["topic"] in (f"{base}/valvula/state", f"{base}/bomba/state")]
-        c.note("", "## Resultado", "", f"- orden_rechazada: {motivos}", f"- estados publicados tras las órdenes: {len(movs)}")
+        a6 = [e["text"] for e in ent if re.search(r"ord: (valvula|bomba)/set \S+ -> rechazado:(payload|accion)$", e["text"].strip())]
+        c.note("", "## Resultado", "", f"- orden_rechazada: {motivos}", f"- estados publicados tras las órdenes: {len(movs)}",
+               f"- líneas A6: {len(a6)}")
         _sin_reinicio(ent)
         assert motivos == esperados, f"rechazos {motivos} ≠ {esperados}"
         assert not movs, f"una orden mal formada cambió un estado: {[m['payload'] for m in movs]}"
+        assert len(a6) == len(esperados), f"líneas A6 con el formato de §20: {len(a6)} (esperadas {len(esperados)}, FR-OBS-A1)"
         c.passed("8 órdenes mal formadas → 8 orden_rechazada con su motivo; sin cambios ni reinicio")
 
 
