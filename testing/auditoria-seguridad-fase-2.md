@@ -60,4 +60,5 @@
 ## Seguimiento
 
 - 2026-11-28, PR #29 (`1bec3ec`): S1-03, S1-04, S1-06, S1-07, S1-08 y S1-10. Pruebas de host 66/66; CI en verde.
-- Pendiente: S1-01 (alta), S1-02, S1-05 y S1-09 esperan decisión del propietario. Después, nueva revisión independiente sobre el diff desde `9ce7c5f`.
+- 2026-11-28, decisión del propietario: S1-01, S1-02 y S1-05 como se propuso; S1-09 lo ajusta el PM en GitHub. PR #30 (`88f84b3`): FSD 0.8.13 (FR-ORD-05/06, FR-PER-04, FR-VIG-05), limitador y arranque seguro; TC-ORD-A6 y TC-PER-A4 en verde en la CI (46202326530).
+- Alcance desde ahora: `auditoria-seguridad.md` del propietario (H-81, lista mínima de 8 puntos). Re-revisión independiente sobre el diff `9ce7c5f..88f84b3`.

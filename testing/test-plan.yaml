@@ -1767,7 +1767,10 @@ tests:
     expect: >
       limitador: 1 cada 10 s y 30 por hora móvil para config/set, abrir, ejercicio, permitir y rearmar; cerrar y cortar nunca; permitir < 60 s tras cortar rechazado; 6 h de órdenes válidas cada 100 ms sobre el núcleo → ≤ 62 escrituras de NVS por hora, y sin límite > 1000 (detecta el desgaste, S1-01)
     impl: tests/host/test_ordenes.c (limitador) + tests/host/test_proteccion.c (escenario desgaste)
-    status: not_run
+    status: successful
+    commit: 88f84b3
+    date: 2026-11-28
+    ci_run: 46202326530
   - id: TC-PER-A4
     shape: atomic
     kind: negative
@@ -1779,7 +1782,10 @@ tests:
     expect: >
       NVS borrada o sin iniciar → permiso CORTADA (motivo orden) y motivo de falla_nvs; el bloqueo leído no se quita; el núcleo arranca con el relé cortado y cierra por fuga; una escritura fallida avisa una sola vez
     impl: tests/host/test_proteccion.c (escenario nvs_falla)
-    status: not_run
+    status: successful
+    commit: 88f84b3
+    date: 2026-11-28
+    ci_run: 46202326530
   - id: TC-ORD-A7
     shape: atomic
     kind: security
@@ -2125,7 +2131,7 @@ gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: SHUT, date: 2026-11-28, commit: 9508843, note: "FSD 0.8.7; 4.ª revisión independiente; Q-01 alta (contrato de banco de FR-BOM-10 contradice el plazo de B05) — testing/revision-load-defined-2026-11-28d.md"}
   - {gate: 01-load-defined, verdict: SHUT, date: 2026-11-28, commit: 6c9bd57, note: "FSD 0.8.8; 5.ª revisión independiente, solo el diff desde 0.8.6; S-01 alta (V30 abre tras un cierre con palanca) y S-02 alta (FR-CON-01 en la Fase 1 necesita MQTT) — testing/revision-load-defined-2026-11-28e.md"}
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-28, commit: b78bd29, note: "FSD 0.8.9; 6.ª revisión independiente, solo el diff desde 0.8.8; sin críticos ni altos; U-01…U-03 medias y U-04…U-08 bajas abiertas para el firmware — testing/revision-load-defined-2026-11-28f.md"}
-  - {gate: S1, verdict: SHUT, date: 2026-11-28, commit: 9ce7c5f, note: "auditoría S1 independiente; S1-01 alta (desgaste de NVS por órdenes válidas repetidas) espera decisión del propietario; S1-03/04/06/07/08/10 arreglados en el PR #29 — testing/auditoria-s1-2026-11-28.md"}
+  - {gate: S1, verdict: SHUT, date: 2026-11-28, commit: 9ce7c5f, note: "auditoría S1 independiente; S1-01 alta (desgaste de NVS por órdenes válidas repetidas) espera decisión del propietario; S1-03/04/06/07/08/10 arreglados en el PR #29 — testing/auditoria-seguridad-fase-2.md"}
 
 commissioning:
   forward_path:
