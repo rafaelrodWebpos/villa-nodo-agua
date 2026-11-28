@@ -1721,7 +1721,15 @@ tests:
     expect: >
       fuzzing de valvula/set, bomba/set y config/set sobre el núcleo de protección: (1) 10 000 mensajes con la sonda 1 mojada y el flotador sin agua → nunca ABRIENDO/ABIERTA ni relé permitido, config en rango y portal intacto; (2) 5000 mensajes en seco y luego la sonda 1 mojada → cierra por fuga; (3) seco continuo con 20 000 mensajes durante ~1 h simulada → cada seco corta y BLOQUEADA no sale por orden; un mutante que abre con fuga lo detecta
     impl: tests/host/test_proteccion.c (escenario fuzz)
-    status: not_run
+    status: successful
+    commit: 57c1832
+    date: 2026-11-28
+    ci_run: 46192317687
+    evidence: CI host-tests (ctest), log del run 46192317687
+    observed: >
+      FSD 0.8.11: 6422 órdenes válidas y 5680 config/set aplicados entre ~35 000 mensajes; caso 1 sin pasos abiertos ni relé
+      permitido; caso 2 cierra por fuga con las 8 sondas activas; caso 3 sin seco sin corte y termina BLOQUEADA sin salir por
+      orden; 4576 s simulados. Mutante «abrir con fuga» detectado (24 930 pasos abiertos).
   - id: TC-PUB-A3
     shape: atomic
     kind: standard
