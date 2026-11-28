@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.11
+fsd_version: 0.8.12
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -133,6 +133,11 @@ change_history:
     válvula queda CERRADA hasta una orden; riesgo aceptado por escrito.
   - 0.8.11 (2026-11-28): guarda `g_bateria` definida en §5.2 (batería `critica` y red `ausente`,
     la condición de FR-ENE-04), como ya la usan V08, V10, V14 y V22–V30 [user, 2026-11-28].
+  - 0.8.12 (2026-11-28): redacción de los hallazgos bajos y de U-01 de la 6.ª revisión: fila de
+    banco de FR-VAL-10 desde un ejercicio marcada Fase 2 (U-01); V15 nombra V08, V10 y V16 como
+    las únicas que abren y anota `cerrada_por`=`ninguno` con `bloqueo_fuga`=true como esperado
+    (U-04, U-08); observación concreta en la fila de `i_seco_a` vacío (U-05); alcance de «no
+    vacío» en §19 (U-06); salida de la Fase 2 con FR-MED-04…10 (U-07). Sin cambio de conducta.
 ```
 
 ## Convenciones de este documento
@@ -373,7 +378,7 @@ de fin de línea, shunt, transductores y pinza reales):
 (§16), publicación de energía y batería (§7), ciclado (§6.6), publicación y alertas
 del medidor testigo (§6.7) y observabilidad (§20).
 
-**Salida:** contratos de §13, §14, §16, §7 (publicación), §6.6, §6.7 (FR-MED-04…09), §10
+**Salida:** contratos de §13, §14, §16, §7 (publicación), §6.6, §6.7 (FR-MED-04…10), §10
 (FR-HER-01, FR-HER-02 salvo su caso OTA, FR-CON-A1/A2, clima:FR-CON-01, -03, -04, -05 y la fila
 de MQTT de clima:FR-CON-02; los de bench⁺ cuando existan CR-TB-23/24), §20 y FR-SEC-A1 en verde en
 bench; contratos heredados clima:FR-MQTT-*, clima:FR-HA-* y clima:FR-TIME-* en verde.
@@ -555,7 +560,7 @@ Todas las filas son [Must]. Procedencia: [user] D1, D5, D12, D18; [derived] el r
 | V12 | ABRIENDO | final «abierta» | — | ABIERTA | parar el motor | ≤ P3 |
 | V13 | ABIERTA | ejercicio vencido | `g_seco`, `bloqueo_fuga`=0 y no `g_ciego` | CERRANDO | `cerrada_por`=`ejercicio` | — |
 | V14 | CERRADA | final «cerrada» confirmado | `cerrada_por`=`ejercicio`, `g_seco`, no `g_ciego` y no `g_bateria` | ABRIENDO | registrar tiempo de carrera | — |
-| V15 | ABIERTA, CERRADA, DESCONOCIDA, FALLA | cambia un final sin orden | — | solo «abierta» → ABIERTA; solo «cerrada» → CERRADA; ninguno → DESCONOCIDA; los dos → FALLA | evento `movimiento_manual` (P12); con los dos, `falla_valvula`; al llegar a CERRADA, `cerrada_por`=`ninguno` (`bloqueo_fuga` sin cambio), así que V23 y V30 no reabren y solo una orden abre (FR-VAL-10) | — |
+| V15 | ABIERTA, CERRADA, DESCONOCIDA, FALLA | cambia un final sin orden | — | solo «abierta» → ABIERTA; solo «cerrada» → CERRADA; ninguno → DESCONOCIDA; los dos → FALLA | evento `movimiento_manual` (P12); con los dos, `falla_valvula`; al llegar a CERRADA, `cerrada_por`=`ninguno` (`bloqueo_fuga` sin cambio), así que V23 y V30 no reabren y solo V08, V10 o V16 abren (FR-VAL-10); con fuga, `cerrada_por`=`ninguno` y `bloqueo_fuga`=true es lo esperado: la fuga sigue visible en `bloqueo_fuga` | — |
 | V16 | FALLA | orden `cerrar` u `abrir` válida, o pulsación larga | según V05/V08/V10; para abrir, además no `g_ciego` (si no, rechazo `sondas_en_falla` y, con la pulsación, patrón de rechazo, como V25) | CERRANDO / ABRIENDO | un reintento por orden | P3 |
 | V17 | CERRADA | fuga confirmada | — | CERRADA | `bloqueo_fuga`=1, `cerrada_por`=`fuga` | — |
 | V18 | ABRIENDO | fuga confirmada | — | CERRANDO | como V04 | ≤ P2 |
@@ -649,7 +654,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | FR-VAL-07 | CERRADA, sonda 2 `mojada`; orden `abrir` | Respuesta `rechazado: fuga_activa`; IN2 = 0 | Movimiento | bench |
 | FR-VAL-08 | Reapertura válida; luego sonda 5 `mojada` | Cierre según FR-FUG-02 | Quedarse abierta | bench |
 | FR-VAL-09 | CERRADA con fuga activa: pulsación de 3 s; luego seca: pulsación de 3 s | 1.º: patrón de rechazo, sin movimiento. 2.º: ABRIENDO | Abrir con fuga | bench |
-| FR-VAL-10 | Ejercicio terminado en FALLA (V07, `cerrada_por`=`ejercicio`), todo seco; el banco simula el cierre con la palanca (solo el final «cerrada» activo) | Línea A1 de V15 (FALLA -> CERRADA); A11 `cerrada_por=ninguno`; IN1 = IN2 = 0 durante 60 s | Apertura por V30; cualquier movimiento del motor | bench |
+| FR-VAL-10 | Fase 2 (el ejercicio necesita SNTP o la orden `ejercicio`): ejercicio terminado en FALLA (V07, `cerrada_por`=`ejercicio`), todo seco; el banco simula el cierre con la palanca (solo el final «cerrada» activo) | Línea A1 de V15 (FALLA -> CERRADA); A11 `cerrada_por=ninguno`; IN1 = IN2 = 0 durante 60 s | Apertura por V30; cualquier movimiento del motor | bench |
 | FR-VAL-10 | Lógica pura: batería `critica` y red `ausente` con la válvula CERRADA; palanca a «abierta» | V15 a ABIERTA; V22 no actúa; sin movimiento del motor | Cierre por V22 tras la palanca | host |
 | FR-VAL-10 | Lógica pura: CERRADA por batería (V22); palanca a «abierta» y luego a «cerrada»; red presente y 12,9 V durante 5 min | `cerrada_por`=`ninguno` tras V15; sin V23 | Reapertura por V23 | host |
 | FR-VAL-10 | CERRADA con `bloqueo_fuga`; el banco simula la palanca (final «abierta» activo, «cerrada» inactivo) | Línea A1 de V15 (CERRADA -> ABIERTA); IN1 = IN2 = 0 durante 60 s; en la Fase 2, además, el evento `movimiento_manual` | Intento de cierre por el motor | bench |
@@ -776,7 +781,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | FR-BOM-02 | NVS con CORTADA(seco); reset | GPIO14 en bajo durante el arranque y en alto ≤ 2 s tras el reset | Alto antes del reset lógico; bajo después de 2 s | bench |
 | FR-BOM-03 | Lógica pura: series de corriente y presión | Declara seco solo con las tres condiciones durante > `t_seco_s` | Seco con presión alta; seco con 1 s de menos | host |
 | FR-BOM-03 | Banco: senoide equivalente a 0,8 A (calibrado `i_seco_a`=1,0), presión 0,2 bar, 11 s | CORTADA(seco) a los 10 ± 1 s | No cortar; cortar con presión 2 bar | bench |
-| FR-BOM-03 | `i_seco_a`=1,0 configurado; enviar el portal con `i_seco_a` vacío | Error en el campo; `i_seco_a` sigue en 1,0 en NVS (la línea A4 y el corte por seco siguen como antes) | `i_seco_a` vaciado; `calibrada`=false | bench |
+| FR-BOM-03 | `i_seco_a`=1,0 configurado; enviar el portal con `i_seco_a` vacío | Error en el campo; `i_seco_a` sigue en 1,0 en NVS y en el portal; la línea A4 sigue mostrando `i_seco_a`=1,0 | `i_seco_a` vaciado; en la Fase 2, además, `calibrada`=false | bench |
 | FR-BOM-03 | `i_seco_a` sin configurar | No hay corte por corriente (GPIO14 en bajo); en la Fase 2, además, `calibrada`=false | Corte por corriente | bench |
 | FR-BOM-04 | Transductor indicando 80 %; flotador sin agua | CORTADA(flotador) ≤ 1 s | Seguir permitida | bench |
 | FR-BOM-05 | CORTADA(seco); nivel 35 %, flotador con agua durante `t_rearme_min` (host: reloj simulado con 10 min; banco: `t_rearme_min`=2 por `config/set`, Fase 2) | PERMITIDA a los `t_rearme_min` ± 10 s | Rearme con una interrupción del flotador a mitad del plazo | host + bench |
@@ -1263,7 +1268,7 @@ valor actual; nunca por `config/set`, FR-CFG-A4)
 | `rango_transductor_cm` | entero | 500 | 50–1000 | FR-NIV-01 |
 | `altura_util_cm` | entero | 200 | 50–1000 | FR-NIV-01 |
 | `i_marcha_a` | decimal | 0,5 | 0,2–10 | P6 |
-| `i_seco_a` | decimal | sin configurar | 0,2–20 y > `i_marcha_a`; no vacío si ya tiene valor (FR-BOM-03) | P6 |
+| `i_seco_a` | decimal | sin configurar | 0,2–20 y > `i_marcha_a`; no vacío si ya tiene valor (FR-BOM-03; solo evita vaciarlo sin querer, no impone una separación mínima respecto de `i_marcha_a`) | P6 |
 
 Parámetros de campo (interfaz `mqtt`, NVS, efecto inmediato; valores de §4.4):
 
