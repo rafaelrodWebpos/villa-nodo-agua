@@ -108,8 +108,11 @@ es_hw_digitales_t es_hw_digitales(void)
 void es_hw_salidas(bool in1, bool in2, bool rele, bool led_verde, bool led_rojo, bool zumbador)
 {
     if (in1 && in2) in1 = in2 = false;
-    gpio_set_level(ES_GPIO_IN1, in1);
-    gpio_set_level(ES_GPIO_IN2, in2);
+    /* S1-07: primero el pin que baja, para que en una inversión (V18) nunca coincidan IN1 = IN2 = 1 */
+    if (!in1) gpio_set_level(ES_GPIO_IN1, 0);
+    if (!in2) gpio_set_level(ES_GPIO_IN2, 0);
+    if (in1) gpio_set_level(ES_GPIO_IN1, 1);
+    if (in2) gpio_set_level(ES_GPIO_IN2, 1);
     gpio_set_level(ES_GPIO_RELE, rele);
     gpio_set_level(ES_GPIO_LED_VERDE, led_verde);
     gpio_set_level(ES_GPIO_LED_ROJO, led_rojo);

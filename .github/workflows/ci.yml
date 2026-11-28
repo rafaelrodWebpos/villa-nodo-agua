@@ -75,6 +75,11 @@ jobs:
           DENYLIST: ${{ secrets.NODO_DENYLIST }}
         run: |
           if [ -z "$DENYLIST" ]; then
+            # S1-10: en un push (main) el secreto es obligatorio; solo un PR de un fork, sin secretos, avisa y pasa
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::error title=NFR-SEC-01::secreto NODO_DENYLIST sin definir en un push"
+              exit 1
+            fi
             echo "::warning title=NFR-SEC-01 not done::secreto NODO_DENYLIST sin definir; patrones de la instalación sin comprobar"
             exit 0
           fi

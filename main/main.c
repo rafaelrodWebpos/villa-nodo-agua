@@ -194,14 +194,17 @@ static bool persistir(const portal_config_t *c)
 /* Parámetros del nodo del portal (§19): se validan con el envío y se guardan en T05 */
 static portal_nodo_t s_nodo_pendiente;
 static bool s_nodo_hay;
+/* S1-06: lo que valida el envío en curso; pasa a pendiente solo si ese envío inicia la prueba (T04) */
+static portal_nodo_t s_nodo_cand;
+static bool s_nodo_cand_ok;
 
 static int validar_nodo(const char *const v[PORTAL_N_CAMPOS], const char *error[PORTAL_N_CAMPOS])
 {
     portal_nodo_t actual; bool mojada[8];
     nodo_actual(&actual);
     proteccion_mojadas(mojada);                            /* FR-CFG-A3: una sonda mojada no se desactiva */
-    int n = portal_nodo_validar(v, &actual, mojada, error, &s_nodo_pendiente);
-    s_nodo_hay = n == 0;
+    int n = portal_nodo_validar(v, &actual, mojada, error, &s_nodo_cand);
+    s_nodo_cand_ok = n == 0;
     return n;
 }
 
@@ -215,11 +218,16 @@ static void valores_nodo(const char *v[PORTAL_N_CAMPOS])
 
 static portal_resp_t al_enviar(const char *const v[PORTAL_N_CAMPOS], bool valido)
 {
-    if (!portal_nodo_presente(v)) s_nodo_hay = false;       /* un envío sin ellos los deja como están */
+    bool nodo = portal_nodo_presente(v) && s_nodo_cand_ok;  /* un envío sin ellos los deja como están */
+    s_nodo_cand_ok = false;
     xSemaphoreTakeRecursive(s_lock, portMAX_DELAY);
     s_envio = v;
     con_transicion_t t = transicion(CON_EV_ENVIO, (con_guardas_t){.envio_valido = valido});
     s_envio = NULL;
+    if (t.accion == CON_ACC_PROBAR_UNION) {                 /* S1-06: un envío en VALIDANDO (T07) no toca lo pendiente */
+        s_nodo_hay = nodo;
+        if (nodo) s_nodo_pendiente = s_nodo_cand;
+    }
     xSemaphoreGiveRecursive(s_lock);
     switch (t.accion) {
     case CON_ACC_PROBAR_UNION:      return PORTAL_RESP_PROBANDO;
@@ -654,6 +662,16 @@ static void persistir_y_reiniciar(void)
         return;
     }
     ESP_LOGI(TAG, "nvs: config escrita");                     /* E10 */
+    if (s_nodo_hay) {                                         /* S1-08: FR-CFG-A3 otra vez al guardar */
+        bool mojada[8]; portal_nodo_t actual;
+        proteccion_mojadas(mojada);
+        nodo_actual(&actual);
+        for (int i = 0; i < 8; i++)
+            if (mojada[i] && actual.sonda_activa[i] && !s_nodo_pendiente.sonda_activa[i]) {
+                s_nodo_pendiente.sonda_activa[i] = true;
+                ESP_LOGW(TAG, "por: sonda %d mojada al guardar, sigue activa", i + 1);
+            }
+    }
     if (s_nodo_hay && !nodo_guardar(&s_nodo_pendiente))       /* §19: aplica al reiniciar */
         ESP_LOGE(TAG, "nvs: no se pudieron escribir los parámetros del nodo");
     s_nodo_hay = false;

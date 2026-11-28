@@ -324,6 +324,7 @@ static prot_persistente_t nvs_leer(void)
         p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
                                   (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0 };
     nvs_close(h);
+    if (prot_persistente_sanear(&p)) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
     return p;
 }
 
