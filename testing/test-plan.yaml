@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.6.0
+fsd_version: 0.8.11
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1560,8 +1560,10 @@ tests:
       caído anulan la cuenta; desborde del reloj; IP_LOST en cada estado: solo suelta la asociación en CONECTANDO_BROKER y OPERATIVO, y sin IP no toca la
       cuenta de 60 s (FSD 0.8.2)
     impl: tests/host/test_vigia.c (components/conectividad/conectividad_vigia.c)
-    status: not_run
-    rama: integracion-6.0.3-h95 ab3ddb2 — en verde en local (ctest), 2026-11-21; pasa a CI al mezclar a main
+    status: successful
+    commit: 6d08f2b
+    date: 2026-11-28
+    ci_run: 46192384113
   - id: TC-PUB-A1
     shape: atomic
     kind: standard
@@ -1790,8 +1792,10 @@ tests:
       cola de 32: orden de llegada, edad_s, ts solo con hora válida, solo los eventos críticos; 40 eventos con 2
       fuga → 8 perdidos y los 2 fuga conservados; todos fuga → sale el fuga más antiguo
     impl: tests/host/test_cola_eventos.c (components/eventos/cola_eventos.c)
-    status: not_run
-    rama: integracion-6.0.3-h95 ab3ddb2 — en verde en local (ctest), 2026-11-21; la cola aún no está conectada al publicador (§13, Fase 2)
+    status: successful
+    commit: 6d08f2b
+    date: 2026-11-28
+    ci_run: 46192384113
 
   # --- H-95 (FSD 0.7.2): pruebas de banco declaradas; ejecutables por escribir ---
   - id: TC-SON-A4
