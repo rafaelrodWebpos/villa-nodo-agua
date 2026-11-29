@@ -27,6 +27,29 @@ def _ultimo(msgs, topic, desde=0):
     return json.loads(ms[-1]["payload"]) if ms else None
 
 
+def _movimientos_por_orden(msgs, base, t1):
+    """Separa los estados publicados desde t1 en (atribuibles a una orden, ciclo de protección previo).
+
+    En el banco sin ADC ni finales de carrera la válvula cierra por sondas desde el arranque y reintenta al vencer
+    el cierre (falla_valvula), así que publica estados sin que nadie la mande. Solo se excluye ese ciclo: estados
+    de la válvula con el mismo `cerrada_por` que el último estado anterior a t1 y que no la abren. Todo cambio de la
+    bomba y todo estado de la válvula distinto cuenta como movimiento causado por una orden."""
+    vtop, btop = f"{base}/valvula/state", f"{base}/bomba/state"
+    antes = [m for m in msgs if m["t"] < t1 and m["topic"] == vtop]
+    previo = json.loads(antes[-1]["payload"]).get("cerrada_por") if antes else None
+    movs, ciclo = [], []
+    for m in msgs:
+        if m["t"] < t1 or m["topic"] not in (vtop, btop):
+            continue
+        if m["topic"] == vtop and previo not in (None, "ninguno"):
+            p = json.loads(m["payload"])
+            if p.get("cerrada_por") == previo and p.get("estado") not in ("abriendo", "abierta"):
+                ciclo.append(m)
+                continue
+        movs.append(m)
+    return movs, ciclo
+
+
 def test_tc_ord_a3_payloads(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-ORD-A3 · FR-ORD-02, FR-OBS-A1 (A6) (bench) — 300 bytes, `{`, {"accion":"x"} y {"accion":5} en valvula/set y
     bomba/set → orden_rechazada (payload, accion, payload) por cada una, sin movimiento ni reinicio."""
@@ -53,9 +76,9 @@ def test_tc_ord_a3_payloads(testbench, dut_slot, dut_mac, firmware, run_dir, tmp
         rech = _eventos(msgs, base, "orden_rechazada", t1)
         motivos = [(p.get("orden"), p.get("motivo")) for _, p in rech]
         esperados = [(top, m) for top in ("valvula/set", "bomba/set") for _, m in cargas]
-        movs = [m for m in msgs if m["t"] >= t1 and m["topic"] in (f"{base}/valvula/state", f"{base}/bomba/state")]
+        movs, ciclo = _movimientos_por_orden(msgs, base, t1)
         a6 = [e["text"] for e in ent if re.search(r"ord: (valvula|bomba)/set \S+ -> rechazado:(payload|accion)$", e["text"].strip())]
-        c.note("", "## Resultado", "", f"- orden_rechazada: {motivos}", f"- estados publicados tras las órdenes: {len(movs)}",
+        c.note("", "## Resultado", "", f"- orden_rechazada: {motivos}", f"- estados publicados tras las órdenes: {len(movs)} (más {len(ciclo)} del ciclo de protección que ya corría)",
                f"- líneas A6: {len(a6)}")
         _sin_reinicio(ent)
         assert motivos == esperados, f"rechazos {motivos} ≠ {esperados}"
