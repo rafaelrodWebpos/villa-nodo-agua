@@ -80,6 +80,13 @@ Alcance: lista mínima de 8 puntos de `auditoria-seguridad.md` (H-81), solo sobr
 | ID | Sev. | Fichero | Qué falla | Estado |
 |---|---|---|---|---|
 | R-01 | media | `components/eventos/cola_eventos.c` | `falla_nvs` no estaba en la cola de críticos (FR-PUB-04), así que se perdía antes de OPERATIVO. Con `init` o `borrada` tampoco quedan credenciales para avisar a HA | arreglada la cola en el PR #31 (`f34b7dd`); el aviso sin credenciales espera decisión del propietario |
-| R-02 | baja | `main/publicador_tarea.c:282-286` | La orden cuenta para el límite antes de que la protección la acepte, y `cortar` repetido reinicia los 60 s: un cliente con credenciales puede bloquear las órdenes que relajan. El lado seguro siempre pasa | espera decisión del propietario |
+| R-02 | baja | `main/publicador_tarea.c:282-286` | La orden cuenta para el límite antes de que la protección la acepte, y `cortar` repetido reinicia los 60 s: un cliente con credenciales puede bloquear las órdenes que relajan. El lado seguro siempre pasa | aceptada por el propietario (2026-11-29) en §21.1, FSD 0.8.14 (PR #33) |
 | R-03 | baja | `main/proteccion_tarea.c:164` | Faltaba `falla_nvs` (`escritura`) cuando falla `nvs_open` en `config/set` | arreglada en el PR #31 |
 | R-04 | info | `main/main.c` | El arranque sin NVS solo está probado en host | pendiente TC-PER-A5 en banco antes de S2 |
+
+## Cierre (2026-11-29)
+
+- **Registro:** H-98 (el siguiente número libre; el propietario delegó la asignación por la regla A). La fila del registro en el repo del propietario la añade él o el PM, porque ese repo es de solo lectura para esta sesión.
+- **R-01b** (sin credenciales, el aviso de HA de `falla_nvs` no llega): resuelto con el aviso local FR-LOC-07 (LED rojo 1 Hz y 3 pitidos cada 10 min hasta el reinicio), FSD 0.8.14, PR #33; en host, TC-LOC-A1 y TC-PROT-A1 (`aviso_nvs`), CI 46251668683. Prueba de banco TC-LOC-A3 pendiente (necesita `bench-salidas-dut`).
+- **R-02:** riesgo aceptado en §21.1.
+- **R-04:** sigue pendiente TC-PER-A5 en banco antes de S2.

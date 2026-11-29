@@ -1464,11 +1464,12 @@ tests:
       las 512 combinaciones de condiciones de §8.2 (con la NVS en falla de FR-LOC-07 en prioridad 2) dan el LED y el zumbador de la mayor prioridad
     impl: tests/host/test_tablas.c (loc)
     status: successful
-    commit: af2e82d
-    date: 2026-11-15
-    ci_run: 43737945218
-    evidence: CI host-tests (ctest), log del run 43737945218
+    commit: 4d72f1f
+    date: 2026-11-29
+    ci_run: 46251668683
+    evidence: CI host-tests (ctest), log del run 46251668683
     observed: >
+      FSD 0.8.14: 512 combinaciones de §8.2 con la NVS en falla (FR-LOC-07) en prioridad 2; 69/69 en ctest.
       256 combinaciones; un mutante de la prioridad 1 da 64 fallos.
   - id: TC-SON-A1
     shape: atomic
@@ -1539,11 +1540,12 @@ tests:
       integracion-6.0.3-h95 ab3ddb2 (FSD 0.7.2, ESP-IDF 6.0.3): ctest 52/52 en local en espressif/idf v6.0.3,
       2026-11-21; la CI de host solo corre en main, así que el resultado de arriba sigue siendo el de main
     status: successful
-    commit: 98310bd
-    date: 2026-11-15
-    ci_run: 43743225426
-    evidence: CI host-tests (ctest), log del run 43743225426
+    commit: 4d72f1f
+    date: 2026-11-29
+    ci_run: 46251668683
+    evidence: CI host-tests (ctest), log del run 46251668683
     observed: >
+      FSD 0.8.14: añadido aviso_nvs (FR-LOC-07: prioridad 2 tras la escritura fallida y desde el arranque con la NVS borrada, sin apagarse sin reinicio; la fuga sigue por encima); 69/69 en ctest.
       FSD 0.6.0: 13 escenarios en verde; flotador_falla a los 600 s y B02 otra vez con el transductor en falla; mutantes sin FR-BOM-10 y sin la referencia medida tumban su escenario. Firmware compilado en la CI (Build Firmware 43743225487).
 
   # --- H-95 (FSD 0.7.2): núcleos nuevos en host (rama integracion-6.0.3-h95) ---
@@ -2187,7 +2189,7 @@ gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: SHUT, date: 2026-11-28, commit: 6c9bd57, note: "FSD 0.8.8; 5.ª revisión independiente, solo el diff desde 0.8.6; S-01 alta (V30 abre tras un cierre con palanca) y S-02 alta (FR-CON-01 en la Fase 1 necesita MQTT) — testing/revision-load-defined-2026-11-28e.md"}
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-28, commit: b78bd29, note: "FSD 0.8.9; 6.ª revisión independiente, solo el diff desde 0.8.8; sin críticos ni altos; U-01…U-03 medias y U-04…U-08 bajas abiertas para el firmware — testing/revision-load-defined-2026-11-28f.md"}
   - {gate: S1, verdict: SHUT, date: 2026-11-28, commit: 9ce7c5f, note: "auditoría S1 independiente; S1-01 alta (desgaste de NVS por órdenes válidas repetidas) espera decisión del propietario; S1-03/04/06/07/08/10 arreglados en el PR #29 — testing/auditoria-seguridad-fase-2.md"}
-  - {gate: S1, verdict: OPEN, date: 2026-11-28, commit: 4675057, note: "re-revisión independiente sobre el diff 9ce7c5f..4675057 con el alcance de auditoria-seguridad.md (H-81); sin críticos ni altos; R-01 y R-03 arreglados en el PR #31 (f34b7dd); R-02 (baja) y el aviso de falla_nvs sin credenciales esperan decisión; R-04: TC-PER-A5 en banco antes de S2 — testing/auditoria-seguridad-fase-2.md"}
+  - {gate: S1, verdict: OPEN, date: 2026-11-28, commit: 4675057, note: "re-revisión independiente sobre el diff 9ce7c5f..4675057 con el alcance de auditoria-seguridad.md (H-81); sin críticos ni altos; R-01 y R-03 arreglados en el PR #31 (f34b7dd); R-02 (baja) y el aviso de falla_nvs sin credenciales esperan decisión; R-04: TC-PER-A5 en banco antes de S2 — testing/auditoria-seguridad-fase-2.md; registrada como H-98; R-02 aceptado y R-01b resuelto (FR-LOC-07) en el FSD 0.8.14, PR #33"}
 
 commissioning:
   forward_path:
