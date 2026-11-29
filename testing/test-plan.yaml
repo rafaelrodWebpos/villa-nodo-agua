@@ -1675,7 +1675,13 @@ tests:
     expect: >
       300 bytes, `{`, {"accion":"x"} y {"accion":5} en valvula/set y bomba/set → 8 orden_rechazada con su motivo, sin cambios de estado ni reinicio
     impl: tests/bench/test_fase2.py::test_tc_ord_a3_payloads
-    status: not_run
+    status: failed
+    commit: 2bbc93e
+    date: 2026-11-29
+    ci_run: 46171976513
+    evidence: test-results/20261129T070316Z-8a99b6b/
+    observed: >
+      las 8 órdenes mal formadas se rechazan con su motivo (8 orden_rechazada, 8 líneas A6) y no hay reinicio; fallan los «sin cambios de estado»: la válvula publicó falla (+36,2 s) y cerrando (+36,4 s) con cerrada_por=sondas. Causa del banco, no de las órdenes: sin ADS1115 todas las sondas dan falla, la válvula cierra por sondas desde el arranque (+17 s) y, sin finales de carrera, vence el cierre (falla_valvula) y reintenta dentro de la ventana de la prueba. Arreglo de la prueba: esperar a que la válvula esté quieta antes de enviar las órdenes (PR aparte)
   - id: TC-ORD-A4
     shape: atomic
     kind: negative
@@ -1687,7 +1693,13 @@ tests:
     expect: >
       abrir, permitir_consumo y casa_cerrada=false con retain y reconexión → tres «ignorada (retain)», sin consumo_permitido ni casa_cerrada; config/state con casa_cerrada=true
     impl: tests/bench/test_fase2.py::test_tc_ord_a4_retain
-    status: not_run
+    status: successful
+    commit: 2bbc93e
+    date: 2026-11-29
+    ci_run: 46171976513
+    evidence: test-results/20261129T070316Z-8a99b6b/
+    observed: >
+      pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-CFG-A2
     shape: atomic
     kind: standard
@@ -1699,7 +1711,13 @@ tests:
     expect: >
       t_seco_s=15 → config/state con 15 y persiste tras reiniciar; 10 rechazos (rango, desconocido, portal) sin config/state; casa_cerrada true→false→false→true → 2 eventos (v, antes) y 3 config/state
     impl: tests/bench/test_fase2.py::test_tc_cfg_a2_config_set
-    status: not_run
+    status: successful
+    commit: 2bbc93e
+    date: 2026-11-29
+    ci_run: 46171976513
+    evidence: test-results/20261129T070316Z-8a99b6b/
+    observed: >
+      pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-PUB-A2
     shape: atomic
     kind: standard
@@ -1711,7 +1729,13 @@ tests:
     expect: >
       5 min en OPERATIVO → 5 ± 1 de nivel, presion, corriente_bomba y medidor; broker reiniciado → reaparecen los retenidos de §13.1 (bateria solo si ya se conoce)
     impl: tests/bench/test_fase2.py::test_tc_pub_a2_retenidos_y_medidas
-    status: not_run
+    status: successful
+    commit: 2bbc93e
+    date: 2026-11-29
+    ci_run: 46171976513
+    evidence: test-results/20261129T070316Z-8a99b6b/
+    observed: >
+      pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-SEC-A1
     shape: atomic
     kind: security
@@ -2096,7 +2120,13 @@ tests:
       suscriptor a #: permitir_consumo 30 min; a los 5 min 60 min; a los 6 min 10 min → un evento consumo_permitido por cada
       una de las dos primeras en ≤ 1 s con hasta_min = 30 + consumo_margen_min y 60 + consumo_margen_min (± 1); ninguno con la tercera
     impl: tests/bench/test_med.py::test_tc_med_a10_consumo_permitido
-    status: not_run
+    status: successful
+    commit: 2bbc93e
+    date: 2026-11-29
+    ci_run: 46171976513
+    evidence: test-results/20261129T070316Z-8a99b6b/
+    observed: >
+      pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-MED-A11
     shape: atomic
     kind: negative
