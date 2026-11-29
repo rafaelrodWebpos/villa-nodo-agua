@@ -62,7 +62,7 @@ int main(void)
 
     /* los críticos de FR-PUB-04 */
     const char *crit[] = { "fuga", "falla_valvula", "movimiento_manual", "falla_sonda", "falla_adc", "falla_vref",
-                           "bomba_seco", "bomba_bloqueada", "ciclado_anormal", "bateria_baja", "bateria_critica", "flotador_falla", "consumo_casa_cerrada" };
+                           "bomba_seco", "bomba_bloqueada", "ciclado_anormal", "bateria_baja", "bateria_critica", "flotador_falla", "consumo_casa_cerrada", "falla_nvs" };
     for (size_t i = 0; i < sizeof crit / sizeof crit[0]; i++) OK(cev_es_critico(crit[i]), "%s no crítico", crit[i]);
     OK(!cev_es_critico("orden_rechazada") && !cev_es_critico(NULL) && !cev_es_critico(""), "no críticos");
 

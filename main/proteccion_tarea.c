@@ -161,7 +161,7 @@ bool config_guardar_y_aplicar(const cfg_t *c)
 {
     cfg_blob_t b = { 1, CFG_N, *c };
     nvs_handle_t h;
-    if (nvs_open(CFG_ESPACIO, NVS_READWRITE, &h) != ESP_OK) return false;
+    if (nvs_open(CFG_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }   /* R-03 */
     bool ok = nvs_set_blob(h, CFG_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     if (!ok) { nvs_escritura_fallida(); return false; }   /* FR-CFG-A2: sin NVS no se aplica; FR-PER-04 */
