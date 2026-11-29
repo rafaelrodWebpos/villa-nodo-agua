@@ -1675,13 +1675,13 @@ tests:
     expect: >
       300 bytes, `{`, {"accion":"x"} y {"accion":5} en valvula/set y bomba/set → 8 orden_rechazada con su motivo, sin cambios de estado ni reinicio
     impl: tests/bench/test_fase2.py::test_tc_ord_a3_payloads
-    status: failed
+    status: successful
     commit: 2bbc93e
     date: 2026-11-29
     ci_run: 46171976513
-    evidence: test-results/20261129T070316Z-8a99b6b/
+    evidence: test-results/20261129T073002Z-73e84eb/
     observed: >
-      las 8 órdenes mal formadas se rechazan con su motivo (8 orden_rechazada, 8 líneas A6) y no hay reinicio; fallan los «sin cambios de estado»: la válvula publicó falla (+36,2 s) y cerrando (+36,4 s) con cerrada_por=sondas. Causa del banco, no de las órdenes: sin ADS1115 todas las sondas dan falla, la válvula cierra por sondas desde el arranque (+17 s) y, sin finales de carrera, vence el cierre (falla_valvula) y reintenta dentro de la ventana de la prueba. Arreglo de la prueba: esperar a que la válvula esté quieta antes de enviar las órdenes (PR aparte)
+      8 orden_rechazada con su motivo, 8 líneas A6, sin reinicio; 0 estados atribuibles a las órdenes (2 del ciclo de protección por sondas que ya corría, descontados desde el PR #32). Corrida anterior: failed en test-results/20261129T070316Z-8a99b6b/ por ese ciclo (sin ADS1115 ni finales en SLOT2)
   - id: TC-ORD-A4
     shape: atomic
     kind: negative
