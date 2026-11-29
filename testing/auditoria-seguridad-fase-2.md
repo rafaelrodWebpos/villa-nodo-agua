@@ -62,3 +62,24 @@
 - 2026-11-28, PR #29 (`1bec3ec`): S1-03, S1-04, S1-06, S1-07, S1-08 y S1-10. Pruebas de host 66/66; CI en verde.
 - 2026-11-28, decisión del propietario: S1-01, S1-02 y S1-05 como se propuso; S1-09 lo ajusta el PM en GitHub. PR #30 (`88f84b3`): FSD 0.8.13 (FR-ORD-05/06, FR-PER-04, FR-VIG-05), limitador y arranque seguro; TC-ORD-A6 y TC-PER-A4 en verde en la CI (46202326530).
 - Alcance desde ahora: `auditoria-seguridad.md` del propietario (H-81, lista mínima de 8 puntos). Re-revisión independiente sobre el diff `9ce7c5f..88f84b3`.
+
+## Re-revisión independiente sobre el diff `9ce7c5f..4675057` (2026-11-28)
+
+Alcance: lista mínima de 8 puntos de `auditoria-seguridad.md` (H-81), solo sobre el diff. Las pruebas de host pasan (68/68).
+
+**Veredicto: `OPEN`.** No queda ningún hallazgo crítico ni alto. **Puerta trasera en el diff: no.**
+
+| ID anterior | Estado |
+|---|---|
+| S1-01 | resuelto: límite de FR-ORD-05 (`ordenes.c:152-165`) aplicado antes de escribir; arranque sin bucle y con la bomba CORTADA si la NVS falla |
+| S1-02 | resuelto: 60 s entre `cortar` y `permitir` (`ordenes.c:156`), con resta sin signo |
+| S1-03, -04, -06, -07, -08, -10 | resueltos |
+| S1-05 | parcial en la re-revisión (el evento no llegaba, R-01); **resuelto** en el PR #31 |
+| S1-09 | anotado: lo ajusta el PM en GitHub |
+
+| ID | Sev. | Fichero | Qué falla | Estado |
+|---|---|---|---|---|
+| R-01 | media | `components/eventos/cola_eventos.c` | `falla_nvs` no estaba en la cola de críticos (FR-PUB-04), así que se perdía antes de OPERATIVO. Con `init` o `borrada` tampoco quedan credenciales para avisar a HA | arreglada la cola en el PR #31 (`f34b7dd`); el aviso sin credenciales espera decisión del propietario |
+| R-02 | baja | `main/publicador_tarea.c:282-286` | La orden cuenta para el límite antes de que la protección la acepte, y `cortar` repetido reinicia los 60 s: un cliente con credenciales puede bloquear las órdenes que relajan. El lado seguro siempre pasa | espera decisión del propietario |
+| R-03 | baja | `main/proteccion_tarea.c:164` | Faltaba `falla_nvs` (`escritura`) cuando falla `nvs_open` en `config/set` | arreglada en el PR #31 |
+| R-04 | info | `main/main.c` | El arranque sin NVS solo está probado en host | pendiente TC-PER-A5 en banco antes de S2 |

@@ -2132,6 +2132,7 @@ gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: SHUT, date: 2026-11-28, commit: 6c9bd57, note: "FSD 0.8.8; 5.ª revisión independiente, solo el diff desde 0.8.6; S-01 alta (V30 abre tras un cierre con palanca) y S-02 alta (FR-CON-01 en la Fase 1 necesita MQTT) — testing/revision-load-defined-2026-11-28e.md"}
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-28, commit: b78bd29, note: "FSD 0.8.9; 6.ª revisión independiente, solo el diff desde 0.8.8; sin críticos ni altos; U-01…U-03 medias y U-04…U-08 bajas abiertas para el firmware — testing/revision-load-defined-2026-11-28f.md"}
   - {gate: S1, verdict: SHUT, date: 2026-11-28, commit: 9ce7c5f, note: "auditoría S1 independiente; S1-01 alta (desgaste de NVS por órdenes válidas repetidas) espera decisión del propietario; S1-03/04/06/07/08/10 arreglados en el PR #29 — testing/auditoria-seguridad-fase-2.md"}
+  - {gate: S1, verdict: OPEN, date: 2026-11-28, commit: 4675057, note: "re-revisión independiente sobre el diff 9ce7c5f..4675057 con el alcance de auditoria-seguridad.md (H-81); sin críticos ni altos; R-01 y R-03 arreglados en el PR #31 (f34b7dd); R-02 (baja) y el aviso de falla_nvs sin credenciales esperan decisión; R-04: TC-PER-A5 en banco antes de S2 — testing/auditoria-seguridad-fase-2.md"}
 
 commissioning:
   forward_path:
