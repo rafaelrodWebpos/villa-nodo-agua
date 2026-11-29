@@ -271,7 +271,7 @@ static void salidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     p->fuga_activa = fuga;
     loc_entrada_t le = { fuga, p->val.estado == VAL_FALLA, p->bom.estado == BOM_BLOQUEADA, sonda_falla,
                          p->bateria_conocida && p->bateria == ENE_CRITICA, p->val.estado == VAL_CERRADA,
-                         p->bom.estado == BOM_CORTADA, !e->conectado };
+                         p->bom.estado == BOM_CORTADA, !e->conectado, e->nvs_falla };
     loc_patron_t pt = loc_patron(&le);
     if (pt.prioridad == 2 && p->prio_anterior != 2) p->prio2_desde_ms = e->t_ms;
     p->prio_anterior = pt.prioridad;

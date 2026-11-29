@@ -149,6 +149,7 @@ static void cfg_leer(void)                      /* al arrancar: la de NVS si es 
 }
 
 static void nvs_escritura_fallida(void);           /* FR-PER-04 */
+static volatile bool s_nvs_falla;                  /* FR-LOC-07: hasta el siguiente reinicio */
 
 void config_actual(cfg_t *c)
 {
@@ -198,6 +199,7 @@ static void nvs_escritura_fallida(void)
 {
     static bool ya;
     if (!prot_nvs_escritura_fallida(&ya)) return;
+    s_nvs_falla = true;                                                                    /* FR-LOC-07 */
     ESP_LOGE(TAG, "eve: falla_nvs motivo=escritura");                                       /* A9 */
     ev_prot("falla_nvs", "\"motivo\":\"escritura\"");
 }
@@ -518,6 +520,7 @@ static void tarea_proteccion(void *arg)
         xSemaphoreGive(s_mux);
         if (e.hay_medidas) e.hora_valida = s_g.hora && s_g.hora(&e.hora_local, &e.ahora_s);
         e.conectado = s_g.conectado && s_g.conectado();
+        e.nvs_falla = s_nvs_falla;
         prot_paso(&s_prot, &e, &s);
         es_hw_salidas(s.in1, s.in2, s.rele, s.led_verde, s.led_rojo, s.zumbador);
         if (s.hay_resp) {
@@ -563,6 +566,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
         char ex[32];
         snprintf(ex, sizeof ex, "\"motivo\":\"%s\"", falla);
         ESP_LOGE(TAG, "eve: falla_nvs motivo=%s", falla);                                   /* A9 */
+        s_nvs_falla = true;                                                                /* FR-LOC-07 */
         ev_prot("falla_nvs", ex);
     }
     prot_iniciar(&s_prot, &cfg, &nvs, seg());

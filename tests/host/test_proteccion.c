@@ -23,6 +23,7 @@ typedef struct {
     float vref_real, v_a3;      /* referencia real de los lazos y lo que lee A3 */
     bool transductor_ok;
     bool flotador_agua, red, boton;
+    bool nvs_falla;             /* FR-LOC-07 */
     bool hora_valida; int hora_local; uint32_t ahora_s;
 } planta_t;
 
@@ -60,7 +61,7 @@ static void paso(sim_t *x)
                          .fin_abierta = pl->pos >= 1.0, .fin_cerrada = pl->pos <= 0.0,
                          .flotador_agua = pl->flotador_agua, .red_presente = pl->red, .boton = pl->boton,
                          .conectado = true, .hora_valida = pl->hora_valida, .hora_local = pl->hora_local, .ahora_s = pl->ahora_s,
-                         .orden = x->orden };
+                         .orden = x->orden, .nvs_falla = pl->nvs_falla };
     x->orden = PORD_NINGUNA;
     if (x->t % 250 == 0) {
         e.hay_medidas = true;
@@ -748,6 +749,31 @@ static void nvs_falla(void)
     OK(prot_nvs_escritura_fallida(&ya) && !prot_nvs_escritura_fallida(&ya), "escritura: un solo aviso");
 }
 
+/* FR-LOC-07: la NVS en falla da el patrón de prioridad 2 hasta el reinicio; la fuga sigue por encima */
+static void aviso_nvs(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    correr(&x, 3000);
+    OK(x.p.prio_anterior != 2 && !x.s.led_rojo, "sin falla: patrón normal (prioridad %d)", x.p.prio_anterior);
+    x.pl.nvs_falla = true;                                  /* escritura fallida a los 3 s */
+    correr(&x, x.t + 1000);
+    OK(x.p.prio_anterior == 2, "escritura fallida: prioridad 2 (%d)", x.p.prio_anterior);
+    int r = 0, v = 0; for (int i = 0; i < 400; i++) { paso(&x); r += x.s.led_rojo; v += x.s.led_verde; }
+    OK(r > 100 && r < 300 && v == 0, "LED rojo 1 Hz (%d de 400 pasos, verde %d)", r, v);
+    correr(&x, x.t + 60000);
+    OK(x.p.prio_anterior == 2, "el aviso no se apaga sin reinicio");
+    x.pl.sonda[0] = MOJADA;
+    correr(&x, x.t + 8000);
+    OK(x.p.prio_anterior == 1, "la fuga sigue por encima (%d)", x.p.prio_anterior);
+    /* arranque con la NVS borrada: CORTADA (prioridad 3) pero el aviso de prioridad 2 manda */
+    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    OK(prot_arranque_nvs(&q, PNVS_BORRADA) != NULL, "borrada");
+    static sim_t y; sim_iniciar(&y, &q, 1.0);
+    y.pl.nvs_falla = true;
+    correr(&y, 3000);
+    OK(y.p.prio_anterior == 2 && y.s.rele, "borrada: prioridad 2 con el relé cortado (%d)", y.p.prio_anterior);
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -773,6 +799,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "sanear")) sanear();
     else if (!strcmp(c, "desgaste")) desgaste();
     else if (!strcmp(c, "nvs_falla")) nvs_falla();
+    else if (!strcmp(c, "aviso_nvs")) aviso_nvs();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

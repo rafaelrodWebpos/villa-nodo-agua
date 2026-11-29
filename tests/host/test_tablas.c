@@ -4,7 +4,7 @@
  *   bom  · TC-BOM-A1 · B01–B16 (tabla parametrizada + completitud), FR-BOM-05 y FR-BOM-07 (parte host)
  *   bat  · TC-ENE-A2 · FR-ENE-04/05 (condiciones de cierre y de reapertura, parte host)
  *   seco · TC-BOM-A2 · FR-BOM-03 (series de corriente y presión)
- *   loc  · TC-LOC-A1 · FR-LOC-04 (todas las combinaciones de §8.2)
+ *   loc  · TC-LOC-A1 · FR-LOC-04, FR-LOC-07 (todas las combinaciones de §8.2)
  *   son  · TC-SON-A1 · FR-SON-01 (bandas de P4 y sus bordes, FSD 0.4.1)
  * Uso: test_tablas <caso> */
 #include <stdio.h>
@@ -558,16 +558,16 @@ static void seco(void)
     OK(n == 0, "la cuenta no se reinicia con una interrupción");
 }
 
-/* FR-LOC-04: las 256 combinaciones de condiciones */
+/* FR-LOC-04 y FR-LOC-07: las 512 combinaciones de condiciones (la NVS en falla es prioridad 2) */
 static void loc(void)
 {
-    for (int m = 0; m < 256; m++) {
-        loc_entrada_t e = { m & 1, m & 2, m & 4, m & 8, m & 16, m & 32, m & 64, m & 128 };
-        int esp = (m & 1) ? 1 : (m & 30) ? 2 : (m & 96) ? 3 : (m & 128) ? 4 : 5;
+    for (int m = 0; m < 512; m++) {
+        loc_entrada_t e = { m & 1, m & 2, m & 4, m & 8, m & 16, m & 32, m & 64, m & 128, m & 256 };
+        int esp = (m & 1) ? 1 : (m & 286) ? 2 : (m & 96) ? 3 : (m & 128) ? 4 : 5;
         static const loc_led_t LED[] = { 0, LED_ROJO_FIJO, LED_ROJO_1HZ, LED_ROJO_025HZ, LED_VERDE_1HZ, LED_VERDE_FIJO };
         static const loc_zumbador_t ZUM[] = { 0, ZUM_1HZ, ZUM_3_PITIDOS_10MIN, ZUM_NINGUNO, ZUM_NINGUNO, ZUM_NINGUNO };
         loc_patron_t p = loc_patron(&e);
-        OK(p.prioridad == esp && p.led == LED[esp] && p.zumbador == ZUM[esp], "combinación 0x%02x: prioridad %d (esperado %d)", m, p.prioridad, esp);
+        OK(p.prioridad == esp && p.led == LED[esp] && p.zumbador == ZUM[esp], "combinación 0x%03x: prioridad %d (esperado %d)", m, p.prioridad, esp);
     }
 }
 
