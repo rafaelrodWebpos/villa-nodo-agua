@@ -11,6 +11,7 @@ typedef struct {
     bool valvula_cerrada;
     bool bomba_cortada;
     bool sin_red_o_broker;
+    bool nvs_falla;            /* FR-LOC-07: prioridad 2 */
 } loc_entrada_t;
 
 typedef enum { LED_ROJO_FIJO, LED_ROJO_1HZ, LED_ROJO_025HZ, LED_VERDE_1HZ, LED_VERDE_FIJO } loc_led_t;

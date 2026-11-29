@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.13
+fsd_version: 0.8.14
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -142,6 +142,11 @@ change_history:
     límite de las órdenes que relajan o configuran (FR-ORD-05), 60 s entre `cortar` y
     `permitir` (FR-ORD-06), arranque seguro si falla la NVS con el evento `falla_nvs`
     (FR-PER-04) y su aviso de HA (FR-VIG-05).
+  - 0.8.14 (2026-11-29): decisiones del propietario tras la re-revisión S1 [user, 2026-11-29]:
+    R-02 aceptado en §21.1 (el límite de FR-ORD-05 cuenta la orden antes de que la protección la
+    acepte); aviso local de `falla_nvs` con el LED y el zumbador (FR-LOC-07, R-01b); CR-TB-21
+    retirada: las filas con señal en la pinza (FR-IO-04, FR-BOM-03, FR-CIC-02/03) pasan a
+    `manual`, con transformador de 9 V CA, una carga conocida y el multímetro del propietario.
 ```
 
 ## Convenciones de este documento
@@ -370,7 +375,7 @@ de fin de línea, shunt, transductores y pinza reales):
 | CR-TB-18 | `bench-entradas-digitales` | Flotador (agua / sin agua), red presente, botón local (pulsación de duración dada) |
 | CR-TB-19 | `bench-fuente-4-20ma` | Inyecta una corriente programable de 0–25 mA en la entrada del nivel |
 | CR-TB-20 | `bench-tensiones` | Tensión programable de 0–5 V en la entrada de presión y tensión equivalente de Vbat |
-| CR-TB-21 | `bench-senal-pinza` | Senoide de 60 Hz de amplitud programable (0–1 V RMS) en la entrada de la pinza |
+| CR-TB-21 | `bench-senal-pinza` | Retirada [user, 2026-11-29]: las filas con señal en la pinza son `manual` (transformador de 9 V CA, carga conocida y multímetro) |
 | CR-TB-22 | `bench-salidas-dut` | Lee IN1, IN2, el relé de la bomba, el zumbador y los dos LED con marca de tiempo |
 | CR-TB-23 | `bench-broker-blackhole` | Descarta (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2; H-94 del piloto) |
 | CR-TB-24 | `bench-dhcp-off` | Apaga solo el DHCP del AP del banco con el AP arriba (FR-CON-A1; H-94 del piloto) |
@@ -784,7 +789,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | FR-BOM-01 | Cada estado de §6.1 | Nivel de GPIO14 según la tabla | Otro nivel | bench |
 | FR-BOM-02 | NVS con CORTADA(seco); reset | GPIO14 en bajo durante el arranque y en alto ≤ 2 s tras el reset | Alto antes del reset lógico; bajo después de 2 s | bench |
 | FR-BOM-03 | Lógica pura: series de corriente y presión | Declara seco solo con las tres condiciones durante > `t_seco_s` | Seco con presión alta; seco con 1 s de menos | host |
-| FR-BOM-03 | Banco: senoide equivalente a 0,8 A (calibrado `i_seco_a`=1,0), presión 0,2 bar, 11 s | CORTADA(seco) a los 10 ± 1 s | No cortar; cortar con presión 2 bar | bench |
+| FR-BOM-03 | Manual: `i_seco_a`=1,0; el operador pasa por la pinza 0,8 A ± 0,05 A de 60 Hz (transformador de 9 V CA y carga conocida, comprobado con el multímetro); presión 0,2 bar, 11 s | CORTADA(seco) a los 10 ± 1 s | No cortar; cortar con presión 2 bar | manual |
 | FR-BOM-03 | `i_seco_a`=1,0 configurado; enviar el portal con `i_seco_a` vacío | Error en el campo; `i_seco_a` sigue en 1,0 en NVS y en el portal; la línea A4 sigue mostrando `i_seco_a`=1,0 | `i_seco_a` vaciado; en la Fase 2, además, `calibrada`=false | bench |
 | FR-BOM-03 | `i_seco_a` sin configurar | No hay corte por corriente (GPIO14 en bajo); en la Fase 2, además, `calibrada`=false | Corte por corriente | bench |
 | FR-BOM-04 | Transductor indicando 80 %; flotador sin agua | CORTADA(flotador) ≤ 1 s | Seguir permitida | bench |
@@ -831,8 +836,8 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-CIC-01, FR-CIC-02 | Lógica pura: 6 arranques en 50 min; 5 en 60 min | Un evento en el primer caso; ninguno en el segundo | Evento con 5; dos eventos en la misma ventana | host |
-| FR-CIC-02 | Banco: 6 arranques simulados con la válvula CERRADA | Evento con `valvula`=`cerrada` | Otro valor | bench |
-| FR-CIC-03 | Igual | Válvula y permiso sin cambios | Cambio | bench |
+| FR-CIC-02 | Manual: con la válvula CERRADA, el operador conecta y desconecta 6 veces una carga conocida a 9 V CA cuyo cable pasa por la pinza con las vueltas necesarias para superar `i_marcha_a` (corriente comprobada con el multímetro) | Evento con `valvula`=`cerrada` | Otro valor | manual |
+| FR-CIC-03 | Igual | Válvula y permiso sin cambios | Cambio | manual |
 
 ### 6.7 Medidor testigo de agua (H-96)
 
@@ -957,13 +962,18 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 - **FR-LOC-04** [Must] [user] D16 (P17): el LED deberá mostrar el patrón de §8.2 del
   estado de mayor prioridad.
 - **FR-LOC-05** [Should] [user] D16: con `zumbador_activo`=false, el zumbador no deberá sonar.
+- **FR-LOC-07** [Must] [user] (R-01b, 2026-11-29): desde el primer evento `falla_nvs` de un
+  arranque (cualquier `motivo`, FR-PER-04) hasta el siguiente reinicio, la condición «NVS en
+  falla» deberá estar activa en §8.2 (prioridad 2: LED rojo 1 Hz y 3 pitidos cada 10 min), para
+  avisar en el sitio aunque se hayan perdido el Wi-Fi y el broker y el aviso de FR-VIG-05 no
+  pueda llegar.
 
 ### 8.2 Patrones (P17)
 
 | Prioridad | Condición | LED | Zumbador |
 |---|---|---|---|
 | 1 | Fuga confirmada | rojo fijo | intermitente 1 Hz (FR-LOC-01) |
-| 2 | Válvula FALLA, bomba BLOQUEADA, sonda en falla, referencia de los lazos en falla (FR-SON-04, H-93) o batería crítica | rojo 1 Hz | 3 pitidos cada 10 min |
+| 2 | Válvula FALLA, bomba BLOQUEADA, sonda en falla, referencia de los lazos en falla (FR-SON-04, H-93), batería crítica o NVS en falla (FR-LOC-07) | rojo 1 Hz | 3 pitidos cada 10 min |
 | 3 | Válvula CERRADA o bomba CORTADA | rojo 0,25 Hz | — |
 | 4 | Sin red o sin broker | verde 1 Hz | — |
 | 5 | Todo normal | verde fijo | — |
@@ -979,6 +989,8 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | FR-LOC-03 | Válvula CERRADA por batería con `g_bateria` y bomba CORTADA(flotador) ya recuperada; pulsación de 4 s | V26 rechaza y B07 permite: líneas A1 y A2, y patrón de rechazo | Una sola máquina actúa; patrón normal | bench |
 | FR-LOC-04 | Lógica pura con combinaciones de condiciones | Patrón de la mayor prioridad | Otro patrón | host |
 | FR-LOC-05 | `zumbador_activo`=false; fuga | Zumbador apagado; la válvula cierra | Sonido | bench |
+| FR-LOC-07 | Lógica pura: arranque con la NVS `borrada`, `init` y `ok`, y una escritura fallida a los 60 s, con el resto de condiciones normales | Con `borrada` e `init`, patrón de prioridad 2 desde el arranque; con `ok`, sin la condición «NVS en falla» hasta la escritura fallida y prioridad 2 después; la fuga (prioridad 1) sigue por encima | Patrón normal tras un `falla_nvs`; aviso que se apaga sin reinicio | host |
+| FR-LOC-07 | Igual que la fila de banco de FR-PER-04 (ceros en la partición `nvs`), con `bench-salidas-dut` | LED rojo 1 Hz y 3 pitidos cada 10 min mientras el nodo sigue en PORTAL; tras aprovisionar y reiniciar con la NVS sana, el patrón vuelve a depender del resto de condiciones | LED verde o sin pitidos con la NVS en falla | bench |
 
 ## 9. Persistencia de bloqueos y arranque (D15)
 
@@ -1098,7 +1110,7 @@ repositorio.
 | FR-SON-04 | `casa_cerrada`=false; el banco baja A3 a 2,5 V durante 6 s; luego la devuelve a 3,3 V (con `casa_cerrada`=true, lo mismo y además el cierre de FR-SON-05) | Un `falla_vref` a 5 s ± 1 s; `son: vref nominal`; LED rojo 1 Hz; sin `falla_vref` repetidos; al volver, LED según el resto de condiciones | Ningún evento; eventos repetidos sin cambio; reinicio | bench |
 | FR-SON-05 | Lógica pura: `casa_cerrada` × número de sondas activas en falla (0–8) × referencia (ok/falla) × estado de la válvula | Cierre solo con `casa_cerrada`=true y (≥ 2 en falla o referencia en falla); `bloqueo_fuga` sin cambio; V25 rechaza la reapertura | Cierre con 1 sonda en falla; cierre con `casa_cerrada`=false; reapertura con `g_ciego` | host |
 | FR-SON-05 | ABIERTA, **broker apagado y Wi-Fi caído**; `casa_cerrada`=true; el banco abre los lazos 2 y 7 durante 6 s. Repetir con la referencia en falla. Repetir con `casa_cerrada`=false | Con true: IN1 en alto a 5 s + 500 ms del segundo lazo (o de la referencia); `cerrada_por`=`sondas`. Con false: solo `falla_sonda`/`falla_vref`, sin movimiento | Cierre con false; esperar a la red; `bloqueo_fuga`=1 | bench |
-| FR-IO-04 | Banco: senoide de 60 Hz de 0,5 V RMS en GPIO4 | 15 A ± 1,5 A | Error mayor | bench |
+| FR-IO-04 | Manual: una corriente de 60 Hz conocida pasa por la pinza con N vueltas (transformador de 9 V CA y carga conocida; I medida con el multímetro), con N·I entre 5 y 25 A | Corriente publicada = N·I ± 1,5 A | Error mayor | manual |
 | FR-IO-05 | Rebotes de 30 ms | Sin cambio de estado | Cambio | bench |
 | FR-IO-06 | `casa_cerrada`=false; desconectar el ADS1115 0x49 en marcha. Repetir con `casa_cerrada`=true | Con false: línea A9 `eve: falla_adc` (en la Fase 2, además, el evento MQTT); sondas 5–8 en falla ≤ 2 s (A3); sin pánico. Con true: lo mismo y, además, cierre por V24 (FR-SON-05) | Reinicio; con false, cierre | bench |
 
@@ -1392,7 +1404,13 @@ Con las credenciales del broker, `medidor/set` puede alargar el periodo permitid
 [user, 2026-11-28, Q-11].
 Una secuencia larga de órdenes válidas no puede gastar la NVS: las que relajan o configuran
 tienen límite (FR-ORD-05, FR-ORD-06), y si la NVS falla el nodo arranca con la bomba cortada y
-avisa (FR-PER-04, FR-VIG-05) [user, 2026-11-28, S1-01].
+avisa (FR-PER-04, FR-VIG-05) [user, 2026-11-28, S1-01]; si se perdieron el Wi-Fi y el broker,
+avisa en el sitio con el LED y el zumbador (FR-LOC-07) [user, 2026-11-29, R-01b].
+El límite de FR-ORD-05 cuenta cada orden válida antes de que la protección la acepte o la
+rechace, y un `cortar` repetido aplaza `permitir` (FR-ORD-06): con las credenciales del broker,
+(b′) puede gastar el cupo y dejar sin efecto `abrir`, `permitir`, `rearmar`, `ejercicio` y
+`config/set` durante hasta una hora. `cerrar` y `cortar` siempre pasan, y (b′) ya puede dejar la
+casa sin agua con ellos. Riesgo aceptado [user, 2026-11-29, R-02].
 
 ### 21.2 Requisitos
 

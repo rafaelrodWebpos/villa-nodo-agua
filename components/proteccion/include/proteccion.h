@@ -77,6 +77,7 @@ typedef struct {
     int hora_local;
     uint32_t ahora_s;
     bool conectado;
+    bool nvs_falla;                     /* FR-LOC-07: hubo un falla_nvs en este arranque */
     /* orden MQTT ya validada en su forma (FR-ORD-02), como mucho una por paso */
     enum { PORD_NINGUNA, PORD_CERRAR, PORD_ABRIR, PORD_EJERCICIO, PORD_POSPONER,
            PORD_CORTAR, PORD_PERMITIR, PORD_REARMAR } orden;
