@@ -1772,7 +1772,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga]
     expect: >
       suscriptor a #; broker apagado; mojar la sonda 3 y abrir el lazo 6 (6 s); a los 3 min, broker encendido → evento fuga y luego falla_sonda, en ese orden, después de los retenidos y en ≤ 75 s, con edad_s ± 5 s
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_pub_a3_cola_de_eventos
     status: not_run
   - id: TC-ORD-A5
     shape: atomic
@@ -1784,7 +1784,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula, bench-salidas-dut]
     expect: >
       cerrar con motivo=fuga_remota → CERRADA con bloqueo_fuga=false; cada orden de válvula y bomba responde con su state final o con orden_rechazada con motivo
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_ord_a5_confirmacion_ordenes
     status: not_run
   - id: TC-ORD-A6
     shape: atomic
@@ -1886,7 +1886,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga, bench-entradas-digitales, bench-salidas-dut]
     expect: >
       fuzzing en banco de valvula/set, bomba/set y config/set (≥ 10 000 mensajes) con la sonda 1 mojada y el flotador sin agua → válvula CERRADA y relé alto todo el tiempo; config/state en rango
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_sec_a2_fuzzing_ordenes
     status: not_run
   - id: TC-PUB-A4
     shape: atomic
