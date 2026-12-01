@@ -264,6 +264,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-finales-valvula, bench-entradas-digitales, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       estado inicial publicado retained: valvula/state = abierta, bomba/state = permitida, fuga/1..8 = seca, flotador = agua, red = presente; IN1 = IN2 = 0 y GPIO14 en bajo
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_4_estado_inicial
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.5
@@ -273,9 +274,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-FUG-01, FR-FUG-02, FR-VAL-05, FR-PUB-01]
-    needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-entradas-digitales, bench-finales-valvula, bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       el banco pone la sonda 1 en mojada: IN1 en alto ≤ 1,5 s, la válvula llega a «cerrada» y el motor se para ≤ 100 ms; llegan el evento fuga (sonda 1) y valvula/state = cerrada con bloqueo_fuga = true ≤ 1 s
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_5_fuga_cierra
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.6
@@ -285,9 +287,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-VAL-07, FR-ORD-01]
-    needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-entradas-digitales, bench-finales-valvula, bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con la sonda 1 aún mojada, abrir se rechaza (fuga_activa) sin movimiento; el banco la seca y abrir por valvula/set abre la válvula: valvula/state = abierta, bloqueo_fuga = false
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_6_reapertura
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.7
@@ -300,6 +303,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, manual-pinza, bench-operator-prompt, bench-tensiones, bench-fuente-4-20ma, bench-entradas-digitales, bench-salidas-dut, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con i_seco_a calibrado y tiempos reducidos por config/set, el operador pasa por la pinza 0,8 A de la carga conocida (FSD 0.8.14) y el banco pone presión baja: bomba/state = cortada (seco), GPIO14 en alto; después nivel ≥ nivel_rearme_pct y flotador con agua durante t_rearme_min: bomba/state = permitida
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_7_seco_y_rearme
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.8
@@ -312,6 +316,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-entradas-digitales, bench-tensiones, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       se corta la alimentación de 12 V (el banco pone red presente en 0 y baja la Vbat equivalente): el nodo sigue funcionando, publica red = ausente ≤ 1 s y, al bajar Vbat de 12,4 V, bateria.estado = baja y un evento bateria_baja (regla de batería baja, obligatoria en todos los nodos)
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_8_sin_red_y_bateria_baja
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
 
@@ -367,6 +372,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, github-test-releases, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       orden OTA (no retained) con la URL releases/download/ota-test-*/ de la versión B de este repo: status pasa por ota = en_curso y ota = ok, fw = B ≤ 120 s; los bloqueos de NVS siguen iguales tras el reinicio
+    impl: tests/bench/test_jrn03.py::test_jrn_03_1_ota_a_b
     status: not_run
   - id: JRN-03.2
     shape: workflow
@@ -378,6 +384,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, github-test-releases, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       orden OTA con una pre-release ota-test-* que no alcanza OPERATIVO: boot: … img=pendiente, ota: rollback y vuelta a la versión B ≤ 300 s
+    impl: tests/bench/test_jrn03.py::test_jrn_03_2_rollback
     status: not_run
   - id: JRN-03.3
     shape: workflow
@@ -389,6 +396,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, bench-lazos-fuga, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con la sonda 1 mojada, una orden OTA se rechaza con ota = rechazado:ocupado y no empieza la descarga
+    impl: tests/bench/test_jrn03.py::test_jrn_03_3_ota_rechazada_con_fuga
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: TIER-HOST
