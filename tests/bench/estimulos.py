@@ -1,0 +1,33 @@
+"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16, CR-TB-17 y CR-TB-22).
+
+Las pruebas que los usan llevan la marca `necesita(...)` (conftest.py): mientras la capacidad
+siga en `available: no` en el plan, quedan en xfail antes de tocar el banco. Cuando llegue el
+hardware y su API, se cambia la capacidad a `yes` y se rellena aquí la llamada; hasta entonces,
+si alguien la marca `yes` sin rellenar esto, la prueba falla con el motivo, no en silencio."""
+
+
+def _pendiente(cr, que):
+    raise NotImplementedError(f"{cr}: {que} — falta la API del banco; rellenar tests/bench/estimulos.py")
+
+
+def mojar_sonda(tb, sonda):
+    """Lazo `sonda` (1–8) en «mojada» (bench-lazos-fuga). Devuelve la hora del banco del cambio."""
+    _pendiente("CR-TB-16", f"mojar la sonda {sonda}")
+
+
+def secar_sondas(tb):
+    """Todos los lazos en «seca» (bench-lazos-fuga)."""
+    _pendiente("CR-TB-16", "secar los lazos")
+
+
+def finales_valvula(tb, estado):
+    """Simula los finales de carrera de la válvula real: «abierta», «cerrada» o «sigue»
+    (los finales siguen al motor, como la válvula real; bench-finales-valvula)."""
+    _pendiente("CR-TB-17", f"finales de la válvula en «{estado}»")
+
+
+def leer_salidas(tb, desde, hasta):
+    """Cambios de las salidas del DUT entre `desde` y `hasta` (hora del banco):
+    [(t, salida, valor)], salida en «in1», «in2», «rele», «zumbador», «led_rojo», «led_verde»
+    (bench-salidas-dut)."""
+    _pendiente("CR-TB-22", "leer las salidas del DUT")

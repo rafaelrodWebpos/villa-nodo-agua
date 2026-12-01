@@ -52,6 +52,28 @@ def pytest_runtest_logreport(report):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "journey: paso del recorrido estándar (JRN-*), en orden")
+    config.addinivalue_line("markers", "necesita(*capacidades): xfail antes de tocar el banco mientras "
+                                       "alguna capacidad del plan siga en available: no")
+
+
+def _capacidad(nombre: str):
+    """(disponible, motivo) de una capacidad del plan, escrita en una línea {what: …, available: …}."""
+    m = re.search(rf"^  {re.escape(nombre)}:\s*\{{(.*)\}}\s*$", PLAN.read_text(encoding="utf-8"), re.M)
+    assert m, f"la capacidad {nombre} no está en el plan (o no está en una línea)"
+    disp = re.search(r"available:\s*([^,}]+)", m.group(1))
+    motivo = re.search(r"reason:\s*(.*)$", m.group(1))
+    return (disp and disp.group(1).strip() == "yes"), (motivo.group(1).strip() if motivo else "sin motivo")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Marca necesita(...): mientras falte una capacidad, la prueba queda en xfail en el setup,
+    antes de sus fixtures (no graba, no toca el banco ni el candado)."""
+    for marca in item.iter_markers("necesita"):
+        for cap in marca.args:
+            ok, motivo = _capacidad(cap)
+            if not ok:
+                pytest.xfail(f"{cap} no disponible: {motivo}")
 
 
 def _plan_scalar(section: str, key: str) -> str:

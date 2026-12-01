@@ -1823,7 +1823,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula]
     expect: >
       2.º config/set a los 5 s rechazado (ocupado) y config/state con el 1.º; 31 ciclos abrir → cerrar (un abrir cada 25 s): el 31.º abrir rechazado y cada cerrar ejecutado; permitir a los 30 s de cortar rechazado y a los 61 s ejecutado
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_ord_a7_limite_ordenes
     status: not_run
   - id: TC-PER-A5
     shape: atomic
@@ -1832,10 +1832,10 @@ tests:
     phase: 2
     tier: bench
     verifies: [FR-PER-04]
-    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga, bench-finales-valvula, bench-salidas-dut]
     expect: >
       ceros en toda la partición nvs y arranque → falla_nvs (borrada o init), permiso CORTADA, uptime crece 2 min sin reinicios; con la sonda 1 mojada y la válvula ABIERTA, CERRANDO ≤ 1,5 s
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_per_a5_nvs_en_ceros
     status: not_run
   - id: TC-IO-A7
     shape: atomic
@@ -1859,7 +1859,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-salidas-dut]
     expect: >
       ceros en toda la partición nvs y arranque → LED rojo 1 Hz y 3 pitidos cada 10 min mientras sigue en PORTAL; tras aprovisionar y reiniciar con la NVS sana, el patrón depende del resto de condiciones
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_loc_a3_aviso_nvs
     status: not_run
   - id: TC-CIC-A2
     shape: atomic
