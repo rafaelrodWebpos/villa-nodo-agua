@@ -14,6 +14,7 @@ import pytest
 
 from benchlib import (Registro, _parse_flash_args, aprovisionar, case, suscriptor_mqtt,
                       ultimo_arranque)
+from estimulos import broker_drop, dhcp
 
 BROKER_BANCO = "192.168.4.1"                        # el broker del banco visto desde su AP
 BACKOFF_S = [1, 2, 4, 8, 16, 32, 60, 60, 60, 60]    # FR-CON-02
@@ -351,26 +352,103 @@ def test_tc_con_a5_reasociar_sin_broker(testbench, dut_slot, dut_mac, firmware, 
     CR-TB-23). Se espera «con: reasociar» a 10 min y a 20 min ± 30 s de T15 (la segunda cuenta
     empieza al volver a CONECTANDO_BROKER tras la reasociación), ninguna antes de 10 min, sin
     reinicio, y OPERATIVO con status online ≤ 75 s tras arrancar el broker."""
+    _reasociacion(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path, "TC-CON-A5",
+                  "Reasociación con el broker caído 25 min", "Parar el broker 25 min con el AP arriba",
+                  "Arrancar el broker", lambda banco: banco.broker_off(), lambda banco: banco.broker_on())
+
+
+SIN_IP = "con: 60 s asociado sin ip (wifi_down)"
+
+
+@pytest.mark.necesita("bench-dhcp-off")
+def test_tc_con_a3_asociado_sin_ip(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-CON-A3 · FR-CON-A1 (P24) — en OPERATIVO, el banco apaga el DHCP (CR-TB-24) y reinicia el
+    AP: el nodo se asocia sin IP y a los 60 s ± 2 s escribe «con: 60 s asociado sin ip (wifi_down)»;
+    sigue intentando (no se queda mudo) y sin reiniciar; con el DHCP de vuelta, OPERATIVO y status
+    online ≤ 90 s (clima:FR-CON-03). El banco no ve la asociación: se mide desde el «wifi: intento»
+    anterior, con 3 s de margen arriba para asociarse."""
     tb = testbench
     nodo = _nodo(dut_mac)
     base = f"sitio1/zona1/{nodo}"
-    with case(tb, "TC-CON-A5", "Reasociación con el broker caído 25 min", run_dir, spec="FR-CON-A2 (H-95)") as c, \
+    with case(tb, "TC-CON-A3", "Asociado sin IP 60 s", run_dir, spec="FR-CON-A1 (H-95)") as c, \
             configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
         banco.broker_on()
         with _suscribir(tb, nodo) as sub:
             t0, reg = _a_operativo(tb, dut_slot, banco, c)
             time.sleep(5)
-            c.step("Parar el broker 25 min con el AP arriba")
+            c.step("Apagar el DHCP; apagar y encender el AP (el nodo vuelve a asociarse sin IP)")
+            dhcp(tb, False)
+            try:
+                t_off = time.time()
+                banco.ap_off()
+                reg.esperar(re.escape("con: OPERATIVO -> CONECTANDO_WIFI (wifi_down)"), 30, desde_ts=t_off)
+                banco.ap_on()
+                sin_ip = reg.esperar(re.escape(SIN_IP), 150, desde_ts=t_off)
+                time.sleep(180)
+            finally:
+                c.step("Encender el DHCP")
+                t_on = time.time()
+                dhcp(tb, True)
+            vuelta = reg.esperar(re.escape(T11), 100, desde_ts=t_on)
+            fin = t_on + 90
+            while time.time() < fin and not _ciclo(_del_nodo(sub.mensajes(), nodo, t_on), base):
+                time.sleep(1)
+            msgs = sub.mensajes()
+        ent = _ultimo_arranque(reg)
+        _guardar(c, ent, msgs, t0)
+        textos = [e["text"] for e in ent]
+        assert sin_ip, f"sin «{SIN_IP}» en 150 s con el DHCP apagado"
+        i = next(i for i, t in enumerate(textos) if SIN_IP in t)
+        intento = next((t for t in reversed(textos[:i]) if "wifi: intento " in t), None)
+        d = (_ms(textos[i]) - _ms(intento)) / 1000 if intento else None
+        despues = [t for t in textos[i + 1:] if "wifi: intento " in t]
+        medida = _ciclo(_del_nodo(msgs, nodo, t_on), base)
+        c.note("", "## Resultado", "",
+               f"- «{SIN_IP}» a {d} s del «wifi: intento» anterior (límite 60 s ± 2 s más la asociación)",
+               f"- intentos después, sin DHCP: {len(despues)}",
+               f"- DHCP de vuelta: T11 {'sí' if vuelta else 'no'}; status online a "
+               f"{(medida['t'] - t_on) if medida else float('nan'):+.1f} s (límite 90 s)")
+        assert d is not None and 58 <= d <= 65, f"«{SIN_IP}» a {d} s del intento"
+        assert despues, "el nodo quedó mudo tras el wifi_down sin IP"
+        _sin_reinicio(ent)
+        assert vuelta, f"sin {T11} en 100 s tras encender el DHCP"
+        assert medida and medida["t"] - t_on <= 90, "ningún status online en ≤ 90 s tras volver el DHCP"
+        c.passed(f"wifi_down a {d} s sin IP, {len(despues)} intentos después; status online a {medida['t'] - t_on:.1f} s")
+
+
+@pytest.mark.necesita("bench-broker-blackhole")
+def test_tc_con_a4_reasociar_broker_drop(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-CON-A4 · FR-CON-A2 (P25) — como TC-CON-A5, pero el banco descarta el tráfico al broker
+    (DROP, CR-TB-23) en vez de pararlo: reasociación a 10 y 20 min ± 30 s de T15, ninguna antes,
+    sin reinicio, y OPERATIVO con status online ≤ 75 s tras quitar el DROP."""
+    _reasociacion(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path, "TC-CON-A4",
+                  "Reasociación con el broker en DROP 25 min", "Poner el broker en DROP 25 min con el AP arriba",
+                  "Quitar el DROP", lambda banco: broker_drop(banco.tb, True), lambda banco: broker_drop(banco.tb, False))
+
+
+def _reasociacion(tb, dut_slot, dut_mac, firmware, run_dir, tmp_path, tc, titulo, paso_corte, paso_vuelta,
+                  cortar, devolver):
+    """Cuerpo común de TC-CON-A4 y TC-CON-A5: `cortar(banco)` deja el broker inalcanzable 25 min
+    en OPERATIVO y `devolver(banco)` lo trae de vuelta."""
+    nodo = _nodo(dut_mac)
+    base = f"sitio1/zona1/{nodo}"
+    with case(tb, tc, titulo, run_dir, spec="FR-CON-A2 (H-95)") as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        banco.broker_on()
+        with _suscribir(tb, nodo) as sub:
+            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            time.sleep(5)
+            c.step(paso_corte)
             t_stop = time.time()
-            banco.broker_off()
+            cortar(banco)
             r1 = reg.esperar(re.escape(REASOCIAR), SIN_BROKER_S + 120, desde_ts=t_stop)
             r2 = r1 and reg.esperar(re.escape(REASOCIAR), SIN_BROKER_S + 180, desde_ts=r1["ts"] + 1)
             resto = CORTE_A5_S - (time.time() - t_stop)
             if resto > 0:
                 time.sleep(resto)
-            c.step("Arrancar el broker")
+            c.step(paso_vuelta)
             t_start = time.time()
-            banco.broker_on()
+            devolver(banco)
             vuelta = reg.esperar(re.escape(T11), 150, desde_ts=t_start)
             time.sleep(10)
             msgs = sub.mensajes()
