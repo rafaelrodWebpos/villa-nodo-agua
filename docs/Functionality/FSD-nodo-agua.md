@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.14
+fsd_version: 0.8.15
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -147,6 +147,9 @@ change_history:
     acepte); aviso local de `falla_nvs` con el LED y el zumbador (FR-LOC-07, R-01b); CR-TB-21
     retirada: las filas con señal en la pinza (FR-IO-04, FR-BOM-03, FR-CIC-02/03) pasan a
     `manual`, con transformador de 9 V CA, una carga conocida y el multímetro del propietario.
+  - 0.8.15 (2026-12-01): fila de banco de FR-ORD-05 corregida [user, 2026-12-01]: el 1.º
+    `config/set` admitido cuenta para el tope de 30 por hora, así que el `abrir` rechazado es el
+    30.º, no el 31.º. Sin cambio de conducta.
 ```
 
 ## Convenciones de este documento
@@ -1195,7 +1198,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | FR-ORD-03 | Publicar con retain `medidor/set` (`permitir_consumo`) y `config/set` (`casa_cerrada`=false); reconectar | Sin efecto; `config/state` sin cambio | Consumo permitido; `casa_cerrada` cambiado | bench |
 | FR-ORD-04 | Orden `fuga_remota` | CERRADA, `bloqueo_fuga`=false | `bloqueo_fuga`=true | bench |
 | FR-ORD-05 | Lógica pura con reloj simulado: 6 h de ataque, un mensaje cada 100 ms rotando `config/set` (`zumbador_activo` true/false), `abrir`, `cerrar`, `ejercicio`, `permitir`, `cortar` y `rearmar`; contar las escrituras de NVS (FR-PER-01 y `config/set`) | ≤ 62 escrituras en cada hora; la misma secuencia sin el límite pasa de 1000 | Más de 62 escrituras en una hora | host |
-| FR-ORD-05 | Dos `config/set` válidos con 5 s entre ellos; después, 31 ciclos `abrir` → `cerrar`, un `abrir` cada 25 s | El 2.º `config/set` rechazado (`ocupado`) y `config/state` con el 1.º; el 31.º `abrir` rechazado (`ocupado`); cada `cerrar` ejecutado | Un cambio aplicado con el límite excedido; un `cerrar` rechazado | bench |
+| FR-ORD-05 | Dos `config/set` válidos con 5 s entre ellos; después, ciclos `abrir` → `cerrar`, un `abrir` cada 25 s, hasta el primer `abrir` rechazado | El 2.º `config/set` rechazado (`ocupado`) y `config/state` con el 1.º; rechazado (`ocupado`) el `abrir` que excede las 30 órdenes admitidas en la hora, contando el 1.º `config/set` y cualquier otra orden limitada admitida (sin otras, el 30.º `abrir`); cada `cerrar` ejecutado | Un cambio aplicado con el límite excedido; un `cerrar` rechazado | bench |
 | FR-ORD-06 | `cortar`; a los 30 s, `permitir`; a los 61 s, `permitir` otra vez | El 1.º `permitir` rechazado (`ocupado`); el 2.º ejecutado | Relé permitido antes de 60 s | host + bench |
 
 ## 14. Discovery de Home Assistant
