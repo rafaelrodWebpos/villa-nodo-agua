@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.14
+fsd_version: 0.8.15
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1822,7 +1822,7 @@ tests:
     verifies: [FR-ORD-05, FR-ORD-06]
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula]
     expect: >
-      2.º config/set a los 5 s rechazado (ocupado) y config/state con el 1.º; 31 ciclos abrir → cerrar (un abrir cada 25 s): el 31.º abrir rechazado y cada cerrar ejecutado; permitir a los 30 s de cortar rechazado y a los 61 s ejecutado
+      permitir a los 30 s de cortar rechazado y a los 61 s ejecutado; 2.º config/set a los 5 s rechazado (ocupado) y config/state con el 1.º; ciclos abrir → cerrar (un abrir cada 25 s): rechazado el abrir que excede las 30 órdenes admitidas en la hora (cuentan el permitir y el 1.º config/set: el 29.º abrir) y cada cerrar ejecutado
     impl: tests/bench/test_fase2_es.py::test_tc_ord_a7_limite_ordenes
     status: not_run
   - id: TC-PER-A5
