@@ -1607,6 +1607,30 @@ tests:
       clasificación de fallos de descarga: DNS/TCP/timeout → error:red, TLS → error:tls, HTTP ≥ 400 → error:http
     impl: "tests/host/test_ota_politica.c TC-OTA-04 (ctest TC-OTA-04)"
     status: not_run
+  - id: TC-OTA-05
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-MQTT-09]
+    needs: [hosted-ci]
+    expect: >
+      campo ota de status: solo valores de clima §9.3; un cambio en OPERATIVO se publica ya, sin conexión va en el primer status tras T11; el mismo valor no publica
+    impl: "tests/host/test_ota_diag.c (ctest TC-OTA-05)"
+    status: not_run
+  - id: TC-OTA-16
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-OTA-02]
+    needs: [hosted-ci]
+    expect: >
+      turno de la descarga: una sola tarea a la vez; un aborto en curso calla el aviso y nunca deja la imagen nueva arrancable; un aborto tardío pide restaurar el arranque
+    impl: "tests/host/test_ota_turno.c (ctest TC-OTA-16)"
+    status: not_run
   - id: TC-OTA-A1
     shape: atomic
     kind: standard
