@@ -1,4 +1,4 @@
-"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16 a 20, 22, 23, 24 y 27).
+"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16 a 19, 22, 23, 24 y 27; CR-TB-20 ya con su API).
 
 Las pruebas que los usan llevan la marca `necesita(...)` (conftest.py): mientras la capacidad
 siga en `available: no` en el plan, quedan en xfail antes de tocar el banco. Cuando llegue el
@@ -67,15 +67,53 @@ def red(tb, presente):
     _pendiente("CR-TB-18", f"red {'presente' if presente else 'ausente'}")
 
 
+# CR-TB-20 (fork, villa-2, merge 13a4036): DAC MCP4728 en el bus 1, 0x60. API: GET /api/dac/status,
+# POST /api/dac/set {"channel", "volts"}, POST /api/dac/reset. Canales de /etc/rfc2217/dac.json:
+# 0 = presión (0–5 V, al conector del sensor, antes del divisor 2:3 del nodo); 1 = Vbat (≤ 3,3 V,
+# la tensión que el divisor 1:6 del nodo daría en A2 del 0x4A); 2 = referencia de los lazos (≤ 3,3 V,
+# por el seguidor MCP6002 hacia A3). La conversión física va aquí, no en el fork.
+DAC_PRESION, DAC_VBAT, DAC_VREF = 0, 1, 2
+DIV_VBAT = 6.0                       # P5: Vbat = V(A2) × 6 (es_vbat_v)
+
+
+def presion_a_voltios(bar):
+    """C-HW-28 / FR-PRE-01: sensor ratiométrico 0,5–4,5 V para 0–10 bar → V = 0,5 + 0,4 × bar."""
+    return 0.5 + 0.4 * bar
+
+
+def vbat_a_voltios(voltios):
+    """P5: tensión que el divisor 1:6 del nodo daría en A2 para una batería de `voltios`."""
+    return voltios / DIV_VBAT
+
+
+def dac_volts(tb, canal, volts):
+    """Pone `volts` en un canal del DAC de CR-TB-20. Antes de escribir comprueba, con el estado
+    del banco, que el canal está configurado y que 0 ≤ volts ≤ max_v; si no, ValueError y no
+    escribe nada (el fork también lo rechaza; aquí se rechaza antes y con el motivo)."""
+    est = tb._api_get("/api/dac/status")
+    ch = next((c for c in est.get("channels", []) if c.get("channel") == canal), None)
+    if not ch or not ch.get("configured"):
+        raise ValueError(f"CR-TB-20: canal {canal} del DAC sin configurar en dac.json")
+    v = round(float(volts), 4)
+    if not 0.0 <= v <= float(ch["max_v"]):
+        raise ValueError(f"CR-TB-20: {v} V fuera de 0–{ch['max_v']} V en el canal {canal} ({ch.get('label', '')})")
+    tb._api_post("/api/dac/set", {"channel": canal, "volts": v})
+    return v
+
+
+def dac_reposo(tb):
+    """Devuelve el DAC a los default_v de dac.json (limpieza al final de una prueba)."""
+    tb._api_post("/api/dac/reset", {})
+
+
 def vbat(tb, voltios):
-    """Tensión en la entrada de Vbat equivalente a una batería de `voltios` (bench-tensiones; la
-    conversión al divisor del nodo la hace la implementación de CR-TB-20)."""
-    _pendiente("CR-TB-20", f"Vbat equivalente a {voltios} V")
+    """Tensión en A2 equivalente a una batería de `voltios` (bench-tensiones, canal 1)."""
+    return dac_volts(tb, DAC_VBAT, vbat_a_voltios(voltios))
 
 
 def presion(tb, bar):
-    """Tensión en la entrada de presión equivalente a `bar` (bench-tensiones)."""
-    _pendiente("CR-TB-20", f"presión equivalente a {bar} bar")
+    """Tensión del sensor de presión equivalente a `bar` (bench-tensiones, canal 0)."""
+    return dac_volts(tb, DAC_PRESION, presion_a_voltios(bar))
 
 
 def corriente_nivel(tb, ma):
@@ -91,4 +129,4 @@ def boton(tb, ms):
 def vref_lazos(tb, voltios):
     """Tensión de la referencia de los lazos (A3 del 0x4A, resistencias de 10 kΩ), 0–3,3 V con
     ≥ 3 mA (bench-vref-lazos: tercer canal de CR-TB-20). 3,3 V es la normal."""
-    _pendiente("CR-TB-20", f"referencia de los lazos a {voltios} V")
+    return dac_volts(tb, DAC_VREF, voltios)
