@@ -7,7 +7,8 @@ repository: provisional en villa-nodo-agua (docs/borradores/); se mueve al repo 
   cuando el propietario lo cree
 author: Rafael Rodriguez
 approval_status: >-
-  ninguna aceptada. D-nn = decisión del propietario tomada de sus fuentes; P-nn = valor
+  D-15…D-21 decididas por el PM con autorización del propietario el 2026-12-02 (Q-03, Q-04,
+  Q-05, Q-09, Q-12, Q-13, Q-14); el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn = valor
   propuesto; Q-nn = pregunta abierta (§4.4 y §26)
 criticidad: seguridad de personas (calor y una carga de 240 V); revisión independiente reforzada
 created: 2026-12-02
@@ -72,11 +73,11 @@ mantener la estufa encendida contra los otros eslabones.
 | Pinza de corriente | agua:C-HW-25, agua:FR-IO-04 | Con otro rango (P-05) |
 | Seguridad | agua §21 | Mismo perfil, más el riesgo para personas de §4.1 |
 | Instalación y vigilancia externa | agua §25 (agua:FR-VIG-01…05) | |
-| Energía | agua §7 | Según Q-05 (PoE o batería propia) |
+| Energía | — (no se hereda agua §7) | PoE desde el rack (D-17) |
 
 ### 1.3 No-objetivos de esta versión
 
-- Regular la temperatura del cuarto: la regula el termostato de la estufa (Q-04).
+- Regular la temperatura del cuarto: la regula solo el termostato de la estufa (D-16).
 - Trabar puertas: **nunca** (D-05).
 - Detección de incendio certificada: los detectores son los de A-22 (Q-06); el nodo solo lee
   su contacto.
@@ -96,7 +97,7 @@ mantener la estufa encendida contra los otros eslabones.
 | E-04 | Temporizador DIN de tiempo máximo (P-10, P-24) | Caja del contactor | Cadena |
 | E-05 | Relé del nodo con watchdog de hardware de ventana (P-07) | Gabinete del nodo | Cadena; latido del nodo |
 | E-06 | Estufa con su termostato y su limitador propios (Q-01) | Cuarto caliente | — |
-| E-07 | Sonda de temperatura del cuarto caliente (P-02, Q-03; altura, Q-11) | Cuarto caliente | Nodo |
+| E-07 | Sonda de temperatura del cuarto caliente (P-02, D-15; altura, Q-11) | Cuarto caliente | Nodo |
 | E-08 | Humedad y temperatura en la salida de aire (P-03) | Salida de aire alta | Nodo |
 | E-09 | Humedad y temperatura del vestidor (P-03) | Vestidor | Nodo |
 | E-10 | Radar de presencia mmWave, mirando al cuarto caliente (P-04) | Vestidor | Nodo |
@@ -111,20 +112,20 @@ mantener la estufa encendida contra los otros eslabones.
 | E-20 | Luces de 12 V aptas para alta temperatura (Q-07) | Cuarto caliente | Nodo (relé) |
 | E-21 | Extractor de secado (Q-08) | Salida de aire | Nodo (relé) |
 | E-22 | Pinza de corriente en una fase de la estufa (P-05) | Caja del contactor | Nodo |
-| E-23 | Segunda protección de potencia (reserva provisional, Q-09) | Tablero o caja del contactor | Cadena física |
+| E-23 | Segundo contactor 2P en serie, con contactos espejo; bobina solo por E-02 y E-03 (D-18, D-20) | Caja del contactor | Cadena física |
 
 ### 2.2 Cadena de seguridad física — la capa que no depende del software
 
 ```
-Tablero ── interruptor 2P ── [E-23, Q-09] ── contactor E-01 ── estufa E-06 (termostato y limitador propios)
+Tablero ── interruptor 2P ── E-23 (bobina: E-02 + E-03) ── contactor E-01 ── estufa E-06 (termostato y limitador propios)
                                                   │ bobina 24 V
  24 V ─[E-02 parada NC]─[E-03 limitador de techo]─[E-04 temporizador DIN]─●─[E-05 relé del nodo]─●─ bobina
                                                                 lectura A (GPIO7) ┘                └ lectura B (GPIO10)
 ```
 
 **Límite de esta cadena:** los cuatro eslabones actúan sobre la bobina del **mismo** contactor
-E-01. Con E-01 soldado ninguno corta; solo queda el limitador propio de E-06 y el breaker del
-tablero. Por eso se propone E-23 (Q-09) y por eso existe FR-CAD-02.
+E-01. Con E-01 soldado ninguno corta; por eso E-23 (D-18) corta con E-02 y E-03 aunque E-01
+esté soldado, y existe FR-CAD-02.
 
 | ID | Restricción | Fuente |
 |---|---|---|
@@ -164,7 +165,7 @@ Placa y particiones: agua §2.2 sin cambios; 23 GPIO usables, como en piscina §
 |---|---|---|---|---|
 | GPIO (23) | 17 (I²C ×2, Ethernet ×5, CS de la sonda, pinza, red, lecturas A y B, radar ×2, pulsador, latido, zumbador) | 2 (habilitación de la estufa, Q-02; PWM de las luces, Q-07) | 17–19 | 74–83 % |
 | MCP23017 (16, máx. 14) | 14 (7 entradas y 7 salidas, abajo) | — | 14 | 87 % |
-| ADS1115 en 0x48 (4) | 3 (A0 pánico, A1 detectores E-16, A3 referencia de los lazos) | — (si Q-05 = batería propia, Vbat va en un segundo ADS1115 en 0x49) | 3 | 75 % |
+| ADS1115 en 0x48 (4) | 3 (A0 pánico, A1 detectores E-16, A3 referencia de los lazos) | — (con PoE, D-17, no hay Vbat) | 3 | 75 % |
 
 **GPIO directos:**
 
@@ -203,8 +204,8 @@ cadena física de §2.2 está **fuera** de las tres capas: no es software.
 
 | Fase | Qué entra | Depende de |
 |---|---|---|
-| 1 | Cadena física (§2.2); cortes locales (§5–§7); persona dentro (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-01, Q-02, Q-03, Q-09…Q-13, Q-15 |
-| 2 | Telemetría, configuración y precalentamiento remoto (FR-EST-02, §8) | Q-05 |
+| 1 | Cadena física (§2.2); cortes locales (§5–§7); persona dentro (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-01, Q-02, Q-10, Q-11, Q-15 |
+| 2 | Telemetría, configuración y precalentamiento remoto (FR-EST-02, §8) | — |
 | 3 | Comodidad: «sauna lista», secado, luces, indicador (§9) | Q-07, Q-08 |
 | 4 | OTA heredada | la auditoría de la OTA de nodo-agua y FR-HER-03 |
 
@@ -239,7 +240,7 @@ Todas las filas suponen E-01 sano; la última dice qué pasa con E-01 soldado.
 | Eslabón de la cadena soldado o puenteado por un corto entre sus hilos (E-02, E-03, E-04) | Los otros eslabones | Prueba periódica P-31; recorrido de los cables C-HW-S11 | Falla oculta hasta la prueba |
 | Lazo de pánico o de detectores en corto | — | P-20 lo ve como falla y corta | — |
 | Falla del SPI compartido (W5500 y sonda) | Limitador de E-06 y E-03 | FR-TMP-03: sin lectura válida corta (falla hacia apagado; causa común aceptada) | E-03 corta igual |
-| **Contactor E-01 soldado** | Solo el limitador de E-06 y el breaker; E-02…E-05 **no** cortan | FR-CAD-02 (alarma enclavada) | Estufa con corriente hasta abrir el breaker; Q-09 propone E-23 |
+| **Contactor E-01 soldado** | E-23 con E-02 y E-03; el limitador de E-06; el breaker. E-04 y E-05 **no** cortan | FR-CAD-02 (alarma enclavada) | E-02 y E-03 siguen cortando por E-23 |
 
 **Lo que queda si el nodo falla:** E-05 abre si el nodo se cuelga o se reinicia (C-HW-S03).
 **No** falla hacia apagado si el nodo sigue latiendo con una parte caída: sin red se pierden
@@ -273,14 +274,21 @@ Ver §1.3.
 | D-11 | Electrónica en el vestidor; en el cuarto caliente solo sondas y cables aptos | [user] | C-HW-S06 |
 | D-12 | Sondas validadas a 120 °C antes de instalarlas | [user] | §4.2 |
 | D-13 | Circuito exclusivo con diferencial para la estufa; circuito aparte respaldado para el nodo, las luces y el extractor | [user] | C-HW-S08 |
+| D-15 | Sonda E-07: PT1000 con MAX31865 (P-02) | [user] PM 2026-12-02 (Q-03) | FR-TMP-* |
+| D-16 | La temperatura la regula solo el termostato de la estufa; el nodo habilita, corta y avisa | [user] PM 2026-12-02 (Q-04) | §1.3 |
+| D-17 | Enlace por Cat6 con PoE desde el rack; los tubos hasta el vestidor ya están | [user] PM 2026-12-02 (Q-05) | §2.3, §10 |
+| D-18 | Segundo contactor E-23 en serie, con su bobina solo a través de E-02 y E-03 | [user] PM 2026-12-02 (Q-09) | §2.2 |
+| D-19 | E-05: relé de contactos guiados con watchdog de ventana discreto (sin microcontrolador) | [user] PM 2026-12-02 (Q-12) | C-HW-S03, P-07 |
+| D-20 | E-01 (y E-23) con contactos espejo (IEC 60947-4-1, anexo F) | [user] PM 2026-12-02 (Q-13) | P-17, FR-CAD-02 |
+| D-21 | Ampliar la sesión solo desde el pulsador del vestidor E-17, nunca a distancia | [user] PM 2026-12-02 (Q-14) | FR-EST-04, P-28 |
 | D-14 | Los avisos al teléfono los manda HA por Telegram (2026-12-02); el nodo solo publica eventos | [user] | §11 |
 | P-01 | Reparto de pines (§2.3) | propuesto | §2.3 |
-| P-02 | Sonda E-07: PT1000 con MAX31865 por SPI (precisión ± 1 °C hasta 120 °C) | propuesto (Q-03) | FR-TMP-* |
+| P-02 | Sonda E-07: PT1000 con MAX31865 por SPI (precisión ± 1 °C hasta 120 °C) | aceptado (D-15) | FR-TMP-* |
 | P-03 | E-08 y E-09: SHT41 en I²C (0x44 y la variante de 0x45); si el cable de E-08 pasa de 1 m, con un extensor de I²C | propuesto | FR-SCD-01 |
 | P-04 | E-10: radar mmWave de 24 GHz por UART que distinga persona en movimiento e inmóvil; sin datos válidos > 5 s = radar no válido | propuesto | FR-PRS-* |
 | P-05 | E-22: pinza no invasiva de 50 A → 1 V (SCT-013-050) en el ADC1, como agua:C-HW-25 | propuesto | FR-CAD-02, §11 |
-| P-06 | Enlace por cable con W5500 y portal por SoftAP solo en la puesta en marcha, como piscina:P-22 y piscina:P-23 | propuesto | §2.3, §10 |
-| P-07 | Comportamiento exigido a E-05 (la pieza que lo cumple es Q-12): latido en onda cuadrada de 10 Hz, que la tarea de control conmuta por software **después** de revisar todas las condiciones de corte en ese ciclo (nunca un periférico LEDC/RMT ni una interrupción de temporizador). E-05 es un watchdog de **ventana**: cierra solo tras 5 periodos seguidos entre 80 y 125 ms, y abre en ≤ 0,5 s con un periodo fuera de esa ventana | propuesto | C-HW-S03 |
+| P-06 | Enlace por cable (D-17) con W5500 y portal por SoftAP solo en la puesta en marcha, como piscina:P-22 y piscina:P-23 | propuesto | §2.3, §10 |
+| P-07 | Comportamiento exigido a E-05 (circuito discreto de contactos guiados, D-19): latido en onda cuadrada de 10 Hz, que la tarea de control conmuta por software **después** de revisar todas las condiciones de corte en ese ciclo (nunca un periférico LEDC/RMT ni una interrupción de temporizador). E-05 es un watchdog de **ventana**: cierra solo tras 5 periodos seguidos entre 80 y 125 ms, y abre en ≤ 0,5 s con un periodo fuera de esa ventana | propuesto | C-HW-S03 |
 | P-08 | Tiempos de reacción: ciclo de control y muestreo de las entradas cada 50 ms (el latido cambia una vez por ciclo: periodo de 100 ms, dentro de P-07); confirmación con 3 muestras seguidas; latido parado en **≤ 1 s desde el estímulo** | propuesto | FR-EST-*, FR-PAN-*, FR-PRS-*, FR-TMP-*, FR-FUE-01, FR-EXP-01 |
 | P-09 | Tiempo máximo por software: 60 min desde el **primer latido** (el precalentamiento cuenta), ampliable solo en el sitio con E-17, de 15 en 15 min, hasta 105 min en total | propuesto | FR-EST-04 |
 | P-10 | Temporizador DIN E-04: 2 h desde el primer cierre de E-01 | propuesto | E-04 |
@@ -323,7 +331,7 @@ el nodo.
 - **FR-EST-03** [Must] [user] D-07: durante un precalentamiento, si la puerta interior se abre
   sin presencia detectada, el nodo corta en ≤ P-08 y publica `precalentamiento_abierto`. Con
   presencia detectada, aplica FR-PRS-04.
-- **FR-EST-04** [Must] [derived] A-26 (Q-14): al llegar a P-09 el nodo corta y publica `tiempo_maximo`.
+- **FR-EST-04** [Must] [user] D-21: al llegar a P-09 el nodo corta y publica `tiempo_maximo`.
   Una orden remota que pida ampliar se rechaza con `rechazado:limite` y publica
   `intento_saltar_limite` ([user] A-26).
 - **FR-EST-05** [Must] [user] D-08: con `casa_cerrada`=true el nodo corta en ≤ P-08 y rechaza
@@ -504,16 +512,16 @@ Hasta que se respondan, lo que depende de ellas no es normativo.
 |---|---|
 | Q-01 | Estufa: ¿modelo, potencia y tensión real (208 o 240 V)? ¿Trae termostato y limitador propios? |
 | Q-02 | ¿Trae un controlador con entrada de habilitación (contacto seco)? Si la trae, ¿el nodo la usa además del contactor (GPIO13)? |
-| Q-03 | Sonda del cuarto caliente: ¿PT1000 con MAX31865 (propuesta) o termopar K con MAX31856? |
-| Q-04 | ¿La temperatura la regula solo el termostato de la estufa (propuesta) o también el nodo? |
-| Q-05 | Enlace y energía: ¿Cat6 con PoE desde el rack (catálogo) o fibra con fuente y batería propias (ficha)? |
+| Q-03 | Respondida (D-15). |
+| Q-04 | Respondida (D-16). |
+| Q-05 | Respondida (D-17). |
 | Q-06 | Detectores de humo o calor del vestidor y del alero: ¿en el lazo del panel de incendio o locales, con contacto NC al nodo? |
 | Q-07 | Luces del cuarto caliente: ¿regulables o solo encender y apagar? |
 | Q-08 | Extractor: ¿a 12 V o a 120 V con relé? |
-| Q-09 | Contactor soldado: ¿se agrega una segunda protección de potencia (E-23: un segundo contactor en serie cuya bobina pase solo por E-02 y E-03, o una bobina de disparo en el breaker 2P)? Propuesta: sí, el segundo contactor. |
+| Q-09 | Respondida (D-18). |
 | Q-10 | Temporizador E-04: ¿qué modelo, y desde cuándo cuenta (desde que recibe tensión o desde el cierre de E-01)? El rearme es solo humano (P-24, C-HW-S09). |
-| Q-11 | Sonda E-07: ¿cerca del techo (A-26) o en la pared a la altura del fabricante (ficha)? El umbral de 100 °C depende de eso. |
-| Q-12 | Relé E-05: ¿circuito discreto o un segundo microcontrolador para el watchdog de ventana (P-07)? ¿Con contactos guiados? Propuesta: discreto y de contactos guiados. |
-| Q-13 | Contactor E-01: ¿con contactos espejo (IEC 60947-4-1, anexo F), para que el auxiliar vea un polo soldado (P-17)? Propuesta: sí. |
-| Q-14 | Ampliar la sesión: A-26 dice «desde el panel». ¿Se acepta que solo se amplíe en el sitio con E-17 (propuesta, por la persona dentro)? |
+| Q-11 | Sonda E-07: ¿cerca del techo (A-26) o en la pared? Por defecto, donde lo pida el fabricante de la estufa (PM, 2026-12-02); se cierra al elegirla. El umbral de 100 °C depende de eso. |
+| Q-12 | Respondida (D-19). |
+| Q-13 | Respondida (D-20). |
+| Q-14 | Respondida (D-21). |
 | Q-15 | ¿Se aceptan los riesgos residuales de §4.1: persona desmayada sin nodo (nada corta antes de P-10), radar que no ve a una persona inmóvil (sesión hasta P-09) y una pulsación falsa o de un niño que abre una sesión? |
