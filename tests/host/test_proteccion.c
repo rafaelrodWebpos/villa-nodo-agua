@@ -774,6 +774,87 @@ static void aviso_nvs(void)
     OK(y.p.prio_anterior == 2 && y.s.rele, "borrada: prioridad 2 con el relé cortado (%d)", y.p.prio_anterior);
 }
 
+/* Requisitos que el plan no citaba (trazabilidad, 2026-12-02):
+ * FR-BOM-09 — mover la válvula no cambia el permiso de la bomba (permitida ni cortada);
+ * FR-EJE-02 — el ejercicio mide t_cierre_ms y t_apertura_ms (carrera de 3 s de la planta);
+ * FR-VAL-04 — final que no llega en t_carrera_max_s: motor cortado y FALLA (V07);
+ * FR-VAL-08 — tras una reapertura, una fuga nueva vuelve a cerrar (V04);
+ * FR-VAL-09 — la pulsación larga tiene las mismas guardas que la orden abrir (V10/V11). */
+static void trazas(void)
+{
+    prot_salida_t r;
+    /* FR-BOM-09 */
+    for (int b = 0; b < 2; b++) {
+        static sim_t x;
+        prot_persistente_t nvs = { false, VCP_NINGUNO, b ? BOM_CORTADA : BOM_PERMITIDA, b ? BMOT_SECO : BMOT_NINGUNO, 0, false };
+        sim_iniciar(&x, &nvs, 1.0); correr(&x, 2000);
+        bom_estado_t antes = x.p.bom.estado; bool rele = x.s.rele;
+        ordenar(&x, PORD_CERRAR); correr(&x, x.t + 5000);
+        OK(x.p.val.estado == VAL_CERRADA, "FR-BOM-09 [%d]: no cerró (%s)", b, val_nombre_estado(x.p.val.estado));
+        OK(x.p.bom.estado == antes && x.s.rele == rele, "FR-BOM-09 [%d]: cerrar cambió la bomba %d -> %d", b, antes, x.p.bom.estado);
+        ordenar(&x, PORD_ABRIR); correr(&x, x.t + 5000);
+        OK(x.p.val.estado == VAL_ABIERTA, "FR-BOM-09 [%d]: no abrió (%s)", b, val_nombre_estado(x.p.val.estado));
+        OK(x.p.bom.estado == antes && x.s.rele == rele, "FR-BOM-09 [%d]: abrir cambió la bomba %d -> %d", b, antes, x.p.bom.estado);
+    }
+    /* FR-EJE-02 */
+    {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0); correr(&x, 2000);
+        OK(x.p.t_cierre_ms < 0 && x.p.t_apertura_ms < 0, "FR-EJE-02: tiempos antes del ejercicio");
+        r = ordenar(&x, PORD_EJERCICIO);
+        OK(r.resp_fila == 13, "FR-EJE-02: ejercicio fila %d", r.resp_fila);
+        correr(&x, x.t + 10000);
+        OK(x.p.val.estado == VAL_ABIERTA, "FR-EJE-02: tras el ejercicio %s", val_nombre_estado(x.p.val.estado));
+        OK(x.p.t_cierre_ms >= 2900 && x.p.t_cierre_ms <= 3200, "FR-EJE-02: t_cierre_ms %d (3000)", (int)x.p.t_cierre_ms);
+        OK(x.p.t_apertura_ms >= 2900 && x.p.t_apertura_ms <= 3200, "FR-EJE-02: t_apertura_ms %d (3000)", (int)x.p.t_apertura_ms);
+    }
+    /* FR-VAL-04 */
+    {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+        x.pl.carrera_ms = 1e9;                                   /* atascada: el final no llega */
+        correr(&x, 2000);
+        uint32_t t0 = x.t;
+        ordenar(&x, PORD_CERRAR);
+        uint32_t t_falla = 0, t_parado = 0;
+        while (x.t < t0 + 40000) {
+            paso(&x);
+            if (!t_falla && x.p.val.estado == VAL_FALLA) t_falla = x.t;
+            if (t_falla && !t_parado && !x.s.in1 && !x.s.in2) t_parado = x.t;
+        }
+        OK(t_falla && t_falla - t0 >= 29000 && t_falla - t0 <= 31000, "FR-VAL-04: FALLA a %u ms (30 s)", t_falla ? t_falla - t0 : 0);
+        OK(t_parado && t_parado - t_falla <= 100, "FR-VAL-04: motor sin cortar al pasar a FALLA");
+    }
+    /* FR-VAL-08 */
+    {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0); correr(&x, 2000);
+        x.pl.sonda[0] = MOJADA; correr(&x, x.t + 6000);
+        OK(x.p.val.estado == VAL_CERRADA && x.p.val.bloqueo_fuga, "FR-VAL-08: primera fuga sin cierre");
+        x.pl.sonda[0] = SECA; correr(&x, x.t + 3000);
+        ordenar(&x, PORD_ABRIR); correr(&x, x.t + 5000);
+        OK(x.p.val.estado == VAL_ABIERTA, "FR-VAL-08: reapertura %s", val_nombre_estado(x.p.val.estado));
+        x.pl.sonda[4] = MOJADA; correr(&x, x.t + 6000);
+        OK(x.p.val.estado == VAL_CERRADA && x.p.val.bloqueo_fuga && x.p.val.cerrada_por == VCP_FUGA,
+           "FR-VAL-08: la fuga nueva no cerró (%s)", val_nombre_estado(x.p.val.estado));
+    }
+    /* FR-VAL-09 */
+    {
+        prot_persistente_t nvs = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        static sim_t x, y;
+        sim_iniciar(&x, &nvs, 0.0); x.pl.sonda[0] = MOJADA; correr(&x, 3000);
+        sim_iniciar(&y, &nvs, 0.0); y.pl.sonda[0] = MOJADA; correr(&y, 3000);
+        r = ordenar(&x, PORD_ABRIR); correr(&x, x.t + 1000);
+        y.pl.boton = true; correr(&y, y.t + 3500); y.pl.boton = false; correr(&y, y.t + 1000);
+        OK(r.resp_rechazo && !strcmp(r.resp_rechazo, "fuga_activa") && x.p.val.estado == VAL_CERRADA,
+           "FR-VAL-09: abrir remoto con fuga activa: %s", r.resp_rechazo ? r.resp_rechazo : "-");
+        OK(cuantos(&y, PEV_RECHAZO, 1) == 1 && y.p.val.estado == VAL_CERRADA && !y.motor_movido_ms,
+           "FR-VAL-09: pulsación larga con fuga activa no rechazada como la orden");
+        x.pl.sonda[0] = SECA; y.pl.sonda[0] = SECA; correr(&x, x.t + 3000); correr(&y, y.t + 3000);
+        ordenar(&x, PORD_ABRIR); correr(&x, x.t + 5000);
+        y.pl.boton = true; correr(&y, y.t + 3500); y.pl.boton = false; correr(&y, y.t + 5000);
+        OK(x.p.val.estado == VAL_ABIERTA && y.p.val.estado == VAL_ABIERTA, "FR-VAL-09: seca, orden %s y pulsación %s",
+           val_nombre_estado(x.p.val.estado), val_nombre_estado(y.p.val.estado));
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -800,6 +881,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "desgaste")) desgaste();
     else if (!strcmp(c, "nvs_falla")) nvs_falla();
     else if (!strcmp(c, "aviso_nvs")) aviso_nvs();
+    else if (!strcmp(c, "trazas")) trazas();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;
