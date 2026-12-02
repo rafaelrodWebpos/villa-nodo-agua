@@ -1559,6 +1559,22 @@ tests:
       FSD 0.8.14: añadido aviso_nvs (FR-LOC-07: prioridad 2 tras la escritura fallida y desde el arranque con la NVS borrada, sin apagarse sin reinicio; la fuga sigue por encima); 69/69 en ctest.
       FSD 0.6.0: 13 escenarios en verde; flotador_falla a los 600 s y B02 otra vez con el transductor en falla; mutantes sin FR-BOM-10 y sin la referencia medida tumban su escenario. Firmware compilado en la CI (Build Firmware 43743225487).
 
+  - id: TC-PROT-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 1
+    tier: host
+    verifies: [FR-BOM-09, FR-EJE-02, FR-VAL-04, FR-VAL-08, FR-VAL-09]
+    needs: [hosted-ci]
+    expect: >
+      con la planta simulada de TC-PROT-A1: cerrar y abrir la válvula con la bomba permitida y con la bomba cortada no cambia
+      el permiso ni el relé; el ejercicio deja t_cierre_ms y t_apertura_ms en 3000 ms (2900–3200); con la válvula atascada,
+      FALLA a los 30 s ± 1 s y el motor parado ≤ 100 ms; tras reabrir, una fuga nueva vuelve a cerrar con bloqueo; con la fuga
+      activa, la orden abrir y la pulsación larga se rechazan las dos (fuga_activa) y, ya seca, las dos abren
+    impl: "tests/host/test_proteccion.c caso trazas (ctest TC-PROT-A1-trazas)"
+    status: not_run
+
   # --- H-95 (FSD 0.7.2): núcleos nuevos en host (rama integracion-6.0.3-h95) ---
   - id: TC-CON-A1
     shape: atomic
