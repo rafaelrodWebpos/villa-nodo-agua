@@ -17,7 +17,7 @@ import time
 import pytest
 
 from benchlib import Registro, case
-from test_mqtt import _ciclo, _del_nodo, _nodo, _suscribir, configurado
+from test_mqtt import BROKER_BANCO, _ciclo, _del_nodo, _nodo, _suscribir, configurado
 
 T08 = "con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)"
 T11 = "con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)"
@@ -181,3 +181,25 @@ def test_tc_log_04_no_udp_log_in_production(testbench, dut_slot, dut_mac, firmwa
         assert any(f["proto"] == "TCP" and f["dport"] == 1883 for f in flujos), "control positivo: no se ve el MQTT del DUT"
         assert not otros, f"UDP fuera de DHCP/DNS/SNTP: {otros}"
         c.passed("por UDP solo " + ", ".join(sorted({str(f['dport']) for f in udp})) + "; ningún datagrama al 5555")
+
+
+def test_tc_sec_a3_solo_destinos_permitidos(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-SEC-A3 · FR-SEC-A2 (captura) — arranque y 3 ciclos: el DUT solo abre conexiones TCP al broker
+    (192.168.4.1:1883); por UDP solo DHCP, DNS y SNTP, y en la imagen de banco el log UDP a
+    192.168.4.1:5555. Hoy no hay hosts OTA permitidos (la OTA está apagada)."""
+    tb = testbench
+    with case(tb, "TC-SEC-A3", "Solo conexiones a los destinos permitidos", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        c.step("Captura del tráfico del DUT durante el arranque y 3 ciclos")
+        udp, flujos = _captura_arranque(tb, dut_slot, dut_mac, banco, c)
+        banco_log = firmware["variant"] != "production"
+        tcp = [f for f in flujos if f["proto"] == "TCP"]
+        otros_proto = [f for f in flujos if f["proto"] not in ("TCP", "UDP")]
+        tcp_malos = [f for f in tcp if (f["dst"], f["dport"]) != (BROKER_BANCO, 1883)]
+        udp_malos = [f for f in udp if f["dport"] not in UDP_PERMITIDOS
+                     and not (banco_log and f["dst"] == LOG_HOST and f["dport"] == LOG_PORT)]
+        assert any(f["dport"] == 1883 for f in tcp), "control positivo: no se ve el MQTT del DUT"
+        assert not tcp_malos, f"conexiones TCP fuera del broker: {tcp_malos}"
+        assert not udp_malos, f"UDP fuera de DHCP/DNS/SNTP{' y el log' if banco_log else ''}: {udp_malos}"
+        assert not otros_proto, f"otros protocolos: {otros_proto}"
+        c.passed("TCP solo al broker; UDP solo " + ", ".join(sorted({str(f['dport']) for f in udp})))
