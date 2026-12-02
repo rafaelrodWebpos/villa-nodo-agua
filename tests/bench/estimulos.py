@@ -81,3 +81,14 @@ def presion(tb, bar):
 def corriente_nivel(tb, ma):
     """Corriente del lazo de nivel en mA, 0–25 (bench-fuente-4-20ma)."""
     _pendiente("CR-TB-19", f"{ma} mA en la entrada de nivel")
+
+
+def boton(tb, ms):
+    """Pulsación del botón local de `ms` milisegundos; ≥ 3000 es la pulsación larga (bench-entradas-digitales)."""
+    _pendiente("CR-TB-18", f"pulsación de {ms} ms del botón local")
+
+
+def vref_lazos(tb, voltios):
+    """Tensión de la referencia de los lazos (A3 del 0x4A, resistencias de 10 kΩ), 0–3,3 V con
+    ≥ 3 mA (bench-vref-lazos: tercer canal de CR-TB-20). 3,3 V es la normal."""
+    _pendiente("CR-TB-20", f"referencia de los lazos a {voltios} V")

@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.15
+fsd_version: 0.8.16
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -150,6 +150,10 @@ change_history:
   - 0.8.15 (2026-12-01): fila de banco de FR-ORD-05 corregida [user, 2026-12-01]: el 1.º
     `config/set` admitido cuenta para el tope de 30 por hora, así que el `abrir` rechazado es el
     30.º, no el 31.º. Sin cambio de conducta.
+  - 0.8.16 (2026-12-02): CR-TB-20 ampliada con un tercer canal hacia A3 del 0x4A, la referencia
+    de los lazos, para `bench-vref-lazos` (TC-SON-A4/A5), con seguidor MCP6002 a 3,3 V; DAC genérico
+    a 5 V con dos condiciones (pull-up del I²C y nada directo a 3,3 V) [user, 2026-12-02]. Solo cambia el banco;
+    la conducta del nodo no cambia.
 ```
 
 ## Convenciones de este documento
@@ -377,7 +381,7 @@ de fin de línea, shunt, transductores y pinza reales):
 | CR-TB-17 | `bench-finales-valvula` | Con la válvula real: fuerza cada final como activo o lo corta (simula un final que no llega) |
 | CR-TB-18 | `bench-entradas-digitales` | Flotador (agua / sin agua), red presente, botón local (pulsación de duración dada) |
 | CR-TB-19 | `bench-fuente-4-20ma` | Inyecta una corriente programable de 0–25 mA en la entrada del nivel |
-| CR-TB-20 | `bench-tensiones` | Tensión programable de 0–5 V en la entrada de presión y tensión equivalente de Vbat |
+| CR-TB-20 | `bench-tensiones`, `bench-vref-lazos` | Tensión programable de 0–5 V en la entrada de presión y tensión equivalente de Vbat; tercer canal de 0–3,3 V con ≥ 3 mA en A3 del 0x4A (referencia de los lazos), a través de un seguidor MCP6002 alimentado a 3,3 V para que A3 nunca pase de 3,3 V. DAC MCP4728 genérico alimentado a 5 V (presión de 0–5 V); al llegar se mide a qué tensión van las pull-up del I²C de la placa: si van a 5 V, no se conecta a la Pi sin adaptador de nivel o sin quitarlas. Ninguna salida del DAC va directa a una entrada de 3,3 V: pasa por el seguidor a 3,3 V o por un divisor [user, 2026-12-02] |
 | CR-TB-21 | `bench-senal-pinza` | Retirada [user, 2026-11-29]: las filas con señal en la pinza son `manual` (transformador de 9 V CA, carga conocida y multímetro) |
 | CR-TB-22 | `bench-salidas-dut` | Lee IN1, IN2, el relé de la bomba, el zumbador y los dos LED con marca de tiempo |
 | CR-TB-23 | `bench-broker-blackhole` | Descarta (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2; H-94 del piloto) |
