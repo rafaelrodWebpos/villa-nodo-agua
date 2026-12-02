@@ -196,6 +196,7 @@ add_test(NAME TC-OTA-A1 COMMAND test_ota_guarda)
 add_test(NAME TC-OTA-A0 COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_ota_apagada.py)
 # Estímulos de CR-TB-20 (tests/bench/estimulos.py) contra una API simulada del DAC
 add_test(NAME estimulos-dac COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_estimulos_dac.py)
+add_test(NAME estimulos-es COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_estimulos_es.py)
 add_executable(test_ota_turno test_ota_turno.c ${COMP}/ota/ota_turno.c)
 target_include_directories(test_ota_turno PRIVATE ${COMP}/ota/include)
 add_test(NAME TC-OTA-16 COMMAND test_ota_turno)

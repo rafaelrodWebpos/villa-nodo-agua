@@ -82,16 +82,22 @@ El que llega es el **CD4066BE** (VANXY ×20).
    MCP23017 que los manejan van a 5 V, en el tramo de 5 V del §1. Comprobar que sus salidas
    dan ≥ 4,5 V en alto antes de cablear los 4066.
 3. **Ron:** control a 5 V, medir la resistencia entre los dos extremos de un canal:
-   - CD4066B: ≈ 100–500 Ω a 5 V (típica 125–270 Ω). Anotar el valor: en «corto», una Ron de
+   - CD4066B: ≈ 100–500 Ω a 5 V (típica 125–270 Ω). El lazo de 10 kΩ lo tolera, pero se anota,
+     porque cambia un poco la fracción de `mojada` y `seca`.
+   - **En «corto», medirla en cada canal de corto** (pedido del PM, 2026-12-02): una Ron de
      500 Ω da una fracción de 0,048, pegada al borde de 0,05 de P4; con la típica queda en
-     0,013–0,026.
+     0,013–0,026. Un canal que dé > 0,04 se cambia por otro 4066 antes de montarlo.
 4. **«Mojada» (FR-SON-01, 3 kΩ):** HARNESS pone 4,3 kΩ ± 1 % en paralelo con la de fin de línea
    de 10 kΩ, y eso da 3,0 kΩ y una fracción de 0,23. Con una Ron de 500 Ω queda en ≈ 0,245;
    las dos dentro de (0,05–0,40].
-   - El lazo de 10 kΩ lo tolera, pero se anota, porque cambia un poco la fracción de
-     `mojada` y `seca`.
-4. **Abierto:** control a 0 V, > 10 MΩ entre los extremos.
-5. **Señal:** ninguna señal conmutada puede pasar de VDD ni bajar de VSS.
+5. **Pull-down de las líneas de control** (requisito de la placa del propietario, 2026-12-02;
+   `docs/fork-villa.md`, PR #6 del fork): una resistencia de 10 kΩ a GND en cada entrada de
+   control de los CD4066, junto al chip: **31 resistencias**, del kit de 600 que llega el
+   **14-dic**. Así, hasta que arranca el portal, todos los interruptores quedan apagados (lazos
+   en abierta, finales en cortado, entradas en abierto) en vez de flotando. Carga en cada pin
+   del MCP23017: 0,5 mA a 5 V. Comprobar con la Pi apagada: cada línea de control a ≈ 0 V.
+6. **Abierto:** control a 0 V, > 10 MΩ entre los extremos.
+7. **Señal:** ninguna señal conmutada puede pasar de VDD ni bajar de VSS.
 
 **Libera:**
 - `bench-lazos-fuga` → JRN-01.4, 01.5, 01.6, JRN-02.0, 02.1, 02.2, JRN-03.3, TC-PUB-A3,
