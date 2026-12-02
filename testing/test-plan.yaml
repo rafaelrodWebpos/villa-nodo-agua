@@ -151,7 +151,7 @@ capabilities:
   bench-senal-pinza:       {what: senoide de 60 Hz de amplitud programable en la entrada de la pinza, available: no, reason: CR-TB-21 retirada por el propietario (2026-11-29, FSD 0.8.14); sus filas pasan a manual con manual-pinza}
   manual-pinza:            {what: transformador de 9 V CA, carga conocida y multímetro del propietario; el cable de la carga pasa por la pinza con N vueltas (FR-IO-04, FR-BOM-03, FR-CIC-02/03), available: unproven}
   bench-salidas-dut:       {what: leer IN1, IN2, relé, zumbador y LED con marca de tiempo, available: no, reason: CR-TB-22 — ídem}
-  bench-vref-lazos:        {what: llevar A3 del 0x4A (referencia de los lazos) fuera de 3,0–3,6 V y devolverla (FR-SON-04/05), available: no, reason: "CR-TB-20 ampliada con un tercer canal hacia A3, 0–3,3 V con ≥ 3 mA [user, 2026-12-02]"}
+  bench-vref-lazos:        {what: llevar A3 del 0x4A (referencia de los lazos) fuera de 3,0–3,6 V y devolverla (FR-SON-04/05), available: no, reason: "CR-TB-20 ampliada con un tercer canal hacia A3, 0–3,3 V con ≥ 3 mA por un seguidor MCP6002 a 3,3 V [user, 2026-12-02]"}
   bench-ads-desconexion:   {what: desconectar y reconectar un ADS1115 en marcha (FR-IO-06), available: no, reason: sin instrumento; con nodo-io-montaje puede hacerse con bench-operator-prompt (acto físico)}
   bench-dhcp-off:          {what: apagar solo el DHCP del AP del banco con el AP arriba, con contrato DHCP corto (FR-CON-A1), available: no, reason: CR-TB-24 (H-94 del piloto) — próxima ronda del fork}
   bench-broker-blackhole:  {what: descartar (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2), available: no, reason: CR-TB-23 (H-94 del piloto) — próxima ronda del fork}
