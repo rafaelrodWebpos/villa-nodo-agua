@@ -1953,7 +1953,7 @@ tests:
     expect: >
       casa_cerrada=false: desconectar el ADS1115 0x49 en marcha → falla_adc y sondas 5–8 en falla ≤ 2 s, sin pánico y sin cierre.
       Repetir con casa_cerrada=true: lo mismo y cierre por V24. No debe: reinicio; con false, cierre
-    impl: null
+    impl: tests/bench/test_son_vref.py::test_tc_io_a6_ads_desconectado
     status: not_run
   - id: TC-CON-A3
     shape: atomic
