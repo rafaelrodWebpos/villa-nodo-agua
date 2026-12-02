@@ -26,9 +26,12 @@ El comprado es **genérico**, no el Adafruit 4470: no se da por hecho el adaptad
 2. **Alimentación del chip a 5 V:** VDD = 5,0 V ± 0,25 V. Medir el 5 V real y anotarlo en
    `vdd_v` de `dac.json`: el canal de presión (0–5 V) usa VDD como referencia. Los canales que
    van a circuitos de 3,3 V usan la referencia interna de 4,096 V.
-3. **Direcciones** (propuestas por HARNESS): MCP4728 en 0x60 (la de fábrica); en el tramo de
-   5 V, los MCP23017 de los 4066 en 0x20 y 0x21; en el lado de 3,3 V, el MCP23017 de CR-TB-22 en
-   0x22. Al montar se puentean A0–A2 así, y se comprueba con `i2cdetect -y 1`.
+3. **Direcciones** (mapa del bus 1 aprobado por el propietario el 2026-12-02; `docs/fork-villa.md`
+   del fork). En el tramo de 5 V: MCP4728 en 0x60 (la de fábrica); MCP23017 de los 4066 en 0x20
+   (lazos 1–4, 12 interruptores), 0x21 (lazos 5–8, 12) y 0x23 (los otros 7: forzar y cortar de
+   los finales, flotador, red y botón). En el lado de 3,3 V: el MCP23017 de CR-TB-22 en 0x22. Son
+   31 interruptores y 4 MCP23017; el 5.º queda de repuesto. Al montar se puentean A0–A2 así, y
+   se comprueba con `i2cdetect -y 1`.
 4. **Salidas, sin carga.** Con la API de HARNESS: cada canal a 0,5 / 2,5 / 4,5 V, con un error de
    ± 50 mV o menos. Sin la API no se mide: no se improvisa código en la Pi.
 5. **Regla de la ficha:** ninguna salida va directa a una entrada de 3,3 V. La de presión va al
@@ -79,7 +82,12 @@ El que llega es el **CD4066BE** (VANXY ×20).
    MCP23017 que los manejan van a 5 V, en el tramo de 5 V del §1. Comprobar que sus salidas
    dan ≥ 4,5 V en alto antes de cablear los 4066.
 3. **Ron:** control a 5 V, medir la resistencia entre los dos extremos de un canal:
-   - CD4066B: ≈ 100–500 Ω a 5 V.
+   - CD4066B: ≈ 100–500 Ω a 5 V (típica 125–270 Ω). Anotar el valor: en «corto», una Ron de
+     500 Ω da una fracción de 0,048, pegada al borde de 0,05 de P4; con la típica queda en
+     0,013–0,026.
+4. **«Mojada» (FR-SON-01, 3 kΩ):** HARNESS pone 4,3 kΩ ± 1 % en paralelo con la de fin de línea
+   de 10 kΩ, y eso da 3,0 kΩ y una fracción de 0,23. Con una Ron de 500 Ω queda en ≈ 0,245;
+   las dos dentro de (0,05–0,40].
    - El lazo de 10 kΩ lo tolera, pero se anota, porque cambia un poco la fracción de
      `mojada` y `seca`.
 4. **Abierto:** control a 0 V, > 10 MΩ entre los extremos.
