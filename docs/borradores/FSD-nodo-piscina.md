@@ -6,7 +6,8 @@ fsd_version: 0.0.1
 repository: provisional en villa-nodo-agua (docs/borradores/); se mueve al repo del nodo-piscina
   cuando el propietario lo cree
 author: Rafael Rodriguez
-approval_status: nada aceptado. D-nn = decisión del propietario tomada de sus fuentes; P-nn =
+approval_status: D-06…D-10 respondidas por el propietario el 2026-12-02 (Q-09, Q-10, Q-11, Q-13,
+  Q-14); el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn =
   valor propuesto; Q-nn = pregunta abierta (§4.4 y §26)
 created: 2026-12-02
 herencia: villa-nodo-agua, docs/Functionality/FSD-nodo-agua.md, versión 0.8.17 (y, a través de
@@ -60,9 +61,9 @@ Un nodo ESP32-S3 en el **cuarto de máquinas soterrado** de la piscina y el jacu
 | Política OTA | agua §11 y §3.4 | Apagada hasta la auditoría de seguridad de la OTA |
 | Persistencia de bloqueos y arranque | agua §9 | Los enclavamientos de este nodo se guardan igual |
 | Interfaz local (botón, zumbador, LED) | agua §8 | Patrones de agua P17, con los eventos de este nodo |
-| Energía y batería | agua §7 y agua:C-HW-20 | Solo si se acepta Q-09 |
+| Energía y batería | agua §7 y agua:C-HW-20 | 12 V con batería LiFePO4 propia (D-06) |
 | Publicador MQTT, discovery de HA, portal, configuración por MQTT | agua §13–§16 | Tópicos propios en §11 |
-| Wi-Fi, SNTP, NVS, I²C, ADC, watchdog, identidad, observabilidad | agua §17, §18, §20 | Wi-Fi solo si Q-13 lo confirma |
+| SNTP, NVS, I²C, ADC, watchdog, identidad, observabilidad | agua §17, §18, §20 | **Sin Wi-Fi**: el enlace es por cable (D-09, §10) |
 | Seguridad | agua §21 | Mismo perfil; el cobertor añade un riesgo para personas (§4.1) |
 | Instalación y vigilancia externa | agua §25 (agua:C-INS-01/02, agua:FR-VIG-01…05) | |
 | Lazo supervisado de las sondas de fuga | agua:C-HW-26, agua P4, agua:FR-SON-01…05 | Para las dos sondas del piso del cuarto |
@@ -95,7 +96,7 @@ Un nodo ESP32-S3 en el **cuarto de máquinas soterrado** de la piscina y el jacu
 | E-13 | Corriente de la bomba de achique | pinza | definido |
 | E-14 | Humedad y temperatura del cuarto | sensor I²C | propuesto (P-03) |
 | E-15 | Extractor del cuarto | relé | definido |
-| E-16 | Corte de bombas por inundación (contactor general de las bombas) | relé | definido; polaridad **Q-11** |
+| E-16 | Corte de bombas por inundación (contactor general de las bombas) | relé, contacto NC (D-08) | definido |
 | E-17 | Puerta o tapa del cuarto | contacto seco | definido |
 | (E-18, E-19) | sin usar: los equipos de fuera del cuarto empiezan en E-20 | — | — |
 | E-20 | Cobertor: motor y finales abierto/cerrado | según el fabricante | **Q-03** |
@@ -105,7 +106,7 @@ Un nodo ESP32-S3 en el **cuarto de máquinas soterrado** de la piscina y el jacu
 | E-24 | Calentador solar: PT1000 a la salida del colector | PT1000 | definido |
 | E-25 | Calentador solar: 2 DS18B20 en el tanque (arriba y abajo) | 1-Wire | definido |
 | E-26 | Bomba de recirculación solar | relé | **Q-05** |
-| E-27 | Parada de emergencia de las bombas junto a la piscina | contacto | opcional, **Q-10** |
+| E-27 | Parada de emergencia de las bombas y el calentador junto a la piscina | contacto; corta la fuerza por hardware (D-07) | definido |
 
 ### 2.2 Plataforma y presupuesto de E/S (regla del 80–90 %)
 
@@ -113,22 +114,21 @@ Placa y particiones: agua §2.2 sin cambios. La placa deja **23 GPIO usables**: 
 prohibidos de clima:C-HW-07, la flash (GPIO26–32) y la PSRAM octal (GPIO33–37). Las 23 incluyen GPIO39–42 (JTAG), que se
 dejan para el final para no chocar con una depuración por ESP-Prog.
 
-- **P-01** (propuesto): lo crítico va directo a un GPIO (corte de bombas, calentador, flujo,
-  parada de emergencia). Lo demás pasa por un expansor MCP23017 en I²C, con **≤ 14 de 16
+- **P-01** (propuesto): lo crítico va directo a un GPIO (corte de bombas, calentador y flujo;
+  la parada de emergencia corta por hardware, D-07, y el nodo solo la lee en el expansor). Lo demás pasa por un expansor MCP23017 en I²C, con **≤ 14 de 16
   posiciones** en uso (87 %, regla del 80–90 %).
 
 **El presupuesto queda abierto.** Con los equipos sin elegir, las cuentas son:
 
 | Recurso | Fijo | Reserva provisional (Q) | Total | Uso |
 |---|---|---|---|---|
-| GPIO (23) | 11 | 1 (red presente, Q-09) + 1 (calentador, Q-02) + 1 (parada de emergencia, Q-10) + 2–3 (bomba, Q-01: RS485 TX/RX/DE o 2 entradas de velocidad) | 16–17 | 70–74 % |
-| Canales ADS1115 (3 × 4 = 12) | 5 (presión, 2 lazos, referencia, PT1000) | 4 (pH y ORP, Q-06; nivel de la piscina, Q-07; Vbat, Q-09) | 9 | 75 % |
-| MCP23017 (16, máx. 14) | 3 (fosa, puerta, extractor) | 8 (finales ×2 y relés abrir/cerrar, Q-03; luces ×2, Q-04; llenado, Q-08; bomba solar, Q-05) | 11 | 69 % |
+| GPIO (23) | 15 (I²C ×2, pinza, red, flujo, 1-Wire ×2, botón, corte de bombas, zumbador, Ethernet ×5) | 1 (calentador, Q-02) + 2–3 (bomba, Q-01: RS485 TX/RX/DE o 2 entradas de velocidad) | 18–19 | 78–83 % |
+| Canales ADS1115 (3 × 4 = 12) | 6 (presión, 2 lazos, referencia, PT1000, Vbat) | 3 (pH y ORP, Q-06; nivel de la piscina, Q-07) | 9 | 75 % |
+| MCP23017 (16, máx. 14) | 6 (fosa, puerta, parada de emergencia, extractor, LED verde, LED rojo) | 8 (finales ×2 y relés abrir/cerrar, Q-03; luces ×2, Q-04; llenado, Q-08; bomba solar, Q-05) | 14 | 87 % |
 
-Todo queda por debajo del 80 %. Si Q-13 elige cable (Ethernet por SPI, unos 5 GPIO), los GPIO
-subirían a 21–22 de 23 (91–96 %) y habría que pasar E/S al expansor. **P-13** (propuesto): el presupuesto se cierra en el /define,
-con las respuestas a las Q. Si alguna parte sigue por debajo del 80 %, se quita una pieza (por
-ejemplo, un ADS1115 si Q-06 y Q-07 no usan canales analógicos) antes de dejar capacidad ociosa.
+Con D-09 (cable de red) los GPIO quedan en 78–83 % y el MCP23017 en 87 %: para no pasar del
+90 %, la parada de emergencia (que ya corta por hardware, D-07) y los dos LED pasan al expansor.
+Los ADS1115 quedan en 75 %.
 
 **GPIO directos:**
 
@@ -136,18 +136,17 @@ ejemplo, un ADS1115 si Q-06 y Q-07 no usan canales analógicos) antes de dejar c
 |---|---|---|
 | 8 / 9 | I²C SDA / SCL (ADS1115 ×3, MCP23017, sensor del cuarto) | sí |
 | 4 | Pinza de la bomba de achique (ADC1_CH3) | sí |
-| 5 | Red presente (reserva, Q-09) | sí |
+| 5 | Red presente | sí |
 | 6 | Interruptor de flujo (contacto a GND, pull-up; cerrado = hay flujo) | — |
-| 7 | Parada de emergencia (Q-10) | — |
+| 7 / 16 / 17 | Reserva provisional, Q-01: RS485 TX / RX / DE de la bomba, o 2 de ellos como entradas de velocidad si no va por Modbus | — |
 | 10 | 1-Wire del cuarto (E-01…E-04) | — |
 | 12 | 1-Wire del calentador solar (E-25) | — |
 | 11 | Botón local | sí |
 | 13 | Relé del calentador del jacuzzi (alto = calentador permitido; reserva, Q-02) | — |
-| 14 | Relé del corte de bombas por inundación (polaridad: Q-11) | mismo pin que el permiso de la bomba de agua |
+| 14 | Relé del corte de bombas por inundación (alto = relé energizado = **bombas cortadas**; contacto NC: con el nodo apagado las bombas siguen con tensión, D-08) | mismo pin y polaridad que el permiso de la bomba de agua (agua:C-HW-23) |
 | 15 | Zumbador (activo en alto) | sí |
-| 16 / 17 | LED verde / rojo | sí |
-| 1 / 2 / 47 | Reserva provisional, Q-01: RS485 TX / RX / DE de la bomba (fuera de los pines JTAG 39–42) | — |
-| 18, 21 | Reserva provisional, Q-01: entradas de velocidad, si la bomba no va por Modbus | — |
+| 1 / 2 / 18 / 21 / 47 | Ethernet W5500 por SPI: SCLK / MOSI / MISO / CS / INT (D-09, P-22) | — |
+| 39–42 | Libres (JTAG), para depurar por ESP-Prog | — |
 
 **ADS1115:**
 
@@ -155,13 +154,13 @@ ejemplo, un ADS1115 si Q-06 y Q-07 no usan canales analógicos) antes de dejar c
 |---|---|---|---|---|
 | 0x48 | Presión del filtro | pH (reserva, Q-06) | ORP (reserva, Q-06) | Nivel de la piscina (reserva, Q-07) |
 | 0x49 | Piso: lazo de aviso | Piso: lazo de alarma | libre | libre |
-| 0x4A | libre | PT1000 del colector (P-04) | Vbat (divisor 1:6, solo con Q-09; como agua 0x4A A2) | Referencia de los lazos (como agua 0x4A A3) |
+| 0x4A | libre | PT1000 del colector (P-04) | Vbat (divisor 1:6, D-06; como agua 0x4A A2) | Referencia de los lazos (como agua 0x4A A3) |
 
 **MCP23017 en 0x20:**
 
 | Entradas | Salidas (a relés) |
 |---|---|
-| Fosa de achique, puerta o tapa; finales del cobertor abierto y cerrado (reserva, Q-03) | Extractor; bomba solar (reserva, Q-05); cobertor abrir y cerrar (reserva, Q-03); luz de la piscina y luz del jacuzzi (reserva, Q-04); válvula de llenado (reserva, Q-08) |
+| Fosa de achique, puerta o tapa, parada de emergencia (D-07); finales del cobertor abierto y cerrado (reserva, Q-03) | LED verde, LED rojo; extractor; bomba solar (reserva, Q-05); cobertor abrir y cerrar (reserva, Q-03); luz de la piscina y luz del jacuzzi (reserva, Q-04); válvula de llenado (reserva, Q-08) |
 
 - **P-03** (propuesto): el sensor de humedad y temperatura del cuarto es un SHT41 en I²C (0x44),
   el mismo del piloto de clima.
@@ -182,7 +181,7 @@ de §5–§9 se prueba en host, como en agua.
 
 | Fase | Qué entra | Depende de |
 |---|---|---|
-| 1 | Protección local sin red: inundación del cuarto (§5) y seguridades del calentador (§7.2) | Q-02, Q-11 |
+| 1 | Protección local sin red: inundación del cuarto (§5) y seguridades del calentador (§7.2) | Q-02 |
 | 2 | Telemetría, órdenes y configuración por MQTT; recirculación (§6), química (§8), solar (§9) y cuarto (§7.4) | Q-01, Q-05, Q-06 |
 | 3 | Cobertor (§7.3) | Q-03; antes, una revisión de seguridad propia (riesgo para personas) |
 | 4 | OTA heredada | la auditoría de seguridad de la OTA de nodo-agua |
@@ -219,6 +218,11 @@ Ver §1.3.
 | D-03 | Nivel crítico en el piso: cortar las bombas y el calentador antes de que el agua llegue al panel | [user] A-28 | FR-INU-02 |
 | D-04 | Química: solo sondas y alertas por ahora | [user] A-20 | FR-QUI-* |
 | D-05 | Condensación: ventilación forzada por ciclos según temperatura y humedad | [user] A-28 | FR-CUA-02 |
+| D-06 | Alimentación de 12 V con batería LiFePO4 propia, como nodo-agua | [user] 2026-12-02 (Q-09) | §1.2, §2.2 |
+| D-07 | Lleva parada de emergencia; corta la fuerza de las bombas y del calentador **por hardware**, sin pasar por el ES32 | [user] 2026-12-02 (Q-10) | FR-REC-05 |
+| D-08 | Con el nodo apagado, las bombas siguen con tensión (contacto NC, como agua:C-HW-23); el corte manual es por su breaker | [user] 2026-12-02 (Q-11) | GPIO14 |
+| D-09 | Enlace por **cable de red** (hay 2 tubos de 1" hasta el cuarto; el salitre y el concreto restan al Wi-Fi); pines repartidos para no pasar del 90 % | [user] 2026-12-02 (Q-13) | §2.2, §10 |
+| D-10 | Lazo del piso en falla: como nodo-agua, solo corta con la casa cerrada; con gente en la casa, avisa | [user] 2026-12-02 (Q-14) | FR-INU-04 |
 | P-01, P-03, P-04, P-13 | §2.2 | propuesto | §2.2 |
 | P-02 | Las salidas «abrir» y «cerrar» del cobertor nunca en alto a la vez (como agua:C-HW-22) | propuesto | FR-COB-05 |
 | P-05 | Tiempos de reacción, medidos desde la confirmación de la banda (agua P2: 4 muestras seguidas) o del contacto: aviso del piso ≤ 2 s; corte por alarma, por flujo perdido o por parada de emergencia ≤ 1 s | propuesto | FR-INU-01/02, FR-CAL-02, FR-REC-05 |
@@ -236,7 +240,8 @@ Ver §1.3.
 | P-18 | Periodo de publicación de temperaturas, cuarto y química: 60 s | propuesto | FR-TMP-01, FR-CUA-01, FR-QUI-01 |
 | P-19 | Tiempo máximo de carrera del cobertor: el del fabricante + 20 % (como agua P3 con la válvula) | propuesto | FR-COB-03 |
 | P-20 | El límite de 40 °C se mide en el retorno del jacuzzi (E-02) | propuesto | FR-CAL-03, FR-CAL-04 |
-| P-21 | El lazo de **alarma** del piso en falla corta las bombas y el calentador **siempre**, sin enclavar (como agua V24, que no pone `bloqueo_fuga`), porque el panel está en el cuarto. **Difiere de nodo-agua**: allí las sondas en falla solo cierran con `g_ciego` y `casa_cerrada`=true (agua:FR-SON-05); con `casa_cerrada`=false solo avisan. Por eso va también como Q-14 | propuesto | FR-INU-04 |
+| P-22 | El módulo de red es un W5500 por SPI (ESP-IDF lo soporta); 5 GPIO | propuesto | §2.2, §10 |
+| P-23 | El portal de puesta en marcha sigue por SoftAP del ES32, solo en la configuración inicial | propuesto | §10 |
 
 ---
 
@@ -254,8 +259,10 @@ agua:FR-SON-01…05, con sus contratos): un lazo abierto o en corto es una falla
   bloqueo de fuga de agua §9) y solo se quita con la **pulsación larga** del botón local, con los
   dos lazos en `seca` (como agua G-04: de BLOQUEADA solo se sale con la pulsación larga). Ninguna
   orden remota lo quita.
-- **FR-INU-04** [Must] [derived]: un lazo del piso en `abierta`, `corto` o `indeterminada`
-  publica la falla de la sonda, como agua:FR-SON-02. Qué hace el nodo con esa falla es P-21.
+- **FR-INU-04** [Must] [user] D-10: un lazo del piso en `abierta`, `corto` o `indeterminada`
+  publica la falla de la sonda, como agua:FR-SON-02. Con el lazo de alarma en falla y
+  `casa_cerrada`=true, el nodo corta las bombas y el calentador sin enclavar (como agua V24 y
+  agua:FR-SON-05); con `casa_cerrada`=false, solo avisa.
 - **FR-INU-05** [Should] [user] A-28: el nodo debe publicar la corriente de la bomba de achique
   y el evento `achique_frecuente` al llegar a P-10.
 - **FR-INU-06** [Should] [derived]: el flotador de la fosa se publica (`fosa` = `alta`/`normal`).
@@ -266,7 +273,7 @@ agua:FR-SON-01…05, con sus contratos): un lazo abierto o en corto es una falla
 | FR-INU-01 | Lazo de aviso a `mojada` (como agua CR-TB-16) | Evento ≤ P-05; zumbador | Corte de bombas | bench |
 | FR-INU-02 | Lazo de alarma a `mojada` | Las dos salidas cambian en ≤ P-05; evento | Calentador con permiso | bench |
 | FR-INU-03 | Tras FR-INU-02, secar el lazo y reiniciar | Sigue cortado hasta el rearme | Rearme solo por secar | bench |
-| FR-INU-04 | Lazo de alarma abierto | Falla publicada; corte solo si se acepta P-21 | Tratarlo como seco sin publicar la falla | host + bench |
+| FR-INU-04 | Lazo de alarma abierto | Falla publicada; corte sin enclavar solo con `casa_cerrada`=true | Cortar con `casa_cerrada`=false; tratarlo como seco | host + bench |
 
 ## 6. Recirculación de la piscina (A-05) — Fase 2
 
@@ -278,9 +285,10 @@ agua:FR-SON-01…05, con sus contratos): un lazo abierto o en corto es una falla
   publicar `filtro_sucio` (necesita retrolavado).
 - **FR-REC-04** [Should] [user] A-05: con la bomba en marcha fuera del horario recibido, el
   nodo debe publicar `bomba_fuera_de_horario`.
-- **FR-REC-05** [Should] [derived] (solo si se instala la parada de emergencia, Q-10): con la
-  parada activa, el nodo debe pedir la parada de las bombas en ≤ P-05 y publicarla. Si la parada
-  corta también por hardware, lo dice Q-10.
+- **FR-REC-05** [Must] [user] D-07: la parada de emergencia corta la fuerza de las bombas y del
+  calentador por hardware, sin pasar por el nodo. El nodo lee su contacto (en el MCP23017) y debe
+  publicar `parada_emergencia` en ≤ P-05; [derived] mientras siga activa, quita el permiso del
+  calentador, para que al soltarla no arranque solo.
 
 ## 7. Temperaturas, calentador, cobertor y cuarto
 
@@ -357,6 +365,11 @@ Depende de Q-06.
   protección de §5 y las seguridades de §7.2 siguen».
 - **FR-HER-02** [Must] [derived]: como agua:FR-HER-02, en todos los estados de conectividad la
   protección local de §5 y §7.2 funciona sin red.
+- **Enlace por cable (D-09, P-22).** El gestor de conectividad heredado (agua §10, clima §6) es de
+  Wi-Fi. En el /define se adapta a Ethernet (enlace, DHCP, reconexión y backoff), conservando
+  sus estados y la regla de que la protección local no depende de la red. **P-23** (propuesto):
+  el portal de puesta en marcha (agua §15) sigue por SoftAP del propio ES32, solo durante la
+  configuración inicial.
 - La OTA sigue apagada hasta la auditoría de seguridad de la OTA de nodo-agua; después aplica
   agua §11 con el repo de este nodo.
 - La vigilancia externa (agua:FR-VIG-01…05) aplica tal cual, con el latido de este nodo.
@@ -367,7 +380,7 @@ Base `sitio1/zona1/<nodo>/`, como agua §13.1.
 
 - **Estados:** `inundacion`, `fosa`, `achique`, `bomba`, `flujo`, `presion_filtro`,
   `temperaturas`, `jacuzzi`, `cobertor`, `quimica`, `solar`, `cuarto`, `puerta`, `luces`,
-  `llenado`, `red`, `bateria` (solo con Q-09), `status` y `evento`.
+  `llenado`, `red`, `bateria`, `parada_emergencia`, `status` y `evento`.
 - **Órdenes:** `bomba/set`, `jacuzzi/set`, `cobertor/set`, `luces/set`, `llenado/set`,
   y `extractor/set`. No hay orden remota de rearme (FR-INU-03).
 
@@ -389,9 +402,9 @@ Hasta que se respondan, lo que depende de ellas no es normativo.
 | Q-06 | pH y ORP: ¿qué modelo de sondas y de módulo de interfaz aislado (salida analógica)? |
 | Q-07 | Nivel de la piscina: ¿qué tipo de sensor (flotador, presión o ultrasonido)? |
 | Q-08 | Válvula de llenado: ¿a 12 o a 24 V, y el llenado lo decide el nodo o HA? |
-| Q-09 | Alimentación: ¿12 V con batería LiFePO4 propia, como nodo-agua (agua:C-HW-20)? |
-| Q-10 | Parada de emergencia: ¿se instala, y corta la fuerza por hardware además de avisar al nodo? |
-| Q-11 | Corte de bombas: la ficha dice «falla segura: si sube el agua, se cortan». Con el nodo apagado, ¿las bombas siguen con tensión (contacto NC, como el permiso de la bomba de agua) o quedan cortadas? |
+| Q-09 | Respondida (D-06). |
+| Q-10 | Respondida (D-07). |
+| Q-11 | Respondida (D-08). |
 | Q-12 | Clorador: ¿de qué tipo (salino, dosificador o ninguno por ahora), y lo maneja este nodo más adelante? |
-| Q-13 | Enlace de red: la ficha une el cuarto al rack por fibra o Cat6. ¿El nodo llega por Wi-Fi (un punto de acceso en el cuarto, como hereda de nodo-agua) o por cable (un módulo Ethernet por SPI, unos 5 GPIO más, que llevarían los GPIO a 21–22 de 23, por encima del 90 %, y obligarían a pasar más E/S al expansor)? |
-| Q-14 | Lazo de alarma del piso en falla (P-21): ¿corta siempre las bombas y el calentador, o se hace como nodo-agua (corta solo con la casa cerrada y, si no, avisa)? |
+| Q-13 | Respondida (D-09). |
+| Q-14 | Respondida (D-10). |
