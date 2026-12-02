@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.16
+fsd_version: 0.8.17
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -154,6 +154,10 @@ change_history:
     de los lazos, para `bench-vref-lazos` (TC-SON-A4/A5), con seguidor MCP6002 a 3,3 V; DAC genérico
     a 5 V con dos condiciones (pull-up del I²C y nada directo a 3,3 V) [user, 2026-12-02]. Solo cambia el banco;
     la conducta del nodo no cambia.
+  - 0.8.17 (2026-12-02) [user, 2026-12-02]: C-HW-27 pasa a 150 Ω ± 1 % (robustez, no precisión;
+    con 1 % los 20 mA se leen como ≤ 20,2 mA y los 4 mA como ≥ 3,96 mA, dentro de los umbrales de
+    falla de FR-NIV-02, 3,8 y 20,5 mA). El zumbador (GPIO15) queda fijado activo en alto: arranca
+    callado. El firmware ya lo hacía así; solo se escribe.
 ```
 
 ## Convenciones de este documento
@@ -271,7 +275,7 @@ No se hereda clima:C-HW-04/05/06 (SHT41 y alimentación por USB). Las nuevas son
 | C-HW-24 [Must] | Las entradas analógicas de las sondas, del nivel, de la presión y de Vbat deben leerse con **3 ADS1115** en el bus I²C (SDA = GPIO8, SCL = GPIO9, 100 kHz) en las direcciones **0x48, 0x49 y 0x4A** (P1). | [user] D13 · direcciones P1 |
 | C-HW-25 [Must] | La pinza de corriente debe ser **no invasiva, de salida en tensión** (tipo SCT-013-030, 30 A → 1 V) y leerse con el ADC1 interno (P10). | [user] D9 · modelo P10 |
 | C-HW-26 [Must] | Cada sonda de fuga debe cablearse como **lazo supervisado** con resistencia de fin de línea de 10 kΩ ± 1 % y resistencia de polarización de 10 kΩ ± 1 % a la referencia del ADS1115 (P4). | [user] D6 · valores P4 |
-| C-HW-27 [Must] | El transductor de nivel debe ser **sumergible, de presión hidrostática, de 4–20 mA**, leído sobre una resistencia de 150 Ω ± 0,1 % (P18). | [user] D8 · shunt P18 |
+| C-HW-27 [Must] | El transductor de nivel debe ser **sumergible, de presión hidrostática, de 4–20 mA**, leído sobre una resistencia de 150 Ω ± 1 % (P18; ± 1 % por regla del propietario: robustez, no precisión [user, 2026-12-02]). | [user] D8 · shunt P18 |
 | C-HW-28 [Must] | El sensor de presión de salida debe ser **ratiométrico de 0,5–4,5 V y 0–10 bar**, alimentado a 5 V y leído con un divisor 2:3 (P9). | [derived] · P9 |
 | C-HW-29 [Must] | El nodo debe ir en una **caja IP65**. | [user] D13 |
 | C-HW-30 [Must] | La asignación de pines debe ser exactamente la de la tabla siguiente (P1). | P1 |
@@ -293,7 +297,7 @@ prohibida de clima:C-HW-07.
 | 11 | Botón local (a GND, pull-up) | entrada |
 | 12 / 13 | Puente H IN1 (cerrar) / IN2 (abrir) | salida |
 | 14 | Relé de permiso de la bomba (alto = relé energizado = **permiso cortado**) | salida |
-| 15 | Zumbador | salida |
+| 15 | Zumbador (**activo en alto**: 1 = suena; arranca callado con el pin en 0 [user, 2026-12-02]) | salida |
 | 16 / 17 | LED de estado verde / rojo (externos) | salida |
 | 18 | Pulsos del medidor testigo (contacto seco a GND; pull-up interna y externa, C-HW-32) — H-96 (P28) | entrada |
 
