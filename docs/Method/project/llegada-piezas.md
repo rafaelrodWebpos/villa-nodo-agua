@@ -32,6 +32,19 @@ El comprado es **genérico**, no el Adafruit 4470: no se da por hecho el adaptad
 **Libera** (con la API de HARNESS): `bench-tensiones` → JRN-01.7, JRN-01.8 (presión, Vbat).
 Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
 
+**Lo que avisó HARNESS el 2026-12-02 (información, no acuerdo):**
+- El código de CR-TB-20 está en el PR #1 del fork (rama `villa-3-cr-tb-20`), sin fusionar ni
+  instalar; eso lo decide el propietario.
+- La API: `GET /api/dac/status`, `POST /api/dac/set {"channel":0-3,"volts":x}` y
+  `POST /api/dac/reset`. La capacidad se llama `bench-dac`.
+- La conversión de bar y Vbat a voltios va en `tests/bench/estimulos.py`, no en el fork.
+- Cada canal lleva un `max_v` en `/etc/rfc2217/dac.json`. En el ejemplo, los canales 1 y 2
+  tienen 3,3 V de máximo, y el canal 2 es la referencia de los lazos, por el seguidor. Eso
+  cubre el tope del §2.3.
+- El DAC no puede ir en el bus 1 en 0x60, porque choca con el Si5351. El ejemplo usa el bus 3
+  (i2c-gpio). Elegir el bus es decisión del propietario, y las pull-up del paso 1 se miden
+  contra ese bus.
+
 ## 2. Op-amp MCP6002 (seguidor del canal A3, alimentado a 3,3 V)
 
 1. **Alimentación:** pin 8 = 3,3 V y pin 4 = GND. Medir 3,3 V ± 0,1 V en el pin 8.
