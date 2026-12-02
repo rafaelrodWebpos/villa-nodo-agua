@@ -1858,7 +1858,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, bench-operator-prompt, dut-board, nodo-io-montaje, manual-pinza]
     expect: >
       el operador pasa por la pinza una corriente de 60 Hz conocida con N vueltas (I medida con el multímetro; N·I entre 5 y 25 A) → corriente publicada = N·I ± 1,5 A
-    impl: null
+    impl: tests/bench/test_pinza.py::test_tc_io_a7_corriente_pinza
     status: not_run
   - id: TC-LOC-A3
     shape: atomic
@@ -1882,7 +1882,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, manual-pinza, bench-operator-prompt, bench-salidas-dut]
     expect: >
       6 arranques (el operador conecta y desconecta la carga conocida que pasa por la pinza) con la válvula CERRADA → ciclado_anormal con valvula=cerrada; válvula y permiso sin cambios
-    impl: null
+    impl: tests/bench/test_pinza.py::test_tc_cic_a2_ciclado_valvula_cerrada
     status: not_run
   - id: TC-SEC-A2
     shape: atomic
