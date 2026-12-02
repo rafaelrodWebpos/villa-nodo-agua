@@ -1997,10 +1997,10 @@ tests:
       y la reasociación; no sustituye a TC-CON-A4 (el DROP cambia los tiempos de TCP)
     impl: tests/bench/test_mqtt.py::test_tc_con_a5_reasociar_sin_broker
     status: successful
-    commit: 673bbe8
-    date: 2026-11-23
-    ci_run: 45156827479
-    evidence: test-results/20261123T121706Z-673bbe8/
+    commit: 66f3b27
+    date: 2026-12-02
+    ci_run: 46772651091
+    evidence: test-results/20261202T013838Z-66f3b27/
 
 
   # --- H-96 (FSD 0.8.1, P28–P34 aceptados): medidor testigo en GPIO18 (rama integracion-6.0.3-h95) ---
