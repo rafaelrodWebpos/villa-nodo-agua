@@ -1,4 +1,4 @@
-"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16, 17, 18, 22, 23 y 24).
+"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16 a 20, 22, 23, 24 y 27).
 
 Las pruebas que los usan llevan la marca `necesita(...)` (conftest.py): mientras la capacidad
 siga en `available: no` en el plan, quedan en xfail antes de tocar el banco. Cuando llegue el
@@ -53,3 +53,31 @@ def abrir_lazo(tb, sonda):
 def flotador(tb, con_agua):
     """Entrada del flotador con agua o sin agua (bench-entradas-digitales)."""
     _pendiente("CR-TB-18", f"flotador {'con' if con_agua else 'sin'} agua")
+
+
+def pulsos(tb, n, cierre_ms=100, periodo_ms=200, rebotes=0, rebote_ms=0, esperar=True):
+    """Tren de `n` cierres de contacto seco en GPIO18 del DUT (bench-pulsos-medidor), con
+    `rebotes` rebotes de `rebote_ms` en cada flanco. Con esperar=False vuelve enseguida y el
+    tren sigue; devuelve la hora (time.time()) en que el tren termina."""
+    _pendiente("CR-TB-27", f"{n} pulsos de {cierre_ms} ms cada {periodo_ms} ms")
+
+
+def red(tb, presente):
+    """Entrada de red presente (GPIO5) en 1 o 0 (bench-entradas-digitales)."""
+    _pendiente("CR-TB-18", f"red {'presente' if presente else 'ausente'}")
+
+
+def vbat(tb, voltios):
+    """Tensión en la entrada de Vbat equivalente a una batería de `voltios` (bench-tensiones; la
+    conversión al divisor del nodo la hace la implementación de CR-TB-20)."""
+    _pendiente("CR-TB-20", f"Vbat equivalente a {voltios} V")
+
+
+def presion(tb, bar):
+    """Tensión en la entrada de presión equivalente a `bar` (bench-tensiones)."""
+    _pendiente("CR-TB-20", f"presión equivalente a {bar} bar")
+
+
+def corriente_nivel(tb, ma):
+    """Corriente del lazo de nivel en mA, 0–25 (bench-fuente-4-20ma)."""
+    _pendiente("CR-TB-19", f"{ma} mA en la entrada de nivel")

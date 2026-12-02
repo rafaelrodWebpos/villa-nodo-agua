@@ -155,7 +155,7 @@ capabilities:
   bench-ads-desconexion:   {what: desconectar y reconectar un ADS1115 en marcha (FR-IO-06), available: no, reason: sin instrumento; con nodo-io-montaje puede hacerse con bench-operator-prompt (acto físico)}
   bench-dhcp-off:          {what: apagar solo el DHCP del AP del banco con el AP arriba, con contrato DHCP corto (FR-CON-A1), available: no, reason: CR-TB-24 (H-94 del piloto) — próxima ronda del fork}
   bench-broker-blackhole:  {what: descartar (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2), available: no, reason: CR-TB-23 (H-94 del piloto) — próxima ronda del fork}
-  bench-pulsos-medidor:    {what: tren de cierres de contacto seco en GPIO18 del DUT con duración, periodo y rebote programables (FR-MED-*, H-96), available: no, reason: CR-TB-27 (propietario, 2026-11-21) — no implementado en el fork}
+  bench-pulsos-medidor:    {what: "tren de cierres de contacto seco en GPIO18 del DUT con duración, periodo y rebote programables (FR-MED-*, H-96)", available: no, reason: "CR-TB-27 (propietario, 2026-11-21) — no implementado en el fork"}
 
   # --- infraestructura propia ---
   hosted-ci:              {what: runner alojado de GitHub (host, build, escaneo de secretos), available: yes}
@@ -264,6 +264,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-finales-valvula, bench-entradas-digitales, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       estado inicial publicado retained: valvula/state = abierta, bomba/state = permitida, fuga/1..8 = seca, flotador = agua, red = presente; IN1 = IN2 = 0 y GPIO14 en bajo
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_4_estado_inicial
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.5
@@ -273,9 +274,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-FUG-01, FR-FUG-02, FR-VAL-05, FR-PUB-01]
-    needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-entradas-digitales, bench-finales-valvula, bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       el banco pone la sonda 1 en mojada: IN1 en alto ≤ 1,5 s, la válvula llega a «cerrada» y el motor se para ≤ 100 ms; llegan el evento fuga (sonda 1) y valvula/state = cerrada con bloqueo_fuga = true ≤ 1 s
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_5_fuga_cierra
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.6
@@ -285,9 +287,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-VAL-07, FR-ORD-01]
-    needs: [bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-entradas-digitales, bench-finales-valvula, bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con la sonda 1 aún mojada, abrir se rechaza (fuga_activa) sin movimiento; el banco la seca y abrir por valvula/set abre la válvula: valvula/state = abierta, bloqueo_fuga = false
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_6_reapertura
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.7
@@ -300,6 +303,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, manual-pinza, bench-operator-prompt, bench-tensiones, bench-fuente-4-20ma, bench-entradas-digitales, bench-salidas-dut, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con i_seco_a calibrado y tiempos reducidos por config/set, el operador pasa por la pinza 0,8 A de la carga conocida (FSD 0.8.14) y el banco pone presión baja: bomba/state = cortada (seco), GPIO14 en alto; después nivel ≥ nivel_rearme_pct y flotador con agua durante t_rearme_min: bomba/state = permitida
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_7_seco_y_rearme
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-01.8
@@ -312,6 +316,7 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-entradas-digitales, bench-tensiones, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       se corta la alimentación de 12 V (el banco pone red presente en 0 y baja la Vbat equivalente): el nodo sigue funcionando, publica red = ausente ≤ 1 s y, al bajar Vbat de 12,4 V, bateria.estado = baja y un evento bateria_baja (regla de batería baja, obligatoria en todos los nodos)
+    impl: tests/bench/test_jrn01_es.py::test_jrn_01_8_sin_red_y_bateria_baja
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
 
@@ -367,6 +372,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, github-test-releases, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       orden OTA (no retained) con la URL releases/download/ota-test-*/ de la versión B de este repo: status pasa por ota = en_curso y ota = ok, fw = B ≤ 120 s; los bloqueos de NVS siguen iguales tras el reinicio
+    impl: tests/bench/test_jrn03.py::test_jrn_03_1_ota_a_b
     status: not_run
   - id: JRN-03.2
     shape: workflow
@@ -378,6 +384,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, github-test-releases, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       orden OTA con una pre-release ota-test-* que no alcanza OPERATIVO: boot: … img=pendiente, ota: rollback y vuelta a la versión B ≤ 300 s
+    impl: tests/bench/test_jrn03.py::test_jrn_03_2_rollback
     status: not_run
   - id: JRN-03.3
     shape: workflow
@@ -389,6 +396,7 @@ tests:
     needs: [bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, bench-lazos-fuga, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
     expect: >
       con la sonda 1 mojada, una orden OTA se rechaza con ota = rechazado:ocupado y no empieza la descarga
+    impl: tests/bench/test_jrn03.py::test_jrn_03_3_ota_rechazada_con_fuga
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: TIER-HOST
@@ -1989,10 +1997,10 @@ tests:
       y la reasociación; no sustituye a TC-CON-A4 (el DROP cambia los tiempos de TCP)
     impl: tests/bench/test_mqtt.py::test_tc_con_a5_reasociar_sin_broker
     status: successful
-    commit: 673bbe8
-    date: 2026-11-23
-    ci_run: 45156827479
-    evidence: test-results/20261123T121706Z-673bbe8/
+    commit: 66f3b27
+    date: 2026-12-02
+    ci_run: 46772651091
+    evidence: test-results/20261202T013838Z-66f3b27/
 
 
   # --- H-96 (FSD 0.8.1, P28–P34 aceptados): medidor testigo en GPIO18 (rama integracion-6.0.3-h95) ---
@@ -2057,11 +2065,11 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-MED-01, FR-MED-03]
-    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-operator-prompt, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
       1000 cierres de 100 ms cada 200 ms con 3 rebotes de 2 ms por flanco y el AP apagado a la mitad → pulsos = 1000; 300 pulsos + esp_restart → 300; 300 más + 90 s + corte de alimentación → 600, nvs=1 en A8
-    impl: null
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a4_conteo_y_persistencia
     status: not_run
   - id: TC-MED-A5
     shape: atomic
@@ -2070,11 +2078,11 @@ tests:
     phase: 2
     tier: bench
     verifies: [FR-MED-04, FR-MED-06, FR-MED-07]
-    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-finales-valvula, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
       suscriptor a #: 5 min con un pulso cada 6 s → 5 ± 1 `medidor`, caudal_lh ≈ 2271 ± 5 %, total creciente; casa_cerrada=true, permitir_consumo 30 min y 25 L a los 10 min → sin evento; consumo_casa_cerrada provocado → válvula y permiso sin cambios
-    impl: null
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a5_caudal_periodo_y_sin_efecto
     status: not_run
   - id: TC-MED-A6
     shape: atomic
@@ -2087,7 +2095,7 @@ tests:
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
       casa_cerrada=true, broker parado, 25 L en 10 min, broker arrancado → consumo_casa_cerrada desde la cola con edad_s, uno solo
-    impl: null
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a6_aviso_desde_la_cola
     status: not_run
   - id: TC-MED-A7
     shape: atomic
@@ -2100,7 +2108,7 @@ tests:
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
       medidor/set con min=0, min=721, {"accion":5} y 300 bytes → orden_rechazada, sin cambio del periodo, uptime sigue creciendo
-    impl: null
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a7_ordenes_invalidas
     status: not_run
 
   - id: TC-MED-A8
@@ -2115,7 +2123,7 @@ tests:
     expect: >
       casa_cerrada=true, consumo_alerta_l=1000, consumo_diario_l=10; 3 pulsos (11,4 L a 1,0 gal) → un consumo_casa_cerrada
       con motivo=diario, ninguno con motivo=hora
-    impl: null
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a8_aviso_diario
     status: not_run
   - id: TC-MED-A9
     shape: atomic
