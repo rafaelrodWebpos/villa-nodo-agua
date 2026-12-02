@@ -24,4 +24,12 @@ menu "Nodo agua"
         range 1 65535
         default 5555
 
+    config NODO_OTA
+        bool "OTA (Fase 3) — apagada hasta la auditoría de seguridad"
+        default n
+        help
+            Sin esta opción no se compila la descarga ni se atiende cmd/ota: no hay forma
+            de activar la OTA desde la red. Se enciende solo tras la auditoría de seguridad
+            de la Fase 3 (FSD §3.4, puerta S3), por decisión del propietario.
+
 endmenu
