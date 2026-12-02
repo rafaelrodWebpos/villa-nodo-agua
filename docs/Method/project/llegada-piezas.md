@@ -15,14 +15,20 @@ banco (lista de compras, Notas).
 
 El comprado es **genérico**, no el Adafruit 4470: no se da por hecho el adaptador de nivel.
 
-1. **Pull-up del I²C, sin la Pi.** Alimentar solo el módulo a 5 V (VCC–GND). Medir SDA y SCL a
-   GND con el bus suelto.
-   - ≈ 3,3 V: se puede conectar al I²C de la Pi.
-   - ≈ 5 V: **no se conecta** a la Pi sin un adaptador de nivel o sin quitar esas resistencias.
-     Anotar su valor (SDA–VCC y SCL–VCC, sin alimentar).
-2. **Alimentación del chip a 5 V:** VDD = 5,0 V ± 0,25 V. Con VREF = VDD, cada canal da 0–5 V.
-3. **Dirección.** La de fábrica es 0x60; la lee HARNESS al montar la CR-TB-20. Si choca con
-   otra pieza del bus, se anota.
+1. **Tramo de 5 V (decidido el 2026-12-02).** El MCP4728 va en el **bus 1** (I²C de hardware),
+   detrás del convertidor de nivel HiLetgo (ya comprado), en el tramo de 5 V junto con los 2
+   MCP23017 que manejan los 4066 (§3). La Pi y el MCP23017 que lee las salidas del DUT
+   (CR-TB-22) se quedan en el lado de 3,3 V.
+   - Medir las pull-up del módulo (SDA–VCC y SCL–VCC, sin alimentar) y anotarlas; en el tramo
+     de 5 V pueden quedarse.
+   - Antes de conectar la Pi: con el tramo de 5 V alimentado y la Pi suelta, SDA y SCL del lado
+     LV del HiLetgo tienen que estar en ≈ 3,3 V, **nunca** en 5 V.
+2. **Alimentación del chip a 5 V:** VDD = 5,0 V ± 0,25 V. Medir el 5 V real y anotarlo en
+   `vdd_v` de `dac.json`: el canal de presión (0–5 V) usa VDD como referencia. Los canales que
+   van a circuitos de 3,3 V usan la referencia interna de 4,096 V.
+3. **Direcciones** (propuestas por HARNESS): MCP4728 en 0x60 (la de fábrica); en el tramo de
+   5 V, los MCP23017 de los 4066 en 0x20 y 0x21; en el lado de 3,3 V, el MCP23017 de CR-TB-22 en
+   0x22. Al montar se puentean A0–A2 así, y se comprueba con `i2cdetect -y 1`.
 4. **Salidas, sin carga.** Con la API de HARNESS: cada canal a 0,5 / 2,5 / 4,5 V, con un error de
    ± 50 mV o menos. Sin la API no se mide: no se improvisa código en la Pi.
 5. **Regla de la ficha:** ninguna salida va directa a una entrada de 3,3 V. La de presión va al
@@ -41,9 +47,11 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
 - Cada canal lleva un `max_v` en `/etc/rfc2217/dac.json`. En el ejemplo, los canales 1 y 2
   tienen 3,3 V de máximo, y el canal 2 es la referencia de los lazos, por el seguidor. Eso
   cubre el tope del §2.3.
-- El DAC no puede ir en el bus 1 en 0x60, porque choca con el Si5351. El ejemplo usa el bus 3
-  (i2c-gpio). Elegir el bus es decisión del propietario, y las pull-up del paso 1 se miden
-  contra ese bus.
+- HARNESS avisó primero de un choque con el Si5351 en 0x60. **Decidido:** no hay Si5351 en el
+  banco, así que el DAC va en el bus 1, detrás del HiLetgo; nada de bus 3 ni de overlay. Al
+  instalar se pone `"si5351": {"enabled": false}` en `signalgen.json`. HARNESS ajusta su
+  guarda y Rafael autorizó fusionar el PR #1 del fork; la instalación en la Pi espera al DAC, y
+  `estimulos.py` se cambia cuando esté instalada.
 
 ## 2. Op-amp MCP6002 (seguidor del canal A3, alimentado a 3,3 V)
 
@@ -51,10 +59,10 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
 2. **Montaje del seguidor:** pin 1 (OUT A) unido al pin 2 (IN A−); el pin 3 (IN A+) recibe el
    canal A3 del DAC.
 3. **Ojo con la entrada:** a 3,3 V, el MCP6002 no admite más de VDD + 0,3 V (3,6 V) en la
-   entrada, y el DAC puede dar 5 V. Hay dos defensas:
+   entrada, y el DAC puede dar 5 V. Van **las dos defensas** (decidido el 2026-12-02):
    - una resistencia de 10 kΩ en serie en el pin 3;
-   - un tope en el canal A3 de la API de CR-TB-20, ≤ 3,3 V.
-   La decisión es del PM (PREGUNTAS del informe del 2026-12-02).
+   - el tope del canal de A3 en la API de CR-TB-20 (`max_v` ≤ 3,3 V).
+   Se comprueba pidiendo 5 V a ese canal por la API: tiene que rechazarlo.
 4. **Sin carga:** entrada 2,5 V → salida 2,5 V ± 20 mV; entrada 3,3 V → salida ≥ 3,25 V.
 5. **Con la carga de los 8 lazos** (≈ 1,3 kΩ equivalente, ≈ 2,6 mA): con 3,3 V en la entrada,
    la salida tiene que quedar en 3,0–3,6 V, la ventana válida de FR-SON-04. Con 2,5 V,
@@ -64,16 +72,14 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
 
 ## 3. Interruptor analógico 4066 a 5 V (CR-TB-16/17/18: lazos, finales, flotador, red, botón)
 
-Ojo con el modelo: el PM habla de **CD4066B** y la lista de compras de **CD74HC4066E**. Se
-anota el que llegue: los dos sirven a 5 V, pero tienen umbrales y Ron distintos.
+El que llega es el **CD4066BE** (VANXY ×20).
 
 1. **Alimentación:** VDD (pin 14) = 5,0 V y VSS (pin 7) = GND.
-2. **Umbral de control a 5 V:** VIH ≈ 3,5 V en los dos modelos.
-   - Si el MCP23017 que los maneja va a 3,3 V, su nivel alto (3,3 V) **no llega**.
-   - Hay que alimentar el MCP23017 a 5 V, con el mismo cuidado de las pull-up del I²C del §1,
-     o poner un adaptador de nivel. Se mide antes de cablear.
+2. **Umbral de control a 5 V:** VIH ≈ 3,5 V; un alto de 3,3 V **no llega**. Por eso los 2
+   MCP23017 que los manejan van a 5 V, en el tramo de 5 V del §1. Comprobar que sus salidas
+   dan ≥ 4,5 V en alto antes de cablear los 4066.
 3. **Ron:** control a 5 V, medir la resistencia entre los dos extremos de un canal:
-   - HC4066 ≈ 50–100 Ω; CD4066B ≈ 100–500 Ω.
+   - CD4066B: ≈ 100–500 Ω a 5 V.
    - El lazo de 10 kΩ lo tolera, pero se anota, porque cambia un poco la fracción de
      `mojada` y `seca`.
 4. **Abierto:** control a 0 V, > 10 MΩ entre los extremos.
@@ -88,14 +94,15 @@ anota el que llegue: los dos sirven a 5 V, pero tienen umbrales y Ron distintos.
 
 ## 4. Zumbador
 
-Ojo con la polaridad. El firmware lo maneja **activo en alto**: GPIO15 = 1 suena
-(`components/es/es_hw.c`). El FSD no fija la polaridad.
+El FSD 0.8.17 lo fija **activo en alto**: GPIO15 = 1 suena, y arranca callado. El firmware ya
+lo hace así (`components/es/es_hw.c`).
 
 1. Alimentar el módulo a 3,3 V. Medir con la entrada a GND, a 3,3 V y al aire.
 2. **Si suena con la entrada en alto:** sirve tal cual.
 3. **Si es activo en bajo** (suena con la entrada a GND):
-   - con el firmware actual sonaría todo el tiempo, también en el arranque (GPIO en 0);
-   - **no se monta así**: se lleva al PM (PREGUNTAS del informe del 2026-12-02).
+   se invierte con un **transistor NPN** (decidido el 2026-12-02): GPIO15 a la base por
+   ≈ 4,7 kΩ, emisor a GND, colector a la entrada del módulo (con su pull-up). Comprobar: GPIO
+   en 0 o al aire, callado; GPIO a 3,3 V, suena.
 4. **Corriente de la entrada** con la entrada en alto: ≤ 10 mA, para no forzar el GPIO.
 
 **Libera** (con `nodo-io-montaje` y CR-TB-22, que lee la salida): TC-LOC-A3 y los pitidos de
@@ -118,14 +125,15 @@ contactor.
 
 ## 6. Shunt de 150 Ω (nivel 4–20 mA, C-HW-27)
 
-Ojo con la tolerancia: C-HW-27 pide **150 Ω ± 0,1 %**, y el PM habla de una de 1 %. Una de 1 %
-no cumple la restricción.
+Llegaron resistencias de 150 Ω al **1 %** (Innfeeltech ×100, más las del kit). C-HW-27 pasó a
+**± 1 %** en el FSD 0.8.17 (robustez, no precisión).
 
 1. Medir cada resistencia a 4 hilos, o con el multímetro en su mejor escala, restando la
    resistencia de las puntas en corto.
-2. **Se acepta** si mide 149,85–150,15 Ω (± 0,1 %). Una de 1 % que mida dentro de esa ventana
-   se puede usar; se anota el valor medido.
-3. Con 20 mA (CR-TB-19, GP8302), la caída tiene que ser 3,00 V ± 3 mV; con 4 mA, 0,600 V.
+2. **Escoger, de las 100, la que mida más cerca de 150 Ω**; tiene que quedar en 148,5–151,5 Ω
+   (± 1 %). Se anota su valor y se aparta otra cercana de repuesto.
+3. Con 20 mA (CR-TB-19, GP8302), la caída tiene que ser 20 mA × R medida ± 10 mV; con 4 mA,
+   4 mA × R medida.
 
 **Libera** (con CR-TB-19): `bench-fuente-4-20ma` → JRN-01.7 y las lecturas de nivel de JRN-01.x.
 
