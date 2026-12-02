@@ -182,3 +182,15 @@ add_test(NAME TC-CFG-A1 COMMAND test_configuracion)
 add_executable(test_portal_nodo test_portal_nodo.c ${COMP}/portal/portal_nodo.c)
 target_include_directories(test_portal_nodo PRIVATE ${COMP}/portal/include)
 add_test(NAME TC-POR-A1 COMMAND test_portal_nodo)
+
+# OTA (Fase 3, apagada hasta la auditoría de seguridad): política heredada del piloto con el repo
+# de agua (clima:FR-OTA-09/14/02/11/13/05/12), guarda FR-OTA-A1 y comprobación de que sigue apagada
+add_executable(test_ota_politica test_ota_politica.c ${COMP}/ota/ota_politica.c)
+target_include_directories(test_ota_politica PRIVATE ${COMP}/ota/include)
+foreach(tc TC-OTA-01 TC-OTA-02 TC-OTA-03 TC-OTA-04)
+  add_test(NAME ${tc} COMMAND test_ota_politica ${tc})
+endforeach()
+add_executable(test_ota_guarda test_ota_guarda.c ${COMP}/ota/ota_guarda.c ${COMP}/ota/ota_politica.c)
+target_include_directories(test_ota_guarda PRIVATE ${COMP}/ota/include)
+add_test(NAME TC-OTA-A1 COMMAND test_ota_guarda)
+add_test(NAME TC-OTA-A0 COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_ota_apagada.py)

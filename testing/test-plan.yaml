@@ -1559,6 +1559,78 @@ tests:
       FSD 0.8.14: añadido aviso_nvs (FR-LOC-07: prioridad 2 tras la escritura fallida y desde el arranque con la NVS borrada, sin apagarse sin reinicio; la fuga sigue por encima); 69/69 en ctest.
       FSD 0.6.0: 13 escenarios en verde; flotador_falla a los 600 s y B02 otra vez con el transductor en falla; mutantes sin FR-BOM-10 y sin la referencia medida tumban su escenario. Firmware compilado en la CI (Build Firmware 43743225487).
 
+  - id: TC-OTA-01
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-OTA-09]
+    needs: [hosted-ci]
+    expect: >
+      payload de cmd/ota: solo {"url":"…"} con 1–512 bytes; cualquier otra forma, rechazado:payload (casos de clima §12.3)
+    impl: "tests/host/test_ota_politica.c TC-OTA-01 (ctest TC-OTA-01)"
+    status: not_run
+  - id: TC-OTA-02
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-OTA-14, clima:FR-OTA-02, clima:FR-OTA-11, clima:FR-OTA-13]
+    needs: [hosted-ci]
+    expect: >
+      URL: https exacto, hosts github.com y release-assets.githubusercontent.com, ruta releases/download de este repo (el del piloto se rechaza), ota-test-* solo en la imagen de banco; redirecciones con las mismas reglas y máximo 3
+    impl: "tests/host/test_ota_politica.c TC-OTA-02 (ctest TC-OTA-02)"
+    status: not_run
+  - id: TC-OTA-03
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-OTA-05]
+    needs: [hosted-ci]
+    expect: >
+      versión: la misma, rechazado:misma_version; una anterior, rechazado:version_anterior (salvo ota-test-*); no semver, error:imagen
+    impl: "tests/host/test_ota_politica.c TC-OTA-03 (ctest TC-OTA-03)"
+    status: not_run
+  - id: TC-OTA-04
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [clima:FR-OTA-12]
+    needs: [hosted-ci]
+    expect: >
+      clasificación de fallos de descarga: DNS/TCP/timeout → error:red, TLS → error:tls, HTTP ≥ 400 → error:http
+    impl: "tests/host/test_ota_politica.c TC-OTA-04 (ctest TC-OTA-04)"
+    status: not_run
+  - id: TC-OTA-A1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: [FR-OTA-A1]
+    needs: [hosted-ci]
+    expect: >
+      núcleo: con la válvula en movimiento o una sonda mojada, rechazado:ocupado; si no, ok. La OTA no está compilada sin CONFIG_NODO_OTA
+    impl: "tests/host/test_ota_guarda.c (ctest TC-OTA-A1)"
+    status: not_run
+  - id: TC-OTA-A0
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    verifies: []
+    needs: [hosted-ci]
+    expect: >
+      la OTA sigue apagada: Kconfig NODO_OTA con default n, ningún sdkconfig*.defaults la activa y ningún fuente define CONFIG_NODO_OTA (decisión del PM, 2026-12-02: apagada hasta la auditoría de seguridad)
+    impl: "tests/host/test_ota_apagada.py (ctest TC-OTA-A0)"
+    status: not_run
   - id: TC-SEC-A3
     shape: atomic
     kind: standard
