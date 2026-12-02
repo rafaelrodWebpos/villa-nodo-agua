@@ -66,7 +66,7 @@ mantener la estufa encendida contra los otros eslabones.
 | Gestor de conectividad por cable | piscina §10 (piscina:D-09, piscina:P-22, piscina:P-23) | Ethernet W5500 y portal por SoftAP solo en la puesta en marcha (P-06) |
 | Política OTA | agua §11 y §3.4 | Apagada hasta la auditoría de la OTA; además FR-HER-03 |
 | Persistencia de enclavamientos y arranque | agua §9 | Los enclavamientos de §5–§7 se guardan igual; arranque: FR-ARR-01 |
-| Interfaz local (botón, zumbador, LED) | agua §8 | El botón es el pulsador del vestidor (E-17) |
+| Interfaz local (zumbador, LED) | agua §8 | Los gestos del pulsador E-17 **no** se heredan: los fija P-28 |
 | Publicador MQTT, discovery de HA, configuración por MQTT | agua §13–§16 | Tópicos propios en §11; los límites de seguridad no se configuran (FR-CFG-01) |
 | SNTP, NVS, I²C, ADC, watchdog del software, identidad, observabilidad | agua §17, §18, §20 | El watchdog del software no sustituye al de hardware (C-HW-S03) |
 | Pinza de corriente | agua:C-HW-25, agua:FR-IO-04 | Con otro rango (P-05) |
@@ -137,7 +137,7 @@ tablero. Por eso se propone E-23 (Q-09) y por eso existe FR-CAD-02.
 | C-HW-S07 [Must] | El nodo no tiene ninguna salida para cerraduras ni pestillos. | [user] D-05 |
 | C-HW-S08 [Must] | La estufa va en un circuito exclusivo con protección diferencial; el nodo, las luces y el extractor van en un circuito aparte respaldado. | [user] D-13 |
 | C-HW-S09 [Must] | Ningún corte, latido, reinicio ni tiempo sin latir del ESP32 puede rearmar E-04: solo la acción humana de P-24. | [derived] D-02 |
-| C-HW-S11 [Must] | Los cables de E-02, E-03 y E-11 van en tubo o canal metálico, lejos de la estufa, sin empalmes dentro del cuarto caliente. | [user] ficha §3 |
+| C-HW-S11 [Must] | Los cables de E-02, E-03 y E-11 van en tubo o canal metálico, lejos de la estufa ([user] ficha §3), sin empalmes dentro del cuarto caliente. | [derived] |
 | C-HW-S10 [Must] | Las lecturas A y B (P-21) leen **abierta** si el optoacoplador o su cable falta (pull-down: sin señal = abierta). | [derived] P-21 |
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
@@ -148,6 +148,8 @@ tablero. Por eso se propone E-23 (Q-09) y por eso existe FR-CAD-02.
 | C-HW-S03 | Quitar la energía del nodo con la estufa encendida | E-01 abre | Estufa con corriente | field |
 | C-HW-S02, S04 | Abrir uno a uno E-02, E-03, E-04 y E-05 con la estufa encendida | La estufa se apaga en cada caso | Algún eslabón que no la apague | field (electricista) |
 | C-HW-S09 | Sesión; 1 min antes de P-10, cortar 5 s, 30 min y 2 h, y volver a encender cada vez | E-04 sigue abierto hasta el botón de P-24 | Estufa encendida tras P-10 sin el botón | field |
+| C-HW-S04, S05, S07, S08, S11 | Revisión del esquema, de la lista de materiales y del montaje | E-01 de 2 polos y ≥ 40 A AC-1; el ESP32 sin contactos de 240 V; sin salidas de cerradura; circuitos y diferencial como S08; recorrido de S11 | Algún punto distinto | other (revisión) + field |
+| C-HW-S06 | Inspección del cuarto caliente | Solo los equipos de S06 | Otra electrónica dentro | field |
 | C-HW-S10 | Desconectar cada optoacoplador | Lectura `abierta`; sin latido | Lectura `cerrada` | bench |
 
 ### 2.3 Plataforma y presupuesto de E/S (regla del 80–90 %)
@@ -156,13 +158,13 @@ Placa y particiones: agua §2.2 sin cambios; 23 GPIO usables, como en piscina §
 
 - **P-01** (propuesto): lo crítico va directo a un GPIO (latido de E-05, lecturas A y B,
   pulsador) o a un lazo supervisado del ADS1115 (pánico, detectores); lo demás pasa por un MCP23017, con **≤ 14 de 16**
-  posiciones en uso (87 %), leído cada 100 ms (FR-EXP-01).
+  posiciones en uso (87 %), leído cada 50 ms (FR-EXP-01).
 
 | Recurso | Fijo | Reserva provisional (Q) | Total | Uso |
 |---|---|---|---|---|
 | GPIO (23) | 17 (I²C ×2, Ethernet ×5, CS de la sonda, pinza, red, lecturas A y B, radar ×2, pulsador, latido, zumbador) | 2 (habilitación de la estufa, Q-02; PWM de las luces, Q-07) | 17–19 | 74–83 % |
 | MCP23017 (16, máx. 14) | 14 (7 entradas y 7 salidas, abajo) | — | 14 | 87 % |
-| ADS1115 en 0x48 (4) | 3 (A0 pánico, A1 detectores E-16, A3 referencia de los lazos) | 1 (A2 Vbat, solo si Q-05 = batería propia) | 3–4 | 75–100 % |
+| ADS1115 en 0x48 (4) | 3 (A0 pánico, A1 detectores E-16, A3 referencia de los lazos) | — (si Q-05 = batería propia, Vbat va en un segundo ADS1115 en 0x49) | 3 | 75 % |
 
 **GPIO directos:**
 
@@ -201,7 +203,7 @@ cadena física de §2.2 está **fuera** de las tres capas: no es software.
 
 | Fase | Qué entra | Depende de |
 |---|---|---|
-| 1 | Cadena física (§2.2); cortes locales (§5–§7); presencia e inmovilidad (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-01, Q-02, Q-03, Q-09…Q-13 |
+| 1 | Cadena física (§2.2); cortes locales (§5–§7); persona dentro (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-01, Q-02, Q-03, Q-09…Q-13, Q-15 |
 | 2 | Telemetría, configuración y precalentamiento remoto (FR-EST-02, §8) | Q-05 |
 | 3 | Comodidad: «sauna lista», secado, luces, indicador (§9) | Q-07, Q-08 |
 | 4 | OTA heredada | la auditoría de la OTA de nodo-agua y FR-HER-03 |
@@ -221,7 +223,7 @@ Todas las filas suponen E-01 sano; la última dice qué pasa con E-01 soldado.
 |---|---|---|---|
 | Sobretemperatura (termostato pegado) | Limitador de E-06 y E-03 | FR-TMP-01 corta a > 100 °C | E-03 corta igual |
 | Algo sobre la estufa (toalla) → incendio | Limitador de E-06 y E-03 | FR-TMP-02 (subida rápida), FR-FUE-01, enclavados | E-03 corta; los detectores avisan por su panel (Q-06) |
-| Persona desmayada o dormida | **Ninguna a tiempo:** E-04 (2 h) no protege a una persona desmayada | FR-PRS-03 (inmovilidad), FR-PRS-02 (corte sin confirmación a 25 min + P-29) | **Riesgo residual:** sin nodo, nada corta antes de P-10 |
+| Persona desmayada o dormida | **Ninguna a tiempo:** E-04 (2 h) no protege a una persona desmayada | FR-PRS-03 (inmovilidad), FR-PRS-02 (corte sin confirmación a 25 min + P-29) | **Riesgo residual (Q-15):** sin nodo, nada corta antes de P-10 |
 | Emergencia dentro | E-02 (parada) | FR-PAN-01 (pánico) | E-02 corta igual |
 | Estufa encendida demasiado tiempo | E-04 | FR-EST-04 | E-04 corta a P-10 |
 | Firmware colgado o en bucle de reinicios | E-05 (watchdog de ventana) | — | E-05 abre en ≤ 0,5 s (C-HW-S03) |
@@ -229,10 +231,11 @@ Todas las filas suponen E-01 sano; la última dice qué pasa con E-01 soldado.
 | Expansor MCP23017 colgado | — | FR-EXP-01 corta | — |
 | Sonda E-07 desprendida o leyendo bajo | Limitador de E-06 y E-03 | FR-TMP-03 (lectura no válida); no ve una sonda que lee bajo | E-03 corta igual |
 | Radar que no ve a una persona | E-02, E-04, E-03 | FR-EST-02 exige radar sin presencia P-25; con radar no válido, FR-PRS-05; FR-PRS-02 corta sin confirmación | **Riesgo residual:** persona inmóvil que el radar no ve durante un precalentamiento; quedan E-02, E-04 y el limitador (Q-10) |
-| Niños o la mascota dentro | — | FR-PRS-04 | Sin corte por presencia; E-04 sigue |
+| Niños o la mascota dentro | — | FR-PRS-04 (solo en un precalentamiento) y FR-PRS-06 (aviso con calor que queda) | **Riesgo residual (Q-15):** un niño que pulsa E-17 abre una sesión; quedan P-33, E-02, E-04 |
+| Sesión local con persona que el radar no ve | E-02, E-04, E-03 | FR-PRS-02 (confirmación a 25 min); P-33 | **Riesgo residual (Q-15):** tras confirmar, la estufa sigue hasta P-09 |
 | Electrocución con agua cerca | Diferencial del circuito exclusivo (C-HW-S08) | — | Igual |
 | Casa vacía | — | FR-EST-05 (con el valor guardado en NVS) | Sin bloqueo; E-04 sigue |
-| Pulsador pegado o mojado | — | P-28 lo trata como falla | — |
+| Pulsador pegado o mojado | — | P-28 trata como falla lo pegado y el rebote; P-33 corta una sesión sin nadie | **Riesgo residual (Q-15):** una sola pulsación falsa abre una sesión |
 | Eslabón de la cadena soldado o puenteado por un corto entre sus hilos (E-02, E-03, E-04) | Los otros eslabones | Prueba periódica P-31; recorrido de los cables C-HW-S11 | Falla oculta hasta la prueba |
 | Lazo de pánico o de detectores en corto | — | P-20 lo ve como falla y corta | — |
 | Falla del SPI compartido (W5500 y sonda) | Limitador de E-06 y E-03 | FR-TMP-03: sin lectura válida corta (falla hacia apagado; causa común aceptada) | E-03 corta igual |
@@ -260,7 +263,7 @@ Ver §1.3.
 | D-01 | Estufa eléctrica; la automatización puede cortar el calor, no solo avisar | [user] A-26 | §1.1 |
 | D-02 | Contactor 2P ≥ 40 A AC-1 con una cadena física en serie: parada, limitador de techo, temporizador DIN y relé del nodo con watchdog de hardware | [user] diseño de control | §2.2 |
 | D-03 | Nunca reemplazar el limitador físico por software; la estufa conserva su limitador | [user] A-26 | C-HW-S02 |
-| D-04 | > 100 °C corta el nodo; > 110 °C actúa también el limitador físico | [user] A-26 | FR-TMP-01, E-03 |
+| D-04 | > 100 °C corta el nodo; > 110 °C actúa también el limitador físico (dónde se mide, Q-11) | [user] A-26 | FR-TMP-01, E-03 |
 | D-05 | Nunca trabar las puertas: siempre abren empujando | [user] A-26 | C-HW-S07 |
 | D-06 | La alarma local y los cortes no dependen de internet: corren en el nodo | [user] A-26 | FR-HER-02 |
 | D-07 | Encendido remoto solo con la puerta interior cerrada, sin nadie dentro, la casa no en «casa cerrada» y con tiempo máximo de precalentamiento; si la puerta se abre sin persona detectada, corta y avisa | [user] A-26 | FR-EST-02/03 |
@@ -278,7 +281,7 @@ Ver §1.3.
 | P-05 | E-22: pinza no invasiva de 50 A → 1 V (SCT-013-050) en el ADC1, como agua:C-HW-25 | propuesto | FR-CAD-02, §11 |
 | P-06 | Enlace por cable con W5500 y portal por SoftAP solo en la puesta en marcha, como piscina:P-22 y piscina:P-23 | propuesto | §2.3, §10 |
 | P-07 | Comportamiento exigido a E-05 (la pieza que lo cumple es Q-12): latido en onda cuadrada de 10 Hz, que la tarea de control conmuta por software **después** de revisar todas las condiciones de corte en ese ciclo (nunca un periférico LEDC/RMT ni una interrupción de temporizador). E-05 es un watchdog de **ventana**: cierra solo tras 5 periodos seguidos entre 80 y 125 ms, y abre en ≤ 0,5 s con un periodo fuera de esa ventana | propuesto | C-HW-S03 |
-| P-08 | Tiempos de reacción: entradas muestreadas cada 100 ms; confirmación con 3 muestras seguidas; latido parado en **≤ 1 s desde el estímulo** | propuesto | FR-EST-*, FR-PAN-*, FR-PRS-*, FR-TMP-*, FR-FUE-01, FR-EXP-01 |
+| P-08 | Tiempos de reacción: ciclo de control y muestreo de las entradas cada 50 ms (el latido cambia una vez por ciclo: periodo de 100 ms, dentro de P-07); confirmación con 3 muestras seguidas; latido parado en **≤ 1 s desde el estímulo** | propuesto | FR-EST-*, FR-PAN-*, FR-PRS-*, FR-TMP-*, FR-FUE-01, FR-EXP-01 |
 | P-09 | Tiempo máximo por software: 60 min desde el **primer latido** (el precalentamiento cuenta), ampliable solo en el sitio con E-17, de 15 en 15 min, hasta 105 min en total | propuesto | FR-EST-04 |
 | P-10 | Temporizador DIN E-04: 2 h desde el primer cierre de E-01 | propuesto | E-04 |
 | P-11 | Precalentamiento remoto máximo: 60 min, dentro de P-09 | propuesto | FR-EST-02 |
@@ -296,11 +299,12 @@ Ver §1.3.
 | P-25 | `precalentar` exige el radar válido y sin presencia durante los últimos 5 min | propuesto | FR-EST-02 |
 | P-26 | Durante un precalentamiento, con presencia detectada, hay 30 s para iniciar la sesión con E-17 | propuesto | FR-EST-03, FR-PRS-04 |
 | P-27 | Con el radar no válido, la sesión corta a los 25 min (la hora de la alerta de D-09) | propuesto | FR-PRS-05 |
-| P-28 | Pulsador E-17: pulsación corta (< 1 s) = encender o apagar; doble pulsación = ampliar 15 min (P-09); larga (≥ 3 s) = rearme o reconocimiento (P-15, FR-CAD-02, P-29). Cada pulsación cuenta solo al soltar; pulsado más de 30 s, o más de 5 cambios en 1 s, = falla del pulsador, que se ignora hasta 10 s en reposo | propuesto | FR-EST-07, P-15 |
+| P-28 | Pulsador E-17 (todos sus gestos; los de agua §8 no se heredan): una pulsación cuenta al soltar. **Con zumbador o sirena sonando**, la primera pulsación corta solo los calla y nunca enciende. **Reposo:** corta (< 1 s) = encender. **Precalentamiento:** corta = iniciar la sesión. **Sesión:** corta = apagar, aplicada 600 ms después de soltar; dos cortas con ≤ 600 ms entre ellas = ampliar 15 min (P-09). De 1 a 3 s = se ignora. Larga (≥ 3 s) = rearme o reconocimiento (P-15, FR-CAD-02, P-29). Ningún gesto borra la red ni abre el portal. Pulsado más de 30 s, o más de 5 cambios en 1 s, = falla del pulsador, que se ignora hasta 10 s en reposo | propuesto | FR-EST-07, P-15 |
 | P-29 | Confirmación de la sesión larga: 5 min tras la alerta de 25 min | propuesto | FR-PRS-02 |
-| P-30 | Precalentamiento remoto: como mucho 2 al día, con 60 min sin latir entre uno y otro | propuesto | FR-EST-02 |
+| P-30 | Pausa: tras un `tiempo_maximo`, 60 min sin latir antes de otra sesión o precalentamiento (si se pulsa antes, `intento_saltar_limite`); precalentamiento remoto como mucho 2 al día, con 60 min sin latir entre uno y otro | propuesto | FR-EST-02 |
 | P-31 | Prueba periódica guiada de la cadena, cada mes: el nodo publica `prueba_cadena_pendiente`; la persona pulsa E-02 con la estufa encendida y el nodo comprueba el auxiliar de E-02, la lectura A y E-01 abiertos; E-03 lo prueba el electricista cada año | propuesto | FR-CAD-03 |
 | P-32 | Calor que queda: 50 °C | propuesto | FR-PRS-06 |
+| P-33 | Sesión sin nadie: con el radar válido y sin presencia durante 10 min seguidos, el nodo corta y publica `sesion_sin_presencia` | propuesto | FR-PRS-07 |
 
 ---
 
@@ -328,20 +332,20 @@ el nodo.
 - **FR-EST-06** [Must] [derived] D-06: sin red, el pulsador E-17 sigue encendiendo y apagando
   con los mismos límites; la orden remota no existe sin red.
 - **FR-EST-07** [Must] [derived]: todo corte termina la sesión. Volver a encender exige una
-  pulsación nueva de E-17 (P-28) o una orden `precalentar` que cumpla FR-EST-02 y P-30; si el
-  corte está enclavado, antes el rearme de P-15.
+  pulsación nueva de E-17 (P-28) o una orden `precalentar` que cumpla FR-EST-02, y siempre P-30;
+  si el corte está enclavado, antes el rearme de P-15.
 - **FR-EST-08** [Must] [derived] P-21: al empezar cada sesión o precalentamiento, el nodo da
   latido, comprueba la lectura B cerrada, para el latido y comprueba que la lectura B abre en
   ≤ 0,5 s; solo entonces sigue. Si E-05 no abre, publica `rele_pegado`, activa la sirena y no
   vuelve a latir hasta un rearme P-15.
 - **FR-EST-09** [Must] [derived]: en todo momento, con el latido parado más de 1 s y la lectura
-  B cerrada, el nodo publica `rele_pegado`, activa la sirena y enclava hasta P-15 (con la
+  B cerrada, el nodo publica `rele_pegado` en ≤ 2 s desde que paró el latido, activa la sirena y enclava hasta P-15 (con la
   lectura B abierta y E-01 o la corriente activos, aplica FR-CAD-02).
 - **FR-ARR-01** [Must] [derived]: tras cualquier arranque (reinicio, watchdog, apagón,
   brown-out, OTA), el nodo no late hasta una pulsación nueva de E-17 o un `precalentar` que
   cumpla FR-EST-02 y P-30; ninguna sesión ni precalentamiento sigue solo.
 - **FR-CFG-01** [Must] [derived]: todo valor de §5–§7 (100 °C de D-04, los 15 y 25 min de D-09,
-  P-07…P-13, P-15, P-17, P-18, P-25…P-30, P-32) es constante del firmware; la configuración por
+  P-07…P-13, P-15, P-17, P-18, P-25…P-30, P-32, P-33) es constante del firmware; la configuración por
   MQTT no los cambia. Solo P-14, P-16 y P-19 se configuran.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
@@ -354,11 +358,11 @@ el nodo.
 | FR-EST-06 | Sin red; pulsar E-17 | Sesión con los mismos límites | Sesión sin límites | bench |
 | FR-EST-07 | Corte por `tiempo_maximo`; esperar sin pulsar | Sin latido | Volver a latir solo | host |
 | FR-EST-08 | Lectura B simulada siempre cerrada; pulsar E-17 | `rele_pegado`; sirena; sin sesión | Sesión con E-05 sin comprobar | host + bench |
-| FR-EST-09 | Sin sesión; lectura B simulada cerrada | `rele_pegado` ≤ 2 s; sirena | Silencio |
+| FR-EST-09 | Sin sesión; lectura B simulada cerrada | `rele_pegado` ≤ 2 s; sirena | Silencio | host + bench |
 | FR-ARR-01 | Sesión; reiniciar el nodo | Sin latido tras el arranque hasta pulsar | Latido sin pulsación | bench |
 | FR-CFG-01 | Configuración por MQTT con 120 °C o P-09 = 300 min | Rechazo; los límites no cambian | Límite cambiado | host |
 
-## 6. Persona dentro — Fase 1 (pánico) y 2 (presencia)
+## 6. Persona dentro — Fase 1
 
 - **FR-PAN-01** [Must] [user] D-10: con el pánico activo o su lazo en falla (P-20), el nodo corta en ≤ P-08,
   enciende las luces E-20, activa la sirena E-19 y el indicador rojo, y publica `panico`. El
@@ -378,8 +382,10 @@ el nodo.
   sesión dentro de P-26.
 - **FR-PRS-05** [Must] [derived]: con el radar no válido (P-04), el nodo rechaza `precalentar`,
   publica la falla, corta en ≤ P-08 un precalentamiento en curso y corta la sesión local a P-27.
+- **FR-PRS-07** [Must] [derived]: al cumplirse P-33, el nodo corta en ≤ P-08 y publica
+  `sesion_sin_presencia`.
 - **FR-PRS-06** [Must] [user] A-26: con presencia, sin sesión ni precalentamiento y E-07 > P-32
-  (calor que queda), el nodo publica `presencia_cuarto_caliente` y activa el zumbador.
+  (calor que queda), el nodo publica `presencia_cuarto_caliente` y activa el zumbador en ≤ P-08 + 1 s.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
@@ -392,6 +398,7 @@ el nodo.
 | FR-PRS-04 | Precalentando; presencia sin pulsar E-17 | Corte a P-26 + P-08; evento | Seguir calentando | host + bench |
 | FR-PRS-05 | UART del radar muda; sesión; reloj a P-27; luego lo mismo en un precalentamiento | Falla; corte a P-27; corte ≤ P-08 del precalentamiento | Sesión hasta P-09 | host + bench |
 | FR-PRS-02 | Sesión; reloj a 25 min sin pulsar E-17 | Corte a 25 min + P-29 | Seguir calentando | host |
+| FR-PRS-07 | Sesión; radar válido sin presencia 10 min | Corte ≤ P-08; evento | Seguir calentando | host |
 | FR-PRS-06 | Sin sesión; E-07 a 70 °C; presencia | Evento; zumbador | Silencio | host |
 
 ## 7. Temperatura, fuego, cadena y expansor — Fase 1
@@ -405,8 +412,8 @@ el nodo.
   lectura válida.
 - **FR-FUE-01** [Must] [user] A-26: con E-16 activo o su lazo en falla (P-20), el nodo
   corta en ≤ P-08, activa la sirena, publica `humo` y enclava hasta P-15.
-- **FR-CAD-01** [Must] [derived] P-21: el nodo publica `cadena` = `cerrada`/`abierta` (lectura
-  A) y `rele` (lectura B); con la lectura A abierta no late (FR-EST-01).
+- **FR-CAD-01** [Must] [derived] P-21: el nodo publica en ≤ 1 s `cadena` = `cerrada`/`abierta`
+  (lectura A) y `rele` (lectura B); con la lectura A abierta no late (FR-EST-01).
 - **FR-CAD-02** [Must] [derived]: con P-17, el nodo publica `contactor_pegado`, activa la sirena
   y el indicador rojo, y **enclava** la alarma hasta que el auxiliar de E-01 esté abierto, la
   corriente en 0 y alguien la reconozca con la pulsación larga de E-17. Los ciclos del
@@ -453,7 +460,8 @@ el nodo.
 
 - **FR-HER-01** [Must] [derived]: se heredan **solo** los bloques de la tabla de §1.2, cambiando
   el identificador por el de este nodo y la protección local por la de §5–§7. **No** se heredan:
-  agua:C-HW-23 (selector «Auto / Puenteado» y relé NC), agua §5 y §6 (válvula, permiso de la
+  agua:C-HW-23 (selector «Auto / Puenteado» y relé NC), los gestos del botón de agua §8
+  (agua:FR-LOC-01…06; los manda P-28), agua §5 y §6 (válvula, permiso de la
   bomba, FR-BOM-* y sus rearmes automáticos, D10), ni ninguna orden remota sobre GPIO14.
 - **FR-HER-02** [Must] [user] D-06: en todos los estados de conectividad, §5–§7 funcionan sin red.
 - **FR-HER-03** [Must] [derived]: con la estufa encendida o un corte enclavado, una orden OTA se
@@ -503,8 +511,9 @@ Hasta que se respondan, lo que depende de ellas no es normativo.
 | Q-07 | Luces del cuarto caliente: ¿regulables o solo encender y apagar? |
 | Q-08 | Extractor: ¿a 12 V o a 120 V con relé? |
 | Q-09 | Contactor soldado: ¿se agrega una segunda protección de potencia (E-23: un segundo contactor en serie cuya bobina pase solo por E-02 y E-03, o una bobina de disparo en el breaker 2P)? Propuesta: sí, el segundo contactor. |
-| Q-10 | Temporizador E-04: ¿se rearma solo tras 30 min apagado o con un rearme manual en su caja (P-24)? ¿Y se acepta el riesgo residual del radar en el precalentamiento (§4.1)? |
+| Q-10 | Temporizador E-04: ¿qué modelo, y desde cuándo cuenta (desde que recibe tensión o desde el cierre de E-01)? El rearme es solo humano (P-24, C-HW-S09). |
 | Q-11 | Sonda E-07: ¿cerca del techo (A-26) o en la pared a la altura del fabricante (ficha)? El umbral de 100 °C depende de eso. |
 | Q-12 | Relé E-05: ¿circuito discreto o un segundo microcontrolador para el watchdog de ventana (P-07)? ¿Con contactos guiados? Propuesta: discreto y de contactos guiados. |
 | Q-13 | Contactor E-01: ¿con contactos espejo (IEC 60947-4-1, anexo F), para que el auxiliar vea un polo soldado (P-17)? Propuesta: sí. |
 | Q-14 | Ampliar la sesión: A-26 dice «desde el panel». ¿Se acepta que solo se amplíe en el sitio con E-17 (propuesta, por la persona dentro)? |
+| Q-15 | ¿Se aceptan los riesgos residuales de §4.1: persona desmayada sin nodo (nada corta antes de P-10), radar que no ve a una persona inmóvil (sesión hasta P-09) y una pulsación falsa o de un niño que abre una sesión? |
