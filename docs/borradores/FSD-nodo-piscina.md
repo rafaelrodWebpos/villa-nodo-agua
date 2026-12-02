@@ -7,7 +7,7 @@ repository: provisional en villa-nodo-agua (docs/borradores/); se mueve al repo 
   cuando el propietario lo cree
 author: Rafael Rodriguez
 approval_status: D-06…D-10 respondidas por el propietario el 2026-12-02 (Q-09, Q-10, Q-11, Q-13,
-  Q-14); el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn =
+  Q-14), y P-22 y P-23 aceptados el mismo día; el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn =
   valor propuesto; Q-nn = pregunta abierta (§4.4 y §26)
 created: 2026-12-02
 herencia: villa-nodo-agua, docs/Functionality/FSD-nodo-agua.md, versión 0.8.17 (y, a través de
@@ -240,8 +240,8 @@ Ver §1.3.
 | P-18 | Periodo de publicación de temperaturas, cuarto y química: 60 s | propuesto | FR-TMP-01, FR-CUA-01, FR-QUI-01 |
 | P-19 | Tiempo máximo de carrera del cobertor: el del fabricante + 20 % (como agua P3 con la válvula) | propuesto | FR-COB-03 |
 | P-20 | El límite de 40 °C se mide en el retorno del jacuzzi (E-02) | propuesto | FR-CAL-03, FR-CAL-04 |
-| P-22 | El módulo de red es un W5500 por SPI (ESP-IDF lo soporta); 5 GPIO | propuesto | §2.2, §10 |
-| P-23 | El portal de puesta en marcha sigue por SoftAP del ES32, solo en la configuración inicial | propuesto | §10 |
+| P-22 | El módulo de red es un W5500 por SPI (ESP-IDF lo soporta); 5 GPIO | aceptado [user] 2026-12-02 | §2.2, §10 |
+| P-23 | El portal de puesta en marcha sigue por SoftAP del ES32, solo en la configuración inicial | aceptado [user] 2026-12-02 | §10 |
 
 ---
 
@@ -367,7 +367,7 @@ Depende de Q-06.
   protección local de §5 y §7.2 funciona sin red.
 - **Enlace por cable (D-09, P-22).** El gestor de conectividad heredado (agua §10, clima §6) es de
   Wi-Fi. En el /define se adapta a Ethernet (enlace, DHCP, reconexión y backoff), conservando
-  sus estados y la regla de que la protección local no depende de la red. **P-23** (propuesto):
+  sus estados y la regla de que la protección local no depende de la red. **P-23** (aceptado [user], 2026-12-02):
   el portal de puesta en marcha (agua §15) sigue por SoftAP del propio ES32, solo durante la
   configuración inicial.
 - La OTA sigue apagada hasta la auditoría de seguridad de la OTA de nodo-agua; después aplica
