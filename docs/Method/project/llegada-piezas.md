@@ -35,8 +35,8 @@ El comprado es **genérico**, no el Adafruit 4470: no se da por hecho el adaptad
 4. **Salidas, sin carga.** Con la API de HARNESS: cada canal a 0,5 / 2,5 / 4,5 V, con un error de
    ± 50 mV o menos. Sin la API no se mide: no se improvisa código en la Pi.
 5. **Regla de la ficha:** ninguna salida va directa a una entrada de 3,3 V. La de presión va al
-   divisor del nodo. La de A3 pasa por el MCP6002 (§2). La de Vbat va a la entrada
-   equivalente por un divisor.
+   divisor del nodo. La de A3 pasa por el MCP6002 (§2). La de Vbat va directa a A2
+   del 0x4A, sin pasar por el divisor ÷6 del nodo (Vbat/6, referencia interna, tope de 3,3 V).
 
 **Libera** (con la API de HARNESS): `bench-tensiones` → JRN-01.7, JRN-01.8 (presión, Vbat).
 Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
