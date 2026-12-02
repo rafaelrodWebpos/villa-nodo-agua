@@ -37,6 +37,8 @@ jobs:
         run: |
           python3 -m pip install --quiet --require-hashes -r scripts/ci/requirements.txt   # SEC-08
           python3 scripts/ci/plan_check.py testing/test-plan.yaml
+      - name: El bloque YAML de cada FSD carga (vigente y borradores)
+        run: python3 scripts/ci/fsd_yaml_check.py
 
   config-checks:        # revisión + CI (nivel other): TC-CFG-01 · C-CFG-01, TC-HW-07, TC-HW-08
     runs-on: ubuntu-latest

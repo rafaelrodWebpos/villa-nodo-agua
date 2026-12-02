@@ -15,33 +15,42 @@ created: 2026-11-14
 last_updated: 2026-11-28
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
-  - 0.1.0 (2026-11-14): versión inicial a partir de /define (D1–D18 del propietario).
-  - 0.2.0 (2026-11-14): P1–P20 aceptadas en bloque; P14 solo en la placa final de producción
+  - >-
+    0.1.0 (2026-11-14): versión inicial a partir de /define (D1–D18 del propietario).
+  - >-
+    0.2.0 (2026-11-14): P1–P20 aceptadas en bloque; P14 solo en la placa final de producción
     (S2/S4), nunca en placas del banco (C-SEC-A3, FR-SEC-A4); capacidades del banco
     CR-TB-16…22 (§3.1); P21 propuesta (lazo 4–20 mA a 24 V, C-HW-31).
-  - 0.3.0 (2026-11-14): P21 aceptada (elevador MT3608); Fase 0 cerrada (Load defined).
-  - 0.3.1 (2026-11-14): editorial — tabla de particiones copiada en §2.2 para la CI; contratos
+  - >-
+    0.3.0 (2026-11-14): P21 aceptada (elevador MT3608); Fase 0 cerrada (Load defined).
+  - >-
+    0.3.1 (2026-11-14): editorial — tabla de particiones copiada en §2.2 para la CI; contratos
     con los IDs completos (C-HW-20…29, FR-EJE-02, FR-CIC-01) y fila de C-BLD-01.
-  - 0.4.0 (2026-11-15): decisiones del propietario. §14: se quita la entidad de % de batería
+  - >-
+    0.4.0 (2026-11-15): decisiones del propietario. §14: se quita la entidad de % de batería
     (con LiFePO4 la tensión no da un % fiable); se anuncian la tensión y el estado
     `ok`/`baja`/`critica` de P5, con sus avisos (FR-ENE-02/03). §20: clima:E13 se hereda en
     la redacción de la 0.9.10 del piloto (E13-USJ), solo en la imagen de banco.
-  - 0.4.1 (2026-11-15): aclaraciones del propietario. P4: cada banda incluye su borde
+  - >-
+    0.4.1 (2026-11-15): aclaraciones del propietario. P4: cada banda incluye su borde
     superior (≤ 0,05 corto … > 0,90 abierta). FR-CIC-02: «una vez por ventana» = como mucho
     un aviso cada `ciclado_ventana_min`, contados desde el aviso.
-  - 0.5.0 (2026-11-15): decisiones del propietario sobre las tablas. §5: los dos finales
+  - >-
+    0.5.0 (2026-11-15): decisiones del propietario sobre las tablas. §5: los dos finales
     activos = FALLA (V03b, V15), ninguno = DESCONOCIDA; V20 pone `cerrada_por`=`fuga`;
     filas nuevas V21 (fuga durante CERRANDO), V22 y V23 (cierre y reapertura por batería,
     P16); una fuga confirmada siempre gana. §6: B05 sin límite de intentos para los cortes
     por nivel o flotador; B09 con el transductor en falla; filas nuevas B10 (`sin_agua`) y
     B11 (`nivel_bajo`); motivo `nivel_bajo` en FR-ORD-01.
-  - 0.6.0 (2026-11-15): decisiones del propietario. §2.2: A3 del 0x4A mide la referencia
+  - >-
+    0.6.0 (2026-11-15): decisiones del propietario. §2.2: A3 del 0x4A mide la referencia
     de los lazos (fracción de P4 = V(lazo)/V(A3), con 3,3 V nominales si no es válida).
     §19: hora local = UTC−4 sin horario de verano. §6: FR-BOM-10 (flotador en falla tras
     10 min sin agua con nivel suficiente; evento `flotador_falla`), con excepciones en
     FR-BOM-04/08. Confirmados: GPIO5 sin señal = red ausente; los cortes por seco de antes
     de un reinicio cuentan como ocurridos al arrancar (FR-PER-02).
-  - 0.7.0 (2026-11-20): H-93 del propietario, a partir del análisis de cortes parciales
+  - >-
+    0.7.0 (2026-11-20): H-93 del propietario, a partir del análisis de cortes parciales
     (`testing/analisis-cortes-parciales.md`). Cola de eventos críticos (FR-PUB-04, P23);
     evento `falla_vref` y LED (FR-SON-04); cierre preventivo con la casa cerrada y ≥ 2
     sondas en falla o falla de la referencia (FR-SON-05, V24, V25, parámetro `casa_cerrada`,
@@ -50,44 +59,52 @@ change_history:
     DHCP (C-INS-02). FR-CON-A1/A2 (heredados del análisis del piloto, H1 y H2: IP perdida y
     reasociación sin broker), propuestos con P24/P25. Valores aceptados para la próxima
     ronda: k = 3 reinicios en 10 min (P26) y RSSI mínimo −75 dBm (P27).
-  - 0.7.1 (2026-11-21): H-95 del propietario: P22, P23, P24 y P25 aceptados tal como
+  - >-
+    0.7.1 (2026-11-21): H-95 del propietario: P22, P23, P24 y P25 aceptados tal como
     estaban; FR-SON-05, FR-PUB-04/05 y FR-CON-A1/A2 pasan a normativos. Riesgo de
     `casa_cerrada`=false por (b′) aceptado con P22 (§21.1). Contrato de FR-IO-06 alineado con
     FR-SON-05: sin cierre solo con `casa_cerrada`=false.
-  - 0.7.2 (2026-11-21): decisión del propietario. El riesgo de P22 se acepta con una
+  - >-
+    0.7.2 (2026-11-21): decisión del propietario. El riesgo de P22 se acepta con una
     condición: cada cambio de `casa_cerrada` genera el evento `casa_cerrada` (FR-CFG-A5) y un
     aviso de HA al propietario (FR-VIG-02), para que un cambio que no hizo él se note.
     Contratos de FR-CON-A1/A2 con las capacidades del banco ya numeradas por el propietario:
     `bench-dhcp-off` (CR-TB-24) y `bench-broker-blackhole` (CR-TB-23), registradas en el
     análisis de cortes parciales del piloto (H-94).
-  - 0.8.0 (2026-11-21): H-96 del propietario: medidor testigo DAE AS200U-75P (pulsos por
+  - >-
+    0.8.0 (2026-11-21): H-96 del propietario: medidor testigo DAE AS200U-75P (pulsos por
     contacto seco) entre el medidor de la empresa de agua y la cisterna. **Propuesta**: §6.7 (FR-MED-01…08),
     entrada en GPIO18 (C-HW-32), tópicos `medidor` y `medidor/set`, eventos
     `consumo_casa_cerrada` y `medidor_falla`, parámetros nuevos en §19, línea A8 y P28–P33
     en §4.4. Nada de esto es normativo hasta que el propietario acepte P28–P33.
-  - 0.8.1 (2026-11-21): decisión del propietario: P28–P33 aceptados, y P34 nuevo. Con la
+  - >-
+    0.8.1 (2026-11-21): decisión del propietario: P28–P33 aceptados, y P34 nuevo. Con la
     casa cerrada, además del umbral por hora hay un **umbral diario** (`consumo_diario_l`,
     50 L en 24 h fuera de riego y relleno): mismo evento `consumo_casa_cerrada`, con
     `motivo`=`diario` (FR-MED-09). Las fugas lentas solo se ven así, porque la boya rellena
     despacio y el medidor no cuenta bien por debajo de 0,25 GPM. §6.7 pasa a normativo.
     `bench-pulsos-medidor` es CR-TB-27.
-  - 0.8.2 (2026-11-23): decisión del propietario tras TC-CON-06 en el banco (2026-11-22).
+  - >-
+    0.8.2 (2026-11-23): decisión del propietario tras TC-CON-06 en el banco (2026-11-22).
     P24 y FR-CON-A1 aclarados: `IP_LOST` solo cuenta en los estados que tienen IP
     (CONECTANDO_BROKER y OPERATIVO). ESP-IDF lo avisa 120 s después de cada desconexión
     aunque el nodo nunca haya tenido IP; en los demás estados se ignora.
-  - 0.8.3 (2026-11-23): editorial, del cierre de la puerta Load defined (verificador
+  - >-
+    0.8.3 (2026-11-23): editorial, del cierre de la puerta Load defined (verificador
     independiente). Sin cambios de comportamiento: A8 en la Fase 1; asignación de fases de
     §6.6, §6.7, §10 y FR-CON-A1/A2; CR-TB-23/24 en §3; `consumo_casa_cerrada` en la lista de
     FR-PUB-04 (ya lo decía FR-MED-05); contratos de FR-MED-09 (tasa), FR-SON-04
     (`casa_cerrada`), FR-MED-03 (comando `reiniciar` de E13), FR-MED-06/09 y FR-EJE-04
     (casos que faltaban), C-HW-33 en campo; se quita «propuesta» de textos ya aceptados.
-  - 0.8.4 (2026-11-23): decisiones del propietario. `galones_por_pulso` 1,0 de fábrica,
+  - >-
+    0.8.4 (2026-11-23): decisiones del propietario. `galones_por_pulso` 1,0 de fábrica,
     configurable, calibrado en la obra con una cubeta de 5 galones (C-INS-03). FR-VIG-01: aviso
     en ≤ 20 min. FR-VIG-02: aviso en ≤ 1 min. V13, V14 y V16 no mueven ni reabren con `g_ciego`;
     el propietario siempre puede reabrir a mano: con la palanca (V24 ya no vuelve a cerrar
     una posición puesta a mano, P12) o desde HA con confirmación (`casa_cerrada`=false y
     `abrir`, con el evento y el aviso de FR-CFG-A5/FR-VIG-02).
-  - 0.8.5 (2026-11-28): hallazgos de la revisión independiente de la puerta Load defined
+  - >-
+    0.8.5 (2026-11-28): hallazgos de la revisión independiente de la puerta Load defined
     (testing/revision-load-defined-2026-11-28.md), con las decisiones del propietario. G-01:
     `sonda_activa` solo por el portal, con el evento `sondas_config` y el aviso de FR-VIG-03.
     G-02/G-03: `i_marcha_a`, `i_seco_a`, `rango_transductor_cm` y `altura_util_cm` pasan al
@@ -96,7 +113,8 @@ change_history:
     §6.2 (≤ 1 s en B02–B04, B07, B09, B12, B13). G-07: guarda de batería crítica sin red en V08,
     V10 y V14 (V26, V27). G-08–G-10: editoriales (A1–A8 en la Fase 1, FR-VAL-10 y FR-BOM-05
     observables sin MQTT, V04 sin ABRIENDO, completitud de §6.2). FR-SEC-A1 ampliado.
-  - 0.8.6 (2026-11-28): 2.ª revisión de la puerta (testing/revision-load-defined-2026-11-28b.md)
+  - >-
+    0.8.6 (2026-11-28): 2.ª revisión de la puerta (testing/revision-load-defined-2026-11-28b.md)
     con las decisiones del propietario. R-01: `rearmar` y la pulsación larga rechazan con
     `nivel_bajo` (B16) y B03 es de nivel. R-08: vuelta al portal con una pulsación de 10 s
     (FR-LOC-06) que conserva los bloqueos, los intentos y el total del medidor. R-02…R-07 y
@@ -104,7 +122,8 @@ change_history:
     y V28; una orden ignorada responde con su `…/state`; línea A9 de eventos para la Fase 1;
     FR-HER-02 en la salida de la Fase 2; retain ignorado también en `medidor/set` y
     `config/set`; V29; FR-LOC-03 completo; `posponer_ejercicio` una vez por ciclo. R-12: T01–T26.
-  - 0.8.7 (2026-11-28): 3.ª revisión de la puerta (testing/revision-load-defined-2026-11-28c.md)
+  - >-
+    0.8.7 (2026-11-28): 3.ª revisión de la puerta (testing/revision-load-defined-2026-11-28c.md)
     con las decisiones del propietario. Q-01/Q-03: FR-LOC-06 borra solo Wi-Fi, MQTT, `zona` y
     `sitio`; conserva todos los parámetros del nodo de §19 (calibración y `sonda_activa`), que el
     portal muestra con su valor actual. Q-02: riesgo aceptado en §21.1 (carrera del AP abierto
@@ -112,7 +131,8 @@ change_history:
     la falla trata el flotador «con agua» en todas las guardas de flotador (B02, B05, B07–B14,
     B16). Q-05: FR-LOC-06 se evalúa al soltar; ignorada, sin A10 ni acción de FR-LOC-03. Q-06:
     línea A11 de estado. Q-07: tabla de §5.3 unida. Q-08: V22 y V24 también desde FALLA.
-  - 0.8.8 (2026-11-28): 4.ª revisión de la puerta (testing/revision-load-defined-2026-11-28d.md)
+  - >-
+    0.8.8 (2026-11-28): 4.ª revisión de la puerta (testing/revision-load-defined-2026-11-28d.md)
     con las decisiones del propietario. Q-01: la fila de banco de FR-BOM-10 espera 10 min +
     `t_rearme_min`. Q-02: secuencia del contrato de FR-LOC-06. Q-03: clima:FR-CON-* por ID en
     cada fase. Q-04: B14 gana a B16. Q-05: FR-VAL-07 en CERRADA. Q-06: instante del último
@@ -120,45 +140,55 @@ change_history:
     reinicio, en §21.1. Q-09: `i_seco_a` no se vacía; sin calibrar no hay seco. Q-10: la
     pulsación larga actúa en las dos máquinas. Q-11: evento `consumo_permitido` (FR-MED-10) y
     aviso de HA (FR-VIG-04). Q-12: V30 (ejercicio reevaluado mientras `cerrada_por`=`ejercicio`).
-  - 0.8.9 (2026-11-28): 5.ª revisión de la puerta, sobre el diff
+  - >-
+    0.8.9 (2026-11-28): 5.ª revisión de la puerta, sobre el diff
     (testing/revision-load-defined-2026-11-28e.md). S-01: V15 pone `cerrada_por`=`ninguno` al
     llegar a CERRADA, así que ni V30 ni V23 reabren tras un cierre con la palanca. S-02:
     clima:FR-CON-01 en la Fase 2, como en clima §3; las filas host y de Wi-Fi de FR-CON-02 en la
     Fase 1. S-03: contrato y rango de «`i_seco_a` no se vacía». S-04: secuencia del contrato
     host de FR-BOM-10. S-05: episodio de V22/V24. S-06: tolerancias de la fila de banco de
     FR-BOM-10. S-07: `hasta_min` = `min` + `consumo_margen_min`. S-08: FR-VIG-02/03/04 en §21.1.
-  - 0.8.10 (2026-11-28): decisiones del propietario sobre la 6.ª revisión
+  - >-
+    0.8.10 (2026-11-28): decisiones del propietario sobre la 6.ª revisión
     (testing/revision-load-defined-2026-11-28f.md). U-02: V22 respeta la palanca igual que V24
     (FR-ENE-04 con esa excepción). U-03: un final tardío tras V07 cuenta como palanca y la
     válvula queda CERRADA hasta una orden; riesgo aceptado por escrito.
-  - 0.8.11 (2026-11-28): guarda `g_bateria` definida en §5.2 (batería `critica` y red `ausente`,
+  - >-
+    0.8.11 (2026-11-28): guarda `g_bateria` definida en §5.2 (batería `critica` y red `ausente`,
     la condición de FR-ENE-04), como ya la usan V08, V10, V14 y V22–V30 [user, 2026-11-28].
-  - 0.8.12 (2026-11-28): redacción de los hallazgos bajos y de U-01 de la 6.ª revisión: fila de
+  - >-
+    0.8.12 (2026-11-28): redacción de los hallazgos bajos y de U-01 de la 6.ª revisión: fila de
     banco de FR-VAL-10 desde un ejercicio marcada Fase 2 (U-01); V15 nombra V08, V10 y V16 como
     las únicas que abren y anota `cerrada_por`=`ninguno` con `bloqueo_fuga`=true como esperado
     (U-04, U-08); observación concreta en la fila de `i_seco_a` vacío (U-05); alcance de «no
     vacío» en §19 (U-06); salida de la Fase 2 con FR-MED-04…10 (U-07). Sin cambio de conducta.
-  - 0.8.13 (2026-11-28): hallazgos S1-01, S1-02 y S1-05 de la auditoría S1 [user, 2026-11-28]:
+  - >-
+    0.8.13 (2026-11-28): hallazgos S1-01, S1-02 y S1-05 de la auditoría S1 [user, 2026-11-28]:
     límite de las órdenes que relajan o configuran (FR-ORD-05), 60 s entre `cortar` y
     `permitir` (FR-ORD-06), arranque seguro si falla la NVS con el evento `falla_nvs`
     (FR-PER-04) y su aviso de HA (FR-VIG-05).
-  - 0.8.14 (2026-11-29): decisiones del propietario tras la re-revisión S1 [user, 2026-11-29]:
+  - >-
+    0.8.14 (2026-11-29): decisiones del propietario tras la re-revisión S1 [user, 2026-11-29]:
     R-02 aceptado en §21.1 (el límite de FR-ORD-05 cuenta la orden antes de que la protección la
     acepte); aviso local de `falla_nvs` con el LED y el zumbador (FR-LOC-07, R-01b); CR-TB-21
     retirada: las filas con señal en la pinza (FR-IO-04, FR-BOM-03, FR-CIC-02/03) pasan a
     `manual`, con transformador de 9 V CA, una carga conocida y el multímetro del propietario.
-  - 0.8.15 (2026-12-01): fila de banco de FR-ORD-05 corregida [user, 2026-12-01]: el 1.º
+  - >-
+    0.8.15 (2026-12-01): fila de banco de FR-ORD-05 corregida [user, 2026-12-01]: el 1.º
     `config/set` admitido cuenta para el tope de 30 por hora, así que el `abrir` rechazado es el
     30.º, no el 31.º. Sin cambio de conducta.
-  - 0.8.16 (2026-12-02): CR-TB-20 ampliada con un tercer canal hacia A3 del 0x4A, la referencia
+  - >-
+    0.8.16 (2026-12-02): CR-TB-20 ampliada con un tercer canal hacia A3 del 0x4A, la referencia
     de los lazos, para `bench-vref-lazos` (TC-SON-A4/A5), con seguidor MCP6002 a 3,3 V; DAC genérico
     a 5 V con dos condiciones (pull-up del I²C y nada directo a 3,3 V) [user, 2026-12-02]. Solo cambia el banco;
     la conducta del nodo no cambia.
-  - 0.8.17 (2026-12-02) [user, 2026-12-02]: C-HW-27 pasa a 150 Ω ± 1 % (robustez, no precisión;
+  - >-
+    0.8.17 (2026-12-02) [user, 2026-12-02]: C-HW-27 pasa a 150 Ω ± 1 % (robustez, no precisión;
     con 1 % los 20 mA se leen como ≤ 20,2 mA y los 4 mA como ≥ 3,96 mA, dentro de los umbrales de
     falla de FR-NIV-02, 3,8 y 20,5 mA). El zumbador (GPIO15) queda fijado activo en alto: arranca
     callado. El firmware ya lo hacía así; solo se escribe.
-  - 0.8.18 (2026-12-02) [user, 2026-12-02]: los avisos de HA al teléfono van por Telegram en vez
+  - >-
+    0.8.18 (2026-12-02) [user, 2026-12-02]: los avisos de HA al teléfono van por Telegram en vez
     de WhatsApp (bot del propietario, D19 del FSD del tablero, notify.telegram_propietario). Solo
     cambia el texto de §1.2, §1.4 y el diagrama; el nodo no cambia.
 ```
