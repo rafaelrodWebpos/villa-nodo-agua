@@ -1,4 +1,4 @@
-"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16, CR-TB-17 y CR-TB-22).
+"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16, 17, 18, 22, 23 y 24).
 
 Las pruebas que los usan llevan la marca `necesita(...)` (conftest.py): mientras la capacidad
 siga en `available: no` en el plan, quedan en xfail antes de tocar el banco. Cuando llegue el
@@ -31,3 +31,25 @@ def leer_salidas(tb, desde, hasta):
     [(t, salida, valor)], salida en «in1», «in2», «rele», «zumbador», «led_rojo», «led_verde»
     (bench-salidas-dut)."""
     _pendiente("CR-TB-22", "leer las salidas del DUT")
+
+
+def dhcp(tb, encendido):
+    """Servidor DHCP del AP del banco encendido o apagado, con el AP arriba (bench-dhcp-off)."""
+    _pendiente("CR-TB-24", f"DHCP del AP {'encendido' if encendido else 'apagado'}")
+
+
+def broker_drop(tb, activo):
+    """Tráfico al broker del banco descartado sin respuesta (DROP), con el AP y el broker arriba
+    (bench-broker-blackhole)."""
+    _pendiente("CR-TB-23", f"DROP del broker {'puesto' if activo else 'quitado'}")
+
+
+def abrir_lazo(tb, sonda):
+    """Lazo `sonda` (1–8) abierto, como un cable cortado (bench-lazos-fuga); se cierra con
+    secar_sondas()."""
+    _pendiente("CR-TB-16", f"abrir el lazo {sonda}")
+
+
+def flotador(tb, con_agua):
+    """Entrada del flotador con agua o sin agua (bench-entradas-digitales)."""
+    _pendiente("CR-TB-18", f"flotador {'con' if con_agua else 'sin'} agua")

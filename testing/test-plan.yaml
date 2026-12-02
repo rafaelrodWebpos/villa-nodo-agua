@@ -323,9 +323,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-HER-02]
-    needs: [bench-wifi-ap, bench-wifi-ap-outage, bench-broker-outage, bench-mqtt-broker, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-wifi-ap, bench-wifi-ap-outage, bench-broker-outage, bench-mqtt-broker, bench-driver, bench-serial-monitor, dut-board, bench-lazos-fuga, bench-salidas-dut, bench-finales-valvula, nodo-io-montaje, valvula-real]
     expect: >
       nodo en OPERATIVO con la válvula abierta; el banco apaga el broker y su AP: el log muestra la salida de OPERATIVO hacia CONECTANDO_WIFI
+    impl: tests/bench/test_jrn02.py::test_jrn_02_0_salida_de_operativo
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-02.1
@@ -335,9 +336,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-FUG-02, FR-HER-02]
-    needs: [bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-lazos-fuga, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-driver, bench-serial-monitor, dut-board, bench-finales-valvula]
     expect: >
       sin Wi-Fi ni broker, el banco moja la sonda 3: IN1 en alto ≤ 1,5 s y la válvula llega a «cerrada» (líneas val: … (fuga s3)), sin reinicio
+    impl: tests/bench/test_jrn02.py::test_jrn_02_1_fuga_sin_red
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
   - id: JRN-02.2
@@ -347,9 +349,10 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-PUB-02, FR-PER-01]
-    needs: [bench-wifi-ap, bench-wifi-ap-outage, bench-broker-outage, bench-mqtt-broker, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board]
+    needs: [bench-wifi-ap, bench-wifi-ap-outage, bench-broker-outage, bench-mqtt-broker, nodo-io-montaje, bench-driver, bench-serial-monitor, dut-board, bench-lazos-fuga, bench-salidas-dut, bench-finales-valvula, valvula-real]
     expect: >
       el banco devuelve el AP y el broker: al volver a OPERATIVO llegan valvula/state = cerrada con bloqueo_fuga = true y fuga/3 = mojada, retained, sin intervención
+    impl: tests/bench/test_jrn02.py::test_jrn_02_2_retenidos_al_volver
     status: not_run
     xfail: {strict: true, reason: depende de la compra de fin de mes (agenda 2–5)}
 
@@ -1769,7 +1772,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga]
     expect: >
       suscriptor a #; broker apagado; mojar la sonda 3 y abrir el lazo 6 (6 s); a los 3 min, broker encendido → evento fuga y luego falla_sonda, en ese orden, después de los retenidos y en ≤ 75 s, con edad_s ± 5 s
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_pub_a3_cola_de_eventos
     status: not_run
   - id: TC-ORD-A5
     shape: atomic
@@ -1781,7 +1784,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-finales-valvula, bench-salidas-dut]
     expect: >
       cerrar con motivo=fuga_remota → CERRADA con bloqueo_fuga=false; cada orden de válvula y bomba responde con su state final o con orden_rechazada con motivo
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_ord_a5_confirmacion_ordenes
     status: not_run
   - id: TC-ORD-A6
     shape: atomic
@@ -1883,7 +1886,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, bench-lazos-fuga, bench-entradas-digitales, bench-salidas-dut]
     expect: >
       fuzzing en banco de valvula/set, bomba/set y config/set (≥ 10 000 mensajes) con la sonda 1 mojada y el flotador sin agua → válvula CERRADA y relé alto todo el tiempo; config/state en rango
-    impl: null
+    impl: tests/bench/test_fase2_es.py::test_tc_sec_a2_fuzzing_ordenes
     status: not_run
   - id: TC-PUB-A4
     shape: atomic
@@ -1956,7 +1959,7 @@ tests:
     expect: >
       banco con el DHCP apagado y el AP arriba: con: … (wifi_down) a 60 s ± 2 s del asociado sin IP; OPERATIVO ≤ 90 s tras volver
       el DHCP (clima:FR-CON-03). No debe: nodo mudo sin causa
-    impl: null
+    impl: tests/bench/test_mqtt.py::test_tc_con_a3_asociado_sin_ip
     status: not_run
   - id: TC-CON-A4
     shape: atomic
@@ -1970,7 +1973,7 @@ tests:
     expect: >
       broker en DROP 25 min con el AP arriba: una reasociación a los 10 min ± 30 s y otra a los 20 min ± 30 s; ningún reinicio;
       OPERATIVO ≤ 75 s tras quitar el DROP. No debe: reasociar antes de 10 min; reinicio
-    impl: null
+    impl: tests/bench/test_mqtt.py::test_tc_con_a4_reasociar_broker_drop
     status: not_run
   - id: TC-CON-A5
     shape: atomic
