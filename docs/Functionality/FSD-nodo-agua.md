@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.17
+fsd_version: 0.8.18
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -158,6 +158,9 @@ change_history:
     con 1 % los 20 mA se leen como ≤ 20,2 mA y los 4 mA como ≥ 3,96 mA, dentro de los umbrales de
     falla de FR-NIV-02, 3,8 y 20,5 mA). El zumbador (GPIO15) queda fijado activo en alto: arranca
     callado. El firmware ya lo hacía así; solo se escribe.
+  - 0.8.18 (2026-12-02) [user, 2026-12-02]: los avisos de HA al teléfono van por Telegram en vez
+    de WhatsApp (bot del propietario, D19 del FSD del tablero, notify.telegram_propietario). Solo
+    cambia el texto de §1.2, §1.4 y el diagrama; el nodo no cambia.
 ```
 
 ## Convenciones de este documento
@@ -197,7 +200,7 @@ riesgo n.º 1 y los cortes de la red eléctrica son frecuentes. Por eso, la prot
 |---|---|
 | Propietario | Que una fuga con la casa cerrada se corte sola y le llegue un aviso; que la bomba no se queme en seco |
 | Persona en el sitio (conserje, plomero) | Ver el estado en el nodo, silenciar el zumbador y abrir el agua en persona cuando ya no hay fuga |
-| Home Assistant (hub) | Recibir estados y eventos, mandar órdenes de cierre o apertura, alertar por WhatsApp |
+| Home Assistant (hub) | Recibir estados y eventos, mandar órdenes de cierre o apertura, alertar por Telegram |
 | Auditor de seguridad independiente | Puertas S1–S4 (nodo crítico, D14) |
 
 ### 1.3 Objetivos
@@ -213,7 +216,7 @@ riesgo n.º 1 y los cortes de la red eléctrica son frecuentes. Por eso, la prot
 - El nodo **no** arranca ni para la bomba por presión: eso lo sigue haciendo el presostato (D3).
 - El nodo **no** interpreta los modos de la casa (`Casa cerrada`, `Preparar llegada`). Esos modos son escenas de HA que mandan órdenes al nodo (D11). La única huella de esos modos en el nodo es el parámetro `casa_cerrada` (§19), que HA fija y que el nodo guarda en NVS para seguir actuando sin red (FR-SON-05, H-93).
 - El nodo **no** recibe los sensores inalámbricos WH31LA. Le llegan como orden de cierre de HA (D4).
-- El nodo **no** envía WhatsApp. Las alertas y los recordatorios son de HA.
+- El nodo **no** envía Telegram. Las alertas y los recordatorios son de HA.
 
 ### 1.5 Flujo de alto nivel
 
@@ -222,7 +225,7 @@ riesgo n.º 1 y los cortes de la red eléctrica son frecuentes. Por eso, la prot
  flotador mínimo ──────┤                       ├─► relé 12 V ─► contactor (contacto NC) ─► bomba
  nivel 4–20 mA ────────┤   ┌──────────────┐    ├─► zumbador · LED de estado
  presión salida ───────┼──►│  nodo-agua   │────┤
- pinza de corriente ───┤   │ protección   │    └─► MQTT ─► broker ─► Home Assistant ─► WhatsApp
+ pinza de corriente ───┤   │ protección   │    └─► MQTT ─► broker ─► Home Assistant ─► Telegram
  finales de carrera ───┤   │ local (L2)   │◄────── MQTT: órdenes de válvula/bomba/config/OTA
  red presente · Vbat ──┤   └──────────────┘
  botón local ──────────┘

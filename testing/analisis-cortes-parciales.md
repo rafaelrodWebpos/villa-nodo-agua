@@ -6,16 +6,16 @@ FSD 0.7.0. Los huecos se numeran P1–P11 **solo en este documento**; no son los
 del FSD (§4.4).
 
 La base: la protección es local y no depende de la red (D18, FR-HER-02). El nodo solo habla
-con el broker, SNTP y los hosts OTA (FR-SEC-A2); nunca con WhatsApp ni la nube (§1.4).
+con el broker, SNTP y los hosts OTA (FR-SEC-A2); nunca con Telegram ni la nube (§1.4).
 
 ## Casos
 
 | Caso | Detecta el nodo | Sigue funcionando | Alerta (vía) | Recuperación | Hueco |
 |---|---|---|---|---|---|
-| LAN arriba sin internet; Deco sin internet; luz sin internet | Nada directo; sin SNTP, si reinicia queda sin hora válida | Todo: protección, MQTT local | HA sí; WhatsApp no | SNTP reintenta (clima:FR-TIME-06) | P2, P9 |
+| LAN arriba sin internet; Deco sin internet; luz sin internet | Nada directo; sin SNTP, si reinicia queda sin hora válida | Todo: protección, MQTT local | HA sí; Telegram no | SNTP reintenta (clima:FR-TIME-06) | P2, P9 |
 | DNS falla | Solo si `mqtt_host` es un nombre | Protección | Ninguna | Backoff (clima:FR-CON-02) | P7 |
 | Pérdida de paquetes / internet intermitente | Cae MQTT (T15) | Protección | Los eventos del hueco se perdían | ≤ 75 s y retain (FR-PUB-02) | P1 |
-| WhatsApp o nube caídos | No | Todo | HA recibe, no entrega | De HA | P2 |
+| Telegram o nube caídos | No | Todo | HA recibe, no entrega | De HA | P2 |
 | Satélite apagado | `wifi_down` | Protección | Ninguna hasta volver | ≤ 90 s tras volver el AP; no busca otro AP | P8 |
 | Switch apagado con la Pi encendida; internet sin Pi | Broker caído | Protección | Ninguna fuera de la casa | Backoff | P2, P6 |
 | DHCP caído | Se queda asociado sin IP, sin plazo | Protección | Ninguna | No definida | P7, H1 del piloto |
@@ -31,7 +31,7 @@ con el broker, SNTP y los hosts OTA (FR-SEC-A2); nunca con WhatsApp ni la nube (
 | N.º | Hueco | Riesgo | Decisión H-93 | En el FSD 0.7.0 |
 |---|---|---|---|---|
 | P1 | Eventos sin retain ni cola: con el broker caído se pierden | Alto | Aprobado | FR-PUB-04/05 (P23) |
-| P2 | Sin Pi, switch, internet o WhatsApp no sale ninguna alerta | Alto | Aprobado, T = 15 min, canal que no depende de la Pi | FR-VIG-01 (§25) |
+| P2 | Sin Pi, switch, internet o Telegram no sale ninguna alerta | Alto | Aprobado, T = 15 min, canal que no depende de la Pi | FR-VIG-01 (§25) |
 | P3 | Referencia de los lazos caída: sondas ciegas, solo un log | Alto | Aprobado: `falla_vref` + LED; casa cerrada → cierre con N = 2 sondas en falla o falla de la referencia; casa ocupada → solo aviso (cambia D6) | FR-SON-04/05, V24/V25 (P22); cambios de `casa_cerrada` avisados (FR-CFG-A5, FR-VIG-02) |
 | P4 | Brownout al arrancar el motor y bucle de reinicios | Medio | Próxima ronda; k = 3 reinicios en 10 min | P26 |
 | P5 | `red` no es la red pública | Medio | Próxima ronda | — |
