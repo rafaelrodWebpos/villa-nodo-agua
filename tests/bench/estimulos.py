@@ -1,9 +1,32 @@
-"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-16 a 19, 22, 23, 24 y 27; CR-TB-20 ya con su API).
+"""Estímulos y lecturas de E/S que el banco todavía no tiene (CR-TB-19, 23, 24 y 27; las CR-TB-16, 17, 18, 20 y 22 ya con su API).
 
 Las pruebas que los usan llevan la marca `necesita(...)` (conftest.py): mientras la capacidad
 siga en `available: no` en el plan, quedan en xfail antes de tocar el banco. Cuando llegue el
 hardware y su API, se cambia la capacidad a `yes` y se rellena aquí la llamada; hasta entonces,
 si alguien la marca `yes` sin rellenar esto, la prueba falla con el motivo, no en silencio."""
+import time
+
+
+# CR-TB-16, 17, 18 (stim_switches) y 22 (dut_outputs) del fork, villa-2 (c24881a). Traducciones
+# sacadas del FSD (tabla de pines): finales «contacto a GND, cerrado = activo» → válvula abierta =
+# final «abierta» activo y «cerrada» cortado (y al revés); «sigue» = los dos pasan el contacto real.
+# Flotador «cerrado = hay agua»; red «nivel alto = presente» → interruptor cerrado = presente;
+# botón «a GND»: pulse lo cierra `ms` desde su reposo abierto.
+FINALES = {"abierta": {"abierta": "activo", "cerrada": "cortado"},
+           "cerrada": {"abierta": "cortado", "cerrada": "activo"},
+           "sigue": {"abierta": "real", "cerrada": "real"}}
+
+
+def _lazo(tb, n, estado):
+    if not 1 <= int(n) <= 8:
+        raise ValueError(f"CR-TB-16: lazo {n} fuera de 1–8")
+    tb._api_post("/api/stim/loop", {"loop": int(n), "state": estado})
+    return time.time()
+
+
+def estimulos_reposo(tb):
+    """Lazos en seca, finales en real y entradas en su reposo (limpieza al final de una prueba)."""
+    tb._api_post("/api/stim/reset", {})
 
 
 def _pendiente(cr, que):
@@ -12,25 +35,33 @@ def _pendiente(cr, que):
 
 def mojar_sonda(tb, sonda):
     """Lazo `sonda` (1–8) en «mojada» (bench-lazos-fuga). Devuelve la hora del banco del cambio."""
-    _pendiente("CR-TB-16", f"mojar la sonda {sonda}")
+    return _lazo(tb, sonda, "mojada")
 
 
 def secar_sondas(tb):
     """Todos los lazos en «seca» (bench-lazos-fuga)."""
-    _pendiente("CR-TB-16", "secar los lazos")
+    for n in range(1, 9):
+        _lazo(tb, n, "seca")
 
 
 def finales_valvula(tb, estado):
     """Simula los finales de carrera de la válvula real: «abierta», «cerrada» o «sigue»
     (los finales siguen al motor, como la válvula real; bench-finales-valvula)."""
-    _pendiente("CR-TB-17", f"finales de la válvula en «{estado}»")
+    if estado not in FINALES:
+        raise ValueError(f"CR-TB-17: estado de los finales desconocido: {estado!r}")
+    for final, st in FINALES[estado].items():
+        tb._api_post("/api/stim/limit", {"limit": final, "state": st})
 
 
 def leer_salidas(tb, desde, hasta):
     """Cambios de las salidas del DUT entre `desde` y `hasta` (hora del banco):
     [(t, salida, valor)], salida en «in1», «in2», «rele», «zumbador», «led_rojo», «led_verde»
     (bench-salidas-dut)."""
-    _pendiente("CR-TB-22", "leer las salidas del DUT")
+    r = tb._api_get(f"/api/dut_outputs/changes?since={desde}&until={hasta}")
+    if r.get("dropped") and r.get("oldest") is not None and r["oldest"] > desde:
+        raise RuntimeError(f"CR-TB-22: el registro de salidas ya no cubre desde {desde} "
+                           f"(el más viejo es {r['oldest']}; {r['dropped']} cambios descartados)")
+    return [(c["t"], c["output"], c["value"]) for c in r.get("changes", [])]
 
 
 def dhcp(tb, encendido):
@@ -47,12 +78,12 @@ def broker_drop(tb, activo):
 def abrir_lazo(tb, sonda):
     """Lazo `sonda` (1–8) abierto, como un cable cortado (bench-lazos-fuga); se cierra con
     secar_sondas()."""
-    _pendiente("CR-TB-16", f"abrir el lazo {sonda}")
+    return _lazo(tb, sonda, "abierta")
 
 
 def flotador(tb, con_agua):
     """Entrada del flotador con agua o sin agua (bench-entradas-digitales)."""
-    _pendiente("CR-TB-18", f"flotador {'con' if con_agua else 'sin'} agua")
+    tb._api_post("/api/stim/input", {"input": "flotador", "state": "cerrado" if con_agua else "abierto"})
 
 
 def pulsos(tb, n, cierre_ms=100, periodo_ms=200, rebotes=0, rebote_ms=0, esperar=True):
@@ -64,7 +95,7 @@ def pulsos(tb, n, cierre_ms=100, periodo_ms=200, rebotes=0, rebote_ms=0, esperar
 
 def red(tb, presente):
     """Entrada de red presente (GPIO5) en 1 o 0 (bench-entradas-digitales)."""
-    _pendiente("CR-TB-18", f"red {'presente' if presente else 'ausente'}")
+    tb._api_post("/api/stim/input", {"input": "red", "state": "cerrado" if presente else "abierto"})
 
 
 # CR-TB-20 (fork, villa-2, merge 13a4036): DAC MCP4728 en el bus 1, 0x60. API: GET /api/dac/status,
@@ -121,9 +152,12 @@ def corriente_nivel(tb, ma):
     _pendiente("CR-TB-19", f"{ma} mA en la entrada de nivel")
 
 
-def boton(tb, ms):
-    """Pulsación del botón local de `ms` milisegundos; ≥ 3000 es la pulsación larga (bench-entradas-digitales)."""
-    _pendiente("CR-TB-18", f"pulsación de {ms} ms del botón local")
+def boton(tb, ms, esperar=True):
+    """Pulsación del botón local de `ms` milisegundos; ≥ 3000 es la pulsación larga (bench-entradas-digitales).
+    El banco responde al momento; con esperar=True vuelve cuando el botón ya se soltó."""
+    tb._api_post("/api/stim/pulse", {"input": "boton", "ms": int(ms)})
+    if esperar:
+        time.sleep(ms / 1000 + 0.1)
 
 
 def vref_lazos(tb, voltios):
