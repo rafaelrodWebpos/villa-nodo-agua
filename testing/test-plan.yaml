@@ -147,7 +147,7 @@ capabilities:
   bench-finales-valvula:   {what: forzar y cortar los finales de la válvula real, available: no, reason: CR-TB-17 — ídem}
   bench-entradas-digitales: {what: flotador, red presente y botón local, available: no, reason: CR-TB-18 — ídem}
   bench-fuente-4-20ma:     {what: corriente programable 0–25 mA en la entrada de nivel, available: no, reason: CR-TB-19 — ídem}
-  bench-tensiones:         {what: 0–5 V en presión y Vbat equivalente, available: no, reason: CR-TB-20 — ídem}
+  bench-tensiones:         {what: 0–5 V en presión y Vbat equivalente, available: no, reason: "CR-TB-20 fusionada en el fork (villa-2, 13a4036), sin instalar en la Pi; estimulos.py ya usa /api/dac/*"}
   bench-senal-pinza:       {what: senoide de 60 Hz de amplitud programable en la entrada de la pinza, available: no, reason: CR-TB-21 retirada por el propietario (2026-11-29, FSD 0.8.14); sus filas pasan a manual con manual-pinza}
   manual-pinza:            {what: transformador de 9 V CA, carga conocida y multímetro del propietario; el cable de la carga pasa por la pinza con N vueltas (FR-IO-04, FR-BOM-03, FR-CIC-02/03), available: unproven}
   bench-salidas-dut:       {what: leer IN1, IN2, relé, zumbador y LED con marca de tiempo, available: no, reason: CR-TB-22 — ídem}
