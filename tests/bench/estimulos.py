@@ -81,8 +81,3 @@ def presion(tb, bar):
 def corriente_nivel(tb, ma):
     """Corriente del lazo de nivel en mA, 0–25 (bench-fuente-4-20ma)."""
     _pendiente("CR-TB-19", f"{ma} mA en la entrada de nivel")
-
-
-def flotador(tb, con_agua):
-    """Entrada del flotador con agua o sin agua (bench-entradas-digitales)."""
-    _pendiente("CR-TB-18", f"flotador {'con' if con_agua else 'sin'} agua")
