@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.15
+fsd_version: 0.8.16
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -151,7 +151,7 @@ capabilities:
   bench-senal-pinza:       {what: senoide de 60 Hz de amplitud programable en la entrada de la pinza, available: no, reason: CR-TB-21 retirada por el propietario (2026-11-29, FSD 0.8.14); sus filas pasan a manual con manual-pinza}
   manual-pinza:            {what: transformador de 9 V CA, carga conocida y multímetro del propietario; el cable de la carga pasa por la pinza con N vueltas (FR-IO-04, FR-BOM-03, FR-CIC-02/03), available: unproven}
   bench-salidas-dut:       {what: leer IN1, IN2, relé, zumbador y LED con marca de tiempo, available: no, reason: CR-TB-22 — ídem}
-  bench-vref-lazos:        {what: llevar A3 del 0x4A (referencia de los lazos) fuera de 3,0–3,6 V y devolverla (FR-SON-04/05), available: no, reason: ninguna de CR-TB-16…22 la cubre — el número o la ampliación de CR-TB-16 los decide el propietario}
+  bench-vref-lazos:        {what: llevar A3 del 0x4A (referencia de los lazos) fuera de 3,0–3,6 V y devolverla (FR-SON-04/05), available: no, reason: "CR-TB-20 ampliada con un tercer canal hacia A3, 0–3,3 V con ≥ 3 mA [user, 2026-12-02]"}
   bench-ads-desconexion:   {what: desconectar y reconectar un ADS1115 en marcha (FR-IO-06), available: no, reason: sin instrumento; con nodo-io-montaje puede hacerse con bench-operator-prompt (acto físico)}
   bench-dhcp-off:          {what: apagar solo el DHCP del AP del banco con el AP arriba, con contrato DHCP corto (FR-CON-A1), available: no, reason: CR-TB-24 (H-94 del piloto) — próxima ronda del fork}
   bench-broker-blackhole:  {what: descartar (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2), available: no, reason: CR-TB-23 (H-94 del piloto) — próxima ronda del fork}
@@ -1925,7 +1925,7 @@ tests:
     expect: >
       el banco baja A3 a 2,5 V durante 6 s y la devuelve a 3,3 V: un falla_vref a 5 s ± 1 s, línea son: vref nominal,
       LED rojo 1 Hz; sin falla_vref repetidos; al volver, LED según el resto. No debe: ningún evento, repetidos, reinicio
-    impl: null
+    impl: tests/bench/test_son_vref.py::test_tc_son_a4_falla_vref
     status: not_run
   - id: TC-SON-A5
     shape: atomic
@@ -1934,13 +1934,13 @@ tests:
     phase: 1
     tier: bench
     verifies: [FR-SON-05, V24, V25]
-    needs: [bench-driver, bench-flash, bench-serial-monitor, bench-lazos-fuga, bench-vref-lazos, bench-salidas-dut, bench-finales-valvula, valvula-real, nodo-io-montaje, dut-board]
+    needs: [bench-driver, bench-flash, bench-serial-monitor, bench-lazos-fuga, bench-vref-lazos, bench-entradas-digitales, bench-salidas-dut, bench-finales-valvula, valvula-real, nodo-io-montaje, dut-board]
     expect: >
       válvula ABIERTA, broker apagado y Wi-Fi caído; casa_cerrada=true (fábrica): el banco abre los lazos 2 y 7 durante 6 s →
       IN1 en alto a 5 s + 500 ms del segundo lazo, cerrada_por=sondas, bloqueo_fuga sin cambio; pulsación larga rechazada (V25);
       sin reapertura automática al secar. Repetir con la referencia en falla. Con casa_cerrada=false (NVS de la imagen de banco):
       solo falla_sonda/falla_vref, sin movimiento
-    impl: null
+    impl: tests/bench/test_son_vref.py::test_tc_son_a5_cierre_casa_cerrada
     status: not_run
   - id: TC-IO-A6
     shape: atomic
