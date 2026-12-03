@@ -697,10 +697,14 @@ tests:
     verifies: [FR-HA-A2]
     needs: [hosted-ci]
     expect: >
-      nodo agua-a1b2c3, sitio1, zona1: cada configuración (23, con medidor_total y medidor_caudal de §14)
-      lleva "default_entity_id":"<comp>.agua_<obj>" y mide menos de HAD_JSON_MAX (el búfer de main.c)
-    impl: tests/host/test_ha_discovery.c
-    status: not done
+      las 23 configuraciones de §14 llevan un solo "default_entity_id":"<comp>.agua_<obj>" y miden menos
+      de HAD_JSON_MAX (el búfer de main.c), con nodo agua-a1b2c3, sitio1, zona1 y en el peor caso: sitio
+      y zona de 32 «"» (se escapan), nodo y fw largos
+    impl: tests/host/test_ha_discovery.c   # ha02(); ctest TC-HA-02
+    status: successful
+    commit: b512a5d
+    date: 2026-12-03
+    ci_run: 47128335041   # ci.yml host-tests (PR #54)
   - id: TC-LOG-05
     shape: atomic
     kind: standard
