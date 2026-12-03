@@ -2,13 +2,13 @@
 
 ```yaml
 document_status: borrador — no aprobado; sin código ni pruebas hasta su /define
-fsd_version: 0.0.1
+fsd_version: 0.0.2
 repository: provisional en villa-nodo-agua (docs/borradores/); se mueve al repo del nodo-sauna
   cuando el propietario lo cree
 author: Rafael Rodriguez
 approval_status: >-
-  D-15…D-21 decididas por el PM con autorización del propietario el 2026-12-02 (Q-03, Q-04,
-  Q-05, Q-09, Q-12, Q-13, Q-14); el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn = valor
+  D-15…D-30 decididas por el PM con autorización del propietario el 2026-12-02 (Q-01…Q-14);
+  Q-15 abierta; el resto sin aceptar. D-nn = decisión del propietario tomada de sus fuentes; P-nn = valor
   propuesto; Q-nn = pregunta abierta (§4.4 y §26)
 criticidad: seguridad de personas (calor y una carga de 240 V); revisión independiente reforzada
 created: 2026-12-02
@@ -47,7 +47,9 @@ Las mismas del borrador del nodo-piscina (§«Convenciones»), más:
 
 Un nodo ESP32-S3 en el **vestidor** de un sauna con estufa **eléctrica** de 240 V que:
 
-- habilita la estufa desde un pulsador del vestidor o, con condiciones, a distancia (A-26);
+- habilita la estufa desde un pulsador del vestidor, a través del contactor y de la entrada de
+  habilitación de su control Harvia Xenio (el precalentamiento a distancia de A-26 queda apagado
+  en esta versión, D-24);
 - vigila a la persona dentro (tiempo de sesión, presencia inmóvil, pánico) y corta la estufa
   cuando hace falta;
 - corta la estufa por sobretemperatura, humo o calor, tiempo máximo y «casa cerrada»;
@@ -78,9 +80,12 @@ mantener la estufa encendida contra los otros eslabones.
 ### 1.3 No-objetivos de esta versión
 
 - Regular la temperatura del cuarto: la regula solo el termostato de la estufa (D-16).
+- Usar el Wi-Fi del Xenio, sus salidas de luz y ventilador ni su intervalo de secado (D-22,
+  D-27, D-28).
+- Encender la estufa a distancia (D-24).
 - Trabar puertas: **nunca** (D-05).
-- Detección de incendio certificada: los detectores son los de A-22 (Q-06); el nodo solo lee
-  su contacto.
+- Detección de incendio certificada: E-16 es un detector de calor local (D-26); el nodo solo
+  lee su contacto.
 - Decidir horarios o el modo «casa cerrada»: los manda Home Assistant.
 
 ---
@@ -92,12 +97,12 @@ mantener la estufa encendida contra los otros eslabones.
 | ID | Equipo | Dónde | Lo lee o lo maneja |
 |---|---|---|---|
 | E-01 | Contactor 2P de la estufa (≥ 40 A AC-1), bobina de 24 V, con contacto auxiliar | Caja del contactor | Cadena (§2.2); auxiliar al nodo |
-| E-02 | Parada de emergencia (hongo o cordón), con contacto auxiliar | Cuarto caliente | Cadena; auxiliar al nodo |
+| E-02 | Parada de emergencia de **cordón** tirante a lo largo de los bancos (C-HW-S14, D-25), con contacto NC en la cadena, rearme manual y contacto auxiliar | Cuarto caliente | Cadena; auxiliar al nodo |
 | E-03 | Limitador de temperatura de techo (bimetálico, ~110–120 °C, rearme manual) | Techo del cuarto caliente | Cadena |
-| E-04 | Temporizador DIN de tiempo máximo (P-10, P-24) | Caja del contactor | Cadena |
+| E-04 | Temporizador mecánico de cuerda de tiempo máximo, sin alimentación propia (P-10, P-24, D-29) | Vestidor | Cadena |
 | E-05 | Relé del nodo con watchdog de hardware de ventana (P-07) | Gabinete del nodo | Cadena; latido del nodo |
-| E-06 | Estufa con su termostato y su limitador propios (Q-01) | Cuarto caliente | — |
-| E-07 | Sonda de temperatura del cuarto caliente (P-02, D-15; altura, Q-11) | Cuarto caliente | Nodo |
+| E-06 | Estufa de pared Harvia KIP o Virta, 240 V monofásica, 8 o 9 kW (D-22) | Cuarto caliente | — |
+| E-07 | Sonda de temperatura del cuarto caliente (P-02, D-15), junto a la caja de la sonda del Xenio (D-30) | Cuarto caliente | Nodo |
 | E-08 | Humedad y temperatura en la salida de aire (P-03) | Salida de aire alta | Nodo |
 | E-09 | Humedad y temperatura del vestidor (P-03) | Vestidor | Nodo |
 | E-10 | Radar de presencia mmWave, mirando al cuarto caliente (P-04) | Vestidor | Nodo |
@@ -105,21 +110,25 @@ mantener la estufa encendida contra los otros eslabones.
 | E-12 | Contacto de la puerta interior (vestidor ↔ cuarto caliente) | Marco, lado del vestidor | Nodo |
 | E-13 | Contacto de la puerta de entrada | Marco | Nodo |
 | E-14, E-15 | Contactos de las dos ventanas | Marcos | Nodo |
-| E-16 | Detector de humo o calor del vestidor y, según Q-06, el del alero (A-22) | Techo del vestidor; alero | Nodo (contacto NC) |
+| E-16 | Detector de calor de temperatura fija del vestidor, contacto NC (D-26) | Techo del vestidor | Nodo (lazo P-20) |
 | E-17 | Pulsador de encendido con LED | Vestidor, junto a la puerta interior | Nodo |
 | E-18 | Indicador «sauna caliente / en uso» (verde, ámbar, rojo) | Exterior, junto a la entrada | Nodo |
 | E-19 | Sirena o zumbador local | Vestidor | Nodo |
-| E-20 | Luces de 12 V aptas para alta temperatura (Q-07) | Cuarto caliente | Nodo (relé) |
-| E-21 | Extractor de secado (Q-08) | Salida de aire | Nodo (relé) |
+| E-20 | Luces de 12 V aptas para alta temperatura, solo encender y apagar (D-27) | Cuarto caliente | Nodo (relé) |
+| E-21 | Extractor de secado de 120 V (D-28) | Salida de aire | Nodo (relé) |
 | E-22 | Pinza de corriente en una fase de la estufa (P-05) | Caja del contactor | Nodo |
 | E-23 | Segundo contactor 2P en serie, con contactos espejo; bobina solo por E-02 y E-03 (D-18, D-20) | Caja del contactor | Cadena física |
+| E-24 | Interruptor de seguridad Harvia SFE sobre la estufa (objeto encima = no calienta), a los bornes de seguridad del Xenio (D-23) | Sobre E-06 | Xenio |
+| E-25 | Control Harvia Xenio: panel, unidad de potencia y caja de la sonda (NTC y protector de sobretemperatura de rearme manual, manual Xenio §1.1 y §3.4); sin Wi-Fi (C-HW-S12, C-HW-S13) | Panel en el vestidor; unidad de potencia fuera del cuarto caliente; caja de la sonda en el cuarto caliente | Termostato de E-06 |
+| E-26 | Relé de habilitación del Xenio: contacto seco NA, libre de potencial, entre los bornes X14 y X16 (circuito de 10 V; manual Xenio §2.2.4, §2.3, fig. 6a) | Gabinete del nodo | Nodo (GPIO13) |
 
 ### 2.2 Cadena de seguridad física — la capa que no depende del software
 
 ```
-Tablero ── interruptor 2P ── E-23 (bobina: E-02 + E-03) ── contactor E-01 ── estufa E-06 (termostato y limitador propios)
+Tablero ── interruptor 2P ── E-23 (bobina: E-02 + E-03) ── contactor E-01 ── unidad de potencia del Xenio E-25 ── estufa E-06
+                                                                                   (termostato; protector de la caja de la sonda; SFE E-24)
                                                   │ bobina 24 V
- 24 V ─[E-02 parada NC]─[E-03 limitador de techo]─[E-04 temporizador DIN]─●─[E-05 relé del nodo]─●─ bobina
+ 24 V ─[E-02 parada NC]─[E-03 limitador de techo]─[E-04 temp. de cuerda ]─●─[E-05 relé del nodo]─●─ bobina
                                                                 lectura A (GPIO7) ┘                └ lectura B (GPIO10)
 ```
 
@@ -127,18 +136,27 @@ Tablero ── interruptor 2P ── E-23 (bobina: E-02 + E-03) ── contactor
 E-01. Con E-01 soldado ninguno corta; por eso E-23 (D-18) corta con E-02 y E-03 aunque E-01
 esté soldado, y existe FR-CAD-02.
 
+**El Xenio va aguas abajo de E-01 y E-23:** cuando la cadena abre, el Xenio entero queda sin
+energía. El relé E-26 (X14–X16) solo le dice al Xenio que caliente mientras el nodo late
+(FR-XEN-01); **no es un eslabón de seguridad** y la cadena no depende de él. El Xenio recuerda
+un apagón y vuelve a calentar si X14 sigue cerrado (manual Xenio §2.3): eso solo puede pasar
+con el nodo latiendo dentro de una sesión, con todos sus límites (§4.1).
+
 | ID | Restricción | Fuente |
 |---|---|---|
 | C-HW-S01 [Must] | La bobina de E-01 debe alimentarse **solo** a través de E-02, E-03, E-04 y E-05 en serie. Ningún otro camino (puente, selector «manual», salida del ESP32) puede energizar la bobina. | [user] D-02 |
-| C-HW-S02 [Must] | El corte por sobretemperatura debe ser **por hardware**: E-03 abre la cadena por sí solo, con rearme manual, y el limitador propio de E-06 queda conectado y activo. Ninguna salida, orden ni configuración del nodo puede puentearlos ni cambiar su umbral. | [user] D-03, D-04 |
+| C-HW-S02 [Must] | El corte por sobretemperatura debe ser **por hardware**: E-03 abre la cadena por sí solo, con rearme manual, y el protector de sobretemperatura de la caja de la sonda del Xenio (circuito A1/A2 hacia la estufa, manual Xenio §3.4) queda conectado y activo. Ninguna salida, orden ni configuración del nodo puede puentearlos ni cambiar su umbral. | [user] D-03, D-04 |
 | C-HW-S03 [Must] | E-05 debe cerrar **solo** con un latido dentro de la ventana de P-07, y abrir en ≤ 0,5 s con el latido fuera de ella: nivel fijo alto o bajo, frecuencia baja o alta, pin flotante, reinicio, bucle de reinicios o sin energía. GPIO14 lleva una resistencia externa que lo fija al nivel que abre E-05. | [user] D-02 · [derived] P-07 |
-| C-HW-S04 [Must] | E-01 debe ser de 2 polos, ≥ 40 A AC-1 y dimensionado para la corriente real de E-06 (Q-01). | [user] D-02 |
+| C-HW-S04 [Must] | E-01 debe ser de 2 polos, ≥ 40 A AC-1 y dimensionado para la corriente real de E-06 (9 kW a 240 V = 37,5 A, D-22). | [user] D-02 |
 | C-HW-S05 [Must] | El ESP32 no conmuta 240 V: solo da el latido de E-05 (como agua:C-HW-23). | [derived] |
-| C-HW-S06 [Must] | Ninguna placa del nodo va en el cuarto caliente: allí solo van E-02, E-03, E-07, E-08 (en la salida de aire), E-11 y E-20, todos aptos para alta temperatura y con cable de silicona o fibra de vidrio. | [user] D-11 |
+| C-HW-S06 [Must] | Ninguna placa del nodo va en el cuarto caliente: allí solo van el cordón E-02 (con su cuerpo según C-HW-S14), E-03, E-07, E-08 (en la salida de aire), E-11, E-20, E-24 y la caja de la sonda del Xenio, todos aptos para alta temperatura y con cable de silicona o fibra de vidrio. | [user] D-11 |
 | C-HW-S07 [Must] | El nodo no tiene ninguna salida para cerraduras ni pestillos. | [user] D-05 |
 | C-HW-S08 [Must] | La estufa va en un circuito exclusivo con protección diferencial; el nodo, las luces y el extractor van en un circuito aparte respaldado. | [user] D-13 |
-| C-HW-S09 [Must] | Ningún corte, latido, reinicio ni tiempo sin latir del ESP32 puede rearmar E-04: solo la acción humana de P-24. | [derived] D-02 |
+| C-HW-S09 [Must] | Ningún corte, latido, reinicio, apagón ni tiempo sin latir del ESP32 puede rearmar E-04 ni detener su cuenta: solo la acción humana de P-24. | [derived] D-02, D-29 |
 | C-HW-S11 [Must] | Los cables de E-02, E-03 y E-11 van en tubo o canal metálico, lejos de la estufa ([user] ficha §3), sin empalmes dentro del cuarto caliente. | [derived] |
+| C-HW-S12 [Must] | La unidad de potencia del Xenio debe admitir la potencia de E-06 con un solo circuito de alimentación: el CX170-U1 admite como mucho 7 kW con una estufa de pared, así que 8 o 9 kW exigen el CX170-U1-15 (10,5 kW), sin Wi-Fi (manual Xenio §1.2 y fig. 6a/6b). Va en una pared fuera del cuarto caliente, en un lugar seco a más de −10 °C y sin empotrar (§3.2). E-01 y E-23 van antes de ella; el cableado del fabricante entre ella y la estufa no cambia. | [derived] manual Xenio · D-22 |
+| C-HW-S13 [Must] | Ajustes del Xenio en la puesta en marcha: control remoto (rc) ON; interruptor de seguridad (SAFE) ON con E-24 conectado; pausa (rESt) OFF (D-23); Wi-Fi sin configurar; intervalo de secado OFF; bloqueo del panel sin usar; salidas de luz y ventilador sin conectar. Consigna de temperatura ≤ 90 °C (el máximo del Xenio). | [derived] manual Xenio §2.1–§2.4 · D-23 |
+| C-HW-S14 [Must] | E-02 es un cordón tirante a lo largo de los bancos, alcanzable sentado o acostado desde cualquier posición, con su extremo junto a la puerta (donde va E-11). Abre su contacto NC al tirar de cualquier punto **y** si el cordón se rompe o se afloja; queda abierto hasta el rearme manual en su cuerpo. El cordón es de un material que no se ablanda a la temperatura del cuarto, y el cuerpo es apto para la temperatura del sitio donde se monta o va fuera del cuarto caliente, con el cordón pasando por la pared. | [user] D-25 |
 | C-HW-S10 [Must] | Las lecturas A y B (P-21) leen **abierta** si el optoacoplador o su cable falta (pull-down: sin señal = abierta). | [derived] P-21 |
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
@@ -148,9 +166,12 @@ esté soldado, y existe FR-CAD-02.
 | C-HW-S03 | Firmware de prueba: latido fijo en alto; fijo en bajo; a 4 Hz; a 30 Hz; GPIO14 como entrada sin pull; bucle de reinicios cada 0,3 s | E-05 abre (lectura B) en ≤ 0,5 s en cada caso | E-05 cerrado en algún caso | bench + field |
 | C-HW-S03 | Quitar la energía del nodo con la estufa encendida | E-01 abre | Estufa con corriente | field |
 | C-HW-S02, S04 | Abrir uno a uno E-02, E-03, E-04 y E-05 con la estufa encendida | La estufa se apaga en cada caso | Algún eslabón que no la apague | field (electricista) |
-| C-HW-S09 | Sesión; 1 min antes de P-10, cortar 5 s, 30 min y 2 h, y volver a encender cada vez | E-04 sigue abierto hasta el botón de P-24 | Estufa encendida tras P-10 sin el botón | field |
+| C-HW-S09 | Dar cuerda a E-04; sesión; cortar la energía 5 s y 30 min durante la cuenta, y otra vez después de que E-04 abra | E-04 sigue contando sin energía, abre a P-10 y sigue abierto hasta darle cuerda otra vez | Estufa encendida tras P-10 sin darle cuerda | field |
 | C-HW-S04, S05, S07, S08, S11 | Revisión del esquema, de la lista de materiales y del montaje | E-01 de 2 polos y ≥ 40 A AC-1; el ESP32 sin contactos de 240 V; sin salidas de cerradura; circuitos y diferencial como S08; recorrido de S11 | Algún punto distinto | other (revisión) + field |
 | C-HW-S06 | Inspección del cuarto caliente | Solo los equipos de S06 | Otra electrónica dentro | field |
+| C-HW-S12, S13 | Revisión de la placa de la unidad de potencia y del menú del Xenio | CX170-U1-15 (o uno de potencia suficiente); rc ON, SAFE ON, rESt OFF, sin Wi-Fi | Potencia o ajuste distintos | field |
+| C-HW-S13 | Estufa encendida por el nodo; poner una toalla sobre E-24 | El Xenio muestra «SAFE» y no calienta | Calor con E-24 abierto | field |
+| C-HW-S14 | Estufa encendida; tirar del cordón en cada extremo y en el centro, sentado y acostado; luego soltar el tensor | E-01 y E-23 abren cada vez y quedan abiertos hasta el rearme manual | Algún punto que no corte, o rearme solo | field (electricista) |
 | C-HW-S10 | Desconectar cada optoacoplador | Lectura `abierta`; sin latido | Lectura `cerrada` | bench |
 
 ### 2.3 Plataforma y presupuesto de E/S (regla del 80–90 %)
@@ -163,7 +184,7 @@ Placa y particiones: agua §2.2 sin cambios; 23 GPIO usables, como en piscina §
 
 | Recurso | Fijo | Reserva provisional (Q) | Total | Uso |
 |---|---|---|---|---|
-| GPIO (23) | 17 (I²C ×2, Ethernet ×5, CS de la sonda, pinza, red, lecturas A y B, radar ×2, pulsador, latido, zumbador) | 2 (habilitación de la estufa, Q-02; PWM de las luces, Q-07) | 17–19 | 74–83 % |
+| GPIO (23) | 18 (I²C ×2, Ethernet ×5, CS de la sonda, pinza, red, lecturas A y B, radar ×2, pulsador, latido, zumbador, relé E-26) | — | 18 | 78 % |
 | MCP23017 (16, máx. 14) | 14 (7 entradas y 7 salidas, abajo) | — | 14 | 87 % |
 | ADS1115 en 0x48 (4) | 3 (A0 pánico, A1 detectores E-16, A3 referencia de los lazos) | — (con PoE, D-17, no hay Vbat) | 3 | 75 % |
 
@@ -176,14 +197,14 @@ Placa y particiones: agua §2.2 sin cambios; 23 GPIO usables, como en piscina §
 | 16 | CS del MAX31865 de E-07 (mismo SPI, P-02) | — |
 | 4 | Pinza de la estufa (ADC1_CH3, P-05) | agua |
 | 5 | Red presente | agua |
-| 6 | Reserva provisional, Q-07: PWM de las luces si son regulables | — |
 | 7 | Lectura A: cadena antes de E-05 (P-21; alto = E-02, E-03 y E-04 cerrados; sin señal = abierta) | — |
 | 10 | Lectura B: bobina después de E-05 (P-21; alto = E-05 cerrado; sin señal = abierta) | — |
 | 12 / 17 | UART del radar E-10: TX / RX (presencia en movimiento o inmóvil, P-04) | — |
 | 11 | Pulsador del vestidor E-17 (a GND, pull-up; P-28) | botón de agua |
-| 13 | Reserva provisional, Q-02: habilitación del controlador de la estufa por contacto seco | — |
+| 13 | Relé E-26: habilitación del Xenio, X14–X16 (FR-XEN-01; resistencia externa al nivel que lo deja abierto) | — |
 | 14 | Latido del watchdog de hardware de E-05 (P-07; resistencia externa al nivel que abre) | — (mismo número que el relé de agua, otra función; agua:C-HW-23 no aplica) |
 | 15 | Zumbador (activo en alto) | agua |
+| 6 | Libre | — |
 | 39–42 | Libres (JTAG), para depurar por ESP-Prog | piscina |
 
 **MCP23017 en 0x20** (GPA7 y GPB7 solo como salidas, por las revisiones actuales del chip):
@@ -204,9 +225,9 @@ cadena física de §2.2 está **fuera** de las tres capas: no es software.
 
 | Fase | Qué entra | Depende de |
 |---|---|---|
-| 1 | Cadena física (§2.2); cortes locales (§5–§7); persona dentro (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-01, Q-02, Q-10, Q-11, Q-15 |
-| 2 | Telemetría, configuración y precalentamiento remoto (FR-EST-02, §8) | — |
-| 3 | Comodidad: «sauna lista», secado, luces, indicador (§9) | Q-07, Q-08 |
+| 1 | Cadena física (§2.2); Xenio y E-26 (FR-XEN-01); cortes locales (§5–§7); persona dentro (§6); recepción de `casa_cerrada` por MQTT (FR-EST-05) | Q-15 |
+| 2 | Telemetría y configuración (§8); `precalentar` sigue rechazado (D-24) | — |
+| 3 | Comodidad: «sauna lista», secado, luces, indicador (§9) | — |
 | 4 | OTA heredada | la auditoría de la OTA de nodo-agua y FR-HER-03 |
 
 Nadie usa el sauna con el nodo hasta cerrar la Fase 1 completa, con las pruebas de campo de
@@ -222,25 +243,28 @@ Todas las filas suponen E-01 sano; la última dice qué pasa con E-01 soldado.
 
 | Peligro | Capa física que lo para | Capa del nodo | Si el nodo falla |
 |---|---|---|---|
-| Sobretemperatura (termostato pegado) | Limitador de E-06 y E-03 | FR-TMP-01 corta a > 100 °C | E-03 corta igual |
-| Algo sobre la estufa (toalla) → incendio | Limitador de E-06 y E-03 | FR-TMP-02 (subida rápida), FR-FUE-01, enclavados | E-03 corta; los detectores avisan por su panel (Q-06) |
-| Persona desmayada o dormida | **Ninguna a tiempo:** E-04 (2 h) no protege a una persona desmayada | FR-PRS-03 (inmovilidad), FR-PRS-02 (corte sin confirmación a 25 min + P-29) | **Riesgo residual (Q-15):** sin nodo, nada corta antes de P-10 |
+| Sobretemperatura (termostato pegado) | Protector de la caja de la sonda del Xenio y E-03 | FR-TMP-01 corta a > 100 °C | E-03 corta igual |
+| Algo sobre la estufa (toalla) → incendio | SFE E-24 (el Xenio no calienta), protector del Xenio y E-03 | FR-TMP-02 (subida rápida), FR-FUE-01, enclavados | E-24 y E-03 cortan igual; E-16 solo avisa si el nodo vive |
+| Persona desmayada o dormida | **Ninguna a tiempo:** E-04 (2 h desde la cuerda) no protege a una persona desmayada | FR-PRS-03 (inmovilidad), FR-PRS-02 (corte sin confirmación a 25 min + P-29) | **Riesgo residual (Q-15):** sin nodo, nada corta antes de P-10 |
 | Emergencia dentro | E-02 (parada) | FR-PAN-01 (pánico) | E-02 corta igual |
 | Estufa encendida demasiado tiempo | E-04 | FR-EST-04 | E-04 corta a P-10 |
 | Firmware colgado o en bucle de reinicios | E-05 (watchdog de ventana) | — | E-05 abre en ≤ 0,5 s (C-HW-S03) |
 | E-05 pegado o su driver en corto | E-04, E-02, E-03 | Autoprueba de E-05 al empezar cada sesión (FR-EST-08) y lectura B | Sin corte del nodo; los otros eslabones siguen |
 | Expansor MCP23017 colgado | — | FR-EXP-01 corta | — |
-| Sonda E-07 desprendida o leyendo bajo | Limitador de E-06 y E-03 | FR-TMP-03 (lectura no válida); no ve una sonda que lee bajo | E-03 corta igual |
-| Radar que no ve a una persona | E-02, E-04, E-03 | FR-EST-02 exige radar sin presencia P-25; con radar no válido, FR-PRS-05; FR-PRS-02 corta sin confirmación | **Riesgo residual:** persona inmóvil que el radar no ve durante un precalentamiento; quedan E-02, E-04 y el limitador (Q-10) |
-| Niños o la mascota dentro | — | FR-PRS-04 (solo en un precalentamiento) y FR-PRS-06 (aviso con calor que queda) | **Riesgo residual (Q-15):** un niño que pulsa E-17 abre una sesión; quedan P-33, E-02, E-04 |
+| Sonda E-07 desprendida o leyendo bajo | Protector del Xenio y E-03 | FR-TMP-03 (lectura no válida); no ve una sonda que lee bajo | E-03 corta igual |
+| Radar que no ve a una persona | E-02, E-04, E-03 | Con radar no válido, FR-PRS-05; FR-PRS-02 corta sin confirmación; sin precalentamiento remoto (D-24) | **Riesgo residual (Q-15):** persona inmóvil que el radar no ve en una sesión; quedan E-02, E-04 y el protector del Xenio |
+| Niños o la mascota dentro | — | FR-PRS-06 (aviso con calor que queda); FR-PRS-04 solo si se habilita el precalentamiento (D-24) | **Riesgo residual (Q-15):** un niño que pulsa E-17 abre una sesión; quedan P-33, E-02, E-04 |
 | Sesión local con persona que el radar no ve | E-02, E-04, E-03 | FR-PRS-02 (confirmación a 25 min); P-33 | **Riesgo residual (Q-15):** tras confirmar, la estufa sigue hasta P-09 |
 | Electrocución con agua cerca | Diferencial del circuito exclusivo (C-HW-S08) | — | Igual |
 | Casa vacía | — | FR-EST-05 (con el valor guardado en NVS) | Sin bloqueo; E-04 sigue |
 | Pulsador pegado o mojado | — | P-28 trata como falla lo pegado y el rebote; P-33 corta una sesión sin nadie | **Riesgo residual (Q-15):** una sola pulsación falsa abre una sesión |
 | Eslabón de la cadena soldado o puenteado por un corto entre sus hilos (E-02, E-03, E-04) | Los otros eslabones | Prueba periódica P-31; recorrido de los cables C-HW-S11 | Falla oculta hasta la prueba |
 | Lazo de pánico o de detectores en corto | — | P-20 lo ve como falla y corta | — |
-| Falla del SPI compartido (W5500 y sonda) | Limitador de E-06 y E-03 | FR-TMP-03: sin lectura válida corta (falla hacia apagado; causa común aceptada) | E-03 corta igual |
-| **Contactor E-01 soldado** | E-23 con E-02 y E-03; el limitador de E-06; el breaker. E-04 y E-05 **no** cortan | FR-CAD-02 (alarma enclavada) | E-02 y E-03 siguen cortando por E-23 |
+| Falla del SPI compartido (W5500 y sonda) | Protector del Xenio y E-03 | FR-TMP-03: sin lectura válida corta (falla hacia apagado; causa común aceptada) | E-03 corta igual |
+| Apagón solo del circuito de la estufa durante una sesión | — | La sesión sigue con todos sus límites (P-09, P-33, FR-PRS-*) | El Xenio vuelve a calentar al volver la energía si X14 sigue cerrado (manual §2.3); con el nodo caído, E-05 y E-26 abren (FR-ARR-01, FR-XEN-01) |
+| Xenio que no arranca (panel bloqueado, «SAFE», «rESt», falla) | — | Ninguna: la sesión corre sin calor | Falla hacia apagado |
+| E-26 pegado cerrado | E-01 y E-23 (el Xenio queda sin energía sin latido) | — | Sin efecto en la seguridad: E-26 no es eslabón |
+| **Contactor E-01 soldado** | E-23 con E-02 y E-03; el protector del Xenio y E-24; el breaker. E-04 y E-05 **no** cortan | FR-CAD-02 (alarma enclavada) | E-02 y E-03 siguen cortando por E-23 |
 
 **Lo que queda si el nodo falla:** E-05 abre si el nodo se cuelga o se reinicia (C-HW-S03).
 **No** falla hacia apagado si el nodo sigue latiendo con una parte caída: sin red se pierden
@@ -251,6 +275,10 @@ FR-PRS-05 corta a P-27 con el radar no válido.
 
 - El nodo va en el vestidor, en un gabinete IP65, fuera del calor [user].
 - Las sondas se validan en el banco a 120 °C antes de instalarlas [user] (D-12).
+- El tiempo de encendido del Xenio de EE. UU. llega como mucho a 1:00 (manual Xenio §2.1). Si
+  al acabarlo el Xenio deja de calentar con X14 cerrado, una ampliación (D-21) no da más calor;
+  eso falla hacia apagado y se comprueba en la puesta en marcha (FR-XEN-01).
+- El bloqueo del panel del Xenio impide el arranque remoto (manual §2.4): no se usa (C-HW-S13).
 - La instalación de 240 V y del contactor la hace un electricista [user].
 
 ### 4.3 Fuera de alcance
@@ -262,9 +290,9 @@ Ver §1.3.
 | ID | Contenido | Estado | Afecta |
 |---|---|---|---|
 | D-01 | Estufa eléctrica; la automatización puede cortar el calor, no solo avisar | [user] A-26 | §1.1 |
-| D-02 | Contactor 2P ≥ 40 A AC-1 con una cadena física en serie: parada, limitador de techo, temporizador DIN y relé del nodo con watchdog de hardware | [user] diseño de control | §2.2 |
+| D-02 | Contactor 2P ≥ 40 A AC-1 con una cadena física en serie: parada, limitador de techo, temporizador (mecánico, D-29) y relé del nodo con watchdog de hardware | [user] diseño de control | §2.2 |
 | D-03 | Nunca reemplazar el limitador físico por software; la estufa conserva su limitador | [user] A-26 | C-HW-S02 |
-| D-04 | > 100 °C corta el nodo; > 110 °C actúa también el limitador físico (dónde se mide, Q-11) | [user] A-26 | FR-TMP-01, E-03 |
+| D-04 | > 100 °C corta el nodo; > 110 °C actúa también el limitador físico (E-07 junto a la sonda del Xenio, D-30) | [user] A-26 | FR-TMP-01, E-03 |
 | D-05 | Nunca trabar las puertas: siempre abren empujando | [user] A-26 | C-HW-S07 |
 | D-06 | La alarma local y los cortes no dependen de internet: corren en el nodo | [user] A-26 | FR-HER-02 |
 | D-07 | Encendido remoto solo con la puerta interior cerrada, sin nadie dentro, la casa no en «casa cerrada» y con tiempo máximo de precalentamiento; si la puerta se abre sin persona detectada, corta y avisa | [user] A-26 | FR-EST-02/03 |
@@ -281,6 +309,15 @@ Ver §1.3.
 | D-19 | E-05: relé de contactos guiados con watchdog de ventana discreto (sin microcontrolador) | [user] PM 2026-12-02 (Q-12) | C-HW-S03, P-07 |
 | D-20 | E-01 (y E-23) con contactos espejo (IEC 60947-4-1, anexo F) | [user] PM 2026-12-02 (Q-13) | P-17, FR-CAD-02 |
 | D-21 | Ampliar la sesión solo desde el pulsador del vestidor E-17, nunca a distancia | [user] PM 2026-12-02 (Q-14) | FR-EST-04, P-28 |
+| D-22 | Estufa de pared Harvia KIP o Virta, 240 V monofásica, 8 o 9 kW según las medidas reales del cuarto (se prefiere 9 kW), con control Harvia Xenio; el Wi-Fi del Xenio no se configura. 208 V queda pendiente de la acometida (el Xenio de 208 V es trifásico y no aplica) | [user] PM 2026-12-02 (Q-01) | E-06, E-25, C-HW-S12 |
+| D-23 | El nodo usa la entrada «remote switch» X14–X16 del Xenio con el relé seco E-26, **además** del contactor E-01, que sigue siendo el corte de potencia. Exige el SFE E-24 (IEC/EN 60335-2-53, manual §2.3). Pausa rESt OFF: todo arranque sale de una pulsación humana de E-17 en el vestidor, no de un programa (el manual la exige con arranques por programa); el límite entre sesiones lo pone P-30 | [user] PM 2026-12-02 (Q-02) · [derived] | E-24, E-26, C-HW-S13, FR-XEN-01 |
+| D-24 | Sin precalentamiento remoto en esta versión: «el sauna nunca se enciende desde el celular». `precalentar` se rechaza siempre. Habilitarlo exige una versión nueva del FSD, con rESt ON (manual §2.3) y E-04 con cuerda dada | [user] PM 2026-12-02 (Q-01) | FR-EST-02, §11 |
+| D-25 | E-02 es un **cordón** de emergencia a lo largo de los bancos, no un hongo (C-HW-S14) | [user] propietario 2026-12-02 | E-02, C-HW-S06, C-HW-S14 |
+| D-26 | E-16: un detector de calor de temperatura fija (no de humo: el vapor del vestidor da falsas alarmas) en el techo del vestidor, contacto NC en el lazo de P-20. El del alero (A-22) no va a este nodo | [user] PM 2026-12-02 (Q-06) | E-16, FR-FUE-01 |
+| D-27 | Luces E-20 solo encender y apagar, por relé del nodo; la salida de luz del Xenio no se usa (solo se maneja desde su panel y queda sin energía cuando E-01 abre, y el pánico necesita luz) | [user] PM 2026-12-02 (Q-07) | E-20, FR-COM-03 |
+| D-28 | Extractor E-21 de 120 V por relé del nodo; la salida de ventilador del Xenio y su intervalo de secado no se usan (el secado P-16 corre después del corte, con el Xenio sin energía) | [user] PM 2026-12-02 (Q-08) | E-21, FR-SCD-01 |
+| D-29 | E-04 es un temporizador mecánico de cuerda de hasta 2 h: cuenta sin alimentación, un apagón no lo rearma ni lo para, y solo se rearma dándole cuerda | [user] PM 2026-12-02 (Q-10) | E-04, P-10, P-24, C-HW-S09 |
+| D-30 | E-07 junto a la caja de la sonda del Xenio: en la pared sobre la estufa, en su eje vertical, a 100 mm del techo y a ≥ 1000 mm de cualquier respiradero (manual Xenio §3.3, fig. 8 y 9); si el manual de la estufa pide otra cosa, manda ese. El umbral de D-04 se queda en 100 °C: 10 °C sobre la consigna máxima del Xenio (90 °C, medida en ese punto) y por debajo de los 110 °C del rango de su caja de sonda | [user] PM 2026-12-02 (Q-11) · [derived] | E-07, FR-TMP-01 |
 | D-14 | Los avisos al teléfono los manda HA por Telegram (2026-12-02); el nodo solo publica eventos | [user] | §11 |
 | P-01 | Reparto de pines (§2.3) | propuesto | §2.3 |
 | P-02 | Sonda E-07: PT1000 con MAX31865 por SPI (precisión ± 1 °C hasta 120 °C) | aceptado (D-15) | FR-TMP-* |
@@ -291,26 +328,26 @@ Ver §1.3.
 | P-07 | Comportamiento exigido a E-05 (circuito discreto de contactos guiados, D-19): latido en onda cuadrada de 10 Hz, que la tarea de control conmuta por software **después** de revisar todas las condiciones de corte en ese ciclo (nunca un periférico LEDC/RMT ni una interrupción de temporizador). E-05 es un watchdog de **ventana**: cierra solo tras 5 periodos seguidos entre 80 y 125 ms, y abre en ≤ 0,5 s con un periodo fuera de esa ventana | propuesto | C-HW-S03 |
 | P-08 | Tiempos de reacción: ciclo de control y muestreo de las entradas cada 50 ms (el latido cambia una vez por ciclo: periodo de 100 ms, dentro de P-07); confirmación con 3 muestras seguidas; latido parado en **≤ 1 s desde el estímulo** | propuesto | FR-EST-*, FR-PAN-*, FR-PRS-*, FR-TMP-*, FR-FUE-01, FR-EXP-01 |
 | P-09 | Tiempo máximo por software: 60 min desde el **primer latido** (el precalentamiento cuenta), ampliable solo en el sitio con E-17, de 15 en 15 min, hasta 105 min en total | propuesto | FR-EST-04 |
-| P-10 | Temporizador DIN E-04: 2 h desde el primer cierre de E-01 | propuesto | E-04 |
+| P-10 | Temporizador E-04: como mucho 2 h desde que se le da cuerda (D-29) | propuesto | E-04 |
 | P-11 | Precalentamiento remoto máximo: 60 min, dentro de P-09 | propuesto | FR-EST-02 |
 | P-12 | Presencia inmóvil: 3 min solo con blanco inmóvil durante una sesión | propuesto | FR-PRS-03 |
 | P-13 | Subida rápida: > 4 °C/min sostenida 2 min | propuesto | FR-TMP-02 |
-| P-14 | Consigna de «sauna lista»: 80 °C de fábrica, configurable de 40 a 95 °C | propuesto | FR-COM-01 |
+| P-14 | Consigna de «sauna lista»: 80 °C de fábrica, configurable de 40 a 90 °C (el rango del Xenio) | propuesto | FR-COM-01 |
 | P-15 | Rearme de un corte enclavado: causa despejada, temperatura < 90 °C y pulsación larga de E-17 (pulsar después de soltar, P-28) | propuesto | §5–§7 |
 | P-16 | Secado: extractor 30 min al terminar la sesión, o hasta humedad < 60 % en E-08 | propuesto | FR-SCD-01 |
 | P-17 | Contactor pegado: auxiliar de E-01 cerrado, o corriente > 2 A, con la lectura B abierta durante 5 s | propuesto | FR-CAD-02 |
 | P-18 | Sesión: empieza con una pulsación corta de E-17 y termina con otra pulsación corta, con cualquier corte o al llegar a P-09 | propuesto | FR-PRS-*, FR-EST-* |
 | P-19 | Periodo de publicación de temperatura, humedad y corriente: 30 s | propuesto | FR-TEL-01 |
-| P-20 | Pánico (E-11) y detectores (E-16, en serie si Q-06 suma el del alero) son contactos NC con resistencia de fin de línea, leídos por el ADS1115 como el lazo de agua:C-HW-26: abierto, corto o fuera de banda = alarma y corte | propuesto | FR-PAN-01, FR-FUE-01 |
+| P-20 | Pánico (E-11) y detector (E-16) son contactos NC con resistencia de fin de línea, leídos por el ADS1115 como el lazo de agua:C-HW-26: abierto, corto o fuera de banda = alarma y corte | propuesto | FR-PAN-01, FR-FUE-01 |
 | P-21 | Lecturas A y B con optoacopladores sobre la tensión de la bobina, antes y después de E-05 | propuesto | FR-CAD-01, FR-EST-08 |
-| P-24 | E-04 se rearma **solo con una acción humana** en un botón cableado directo a E-04, que no pasa por el ESP32; cómo arranca la cuenta depende del temporizador elegido (Q-10) | propuesto (Q-10) | C-HW-S09 |
+| P-24 | E-04 se rearma **solo con una acción humana**: darle cuerda en el vestidor; no pasa por el ESP32 ni por ninguna tensión (D-29). Antes de cada sesión se le da cuerda y después se pulsa E-17 | propuesto | C-HW-S09 |
 | P-25 | `precalentar` exige el radar válido y sin presencia durante los últimos 5 min | propuesto | FR-EST-02 |
 | P-26 | Durante un precalentamiento, con presencia detectada, hay 30 s para iniciar la sesión con E-17 | propuesto | FR-EST-03, FR-PRS-04 |
 | P-27 | Con el radar no válido, la sesión corta a los 25 min (la hora de la alerta de D-09) | propuesto | FR-PRS-05 |
 | P-28 | Pulsador E-17 (todos sus gestos; los de agua §8 no se heredan): una pulsación cuenta al soltar. **Con zumbador o sirena sonando**, la primera pulsación corta solo los calla y nunca enciende. **Reposo:** corta (< 1 s) = encender. **Precalentamiento:** corta = iniciar la sesión. **Sesión:** corta = apagar, aplicada 600 ms después de soltar; dos cortas con ≤ 600 ms entre ellas = ampliar 15 min (P-09). De 1 a 3 s = se ignora. Larga (≥ 3 s) = rearme o reconocimiento (P-15, FR-CAD-02, P-29). Ningún gesto borra la red ni abre el portal. Pulsado más de 30 s, o más de 5 cambios en 1 s, = falla del pulsador, que se ignora hasta 10 s en reposo | propuesto | FR-EST-07, P-15 |
 | P-29 | Confirmación de la sesión larga: 5 min tras la alerta de 25 min | propuesto | FR-PRS-02 |
 | P-30 | Pausa: tras un `tiempo_maximo`, 60 min sin latir antes de otra sesión o precalentamiento (si se pulsa antes, `intento_saltar_limite`); precalentamiento remoto como mucho 2 al día, con 60 min sin latir entre uno y otro | propuesto | FR-EST-02 |
-| P-31 | Prueba periódica guiada de la cadena, cada mes: el nodo publica `prueba_cadena_pendiente`; la persona pulsa E-02 con la estufa encendida y el nodo comprueba el auxiliar de E-02, la lectura A y E-01 abiertos; E-03 lo prueba el electricista cada año | propuesto | FR-CAD-03 |
+| P-31 | Prueba periódica guiada de la cadena, cada mes: el nodo publica `prueba_cadena_pendiente`; la persona tira del cordón E-02 con la estufa encendida y el nodo comprueba el auxiliar de E-02, la lectura A y E-01 abiertos; E-03 lo prueba el electricista cada año | propuesto | FR-CAD-03 |
 | P-32 | Calor que queda: 50 °C | propuesto | FR-PRS-06 |
 | P-33 | Sesión sin nadie: con el radar válido y sin presencia durante 10 min seguidos, el nodo corta y publica `sesion_sin_presencia` | propuesto | FR-PRS-07 |
 
@@ -325,9 +362,12 @@ el nodo.
   enclavado, `casa_cerrada`=false, lectura válida de E-07, expansor sano (FR-EXP-01), cada entrada de seguridad
   leída hace ≤ 300 ms (una más vieja cuenta como no válida y corta) y una sesión (P-18) o un
   precalentamiento remoto (FR-EST-02) en curso.
-- **FR-EST-02** [Must] [user] D-07: la orden remota `estufa/set` con `precalentar` solo se acepta
-  con la puerta interior cerrada, P-25, P-30, `casa_cerrada`=false y sin corte enclavado; si no,
-  `rechazado:<motivo>`. El precalentamiento dura como mucho P-11.
+- **FR-EST-02** [Must] [user] D-24: en esta versión, la orden remota `estufa/set` con
+  `precalentar` se rechaza **siempre** con `rechazado:no_habilitado` y el nodo no late por ella.
+  Lo que sigue (D-07) queda escrito para una versión futura y **no es normativo** ahora: se
+  aceptaría solo con la puerta interior cerrada, P-25, P-30, `casa_cerrada`=false y sin corte
+  enclavado; si no, `rechazado:<motivo>`; duraría como mucho P-11. FR-EST-03, FR-PRS-04 y la
+  parte de precalentamiento de FR-PRS-05 solo aplican si se habilita.
 - **FR-EST-03** [Must] [user] D-07: durante un precalentamiento, si la puerta interior se abre
   sin presencia detectada, el nodo corta en ≤ P-08 y publica `precalentamiento_abierto`. Con
   presencia detectada, aplica FR-PRS-04.
@@ -349,17 +389,22 @@ el nodo.
 - **FR-EST-09** [Must] [derived]: en todo momento, con el latido parado más de 1 s y la lectura
   B cerrada, el nodo publica `rele_pegado` en ≤ 2 s desde que paró el latido, activa la sirena y enclava hasta P-15 (con la
   lectura B abierta y E-01 o la corriente activos, aplica FR-CAD-02).
+- **FR-XEN-01** [Must] [derived] D-23: el nodo cierra E-26 (X14–X16) solo mientras late, y lo
+  abre en el mismo ciclo en que deja de latir (≤ P-08). E-26 es NA y queda abierto sin energía,
+  con GPIO13 flotante y durante todo arranque (resistencia externa). Ninguna orden remota mueve
+  E-26. E-26 no es eslabón de seguridad: con E-26 pegado, la cadena (§2.2) corta igual.
 - **FR-ARR-01** [Must] [derived]: tras cualquier arranque (reinicio, watchdog, apagón,
   brown-out, OTA), el nodo no late hasta una pulsación nueva de E-17 o un `precalentar` que
   cumpla FR-EST-02 y P-30; ninguna sesión ni precalentamiento sigue solo.
 - **FR-CFG-01** [Must] [derived]: todo valor de §5–§7 (100 °C de D-04, los 15 y 25 min de D-09,
   P-07…P-13, P-15, P-17, P-18, P-25…P-30, P-32, P-33) es constante del firmware; la configuración por
-  MQTT no los cambia. Solo P-14, P-16 y P-19 se configuran.
+  MQTT no los cambia; tampoco la habilitación de `precalentar` (D-24). Solo P-14, P-16 y P-19
+  se configuran.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-EST-01 | Lectura A abierta; pulsar E-17 | Sin latido | Latido | host + bench |
-| FR-EST-02 | Presencia hace 2 min; `precalentar` | `rechazado:presencia`; sin latido | Latido | host + bench |
+| FR-EST-02 | Reposo con todas las condiciones de D-07 cumplidas; `precalentar` | `rechazado:no_habilitado`; sin latido; E-26 abierto | Latido o E-26 cerrado | host + bench |
 | FR-EST-03 | Precalentando; abrir la puerta interior sin presencia | Latido parado ≤ P-08; evento | Seguir calentando | host + bench |
 | FR-EST-04 | Sesión; reloj simulado a P-09; orden remota de ampliar | Corte; `rechazado:limite`; evento | Latido después de P-09 | host |
 | FR-EST-05 | Sesión; `casa_cerrada`=true; luego reiniciar sin red | Latido parado ≤ P-08; tras el reinicio sigue bloqueado | Latido | host + bench |
@@ -367,6 +412,8 @@ el nodo.
 | FR-EST-07 | Corte por `tiempo_maximo`; esperar sin pulsar | Sin latido | Volver a latir solo | host |
 | FR-EST-08 | Lectura B simulada siempre cerrada; pulsar E-17 | `rele_pegado`; sirena; sin sesión | Sesión con E-05 sin comprobar | host + bench |
 | FR-EST-09 | Sin sesión; lectura B simulada cerrada | `rele_pegado` ≤ 2 s; sirena | Silencio | host + bench |
+| FR-XEN-01 | Pulsar E-17; luego cada corte de §5–§7; luego reiniciar y quitar la energía del nodo | E-26 cerrado solo con latido; abierto ≤ P-08 tras cada corte, en el arranque y sin energía | E-26 cerrado sin latido | host + bench |
+| FR-XEN-01 | Puesta en marcha: sesión; ampliar con E-17 pasada 1 h | Se anota si el Xenio sigue calentando tras su 1:00 (§4.2) | — | field |
 | FR-ARR-01 | Sesión; reiniciar el nodo | Sin latido tras el arranque hasta pulsar | Latido sin pulsación | bench |
 | FR-CFG-01 | Configuración por MQTT con 120 °C o P-09 = 300 min | Rechazo; los límites no cambian | Límite cambiado | host |
 
@@ -490,7 +537,8 @@ Base `sitio1/zona1/<nodo>/`, como agua §13.1.
 - **Estados:** `estufa`, `sesion`, `temperatura`, `humedad`, `presencia`, `puertas`,
   `ventanas`, `cadena`, `rele`, `parada_emergencia`, `corriente`, `luces`, `extractor`, `red`,
   `status` y `evento`.
-- **Órdenes:** `estufa/set` (`precalentar`, `apagar`), `luces/set`, `extractor/set`. **No hay
+- **Órdenes:** `estufa/set` (`precalentar`, que se rechaza en esta versión, D-24; `apagar`),
+  `luces/set`, `extractor/set`. **No hay
   orden remota de rearme ni de ampliar**; `apagar` siempre se acepta.
 
 El esquema de cada carga útil se fija en el /define.
@@ -499,7 +547,7 @@ El esquema de cada carga útil se fija en el /define.
 
 Las pruebas de banco necesitan simular la sonda PT1000 (resistencia), el radar (UART), los
 contactos y las lecturas A y B, desconectar el MCP23017 y observar el latido de GPIO14 y el
-relé E-05. Son capacidades del banco que hay que pedir; los números CR-TB los asigna el
+relé E-05 y el relé E-26 (GPIO13). Son capacidades del banco que hay que pedir; los números CR-TB los asigna el
 propietario. Las pruebas de la cadena física (§2.2) son de campo.
 
 ---
@@ -510,17 +558,17 @@ Hasta que se respondan, lo que depende de ellas no es normativo.
 
 | ID | Pregunta |
 |---|---|
-| Q-01 | Estufa: ¿modelo, potencia y tensión real (208 o 240 V)? ¿Trae termostato y limitador propios? |
-| Q-02 | ¿Trae un controlador con entrada de habilitación (contacto seco)? Si la trae, ¿el nodo la usa además del contactor (GPIO13)? |
+| Q-01 | Respondida (D-22, D-24). |
+| Q-02 | Respondida (D-23). |
 | Q-03 | Respondida (D-15). |
 | Q-04 | Respondida (D-16). |
 | Q-05 | Respondida (D-17). |
-| Q-06 | Detectores de humo o calor del vestidor y del alero: ¿en el lazo del panel de incendio o locales, con contacto NC al nodo? |
-| Q-07 | Luces del cuarto caliente: ¿regulables o solo encender y apagar? |
-| Q-08 | Extractor: ¿a 12 V o a 120 V con relé? |
+| Q-06 | Respondida (D-26). |
+| Q-07 | Respondida (D-27). |
+| Q-08 | Respondida (D-28). |
 | Q-09 | Respondida (D-18). |
-| Q-10 | Temporizador E-04: ¿qué modelo, y desde cuándo cuenta (desde que recibe tensión o desde el cierre de E-01)? El rearme es solo humano (P-24, C-HW-S09). |
-| Q-11 | Sonda E-07: ¿cerca del techo (A-26) o en la pared? Por defecto, donde lo pida el fabricante de la estufa (PM, 2026-12-02); se cierra al elegirla. El umbral de 100 °C depende de eso. |
+| Q-10 | Respondida (D-29). |
+| Q-11 | Respondida (D-30). |
 | Q-12 | Respondida (D-19). |
 | Q-13 | Respondida (D-20). |
 | Q-14 | Respondida (D-21). |
