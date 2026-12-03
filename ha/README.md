@@ -26,9 +26,14 @@ Pruebas: `tests/ha/test_vistas.py` (CI, job `ha-config`), sin HA real.
 
 ## Notas
 
-- **Cerrar la válvula:** tile con acento rojo (contorno, nunca relleno) y confirmación. La tile de
-  estado no responde al toque, para que nadie cierre desde los controles sin confirmar. Un borde
-  rojo literal no existe en las tarjetas nativas (haría falta card-mod).
+- **Cerrar la válvula:** tile con acento rojo (contorno, nunca relleno) y confirmación. Las tres
+  tiles de la válvula tienen los cuatro gestos explícitos (toque, toque del ícono, pulsación larga y
+  doble toque): ninguno abre los controles, que cerrarían sin confirmar. Un borde rojo literal no
+  existe en las tarjetas nativas (haría falta card-mod); `color: red` tiñe el ícono.
+- **Datos de la estación:** plantillas por disparador sobre el tópico de eventos. Solo los mensajes
+  del modelo y del ID propios las actualizan; si pasan 5 min (WS69) o 10 min (WH32B) sin uno, quedan
+  «no disponible». Los nombres de modelo son los de rtl_433 (`src/devices/fineoffset.c`); el WS69
+  se recibió así en la prueba del SDR del 2026-11-14.
 - **Lluvia:** el WS69 manda un contador acumulado (`rain_mm`). Se muestra en pulgadas, sin
   `device_class`, para que HA en sistema métrico no lo pase a mm. Al cambiar las pilas el contador
   vuelve a cero: «hoy» lo maneja bien; las ventanas de 24 h y 7 días pueden salir negativas una vez.
