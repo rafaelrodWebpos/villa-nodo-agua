@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.18
+fsd_version: 0.8.19
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -688,6 +688,19 @@ tests:
     commit: 46989e0
     date: 2026-11-14
     ci_run: 43670045080   # ci.yml host-tests
+  - id: TC-HA-02
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-HA-A2]
+    needs: [hosted-ci]
+    expect: >
+      nodo agua-a1b2c3, sitio1, zona1: cada configuración (23, con medidor_total y medidor_caudal de §14)
+      lleva "default_entity_id":"<comp>.agua_<obj>" y mide menos de HAD_JSON_MAX (el búfer de main.c)
+    impl: tests/host/test_ha_discovery.c
+    status: not done
   - id: TC-LOG-05
     shape: atomic
     kind: standard
