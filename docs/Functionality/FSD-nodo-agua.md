@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.18
+fsd_version: 0.8.19
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-11-28
+last_updated: 2026-12-03
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -191,6 +191,10 @@ change_history:
     0.8.18 (2026-12-02) [user, 2026-12-02]: los avisos de HA al teléfono van por Telegram en vez
     de WhatsApp (bot del propietario, D19 del FSD del tablero, notify.telegram_propietario). Solo
     cambia el texto de §1.2, §1.4 y el diagrama; el nodo no cambia.
+  - >-
+    0.8.19 (2026-12-03) [user, 2026-12-03]: FR-HA-A2 en §14 (cada entidad del Discovery con
+    `default_entity_id` = `<componente>.agua_<objeto>`, para las vistas de HA del repositorio,
+    `ha/`). Las entidades del medidor de §14 (total y caudal) se anuncian ya en el firmware.
 ```
 
 ## Convenciones de este documento
@@ -1257,10 +1261,15 @@ no da un % fiable [user, 2026-11-15].
 
 - **FR-HA-A1** [Must] [derived]: cada entidad de la lista deberá anunciarse con un
   `unique_id` que incluya el identificador de §18.
+- **FR-HA-A2** [Must] [user, 2026-12-03]: cada entidad deberá anunciarse con
+  `default_entity_id` = `<componente>.agua_<objeto>`, sin el identificador de §18 ni el sitio
+  ni la zona, para que las vistas de `ha/` usen los mismos IDs en cualquier instalación (un
+  solo nodo de agua por casa).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-HA-A1 | HA del banco; arranque del nodo | Todas las entidades listadas aparecen, sin duplicados tras 3 reinicios | Entidad ausente o duplicada | bench |
+| FR-HA-A2 | Generador de Discovery con un nodo, sitio y zona cualesquiera | Cada configuración lleva `"default_entity_id":"<componente>.agua_<objeto>"` y cabe en el búfer del firmware | El identificador, el sitio o la zona dentro del `default_entity_id` | host |
 
 ## 15. Portal cautivo — heredado
 

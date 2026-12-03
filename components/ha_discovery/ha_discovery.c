@@ -50,6 +50,12 @@ static const had_def_t DEF[] = {
     {"sensor", "estado_bateria", "Estado de la batería",
      "\"state_topic\":\"~/bateria\",\"value_template\":\"" VJ("estado") "\",\"device_class\":\"enum\","
      "\"options\":[\"ok\",\"baja\",\"critica\"]", true},
+    {"sensor", "medidor_total", "Medidor, total",                       /* §6.7, FR-MED-04 */
+     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("total_l") "\",\"unit_of_measurement\":\"L\","
+     "\"device_class\":\"water\",\"state_class\":\"total_increasing\"", true},
+    {"sensor", "medidor_caudal", "Medidor, caudal",
+     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("caudal_lh") "\",\"unit_of_measurement\":\"L/h\","
+     "\"device_class\":\"volume_flow_rate\",\"state_class\":\"measurement\"", true},
     {"button", "rearmar_bomba", "Rearmar la bomba",
      "\"command_topic\":\"~/bomba/set\",\"payload_press\":\"{\\\"accion\\\":\\\"rearmar\\\"}\",\"qos\":1", false},
     {"button", "ejercicio", "Ejercitar la válvula",
@@ -121,6 +127,7 @@ int had_config_json(char *buf, size_t cap, const char *sitio, const char *zona,
     escapar(&e, sitio); poner(&e, "/"); escapar(&e, zona); poner(&e, "/"); escapar(&e, nodo);
     poner(&e, "\",\"name\":\""); escapar(&e, d->nombre);
     poner(&e, "\",\"unique_id\":\""); escapar(&e, nodo); poner(&e, "_%s\",", d->obj);  /* sin sitio ni zona */
+    poner(&e, "\"default_entity_id\":\"%s." HAD_PREFIJO_ENTIDAD "%s\",", d->comp, d->obj);  /* FR-HA-A2 */
     poner(&e, "%s", d->campos);
     if (d->expira) poner(&e, ",\"expire_after\":%d", HAD_EXPIRE_AFTER_S);
     poner(&e, ",\"availability_topic\":\"~/status\",\"availability_template\":\"{{ value_json.estado }}\"");

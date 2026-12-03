@@ -1,0 +1,136 @@
+# Vista «Agua» del panel (BETA 0.3), solo con tarjetas nativas de Home Assistant 2026.12.
+# Mismo orden y textos que el prototipo: cisterna, consumo, válvula general y sensores de fuga.
+#
+# Entidades: las que el nodo de agua anuncia por MQTT discovery (components/ha_discovery/ha_discovery.c),
+# con el ID canónico <dominio>.agua_<objeto>. Ver ha/README.md (instalación y pendientes del firmware).
+# Prueba: tests/ha/test_vistas.py (CI, job ha-config).
+title: Agua
+path: agua
+icon: mdi:water
+type: sections
+max_columns: 3
+sections:
+  - cards:
+      - type: heading
+        heading: Cisterna
+        icon: mdi:water-well
+      - type: gauge
+        entity: sensor.agua_nivel_pct
+        name: Cisterna
+        unit: "%"
+        min: 0
+        max: 100
+        needle: true
+        segments:                      # umbral del 25 %: rojo por debajo
+          - from: 0
+            color: "#db4437"
+            label: Baja
+          - from: 25
+            color: "#43a047"
+            label: Normal
+      - type: history-graph
+        title: Cisterna, últimas 24 h
+        hours_to_show: 24
+        entities:
+          - entity: sensor.agua_nivel_pct
+            name: Cisterna
+      - type: tile
+        entity: sensor.agua_presion
+        name: Presión
+      - type: heading                  # consumo del día (paquete ha/paquetes/agua.yaml)
+        heading: Consumo de hoy
+        icon: mdi:water-pump
+      - type: tile
+        entity: sensor.consumo_de_agua_hoy_gal
+        name: Hoy en galones
+      - type: tile
+        entity: sensor.consumo_agua_hoy_l
+        name: Hoy en litros
+      - type: tile
+        entity: sensor.agua_medidor_caudal
+        name: Caudal ahora
+
+  - cards:
+      - type: heading
+        heading: Válvula general
+        icon: mdi:valve
+      - type: tile                     # solo estado: sin toque, para que no se cierre sin confirmar
+        entity: valve.agua_valvula
+        name: Válvula general
+        tap_action:
+          action: none
+        icon_tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+      - type: markdown
+        content: Se cierra sola si hay fuga con la casa cerrada.
+      - type: tile                     # cerrar: contorno rojo (tile), nunca relleno; siempre confirma
+        entity: valve.agua_valvula
+        name: Cerrar el agua
+        icon: mdi:water-off
+        color: red
+        hide_state: true
+        tap_action:
+          action: perform-action
+          perform_action: valve.close_valve
+          target:
+            entity_id: valve.agua_valvula
+          confirmation:
+            text: "¿Cerrar el agua de la casa? Se corta toda el agua hasta que la vuelvas a abrir."
+        icon_tap_action:
+          action: perform-action
+          perform_action: valve.close_valve
+          target:
+            entity_id: valve.agua_valvula
+          confirmation:
+            text: "¿Cerrar el agua de la casa? Se corta toda el agua hasta que la vuelvas a abrir."
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+      - type: tile                     # abrir: también confirma, como en el prototipo
+        entity: valve.agua_valvula
+        name: Abrir el agua
+        icon: mdi:water
+        hide_state: true
+        tap_action:
+          action: perform-action
+          perform_action: valve.open_valve
+          target:
+            entity_id: valve.agua_valvula
+          confirmation:
+            text: "¿Abrir el agua de la casa? Ábrela solo si ya revisaste la fuga."
+        icon_tap_action:
+          action: perform-action
+          perform_action: valve.open_valve
+          target:
+            entity_id: valve.agua_valvula
+          confirmation:
+            text: "¿Abrir el agua de la casa? Ábrela solo si ya revisaste la fuga."
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+
+  - cards:
+      - type: heading
+        heading: Sensores de fuga
+        icon: mdi:water-alert
+      - type: entities                 # una fila por sonda; el nombre de la zona se pone en HA al instalar
+        state_color: true
+        entities:
+          - binary_sensor.agua_fuga_1
+          - binary_sensor.agua_fuga_2
+          - binary_sensor.agua_fuga_3
+          - binary_sensor.agua_fuga_4
+          - binary_sensor.agua_fuga_5
+          - binary_sensor.agua_fuga_6
+          - binary_sensor.agua_fuga_7
+          - binary_sensor.agua_fuga_8

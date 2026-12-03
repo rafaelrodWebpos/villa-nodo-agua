@@ -1,0 +1,57 @@
+# ha/ — vistas y paquetes de Home Assistant (HA 2026.12, solo tarjetas nativas)
+
+| Archivo | Qué es |
+|---|---|
+| `vistas/agua.yaml` | Vista «Agua» del panel BETA 0.3: cisterna en % (umbral del 25 %, rojo por debajo), presión, consumo del día en galones y litros, válvula general y sensores de fuga |
+| `vistas/tiempo.yaml` | Vista «Tiempo»: estación exterior WS69 por el SDR |
+| `paquetes/agua.yaml` | Consumo del día desde el medidor del nodo: litros (`utility_meter` diario) y galones |
+| `paquetes/estacion_tiempo.yaml` | Sensores de la estación desde rtl_433 por MQTT, lluvia hoy/24 h/7 días, «lluvia próxima» y aviso de pila baja |
+
+Pruebas: `tests/ha/test_vistas.py` (CI, job `ha-config`), sin HA real.
+
+## Instalación (nada de esto va al repositorio)
+
+1. Paquete: en `configuration.yaml`, `homeassistant: packages: !include_dir_named packages`, y copiar
+   `paquetes/agua.yaml` y `paquetes/estacion_tiempo.yaml` a `packages/`.
+2. Vistas: en un panel en modo YAML, `views: [!include vistas/agua.yaml, !include vistas/tiempo.yaml]`;
+   o pegar cada archivo en «Editar panel → Editor de configuración en bruto».
+3. IDs de las entidades del nodo de agua: el firmware anuncia `default_entity_id` =
+   `<dominio>.agua_<objeto>` (por ejemplo `sensor.agua_nivel_pct`, `valve.agua_valvula`,
+   `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Solo vale al crear la entidad:
+   si ya existían con otro ID, actualizar el firmware no las cambia; se borran o renombran una vez
+   en Ajustes → Entidades. HA en sistema métrico (el consumo en galones parte de litros). Ahí se pone también el nombre de la
+   zona de cada sonda.
+4. rtl_433 en el hub, con salida de eventos al broker:
+   `-F "mqtt://<broker>:1883,user=<usuario>,pass=<clave>,events=rtl_433/estacion/events"`
+   (credenciales fuera del repositorio).
+5. En HA, poner en `input_text.est_ws69_id` y `input_text.est_wh32b_id` los IDs que rtl_433 da
+   a los sensores propios. Así se ignoran los vecinos. El ID del WS69 cambia al cambiar las pilas.
+
+## Notas
+
+- **Cerrar la válvula:** tile con acento rojo (contorno, nunca relleno) y confirmación. Las tres
+  tiles de la válvula tienen los cuatro gestos explícitos (toque, toque del ícono, pulsación larga y
+  doble toque): ninguno abre los controles, que cerrarían sin confirmar. Las tarjetas nativas no
+  dibujan un borde rojo; `color: red` pinta el ícono de rojo (aceptado por el propietario, sin card-mod).
+- **Datos de la estación:** plantillas por disparador sobre el tópico de eventos. Solo los mensajes
+  del modelo y del ID propios las actualizan; si pasan 5 min (WS69) o 10 min (WH32B) sin uno, quedan
+  «no disponible». Los nombres de modelo son los de rtl_433 (`src/devices/fineoffset.c`); el WS69
+  se recibió así en la prueba del SDR del 2026-11-14.
+- **Lluvia:** el WS69 manda un contador acumulado (`rain_mm`). Se muestra en pulgadas, sin
+  `device_class`, para que HA en sistema métrico no lo pase a mm. Al cambiar las pilas el contador
+  vuelve a cero: «hoy» lo maneja bien; las ventanas de 24 h y 7 días pueden salir negativas una vez.
+- **Lluvia próxima, sin nube:** el WS69 no tiene barómetro, así que se usa el del WH32B que ya
+  recibe el SDR. Está encendido si la presión baja ≥ 2 hPa en 24 h y la humedad está ≥ 85 %. Se
+  compara contra 24 h atrás para quitar la marea diaria de la presión del trópico. Es aproximado. Los
+  umbrales los aceptó el propietario como propuesta inicial, para ajustarlos con datos reales. Sin nube, por
+  decisión del propietario (la alternativa sería la integración met.no de HA).
+- **Pila baja:** pasados 30 min con la pila baja, avisa por `script.villa_mensaje` (canal de
+  Telegram de HARNESS) con el dato `mensaje`. Mientras ese script no exista, el aviso queda en las
+  notificaciones de HA.
+
+## Consumo del día
+
+El nodo cuenta los pulsos del medidor (1 pulso por galón con `galones_por_pulso` = 1,0, P29) y
+publica el total en litros (`medidor`, FR-MED-04), anunciado como `sensor.agua_medidor_total`.
+`paquetes/agua.yaml` saca el consumo del día en litros y lo pasa a galones (÷ 3,78541), sin
+`device_class`, para que HA en sistema métrico no lo devuelva a litros.
