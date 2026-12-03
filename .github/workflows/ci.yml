@@ -40,6 +40,15 @@ jobs:
       - name: El bloque YAML de cada FSD carga (vigente y borradores)
         run: python3 scripts/ci/fsd_yaml_check.py
 
+  ha-config:            # ha/: vistas Agua y Tiempo y paquete de la estación, sin HA real
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pruebas de configuración de ha/ (entidades contra el discovery del firmware)
+        run: |
+          python3 -m pip install --quiet --require-hashes -r tests/ha/requirements.txt
+          python3 -m pytest -q -p no:cacheprovider tests/ha
+
   config-checks:        # revisión + CI (nivel other): TC-CFG-01 · C-CFG-01, TC-HW-07, TC-HW-08
     runs-on: ubuntu-latest
     steps:

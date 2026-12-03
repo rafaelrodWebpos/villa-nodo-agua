@@ -1,0 +1,212 @@
+# Paquete de Home Assistant: estación del tiempo (sensor exterior WS69 y barómetro WH32B por el SDR).
+#   rtl_433 → MQTT, tópico de eventos «rtl_433/estacion/events» (JSON por mensaje; ver ha/README.md).
+#   Campos de rtl_433 (src/devices/fineoffset.c): WS69 → temperature_C, humidity, wind_avg_m_s,
+#   wind_max_m_s, wind_dir_deg, rain_mm (contador acumulado del sensor), battery_ok (0 = pila baja);
+#   WH32B → pressure_hPa.
+# Unidades del panel: °C, km/h y lluvia en pulgadas (hoy, 24 h y 7 días).
+# Solo se aceptan los mensajes del modelo y del ID propios; los IDs se ponen en HA (input_text),
+# nunca en el repositorio, y cambian al cambiar las pilas del sensor.
+# Prueba: tests/ha/test_vistas.py (CI, job ha-config), sin HA real.
+
+input_text:
+  est_ws69_id:
+    name: Estación — ID del WS69 en rtl_433
+    max: 10
+  est_wh32b_id:
+    name: Estación — ID del WH32B en rtl_433
+    max: 10
+
+mqtt:
+  sensor:
+    - name: Estación temperatura
+      unique_id: est_temperatura
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+      expire_after: 300
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('temperature_C') is number -%}
+        {%- if ok -%}{{ value_json.temperature_C | round(1) }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    - name: Estación humedad
+      unique_id: est_humedad
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "%"
+      device_class: humidity
+      state_class: measurement
+      expire_after: 300
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('humidity') is number -%}
+        {%- if ok -%}{{ value_json.humidity }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    - name: Estación viento
+      unique_id: est_viento
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "km/h"
+      device_class: wind_speed
+      state_class: measurement
+      expire_after: 300
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('wind_avg_m_s') is number -%}
+        {%- if ok -%}{{ (value_json.wind_avg_m_s * 3.6) | round(1) }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    - name: Estación ráfaga
+      unique_id: est_rafaga
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "km/h"
+      device_class: wind_speed
+      state_class: measurement
+      expire_after: 300
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('wind_max_m_s') is number -%}
+        {%- if ok -%}{{ (value_json.wind_max_m_s * 3.6) | round(1) }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    - name: Estación dirección del viento
+      unique_id: est_viento_dir
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "°"
+      device_class: wind_direction
+      state_class: measurement_angle
+      expire_after: 300
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('wind_dir_deg') is number -%}
+        {%- if ok -%}{{ value_json.wind_dir_deg }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    # Contador del sensor en pulgadas. Sin device_class a propósito: con precipitation, HA en sistema
+    # métrico lo pasaría a mm. Vuelve a cero al cambiar las pilas (total_increasing lo trata como reinicio).
+    - name: Estación lluvia acumulada
+      unique_id: est_lluvia_total
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "in"
+      state_class: total_increasing
+      icon: mdi:weather-pouring
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('rain_mm') is number -%}
+        {%- if ok -%}{{ (value_json.rain_mm / 25.4) | round(3) }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+    - name: Estación presión
+      unique_id: est_presion
+      state_topic: rtl_433/estacion/events
+      unit_of_measurement: "hPa"
+      device_class: atmospheric_pressure
+      state_class: measurement
+      expire_after: 600
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WH32B'
+              and value_json.get('id') | string == states('input_text.est_wh32b_id')
+              and value_json.get('pressure_hPa') is number -%}
+        {%- if ok -%}{{ value_json.pressure_hPa | round(1) }}
+        {%- elif this.state not in ['unknown', 'unavailable'] -%}{{ this.state }}
+        {%- else -%}None{%- endif -%}
+
+  binary_sensor:
+    - name: Estación pila del sensor
+      unique_id: est_pila
+      state_topic: rtl_433/estacion/events
+      device_class: battery                 # encendido = pila baja
+      value_template: >-
+        {%- set ok = value_json is mapping and value_json.get('model') == 'Fineoffset-WS69'
+              and value_json.get('id') | string == states('input_text.est_ws69_id')
+              and value_json.get('battery_ok') is number -%}
+        {%- if ok -%}{{ 'ON' if value_json.battery_ok == 0 else 'OFF' }}
+        {%- elif this.state in ['on', 'off'] -%}{{ this.state | upper }}
+        {%- else -%}None{%- endif -%}
+
+utility_meter:
+  estacion_lluvia_hoy:
+    name: Estación lluvia hoy
+    source: sensor.estacion_lluvia_acumulada
+    cycle: daily
+
+sensor:
+  - platform: statistics
+    name: Estación lluvia 24 h
+    unique_id: est_lluvia_24h
+    entity_id: sensor.estacion_lluvia_acumulada
+    state_characteristic: change
+    max_age:
+      hours: 24
+    sampling_size: 20000
+    keep_last_sample: true
+    precision: 2
+  - platform: statistics
+    name: Estación lluvia 7 días
+    unique_id: est_lluvia_7d
+    entity_id: sensor.estacion_lluvia_acumulada
+    state_characteristic: change
+    max_age:
+      days: 7
+    sampling_size: 20000
+    keep_last_sample: true
+    precision: 2
+  - platform: statistics               # tendencia de la presión contra 24 h atrás (quita la marea diaria)
+    name: Estación presión cambio 24 h
+    unique_id: est_presion_24h
+    entity_id: sensor.estacion_presion
+    state_characteristic: change
+    max_age:
+      hours: 24
+    sampling_size: 20000
+    precision: 1
+
+template:
+  - binary_sensor:
+      # «Lluvia próxima», aproximado y sin nube: presión que baja ≥ 2 hPa en 24 h con humedad ≥ 85 %.
+      # Umbrales propuestos (no aceptados); ver ha/README.md.
+      - name: Estación lluvia próxima
+        unique_id: est_lluvia_proxima
+        icon: mdi:weather-rainy
+        state: >-
+          {{ states('sensor.estacion_presion_cambio_24_h') | float(0) <= -2.0
+             and states('sensor.estacion_humedad') | float(0) >= 85 }}
+        availability: >-
+          {{ has_value('sensor.estacion_presion_cambio_24_h') and has_value('sensor.estacion_humedad') }}
+        delay_off:
+          hours: 1
+
+automation:
+  - id: est_pila_baja
+    alias: Estación — aviso de pila baja del sensor exterior
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.estacion_pila_del_sensor
+        to: "on"
+        for:
+          minutes: 30
+    variables:
+      mensaje: "Estación del tiempo: pila baja en el sensor exterior. Cámbiala pronto."
+    actions:
+      # Canal de mensajes (Telegram) de HARNESS. Mientras script.villa_mensaje no exista, el aviso
+      # queda en las notificaciones de HA y dice que no salió por Telegram.
+      - if:
+          - condition: template
+            value_template: "{{ states('script.villa_mensaje') in ['on', 'off'] }}"
+        then:
+          - action: script.villa_mensaje
+            data:
+              mensaje: "{{ mensaje }}"
+        else:
+          - action: persistent_notification.create
+            data:
+              title: Estación del tiempo
+              message: "{{ mensaje }} (No salió por Telegram: falta script.villa_mensaje.)"

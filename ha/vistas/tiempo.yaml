@@ -1,0 +1,71 @@
+# Vista «Tiempo»: estación exterior WS69 por el SDR (paquete ha/paquetes/estacion_tiempo.yaml).
+# Solo tarjetas nativas de Home Assistant 2026.12. Prueba: tests/ha/test_vistas.py.
+title: Tiempo
+path: tiempo
+icon: mdi:weather-partly-cloudy
+type: sections
+max_columns: 3
+sections:
+  - cards:
+      - type: heading
+        heading: Ahora
+        icon: mdi:thermometer
+      - type: tile
+        entity: sensor.estacion_temperatura
+        name: Temperatura
+      - type: tile
+        entity: sensor.estacion_humedad
+        name: Humedad
+      - type: tile
+        entity: sensor.estacion_viento
+        name: Viento
+      - type: tile
+        entity: sensor.estacion_rafaga
+        name: Ráfaga
+      - type: tile
+        entity: sensor.estacion_direccion_del_viento
+        name: Dirección del viento
+      - type: tile
+        entity: binary_sensor.estacion_pila_del_sensor
+        name: Pila del sensor
+
+  - cards:
+      - type: heading
+        heading: Lluvia
+        icon: mdi:weather-pouring
+      - type: tile
+        entity: binary_sensor.estacion_lluvia_proxima
+        name: Lluvia próxima (aproximado)
+      - type: tile
+        entity: sensor.estacion_lluvia_hoy
+        name: Hoy
+      - type: tile
+        entity: sensor.estacion_lluvia_24_h
+        name: Últimas 24 h
+      - type: tile
+        entity: sensor.estacion_lluvia_7_dias
+        name: Últimos 7 días
+
+  - cards:
+      - type: heading
+        heading: Últimas 24 h
+        icon: mdi:chart-line
+      - type: history-graph
+        hours_to_show: 24
+        entities:
+          - entity: sensor.estacion_temperatura
+            name: Temperatura
+          - entity: sensor.estacion_humedad
+            name: Humedad
+      - type: history-graph
+        hours_to_show: 24
+        entities:
+          - entity: sensor.estacion_viento
+            name: Viento
+          - entity: sensor.estacion_rafaga
+            name: Ráfaga
+      - type: history-graph
+        hours_to_show: 24
+        entities:
+          - entity: sensor.estacion_presion
+            name: Presión
