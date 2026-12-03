@@ -3,8 +3,7 @@
  * fw 0.3.0 → una configuración por entidad de §14 (menos el % de batería,
  * pendiente de definir), JSON válido con unique_id = <nodo>_<objeto> sin sitio
  * ni zona y único, sw_version = fw, expire_after = 180 solo en las medidas
- * periódicas, y los tópicos de §13.1. TC-HA-02 · FR-HA-A2: default_entity_id =
- * <componente>.agua_<objeto> y cada configuración cabe en el búfer de main.c. */
+ * periódicas, y los tópicos de §13.1. TC-HA-02 (FR-HA-A2) va en ha02(). */
 #include <stdio.h>
 #include <string.h>
 #include "ha_discovery.h"
@@ -77,7 +76,6 @@ static void ha01(void)
     for (int i = 0; i < had_n_entidades() && i < N; i++) {
         int n = had_config_json(b, sizeof b, "sitio1", "zona1", "agua-a1b2c3", "0.3.0", i);
         ESPERA(n > 0 && n == (int)strlen(b), "entidad %d: n=%d", i, n);
-        ESPERA(n < HAD_JSON_MAX, "entidad %d: %d bytes no caben en el búfer de main.c (%d)", i, n, HAD_JSON_MAX);
         ESPERA(json_ok(b), "entidad %d: JSON mal formado: %s", i, b);
         had_topico(t, sizeof t, "agua-a1b2c3", i);
         IGUAL(t, TOPICOS[i]);
@@ -87,12 +85,6 @@ static void ha01(void)
         ESPERA(strstr(b, k) != NULL, "entidad %d sin %s", i, k);
         ESPERA(strncmp(u, "agua-a1b2c3_", 12) == 0 && !strstr(u, "sitio1") && !strstr(u, "zona1"), "unique_id %s", u);
         for (int j = 0; j < i; j++) ESPERA(strcmp(ids[j], u) != 0, "unique_id repetido: %s", u);
-        {   /* FR-HA-A2: default_entity_id = <componente>.agua_<objeto>, sin el id del nodo */
-            char comp[32], obj[48], de[112];
-            ESPERA(sscanf(t, "homeassistant/%31[^/]/agua-a1b2c3/%47[^/]/config", comp, obj) == 2, "tópico %s", t);
-            snprintf(de, sizeof de, "\"default_entity_id\":\"%s.agua_%s\"", comp, obj);
-            ESPERA(strstr(b, de) != NULL, "entidad %d sin %s", i, de);
-        }
         snprintf(ids[i], sizeof ids[i], "%s", u);
         ESPERA(strstr(b, "\"sw_version\":\"0.3.0\"") != NULL, "entidad %d sin sw_version", i);
         int medida = strstr(t, "homeassistant/sensor/") == t;
@@ -110,10 +102,50 @@ static void ha01(void)
     ESPERA(json_ok(b) && strstr(b, "\"~\":\"si\\\"t/zo\\\\na/agua-a1b2c3\""), "escape: %s", b);
 }
 
-int main(void)
+/* TC-HA-02 · FR-HA-A2: default_entity_id = <componente>.agua_<objeto>, sin nodo, sitio ni zona, y
+ * cada configuración cabe en HAD_JSON_MAX con valores de ejemplo y en el peor caso: sitio y zona de
+ * 32 caracteres (el máximo del portal, portal_config.h) todos «"», que se escapan y se repiten. */
+static void ha02_caso(const char *sitio, const char *zona, const char *nodo, const char *fw)
 {
-    ha01();
-    if (fallos) { printf("%d fallo(s)\n", fallos); return 1; }
-    puts("TC-HA-01 ok");
+    static char b[4096], t[128];
+    for (int i = 0; i < had_n_entidades(); i++) {
+        int n = had_config_json(b, sizeof b, sitio, zona, nodo, fw, i);
+        ESPERA(n > 0 && json_ok(b), "entidad %d: n=%d", i, n);
+        ESPERA(n < HAD_JSON_MAX, "entidad %d: %d bytes no caben en el búfer de main.c (%d)", i, n, HAD_JSON_MAX);
+        char comp[32], obj[48], de[112], fmt[64];
+        had_topico(t, sizeof t, nodo, i);
+        snprintf(fmt, sizeof fmt, "homeassistant/%%31[^/]/%s/%%47[^/]/config", nodo);
+        ESPERA(sscanf(t, fmt, comp, obj) == 2, "tópico %s", t);
+        snprintf(de, sizeof de, "\"default_entity_id\":\"%s.agua_%s\"", comp, obj);
+        ESPERA(strstr(b, de) != NULL, "entidad %d sin %s", i, de);
+        ESPERA(strstr(b, "\"default_entity_id\":\"") == strstr(b, de), "entidad %d: otro default_entity_id", i);
+    }
+}
+
+static void ha02(void)
+{
+    char largo[33];
+    memset(largo, '"', 32);
+    largo[32] = '\0';
+    ha02_caso("sitio1", "zona1", "agua-a1b2c3", "0.3.0");
+    ha02_caso(largo, largo, "agua-a1b2c3d4", "0.12.345-ota-test.12.34+g1234567");
+}
+
+/* Sin argumento corren las dos; con «TC-HA-01» o «TC-HA-02», solo esa (ctest registra cada una aparte). */
+int main(int argc, char **argv)
+{
+    int total = 0;
+    const char *solo = argc > 1 ? argv[1] : NULL;
+    if (!solo || strcmp(solo, "TC-HA-01") == 0) {
+        ha01();
+        printf("TC-HA-01 %s\n", fallos ? "FALLO" : "ok");
+        total += fallos; fallos = 0;
+    }
+    if (!solo || strcmp(solo, "TC-HA-02") == 0) {
+        ha02();
+        printf("TC-HA-02 %s\n", fallos ? "FALLO" : "ok");
+        total += fallos;
+    }
+    if (total) { printf("%d fallo(s)\n", total); return 1; }
     return 0;
 }
