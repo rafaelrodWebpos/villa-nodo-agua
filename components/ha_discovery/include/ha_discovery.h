@@ -15,6 +15,11 @@
 
 #define HAD_PREFIJO "homeassistant"
 #define HAD_EXPIRE_AFTER_S 180
+/* FR-HA-A2: default_entity_id = <componente>.agua_<objeto>, igual en todas las instalaciones
+ * (un solo nodo de agua por casa), para que las vistas de ha/ no dependan del sitio ni del id */
+#define HAD_PREFIJO_ENTIDAD "agua_"
+/* Tamaño del búfer de config que usa main.c; la prueba de host comprueba que todas caben */
+#define HAD_JSON_MAX 1280
 #define HAD_MODELO "Waveshare ESP32-S3-DEV-KIT-N8R8 + E/S nodo-agua"
 
 int had_n_entidades(void);

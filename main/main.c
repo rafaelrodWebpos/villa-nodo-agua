@@ -609,7 +609,7 @@ static void publicar_status(void)
  * entidad, retain y QoS 1. Búferes estáticos: solo la llama T11, con s_lock. */
 static void publicar_discovery(void)
 {
-    static char top[128], json[1280];
+    static char top[128], json[HAD_JSON_MAX];
     for (int i = 0; i < had_n_entidades(); i++) {
         if (had_topico(top, sizeof top, s_id, i) < 0) continue;
         if (had_config_json(json, sizeof json, s_cfg.sitio, s_cfg.zona, s_id, s_version, i) < 0) {

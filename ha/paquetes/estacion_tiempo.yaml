@@ -133,7 +133,7 @@ template:
 
   - binary_sensor:
       # «Lluvia próxima», aproximado y sin nube: presión que baja ≥ 2 hPa en 24 h con humedad ≥ 85 %.
-      # Umbrales propuestos (no aceptados); ver ha/README.md.
+      # Umbrales aceptados como propuesta inicial, para ajustar con datos reales; ver ha/README.md.
       - name: Estación lluvia próxima
         unique_id: est_lluvia_proxima
         icon: mdi:weather-rainy

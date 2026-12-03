@@ -682,7 +682,7 @@ tests:
     needs: [hosted-ci]
     origin: villa-nodo-clima-piloto@ddf8016
     expect: >
-      nodo agua-a1b2c3, sitio1, zona1, fw 0.3.0: una configuración por entidad de §14 (21, con estado_bateria; FSD 0.4.0: sin % de batería), tópicos homeassistant/<comp>/<nodo>/<obj>/config, JSON bien formado, unique_id = <nodo>_<obj> sin sitio ni zona y sin repetir, sw_version = fw, expire_after = 180 solo en los sensores de medida; la válvula, literal; sin espacio o entidad inexistente → -1 y búfer vacío
+      nodo agua-a1b2c3, sitio1, zona1, fw 0.3.0: una configuración por entidad de §14 (23, con estado_bateria y medidor_total y medidor_caudal de §6.7; FSD 0.4.0: sin % de batería), tópicos homeassistant/<comp>/<nodo>/<obj>/config, JSON bien formado, unique_id = <nodo>_<obj> sin sitio ni zona y sin repetir, sw_version = fw, expire_after = 180 solo en los sensores de medida; la válvula, literal; sin espacio o entidad inexistente → -1 y búfer vacío
     impl: tests/host/test_ha_discovery.c
     status: successful
     commit: 46989e0

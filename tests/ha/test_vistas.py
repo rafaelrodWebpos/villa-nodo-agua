@@ -1,9 +1,9 @@
 """Pruebas de configuración de ha/ (vista Agua, vista Tiempo y paquete de la estación), sin HA real.
 
 - El YAML carga.
-- La vista Agua solo usa objetos que el firmware anuncia por discovery
-  (components/ha_discovery/ha_discovery.c), con el ID canónico <dominio>.agua_<objeto>. Ese ID
-  todavía no lo fija el firmware (ha/README.md, pendiente 1): se comprueba el objeto, no el ID que HA crea.
+- La vista Agua solo usa entidades que el firmware anuncia por discovery
+  (components/ha_discovery/ha_discovery.c) con default_entity_id = <dominio>.agua_<objeto>
+  (FR-HA-A2), o las del paquete ha/paquetes/agua.yaml (consumo del día en L y gal).
 - Cisterna con umbral del 25 % (rojo por debajo); la válvula se cierra solo con confirmación.
 - Solo tarjetas nativas.
 - La vista Tiempo solo usa entidades que define el paquete, y las plantillas de rtl_433 dan
@@ -47,6 +47,9 @@ def entidades_firmware():
     cuerpo = src[src.index("static const had_def_t DEF[]"):src.index("#define N_DEF")]
     ents = set(re.findall(r'\{"(\w+)",\s*"(\w+)"', cuerpo))
     ents |= {("binary_sensor", f"fuga_{n}") for n in re.findall(r"FUGA\((\d+)\)", cuerpo)}
+    cab = (DISCOVERY.parent / "include" / "ha_discovery.h").read_text(encoding="utf-8")
+    assert '#define HAD_PREFIJO_ENTIDAD "agua_"' in cab and '"default_entity_id' in src, \
+        "el firmware no fija default_entity_id = <dominio>.agua_<objeto> (FR-HA-A2)"
     return ents
 
 
@@ -101,12 +104,32 @@ def test_todo_el_yaml_carga():
 
 
 def test_agua_entidades_del_firmware(agua):
+    """Cada entidad de la vista Agua la anuncia el firmware (<dominio>.agua_<objeto>, FR-HA-A2) o la
+    define el paquete ha/paquetes/agua.yaml a partir de ellas."""
     fw = entidades_firmware()
-    assert ("valve", "valvula") in fw and ("sensor", "nivel_pct") in fw  # el análisis del .c funciona
+    assert ("valve", "valvula") in fw and ("sensor", "medidor_total") in fw  # el análisis del .c funciona
+    paq = ids_del_paquete(cargar(HA / "paquetes" / "agua.yaml"))
     for eid in ids_en(agua):
+        if eid in paq:
+            continue
         dom, obj = eid.split(".", 1)
-        assert obj.startswith("agua_"), f"{eid}: no tiene el ID canónico <dominio>.agua_<objeto>"
+        assert obj.startswith("agua_"), f"{eid}: ni del firmware (<dominio>.agua_<objeto>) ni del paquete"
         assert (dom, obj[len("agua_"):]) in fw, f"{eid}: el firmware no la anuncia por discovery"
+
+
+def test_agua_paquete_usa_el_medidor(agua):
+    p = cargar(HA / "paquetes" / "agua.yaml")
+    fuentes = {d["source"] for d in recorrer(p) if "source" in d}
+    assert fuentes == {"sensor.agua_medidor_total"}
+    assert ("sensor", "medidor_total") in entidades_firmware()
+    texto = (HA / "paquetes" / "agua.yaml").read_text(encoding="utf-8")
+    for eid in re.findall(r"(?:states|has_value)\('(sensor\.\w+)'\)", texto):
+        assert eid in ids_del_paquete(p), eid
+    vistos = ids_en(agua)
+    assert {"sensor.consumo_agua_hoy_l", "sensor.consumo_de_agua_hoy_gal"} <= vistos, "consumo del día en L y gal"
+    (gal,) = [e for b in p["template"] for e in b.get("sensor", [])]
+    assert gal["unit_of_measurement"] == "gal" and "device_class" not in gal  # HA métrico lo pasaría a L
+    assert "3.78541" in gal["state"]
 
 
 def test_agua_cisterna_umbral_25(agua):
@@ -154,12 +177,12 @@ def test_solo_tarjetas_nativas(vista, request):
 
 
 def ids_del_paquete(p):
-    ids = {f"input_text.{k}" for k in p["input_text"]}
-    for bloque in p["template"]:
+    ids = {f"input_text.{k}" for k in p.get("input_text", {})}
+    for bloque in p.get("template", []):
         for dom in ("sensor", "binary_sensor"):
             ids |= {f"{dom}.{slug(e['name'])}" for e in bloque.get(dom, [])}
-    ids |= {f"sensor.{k}" for k in p["utility_meter"]}
-    ids |= {f"sensor.{slug(e['name'])}" for e in p["sensor"]}
+    ids |= {f"sensor.{k}" for k in p.get("utility_meter", {})}
+    ids |= {f"sensor.{slug(e['name'])}" for e in p.get("sensor", [])}
     return ids
 
 

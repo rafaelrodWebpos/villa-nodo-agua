@@ -3,7 +3,8 @@
  * fw 0.3.0 → una configuración por entidad de §14 (menos el % de batería,
  * pendiente de definir), JSON válido con unique_id = <nodo>_<objeto> sin sitio
  * ni zona y único, sw_version = fw, expire_after = 180 solo en las medidas
- * periódicas, y los tópicos de §13.1. */
+ * periódicas, y los tópicos de §13.1. TC-HA-02 · FR-HA-A2: default_entity_id =
+ * <componente>.agua_<objeto> y cada configuración cabe en el búfer de main.c. */
 #include <stdio.h>
 #include <string.h>
 #include "ha_discovery.h"
@@ -32,6 +33,8 @@ static const char *const TOPICOS[] = {
     "homeassistant/sensor/agua-a1b2c3/corriente_bomba/config",
     "homeassistant/sensor/agua-a1b2c3/vbat/config",
     "homeassistant/sensor/agua-a1b2c3/estado_bateria/config",
+    "homeassistant/sensor/agua-a1b2c3/medidor_total/config",
+    "homeassistant/sensor/agua-a1b2c3/medidor_caudal/config",
     "homeassistant/button/agua-a1b2c3/rearmar_bomba/config",
     "homeassistant/button/agua-a1b2c3/ejercicio/config",
     "homeassistant/event/agua-a1b2c3/evento/config",
@@ -40,7 +43,7 @@ static const char *const TOPICOS[] = {
 
 /* La configuración de la válvula, literal */
 static const char *const VALVULA =
-    "{\"~\":\"sitio1/zona1/agua-a1b2c3\",\"name\":\"Válvula general\",\"unique_id\":\"agua-a1b2c3_valvula\","
+    "{\"~\":\"sitio1/zona1/agua-a1b2c3\",\"name\":\"Válvula general\",\"unique_id\":\"agua-a1b2c3_valvula\"," "\"default_entity_id\":\"valve.agua_valvula\","
     "\"command_topic\":\"~/valvula/set\",\"state_topic\":\"~/valvula/state\","
     "\"payload_open\":\"{\\\"accion\\\":\\\"abrir\\\",\\\"motivo\\\":\\\"manual\\\"}\","
     "\"payload_close\":\"{\\\"accion\\\":\\\"cerrar\\\",\\\"motivo\\\":\\\"manual\\\"}\","
@@ -74,6 +77,7 @@ static void ha01(void)
     for (int i = 0; i < had_n_entidades() && i < N; i++) {
         int n = had_config_json(b, sizeof b, "sitio1", "zona1", "agua-a1b2c3", "0.3.0", i);
         ESPERA(n > 0 && n == (int)strlen(b), "entidad %d: n=%d", i, n);
+        ESPERA(n < HAD_JSON_MAX, "entidad %d: %d bytes no caben en el búfer de main.c (%d)", i, n, HAD_JSON_MAX);
         ESPERA(json_ok(b), "entidad %d: JSON mal formado: %s", i, b);
         had_topico(t, sizeof t, "agua-a1b2c3", i);
         IGUAL(t, TOPICOS[i]);
@@ -83,6 +87,12 @@ static void ha01(void)
         ESPERA(strstr(b, k) != NULL, "entidad %d sin %s", i, k);
         ESPERA(strncmp(u, "agua-a1b2c3_", 12) == 0 && !strstr(u, "sitio1") && !strstr(u, "zona1"), "unique_id %s", u);
         for (int j = 0; j < i; j++) ESPERA(strcmp(ids[j], u) != 0, "unique_id repetido: %s", u);
+        {   /* FR-HA-A2: default_entity_id = <componente>.agua_<objeto>, sin el id del nodo */
+            char comp[32], obj[48], de[112];
+            ESPERA(sscanf(t, "homeassistant/%31[^/]/agua-a1b2c3/%47[^/]/config", comp, obj) == 2, "tópico %s", t);
+            snprintf(de, sizeof de, "\"default_entity_id\":\"%s.agua_%s\"", comp, obj);
+            ESPERA(strstr(b, de) != NULL, "entidad %d sin %s", i, de);
+        }
         snprintf(ids[i], sizeof ids[i], "%s", u);
         ESPERA(strstr(b, "\"sw_version\":\"0.3.0\"") != NULL, "entidad %d sin sw_version", i);
         int medida = strstr(t, "homeassistant/sensor/") == t;

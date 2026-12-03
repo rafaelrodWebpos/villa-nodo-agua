@@ -37,10 +37,18 @@ sections:
       - type: tile
         entity: sensor.agua_presion
         name: Presión
-      - type: markdown
-        content: >-
-          **Consumo del día:** pendiente del firmware. El nodo publica el medidor
-          (`medidor`, FR-MED-04), pero todavía no lo anuncia a Home Assistant.
+      - type: heading                  # consumo del día (paquete ha/paquetes/agua.yaml)
+        heading: Consumo de hoy
+        icon: mdi:water-pump
+      - type: tile
+        entity: sensor.consumo_de_agua_hoy_gal
+        name: Hoy en galones
+      - type: tile
+        entity: sensor.consumo_agua_hoy_l
+        name: Hoy en litros
+      - type: tile
+        entity: sensor.agua_medidor_caudal
+        name: Caudal ahora
 
   - cards:
       - type: heading

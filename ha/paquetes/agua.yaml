@@ -1,0 +1,21 @@
+# Paquete de Home Assistant: consumo del día del nodo de agua (vista ha/vistas/agua.yaml).
+#   Fuente: sensor.agua_medidor_total (discovery del firmware, FR-HA-A2; total en L del medidor
+#   testigo, FR-MED-04). El medidor de pulsos da 1 pulso por galón (galones_por_pulso = 1,0, P29);
+#   el nodo ya lo convierte a litros, y aquí se muestra en litros y en galones.
+# Prueba: tests/ha/test_vistas.py (CI, job ha-config), sin HA real.
+
+utility_meter:
+  consumo_agua_hoy_l:
+    name: Consumo de agua hoy (L)
+    source: sensor.agua_medidor_total
+    cycle: daily
+
+template:
+  - sensor:
+      # Sin device_class a propósito: con water, HA en sistema métrico lo pasaría a litros.
+      - name: Consumo de agua hoy (gal)
+        unique_id: consumo_agua_hoy_gal
+        unit_of_measurement: gal
+        icon: mdi:water
+        state: "{{ (states('sensor.consumo_agua_hoy_l') | float(0) / 3.78541) | round(1) }}"
+        availability: "{{ has_value('sensor.consumo_agua_hoy_l') }}"
