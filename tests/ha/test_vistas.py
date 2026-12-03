@@ -181,7 +181,10 @@ def ids_del_paquete(p):
     for bloque in p.get("template", []):
         for dom in ("sensor", "binary_sensor"):
             ids |= {f"{dom}.{slug(e['name'])}" for e in bloque.get(dom, [])}
-    ids |= {f"sensor.{k}" for k in p.get("utility_meter", {})}
+    for k, m in p.get("utility_meter", {}).items():
+        # con name distinto de la clave, HA puede tomar el entity_id del nombre: se exige que coincidan
+        assert "name" not in m or slug(m["name"]) == k, f"utility_meter {k}: name {m['name']!r} ≠ clave"
+        ids.add(f"sensor.{k}")
     ids |= {f"sensor.{slug(e['name'])}" for e in p.get("sensor", [])}
     return ids
 

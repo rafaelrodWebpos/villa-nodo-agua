@@ -5,8 +5,7 @@
 # Prueba: tests/ha/test_vistas.py (CI, job ha-config), sin HA real.
 
 utility_meter:
-  consumo_agua_hoy_l:
-    name: Consumo de agua hoy (L)
+  consumo_agua_hoy_l:                 # sin name: el entity_id sale de la clave, sin ambigüedad
     source: sensor.agua_medidor_total
     cycle: daily
 

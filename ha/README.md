@@ -17,8 +17,9 @@ Pruebas: `tests/ha/test_vistas.py` (CI, job `ha-config`), sin HA real.
    o pegar cada archivo en «Editar panel → Editor de configuración en bruto».
 3. IDs de las entidades del nodo de agua: el firmware anuncia `default_entity_id` =
    `<dominio>.agua_<objeto>` (por ejemplo `sensor.agua_nivel_pct`, `valve.agua_valvula`,
-   `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Si se crearon antes con otro
-   ID, se borran o renombran una vez en Ajustes → Entidades. Ahí se pone también el nombre de la
+   `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Solo vale al crear la entidad:
+   si ya existían con otro ID, actualizar el firmware no las cambia; se borran o renombran una vez
+   en Ajustes → Entidades. HA en sistema métrico (el consumo en galones parte de litros). Ahí se pone también el nombre de la
    zona de cada sonda.
 4. rtl_433 en el hub, con salida de eventos al broker:
    `-F "mqtt://<broker>:1883,user=<usuario>,pass=<clave>,events=rtl_433/estacion/events"`
