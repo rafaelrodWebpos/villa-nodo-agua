@@ -1,8 +1,9 @@
 """Pruebas de configuración de ha/ (vista Agua, vista Tiempo y paquete de la estación), sin HA real.
 
 - El YAML carga.
-- La vista Agua solo usa entidades que el firmware anuncia por discovery
-  (components/ha_discovery/ha_discovery.c), con el ID canónico <dominio>.agua_<objeto>.
+- La vista Agua solo usa objetos que el firmware anuncia por discovery
+  (components/ha_discovery/ha_discovery.c), con el ID canónico <dominio>.agua_<objeto>. Ese ID
+  todavía no lo fija el firmware (ha/README.md, pendiente 1): se comprueba el objeto, no el ID que HA crea.
 - Cisterna con umbral del 25 % (rojo por debajo); la válvula se cierra solo con confirmación.
 - Solo tarjetas nativas.
 - La vista Tiempo solo usa entidades que define el paquete, y las plantillas de rtl_433 dan
@@ -123,25 +124,25 @@ def test_agua_fugas_por_zona(agua):
 
 
 def test_agua_valvula_solo_con_confirmacion(agua):
+    """Toda tarjeta que muestra la válvula es una tile con los 4 gestos explícitos: ninguno, o
+    perform-action con confirmación (el de fábrica abre more-info, que cierra sin confirmar)."""
     cerrar = 0
     for t in tarjetas(agua):
-        if t.get("entity") != "valve.agua_valvula":
+        if "valve.agua_valvula" not in ids_en({k: v for k, v in t.items() if not k.endswith("_action")}):
             continue
-        assert t["type"] == "tile", "la válvula va en tile (contorno, no botón relleno)"
+        assert t["type"] == "tile" and t.get("entity") == "valve.agua_valvula", \
+            f"la válvula solo en tile (una fila de {t['type']} cierra sin confirmar)"
         assert "features" not in t, "sin controles de la tile que cierren sin confirmar"
         for k in ("tap_action", "icon_tap_action", "hold_action", "double_tap_action"):
             a = t.get(k)
-            if k in ("tap_action", "icon_tap_action"):
-                assert a is not None, f"{k} explícito (el de fábrica abre los controles sin confirmar)"
-            if a is None:
-                continue
+            assert a is not None, f"{k} explícito (el de fábrica abre los controles sin confirmar)"
             if a["action"] == "none":
                 continue
             assert a["action"] == "perform-action", f"{k}: {a['action']} deja cerrar sin confirmar"
             assert a.get("confirmation", {}).get("text"), f"{k}: sin confirmación"
             if a["perform_action"] == "valve.close_valve":
                 cerrar += 1
-                assert t.get("color") == "red", "cerrar: borde/acento rojo"
+                assert t.get("color") == "red", "cerrar: acento rojo"
                 assert "card_mod" not in t and "style" not in t, "nunca relleno sólido ni CSS externo"
     assert cerrar >= 1, "falta la acción de cerrar con confirmación"
 
@@ -154,14 +155,17 @@ def test_solo_tarjetas_nativas(vista, request):
 
 def ids_del_paquete(p):
     ids = {f"input_text.{k}" for k in p["input_text"]}
-    for dom, lista in p["mqtt"].items():
-        ids |= {f"{dom}.{slug(e['name'])}" for e in lista}
+    for bloque in p["template"]:
+        for dom in ("sensor", "binary_sensor"):
+            ids |= {f"{dom}.{slug(e['name'])}" for e in bloque.get(dom, [])}
     ids |= {f"sensor.{k}" for k in p["utility_meter"]}
     ids |= {f"sensor.{slug(e['name'])}" for e in p["sensor"]}
-    for bloque in p["template"]:
-        for dom, lista in bloque.items():
-            ids |= {f"{dom}.{slug(e['name'])}" for e in lista}
     return ids
+
+
+def entidades_ws69(p):
+    return {e["unique_id"]: e for b in p["template"] if "triggers" in b and "WS69" in str(b["conditions"])
+            for dom in ("sensor", "binary_sensor") for e in b.get(dom, [])}
 
 
 def test_tiempo_entidades_del_paquete(tiempo, paquete):
@@ -169,12 +173,15 @@ def test_tiempo_entidades_del_paquete(tiempo, paquete):
     for eid in ids_en(tiempo):
         assert eid in definidas, f"{eid}: el paquete no la define"
     usadas = {e for d in recorrer(paquete) for k in ("source", "entity_id") if isinstance(e := d.get(k), str)}
+    texto = (HA / "paquetes" / "estacion_tiempo.yaml").read_text(encoding="utf-8")
+    usadas |= set(re.findall(r"(?:states|has_value)\('((?:sensor|binary_sensor|input_text)\.\w+)'\)", texto))
+    assert usadas
     for eid in usadas:
         assert eid in definidas, f"{eid}: referida en el paquete pero no definida"
 
 
 def test_tiempo_unidades(paquete):
-    por = {e["unique_id"]: e for e in paquete["mqtt"]["sensor"]}
+    por = entidades_ws69(paquete)
     assert por["est_temperatura"]["unit_of_measurement"] == "°C"
     assert por["est_viento"]["unit_of_measurement"] == "km/h"
     assert por["est_rafaga"]["unit_of_measurement"] == "km/h"
@@ -183,15 +190,46 @@ def test_tiempo_unidades(paquete):
 
 
 class Este:
-    def __init__(self, state):
+    def __init__(self, state, visto=0):
         self.state = state
+        self.attributes = {"visto": visto}
 
 
-def render(plantilla, value_json, este="unknown", ids=("101", "202")):
-    estados = {"input_text.est_ws69_id": ids[0], "input_text.est_wh32b_id": ids[1]}
-    env = jinja2.Environment()
-    t = env.from_string(plantilla)
-    return t.render(value_json=value_json, this=Este(este), states=lambda e: estados.get(e, "unknown")).strip()
+class Disparo:
+    def __init__(self, tid, payload=None):
+        self.id = tid
+        if payload is not None:
+            self.payload_json = payload
+
+
+AHORA = 1_800_000_000.0
+IDS = {"input_text.est_ws69_id": "101", "input_text.est_wh32b_id": "202"}
+
+
+def _env():
+    return jinja2.Environment()
+
+
+def render(plantilla, **ctx):
+    return _env().from_string(plantilla).render(states=lambda e: IDS.get(e, "unknown"), **ctx).strip()
+
+
+def bloque(paquete, modelo):
+    (b,) = [b for b in paquete["template"] if "triggers" in b and modelo in str(b["conditions"])]
+    return b
+
+
+def evaluar(b, uid, trig, este):
+    """Simula un disparo: condición → variables → availability → state/attributes (orden de HA)."""
+    ctx = {"trigger": trig, "this": este}
+    if render(b["conditions"][0]["value_template"], **ctx) != "True":
+        return None                                            # no actualiza nada
+    p = trig.payload_json if trig.id == "msg" else {}
+    ctx.update(p=p, ahora=AHORA, vigencia_s=b["variables"]["vigencia_s"])
+    e = [x for dom in ("sensor", "binary_sensor") for x in b.get(dom, []) if x["unique_id"] == uid][0]
+    if render(e["availability"], **ctx) != "True":
+        return "unavailable"
+    return render(e["state"], **ctx)
 
 
 WS69 = {"model": "Fineoffset-WS69", "id": 101, "battery_ok": 0, "temperature_C": 29.4, "humidity": 76,
@@ -201,30 +239,36 @@ WH32B = {"model": "Fineoffset-WH32B", "id": 202, "battery_ok": 1, "temperature_C
 
 
 def test_plantillas_rtl_433(paquete):
-    s = {e["unique_id"]: e["value_template"] for e in paquete["mqtt"]["sensor"]}
-    b = {e["unique_id"]: e["value_template"] for e in paquete["mqtt"]["binary_sensor"]}
-    assert render(s["est_temperatura"], WS69) == "29.4"
-    assert render(s["est_humedad"], WS69) == "76"
-    assert render(s["est_viento"], WS69) == "3.6"
-    assert render(s["est_rafaga"], WS69) == "9.0"
-    assert render(s["est_viento_dir"], WS69) == "146"
-    assert render(s["est_lluvia_total"], WS69) == "1.0"
-    assert render(s["est_presion"], WH32B) == "1012.3"
-    assert render(b["est_pila"], WS69) == "ON"
-    assert render(b["est_pila"], dict(WS69, battery_ok=1)) == "OFF"
-    # otro modelo u otro ID (un vecino): se queda el valor anterior, o desconocido
-    assert render(s["est_temperatura"], WH32B, este="28.0") == "28.0"
-    assert render(s["est_temperatura"], dict(WS69, id=5)) == "None"
-    assert render(b["est_pila"], dict(WS69, id=5), este="off") == "OFF"
-    assert render(s["est_presion"], WS69, este="1010.0") == "1010.0"
+    w, h = bloque(paquete, "WS69"), bloque(paquete, "WH32B")
+    nuevo = Este("unknown")
+    m = Disparo("msg", WS69)
+    assert evaluar(w, "est_temperatura", m, nuevo) == "29.4"
+    assert evaluar(w, "est_humedad", m, nuevo) == "76"
+    assert evaluar(w, "est_viento", m, nuevo) == "3.6"
+    assert evaluar(w, "est_rafaga", m, nuevo) == "9.0"
+    assert evaluar(w, "est_viento_dir", m, nuevo) == "146"
+    assert evaluar(w, "est_lluvia_total", m, nuevo) == "1.0"
+    assert evaluar(w, "est_pila", m, nuevo) == "True"
+    assert evaluar(w, "est_pila", Disparo("msg", dict(WS69, battery_ok=1)), nuevo) == "False"
+    assert evaluar(h, "est_presion", Disparo("msg", WH32B), nuevo) == "1012.3"
+    # mensajes ajenos (otro modelo, otro ID, sin JSON): no disparan nada, así no refrescan el dato
+    assert evaluar(w, "est_temperatura", Disparo("msg", WH32B), Este("28.0", AHORA - 400)) is None
+    assert evaluar(w, "est_temperatura", Disparo("msg", dict(WS69, id=5)), nuevo) is None
+    assert evaluar(w, "est_temperatura", Disparo("msg"), nuevo) is None
+    assert evaluar(h, "est_presion", Disparo("msg", WS69), nuevo) is None
+    # reloj: dato reciente se mantiene; sin mensaje propio en 5 min (WS69) / 10 min (WH32B), no disponible
+    assert evaluar(w, "est_temperatura", Disparo("reloj"), Este("28.0", AHORA - 120)) == "28.0"
+    assert evaluar(w, "est_pila", Disparo("reloj"), Este("on", AHORA - 120)) == "True"
+    assert evaluar(w, "est_temperatura", Disparo("reloj"), Este("28.0", AHORA - 301)) == "unavailable"
+    assert evaluar(h, "est_presion", Disparo("reloj"), Este("1010.0", AHORA - 500)) == "1010.0"
+    assert evaluar(h, "est_presion", Disparo("reloj"), Este("1010.0", AHORA - 601)) == "unavailable"
 
 
 def test_plantillas_compilan(paquete):
-    env = jinja2.Environment()
+    env = _env()
     for d in recorrer(paquete):
-        for k in ("value_template", "state", "availability", "message", "mensaje"):
-            v = d.get(k)
-            if isinstance(v, str) and "{" in v:
+        for v in d.values():
+            if isinstance(v, str) and "{{" in v:
                 env.parse(v)
 
 

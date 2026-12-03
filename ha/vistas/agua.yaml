@@ -53,6 +53,10 @@ sections:
           action: none
         icon_tap_action:
           action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
       - type: markdown
         content: Se cierra sola si hay fuga con la casa cerrada.
       - type: tile                     # cerrar: contorno rojo (tile), nunca relleno; siempre confirma
@@ -75,6 +79,14 @@ sections:
             entity_id: valve.agua_valvula
           confirmation:
             text: "¿Cerrar el agua de la casa? Se corta toda el agua hasta que la vuelvas a abrir."
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
       - type: tile                     # abrir: también confirma, como en el prototipo
         entity: valve.agua_valvula
         name: Abrir el agua
@@ -94,6 +106,10 @@ sections:
             entity_id: valve.agua_valvula
           confirmation:
             text: "¿Abrir el agua de la casa? Ábrela solo si ya revisaste la fuga."
+        hold_action:
+          action: none
+        double_tap_action:
+          action: none
 
   - cards:
       - type: heading
