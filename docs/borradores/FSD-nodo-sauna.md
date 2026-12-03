@@ -352,7 +352,7 @@ Ver §1.3.
 | D-28 | Extractor E-21 de 120 V por relé del nodo; la salida de ventilador del Xenio y su intervalo de secado no se usan (el secado P-16 corre después del corte, con el Xenio sin energía) | [user] PM 2026-12-02 (Q-08) | E-21, FR-SCD-01 |
 | D-29 | E-04 es un temporizador mecánico de cuerda (1 h, D-34): cuenta sin alimentación, un apagón no lo rearma ni lo para, y solo se rearma dándole cuerda | [user] PM 2026-12-02 (Q-10); aceptado por el PM, máximo 60 min, la cuerda se da en persona en cada sesión | E-04, P-10, P-24, C-HW-S09 |
 | D-30 | E-07 junto a la caja de la sonda del Xenio: en la pared sobre la estufa, en su eje vertical, a 100 mm del techo y a ≥ 1000 mm de cualquier respiradero (manual Xenio §3.3, fig. 8 y 9); si el manual de la estufa pide otra cosa, manda ese. El umbral de D-04 se queda en 100 °C: 10 °C sobre la consigna máxima del Xenio (90 °C, medida en ese punto) y por debajo de los 110 °C del rango de su caja de sonda | [user] PM 2026-12-02 (Q-11) · [derived] | E-07, FR-TMP-01 |
-| D-31 | Q-15 aceptada con mitigaciones: confirmación periódica «Estoy bien» con el botón E-27 dentro del cuarto caliente. Cada P-34: a los 13 min luz y pitido dentro; pulsar renueva P-34; sin pulsar en 2 min, corte con alerta (Telegram vía HA) y alarma local. El corte es **por hardware** (E-28), independiente del ESP32. E-17 también dispara E-28 (en persona, en el vestidor), para el calentamiento con el cuarto vacío; el nodo, con alguien dentro, solo acepta E-27 | [user] propietario 2026-12-02 (Q-15) · [derived] | E-27, E-28, E-29, C-HW-S15/S16, FR-CNF-* |
+| D-31 | Q-15 aceptada con mitigaciones: confirmación periódica «Estoy bien» con el botón E-27 dentro del cuarto caliente. Cada P-34: a los 13 min luz y pitido dentro; pulsar renueva P-34; sin pulsar, corte con alerta (D-35: el nodo corta a P-34 − 1 min, antes que E-28) (Telegram vía HA) y alarma local. El corte es **por hardware** (E-28), independiente del ESP32. E-17 también dispara E-28 (en persona, en el vestidor), para el calentamiento con el cuarto vacío; el nodo, con alguien dentro, solo acepta E-27 | [user] propietario 2026-12-02 (Q-15) · [derived] | E-27, E-28, E-29, C-HW-S15/S16, FR-CNF-* |
 | D-32 | E-28 va en la cadena común, antes de la división hacia las bobinas de E-23 y E-01, para que también corte con E-01 soldado y deje el Xenio sin energía en reposo | [derived] D-18, D-31 | §2.2, C-HW-S01 |
 | D-33 | Aprendizaje (A-31): el intervalo P-34 solo cambia por una **sugerencia** aprobada por el propietario, entre 10 y 20 min; el cambio es un ajuste físico de E-28 y una constante nueva del firmware, nunca automático. E-03, E-04, E-28 y los 100 °C nunca se aprenden ni se cambian por software | [user] propietario 2026-12-02 (Q-15) | FR-APR-01, FR-CFG-01 |
 | D-34 | E-04 baja a 1 h (práctica residencial de UL 875); se renueva solo en persona en el vestidor, dándole cuerda junto al gesto de ampliar de E-17 (D-21) | [user] propietario 2026-12-02 (Q-15) | P-10, P-24, P-09 |
@@ -427,7 +427,8 @@ el nodo.
   si el corte está enclavado, antes el rearme de P-15.
 - **FR-EST-08** [Must] [derived] P-21: al empezar cada sesión, con E-26 abierto, el nodo da
   latido, comprueba la lectura B cerrada en ≤ 1 s y la corriente de E-22 en 0 (E-26 abierto), para el latido y comprueba que la lectura B
-  abre en ≤ 0,5 s; solo entonces sigue. Si E-05 no abre, publica `rele_pegado`, activa la
+  abre en ≤ 0,5 s; solo entonces sigue. Si la corriente no es 0, no sigue, publica `xenio_sin_habilitar_calienta`, activa la
+  sirena y enclava hasta P-15. Si E-05 no abre, publica `rele_pegado`, activa la
   sirena y no vuelve a latir hasta un rearme P-15. Si la lectura B no cierra, no sigue y
   publica `rele_no_cierra`.
 - **FR-EST-09** [Must] [derived]: en todo momento, con el latido parado más de 1 s y la lectura
@@ -474,19 +475,19 @@ el nodo.
   parpadean.
 - **FR-PRS-02** [Must] [user] D-09: a los 25 min de sesión, el nodo publica `sesion_larga` (HA
   lo pasa a la alerta de la casa y del teléfono) y activa el zumbador; [derived] si nadie
-  confirma con E-27 (o con E-17 sin presencia dentro) dentro de P-29, corta.
+  confirma con E-27 dentro de P-29, corta.
 - **FR-CNF-01** [Must] [user] D-31: mientras late, el nodo cuenta P-34 desde el flanco de cierre
   de la pulsación de E-17 que empezó el uso y desde cada flanco de cierre válido. Calentando,
-  valen E-27 y el gesto de renovar de E-17 (P-28); en una sesión con persona, solo E-27. A los
-  13 min hace parpadear E-20 y suena E-29; una pulsación válida renueva P-34 y calla el aviso.
-- **FR-CNF-02** [Must] [user] D-31: a los 14 min sin pulsación válida, el nodo corta en
+  valen E-27 y el gesto de renovar de E-17 (P-28); en una sesión con persona, solo E-27. A
+  P-34 − 2 min (13) hace parpadear E-20 y suena E-29; una pulsación válida renueva P-34 y calla el aviso.
+- **FR-CNF-02** [Must] [user] D-31: a P-34 − 1 min (14) sin pulsación válida, el nodo corta en
   ≤ P-08, publica `sin_confirmacion` (HA lo pasa a Telegram), activa la sirena E-19 y el
   indicador rojo, enciende E-20 y enclava hasta P-15. El corte físico de E-28 no depende de esto.
 - **FR-CNF-03** [Must] [derived]: E-27 pulsado más de 30 s, o con más de 5 cambios en 1 s, es
-  falla del botón: no renueva, el nodo publica `boton_confirmacion_falla` y aplica FR-CNF-02 al
-  cumplirse P-34.
-- **FR-CNF-04** [Must] [derived]: si la cadena se abre (lectura C o A) sin un corte del propio
-  nodo, el nodo activa la sirena E-19 y el indicador rojo, enciende E-20, publica
+  falla del botón: no renueva, el nodo publica `boton_confirmacion_falla` y aplica FR-CNF-02 (corte a
+  P-34 − 1 min).
+- **FR-CNF-04** [Must] [derived]: si la cadena se abre (lectura C o A) mientras el nodo late,
+  o en los P-08 después de dejar de latir por una causa que no es suya, el nodo activa la sirena E-19 y el indicador rojo, enciende E-20, publica
   `cadena_abierta` con la causa (auxiliar de E-02 = cordón; C abierta sin E-02 = E-03 o E-28;
   C cerrada y A abierta = E-04) y enclava hasta P-15. Si pasaron 13 min o más desde la última
   pulsación válida, publica además `sin_confirmacion` (FR-CNF-02).
@@ -504,8 +505,9 @@ el nodo.
 - **FR-PRS-04** [Must] [user] A-26: con presencia y sin sesión (alguien entra durante un
   precalentamiento), el nodo publica `presencia_sin_sesion` y corta en ≤ P-08 si no se inicia la
   sesión dentro de P-26.
-- **FR-PRS-05** [Must] [derived]: con el radar no válido (P-04), el nodo rechaza `precalentar`,
-  publica la falla, corta en ≤ P-08 un precalentamiento en curso y corta la sesión local a P-27.
+- **FR-PRS-05** [Must] [derived]: con el radar no válido (P-04), el nodo publica la falla y
+  corta a P-27, calentando o en sesión con persona; calentando, la puerta interior sigue
+  pasando a sesión con persona (FR-CAL-01).
 - **FR-PRS-07** [Must] [derived]: al cumplirse P-33, el nodo corta en ≤ P-08 y publica
   `sesion_sin_presencia`.
 - **FR-PRS-06** [Must] [user] A-26: con presencia, sin sesión ni precalentamiento y E-07 > P-32
@@ -520,18 +522,18 @@ el nodo.
 | FR-PRS-02 | Sesión con persona, radar que la pierde a los 20 min, pulsando E-27 cada 10 min; reloj a 25 min | Evento y zumbador | Sin alerta por no ver presencia | host |
 | FR-PRS-03 | Radar simulado con blanco inmóvil P-12 | Corte ≤ P-08 tras P-12; sirena; evento | Sin corte | host + bench |
 | FR-PRS-04 | Precalentando; presencia sin pulsar E-17 | Corte a P-26 + P-08; evento | Seguir calentando | host + bench |
-| FR-PRS-05 | UART del radar muda; sesión; reloj a P-27; luego lo mismo en un precalentamiento | Falla; corte a P-27; corte ≤ P-08 del precalentamiento | Sesión hasta P-09 | host + bench |
-| FR-PRS-02 | Sesión con persona y presencia, pulsando E-27 cada 10 min; reloj a 25 min; no confirmar la alerta | Corte a 25 min + P-29 | Seguir calentando | host |
+| FR-PRS-05 | UART del radar muda; sesión con persona; reloj a P-27; luego lo mismo calentando | Falla; corte a P-27 en los dos casos | Sesión hasta P-09 | host + bench |
+| FR-PRS-02 | Sesión con persona y presencia, pulsando E-27 a los 10 y 20 min; reloj a 25 min; no confirmar la alerta | Corte a 25 min + P-29 (antes, si vence FR-CNF-02) | Seguir calentando | host |
 | FR-PRS-07 | Sesión con persona, pulsando E-27 cada 10 min; radar válido sin presencia 10 min | Corte ≤ P-08; evento | Seguir calentando | host |
 | FR-PRS-03, FR-PRS-07, FR-CNF-01 | Puesta en marcha: una persona inmóvil sentada y acostada en cada banco y en el piso, puerta cerrada | El radar la ve en cada posición | Una posición sin detección (se mueve E-10 o se anota en §4.1) | field |
 | FR-CNF-01 | Sesión con presencia; reloj a 13 min; pulsar E-27 | Aviso (E-20 y E-29) a los 13 min; renovado; sin corte a los 15 | Corte con la pulsación hecha | host + bench |
-| FR-CNF-01 | Sesión con presencia; reloj a 13 min; gesto de renovar en E-17 | Sigue el aviso; corte a P-34 | Renovar desde fuera con alguien dentro | host |
+| FR-CNF-01 | Sesión con presencia; reloj a 13 min; gesto de renovar en E-17 | Sigue el aviso; corte a los 14 min (FR-CNF-02) | Renovar desde fuera con alguien dentro | host |
 | FR-CNF-02 | Sesión; no pulsar nada | Corte a P-34 + P-08; `sin_confirmacion`; sirena; enclavado | Seguir latiendo | host + bench |
 | FR-CNF-03 | E-27 simulado cerrado fijo | Falla publicada; corte a P-34 | Renovar con el botón trabado | host + bench |
-| FR-CNF-02 | E-28 simulado a 14:15 (tolerancia baja); sin pulsar | El nodo corta a los 14 min con alarma completa antes de que abra E-28 | Corte sin alarma | host + bench |
-| FR-CNF-04 | Sesión; abrir la lectura C sin el auxiliar de E-02, a los 13:30 de la última pulsación; luego abrir solo la A | `cadena_abierta` (E-03 o E-28) y `sin_confirmacion`; sirena; luego `cadena_abierta` (E-04) | Sesión que termina en silencio | host + bench |
+| FR-CNF-02 | Prueba de robustez, fuera de C-HW-S15: E-28 simulado a 14:15; sin pulsar | El nodo corta a los 14 min con alarma completa antes de que abra E-28 | Corte sin alarma | host + bench |
+| FR-CNF-04 | Sesión; abrir la lectura C sin el auxiliar de E-02, a los 13:30 de la última pulsación; rearmar (P-15) y empezar otra sesión; abrir solo la A; luego apagar con E-17 y esperar a que E-28 venza | `cadena_abierta` (E-03 o E-28) y `sin_confirmacion`; sirena; luego `cadena_abierta` (E-04); tras apagar, sin alarma cuando vence E-28 | Sesión que termina en silencio, o alarma tras un apagado normal | host + bench |
 | FR-CAL-01 | Calentando con el cuarto vacío; 20 min sin presencia; renovar con E-17 a los 12 min; luego presencia en el radar | Sin corte por P-33; renovado; pasa a sesión con persona | Corte por P-33 calentando, o seguir sin reglas de sesión | host |
-| FR-CAL-01 | Calentando; nadie entra | Corte a P-36; `calentamiento_sin_uso` | Seguir calentando | host |
+| FR-CAL-01 | Calentando; nadie entra; renovar con E-17 cada 12 min y dar cuerda otra vez a E-04 | Corte a P-36; `calentamiento_sin_uso` | Seguir calentando | host |
 | FR-APR-01 | Configuración por MQTT con P-34 = 30 min | Rechazo; P-34 sin cambio | P-34 cambiado | host |
 | FR-PRS-06 | Sin sesión; E-07 a 70 °C; presencia | Evento; zumbador | Silencio | host |
 
