@@ -1,6 +1,6 @@
 # Ramas borradas del remoto — 2026-12-03 (H-54)
 
-Todas estaban contenidas en main y tenían su PR fusionado. Para recuperar una:
+Todas estaban contenidas en main; todas menos idf-6.0.3 tenían su PR fusionado. Para recuperar una:
 `git push origin <commit>:refs/heads/<rama>` (el commit sigue en la historia de main).
 
 | Rama | Último commit | Fecha | PR |
@@ -33,3 +33,4 @@ Todas estaban contenidas en main y tenían su PR fusionado. Para recuperar una:
 | s1-01-limite | fe5247fc0ab3f375f0ea064fdbc2179fcdc644b3 | 2026-11-28 | #30 |
 | s1-arreglos | 3264a0c277c02fea5642d06e5434d19096bacf3b | 2026-11-28 | #29 |
 | s1-r01-r03 | 2087889295cbcf7301b6376b0f07d622b037a3c6 | 2026-11-28 | #31 |
+| idf-6.0.3 | 62d1d408e4f9578e6c527aa5228d072d51804dc3 | 2026-11-19 | sin PR (contenida en main; borrada por decisión del propietario) |
