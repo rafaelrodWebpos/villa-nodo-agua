@@ -23,8 +23,10 @@ PASO_S = 7                          # la falla se declara a los 5 s (FR-SON-04) 
 DESVIO_MAX_V = 0.05                 # §2.5: con la carga de los 8 lazos, ± 50 mV
 
 
-def _vio(reg, texto, desde):
-    return [e for e in _ultimo_arranque(reg) if e.get("ts", 0) >= desde and texto in e["text"]]
+def _cuenta(reg, texto):
+    """Líneas con `texto` desde el último arranque. Se comparan cuentas antes y después de cada
+    paso, no horas: `ts` es del reloj de la Pi y el paso, del de esta máquina."""
+    return sum(1 for e in _ultimo_arranque(reg) if texto in e["text"])
 
 
 @pytest.mark.necesita("bench-vref-lazos", "bench-lazos-fuga", "nodo-io-montaje")
@@ -45,8 +47,11 @@ def test_montaje_mcp6002_seguidor(testbench, dut_slot, dut_mac, firmware, run_di
         try:          # el tope es ≤ 3,3 V (comprobado arriba): el banco debe rechazarlo sin escribir
             tb._api_post("/api/dac/set", {"channel": DAC_VREF, "volts": 5.0})
         except Exception as exc:   # el driver eleva el error HTTP del rechazo
-            rechazado = True
-            c.note(f"- 5 V al canal de A3: rechazado ({type(exc).__name__})")
+            # un corte o un timeout no es un rechazo: el banco tiene que seguir respondiendo
+            caida = any(x in type(exc).__name__ for x in ("Timeout", "Connection"))
+            tb._api_get("/api/dac/status")
+            rechazado = not caida
+            c.note(f"- 5 V al canal de A3: {type(exc).__name__}: {str(exc)[:120]}")
         assert rechazado, "el banco aceptó 5 V en el canal de A3"
 
         banco.broker_on()
@@ -56,22 +61,21 @@ def test_montaje_mcp6002_seguidor(testbench, dut_slot, dut_mac, firmware, run_di
         try:
             _, reg = _a_operativo(tb, dut_slot, banco, c)
             c.step("3,3 V con los 8 lazos durante 60 s")
-            t = time.time()
+            n0 = _cuenta(reg, "eve: falla_vref")
             time.sleep(60)
-            assert not _vio(reg, "eve: falla_vref", t), "falla_vref con 3,3 V: la salida cae bajo 3,0 V con carga"
+            assert _cuenta(reg, "eve: falla_vref") == n0, "falla_vref con 3,3 V: la salida cae bajo 3,0 V con carga"
             c.step(f"Barrido {BARRIDO[0]} → {BARRIDO[-1]} V, {PASO_S} s por paso")
             for v in BARRIDO:
-                t = time.time()
                 vref_lazos(tb, v)
                 time.sleep(PASO_S)
-                if _vio(reg, "eve: falla_vref", t):
+                if _cuenta(reg, "eve: falla_vref") > n0:
                     cruce = v
                     break
+            m0 = _cuenta(reg, "son: vref sin falla")
         finally:
-            t_vuelta = time.time()
             vref_lazos(tb, 3.3)
         time.sleep(10)
-        sin_falla = _vio(reg, "son: vref sin falla", t_vuelta)
+        sin_falla = _cuenta(reg, "son: vref sin falla") > m0
         c.note("", "## Resultado", "",
                f"- cruce a 3,0 V con la entrada en: {cruce} V"
                + ("" if cruce is None else f" (desvío del seguidor con carga: {UMBRAL_V - cruce:+.3f} V)"),
