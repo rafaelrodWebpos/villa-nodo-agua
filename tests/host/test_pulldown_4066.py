@@ -1,4 +1,4 @@
-"""Nivel host de scripts/bench/pulldown_4066.py (las 31 pull-down de 10 kΩ de los CD4066, SIP-9).
+"""Nivel host de scripts/bench/pulldown_4066.py (las 32 pull-down de 10 kΩ de los CD4066, SIP-9).
 Bus I²C simulado: cada línea con pull-down lee 0 con el pull-up interno; sin ella, 1. Corre con
 `python3 tests/host/test_pulldown_4066.py`."""
 import pathlib
@@ -16,7 +16,8 @@ CFG = {"bus": 1,
                   {"limit": "cerrada", "address": 0x23, "cut": 2, "force": 3}],
        "inputs": [{"input": "flotador", "address": 0x23, "contact": 4, "reset": "abierto"},
                   {"input": "red", "address": 0x23, "contact": 5, "reset": "cerrado"},
-                  {"input": "boton", "address": 0x23, "contact": 6, "reset": "abierto"}]}
+                  {"input": "boton", "address": 0x23, "contact": 6, "reset": "abierto"},
+                  {"input": "medidor", "address": 0x23, "contact": 7, "reset": "abierto"}]}   # CR-TB-27
 
 
 class Bus:
@@ -44,17 +45,17 @@ class Bus:
 
 
 class TestPulldown(unittest.TestCase):
-    def test_son_31_lineas(self):
+    def test_son_32_lineas(self):
         ls = pd.lineas(CFG)
-        self.assertEqual(len(ls), 31)
-        self.assertEqual(len(set((a, p) for a, p, _ in ls)), 31, "dos funciones en el mismo pin")
+        self.assertEqual(len(ls), 32)
+        self.assertEqual(len(set((a, p) for a, p, _ in ls)), 32, "dos funciones en el mismo pin")
 
     def test_todas_presentes(self):
         res, motivo = pd.comprobar(CFG, Bus(), espera_s=0)
         self.assertIsNone(motivo)
         texto, cod = pd.informe(res)
         self.assertEqual(cod, 0)
-        self.assertIn("31/31", texto)
+        self.assertIn("32/32", texto)
 
     def test_cada_falta_se_ve_en_su_linea(self):
         for addr, pin, nombre in pd.lineas(CFG):
