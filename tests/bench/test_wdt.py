@@ -66,7 +66,16 @@ def _vigilar(tb, banco, ssid, en_corte, vigia):
     if not (ok_ap and ok_mq):
         return None
     if en_corte != "wifi" and (not ap.get("active") or ap.get("ssid") != ssid):
-        return "el AP del banco ya no es el de la prueba"
+        # Una sola lectura no basta: tras un corte de red de esta máquina, la primera respuesta
+        # puede no ser la del AP estable. Se confirma con los mismos reintentos (5/10/20 s).
+        for espera in (5, 10, 20):
+            time.sleep(espera)
+            ok_ap, ap = vigia.llamar("GET /api/wifi/ap_status", tb.ap_status)
+            if ok_ap and ap.get("active") and ap.get("ssid") == ssid:
+                break
+        else:
+            return (f"el AP del banco ya no es el de la prueba "
+                    f"(active={ap.get('active') if ok_ap else '?'}, mismo ssid={ok_ap and ap.get('ssid') == ssid})")
     if en_corte != "broker" and not mq.get("running"):
         return "el broker del banco se apagó sin la prueba"
     return None
