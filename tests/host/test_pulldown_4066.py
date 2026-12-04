@@ -23,7 +23,7 @@ class Bus:
     """MCP23017 simulados: `faltan` = {(dir, pin)} sin pull-down; `alto` = pull-up tan fuerte que vence a todas."""
     def __init__(self, faltan=(), salidas=(), alto=False, gppu=0):
         self.faltan, self.alto = set(faltan), alto
-        self.reg = {a: {pd.IODIRA: 0xFFFF, pd.GPPUA: gppu} for a in (0x20, 0x21, 0x23)}
+        self.reg = {a: {pd.IODIRA: 0xFFFF, pd.GPPUA: gppu, pd.OLATA: 0} for a in (0x20, 0x21, 0x23)}
         for a, p in salidas:
             self.reg[a][pd.IODIRA] &= ~(1 << p)
         self.escrituras = []
@@ -75,6 +75,14 @@ class TestPulldown(unittest.TestCase):
         pd.comprobar(CFG, b, espera_s=0)
         for a in (0x20, 0x21, 0x23):
             self.assertEqual(b.reg[a][pd.GPPUA], 0x8000)
+
+    def test_la_que_falta_queda_en_0_y_las_demas_como_estaban(self):
+        b = Bus(faltan={(0x21, 4)})
+        pd.comprobar(CFG, b, espera_s=0)
+        self.assertEqual(b.reg[0x21][pd.IODIRA], 0xFFFF & ~(1 << 4))
+        self.assertEqual(b.reg[0x21][pd.OLATA] >> 4 & 1, 0)
+        self.assertEqual(b.reg[0x20][pd.IODIRA], 0xFFFF)
+        self.assertEqual({r for _, r in b.escrituras if _ != 0x21}, {pd.GPPUA})
 
     def test_todas_en_1_no_es_concluyente(self):
         res, _ = pd.comprobar(CFG, Bus(alto=True), espera_s=0)

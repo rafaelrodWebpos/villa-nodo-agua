@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Comprueba, una por una, las 31 resistencias de 10 kΩ a GND de las entradas de control de los CD4066
 (SIP-9; llegada-piezas.md §3, paso 5). Corre en la Pi del banco, con el portal PARADO (la Pi es de
-HARNESS: lo corre HARNESS o el propietario, nunca esta sesión). No mueve ningún interruptor.
+HARNESS: lo corre HARNESS o el propietario, nunca esta sesión), con el DUT APAGADO o desconectado
+del banco: en una línea sin pull-down, el pull-up de la medida cierra su interruptor unos ms.
 
 Método (sin multímetro): con el portal parado, los pines del MCP23017 son entradas. Se activa el
 pull-up interno del MCP23017 (≈ 75 µA típicos a 5 V) solo en las líneas de control configuradas y se lee
@@ -10,7 +11,9 @@ el pin:
   - sin ella (resistencia que falta, pata al aire, SIP-9 al revés) → el pull-up la sube → lee 1 → «FALTA».
 Antes, sin pull-up, todas tienen que leer 0. Si TODAS dan 1 con el pull-up, el resultado no es
 concluyente (pull-up en su máximo de 115 µA × 10 kΩ = 1,15 V, por encima de VIL; o el SIP-9 sin su
-común a GND): se comprueba el común y se repite. Al terminar se devuelve el pull-up a como estaba.
+común a GND): se comprueba el común y se repite. Al terminar se devuelve el pull-up a como estaba,
+y cada línea sin pull-down se deja como salida en 0 (interruptor abierto), no flotando, hasta que
+arranque el portal.
 
 Uso en la Pi:  sudo systemctl stop rfc2217-portal   (o lo que HARNESS indique)
                python3 pulldown_4066.py /etc/rfc2217/stim.json
@@ -20,7 +23,7 @@ import json
 import sys
 import time
 
-IODIRA, GPPUA, GPIOA = 0x00, 0x0C, 0x12            # IOCON.BANK = 0 (por defecto)
+IODIRA, GPPUA, GPIOA, OLATA = 0x00, 0x0C, 0x12, 0x14   # IOCON.BANK = 0 (por defecto)
 ROLES = {"loops": ("loop", ("series", "wet", "short")),
          "limits": ("limit", ("cut", "force")),
          "inputs": ("input", ("contact",))}
@@ -66,9 +69,17 @@ def comprobar(cfg, bus, espera_s=0.005):
             con = _leer16(bus, addr, GPIOA)
         finally:
             bus.write_i2c_block_data(addr, GPPUA, [gppu & 0xFF, gppu >> 8])
+        malas = 0
         for p, nombre in sorted(pines):
             s, c = sin >> p & 1, con >> p & 1
             res.append((nombre, addr, p, s, c, s == 0 and c == 0))
+            if not (s == 0 and c == 0):
+                malas |= 1 << p
+        if malas:     # sin pull-down quedarían flotando: salida en 0 (interruptor abierto)
+            olat = _leer16(bus, addr, OLATA) & ~malas
+            bus.write_i2c_block_data(addr, OLATA, [olat & 0xFF, olat >> 8])
+            iodir = _leer16(bus, addr, IODIRA) & ~malas
+            bus.write_i2c_block_data(addr, IODIRA, [iodir & 0xFF, iodir >> 8])
     return res, None
 
 
@@ -94,8 +105,12 @@ def main(argv):
     except ImportError:
         print("sin smbus2: correr en la Pi del banco")
         return 2
-    with smbus2.SMBus(int(cfg.get("bus", 1))) as bus:
-        res, motivo = comprobar(cfg, bus)
+    try:
+        with smbus2.SMBus(int(cfg.get("bus", 1))) as bus:
+            res, motivo = comprobar(cfg, bus)
+    except OSError as exc:            # un MCP23017 que no responde: no se puede medir
+        print(f"NO SE MIDE: error del bus I²C: {exc}")
+        return 2
     if motivo:
         print(f"NO SE MIDE: {motivo}")
         return 2

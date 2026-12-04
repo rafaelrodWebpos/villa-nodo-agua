@@ -118,11 +118,14 @@ El que llega es el **CD4066BE** (VANXY ×20).
      no el resultado.
 
    **Prueba lista (sin multímetro):** `scripts/bench/pulldown_4066.py /etc/rfc2217/stim.json`
-   corre en la Pi con el portal parado. La Pi es de HARNESS: lo corre HARNESS o el propietario.
+   corre en la Pi con el portal parado y el DUT apagado o desconectado. La Pi es de HARNESS: lo
+   corre HARNESS o el propietario.
    - Activa el pull-up interno del MCP23017 en cada una de las 31 líneas y la lee. Con la
      pull-down queda en ≈ 0,75 V y lee 0 (ok); sin ella, lee 1 (FALTA, con el nombre de la línea).
-   - No mueve ningún interruptor. No toca nada si el portal sigue en marcha. Deja el pull-up
-     como estaba.
+   - Con la pull-down presente no mueve ningún interruptor. En una línea sin ella, el pull-up
+     de la medida la cierra unos ms (por eso el DUT apagado), y al terminar la deja como salida
+     en 0, con el interruptor abierto, en vez de flotando. No toca nada si el portal sigue en
+     marcha. Deja el pull-up como estaba. Un MCP23017 que no responde da «NO SE MIDE» (salida 2).
    - **PASS:** «31/31 pull-down presentes» y salida 0.
    - Si las 31 dan 1, no es concluyente: falta el común a GND, o el pull-up del chip está en su
      máximo (115 µA × 10 kΩ = 1,15 V, por encima de 1,0 V). Se revisa el común y se repite.
