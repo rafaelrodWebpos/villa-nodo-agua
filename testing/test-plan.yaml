@@ -1201,10 +1201,12 @@ tests:
       como fallo; cualquier otra causa falla. Consola de apoyo (upstream #80): ningún task_wdt
       ni rst: que no sea del banco. Tras cada corte, un status en vivo en ≤ 150 s; fuera de
       los cortes y de los reinicios del banco, ningún hueco entre status > 75 s. Un hueco es
-      del suscriptor (se informa, no cuenta; H-97) solo si dentro de él el suscriptor se volvió a
+      del suscriptor (se informa, no cuenta; H-97) solo si dentro de él la laptop perdió la red
+      con el banco (un intento fallido de la API, que se lee cada 30 s), el suscriptor se volvió a
       suscribir (reconexión registrada y status retenido online), el uptime_s del retenido está
       entre los de los bordes y se publicó ≤ 75 s antes de la reconexión, y el uptime_s avanza
-      lo mismo que el reloj (± 15 s); si falta una, el hueco es del nodo y falla. Sin sensores
+      lo mismo que el reloj (± 15 s); si falta una, el hueco es del nodo y falla (un corte de la
+      laptop más corto que la lectura de 30 s cuenta, por eso, como del nodo). Sin sensores
       aún: no hay Δlecturas ni control med: (el control positivo es el status de cada ciclo).
       Si el AP o el broker cambian de manos (otro uso del banco), not done sin tocar lo ajeno.
       NODO_WDT_HUMO=1: corrida de humo de 15 min con un corte de broker, no cuenta como resultado.

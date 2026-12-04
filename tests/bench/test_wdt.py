@@ -189,7 +189,8 @@ def test_tc_wdt_01_24h_stability(testbench, dut_slot, dut_mac, firmware, run_dir
         rst_nodo = [x for x in rst if x[3] == "nodo"]
         wdt = [t.strip() for t in textos if "task_wdt" in t]
         huecos = est.huecos(ventana, cortes, CICLO_S, HOLGURA_S, VUELTA_S)
-        h_nodo, h_sus = est.separar_huecos(st, msgs, base, huecos, CICLO_S, HOLGURA_S, conexiones)   # anexo H-97
+        h_nodo, h_sus = est.separar_huecos(st, msgs, base, huecos, conexiones,
+                                           [x["t"] for x in fallidos], CICLO_S, HOLGURA_S)   # anexo H-97
         vueltas = []
         for k in cortes:
             nxt = next((t for t, _ in st if t > k["t_vuelta"]), None)

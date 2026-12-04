@@ -88,7 +88,8 @@ class TestHuecoDelSuscriptor(unittest.TestCase):
     20261121T232146Z-689e4b9 (relativos a t0 = 0)."""
     T0, U0 = 27427.16, 27420
 
-    def caso(self, retenido=(27600, 27648.47), vivo=(27660, 27667.16), recon=(27648.0,), extra=(), reset="usb"):
+    def caso(self, retenido=(27600, 27648.47), vivo=(27660, 27667.16), recon=(27648.0,), extra=(), reset="usb",
+             red=(27469.0, 27600.0)):   # intentos fallidos de la Vigia (Errno 101, 03:00:29–03:03:34)
         ms = [msg(self.T0 - 60, self.U0 - 60), msg(self.T0, self.U0), msg(vivo[1], vivo[0], reset),
               msg(vivo[1] + 60, vivo[0] + 60, reset)]
         if retenido:
@@ -97,7 +98,7 @@ class TestHuecoDelSuscriptor(unittest.TestCase):
         st = e.status_vivos(ms, BASE)
         h = e.huecos(st, [])
         self.assertEqual(len(h), 1)
-        return e.separar_huecos(st, ms, BASE, h, conexiones=None if recon is None else [0.0, *recon])
+        return e.separar_huecos(st, ms, BASE, h, [0.0, *recon], list(red))
 
     def test_replica_h97_es_del_suscriptor(self):
         nodo, sus = self.caso()
@@ -106,8 +107,15 @@ class TestHuecoDelSuscriptor(unittest.TestCase):
         self.assertEqual(sus[0]["uptime"], (27420, 27600, 27660))
         self.assertAlmostEqual(sus[0]["retenido_antes_s"], 41.3, places=1)
 
-    def test_sin_lista_de_conexiones_basta_el_retenido(self):
-        self.assertEqual(len(self.caso(recon=None)[1]), 1)
+    def test_sin_fallo_de_red_de_la_laptop_es_del_nodo(self):
+        # el nodo (o el AP o el broker) se cayó y el suscriptor se reconectó, pero la API del
+        # banco siguió respondiendo: la red de la laptop no falló, el hueco es del nodo
+        nodo, sus = self.caso(red=())
+        self.assertEqual(sus, [])
+        self.assertIn("sin fallo de red", nodo[0]["motivo"])
+
+    def test_fallo_de_red_fuera_del_hueco_es_del_nodo(self):
+        self.assertEqual(self.caso(red=(20000.0,))[1], [])
 
     def test_sin_retenido_es_del_nodo(self):
         nodo, sus = self.caso(retenido=None)
