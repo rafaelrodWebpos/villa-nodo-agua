@@ -8,13 +8,18 @@ MCP6002 (§2 de llegada-piezas): seguidor de tensión del canal 2 del DAC de CR-
 El nodo no publica la tensión de A3; sí decide «falla_vref» fuera de 3,0–3,6 V (FR-SON-04, 5 s). Se usa
 esa ventana como comparador: con los 8 lazos cargando el seguidor, se baja la entrada en pasos de 10 mV
 desde 3,10 V hasta que el nodo declara la falla; la entrada a la que cruza menos 3,0 V es el desvío del
-seguidor con carga (± 10 mV del paso + el error del ADS1115, ≈ 3 mV)."""
+seguidor con carga (± 10 mV del paso + el error del ADS1115, ≈ 3 mV).
+
+Medidor (§7 de llegada-piezas, CR-TB-27): el canal CD4066 del 0x23 pin 7 cierra GPIO18 del DUT a
+GND. El instrumento es el contador del nodo (línea A8 «med: pulsos=») y el error de flanco que mide
+el propio banco (GET /api/stim/meter: late, max_error_ms)."""
 import time
 
 import pytest
 
 from benchlib import case
-from estimulos import DAC_VREF, secar_sondas, vref_lazos
+from estimulos import DAC_VREF, pulsos, secar_sondas, verificar_tren, vref_lazos
+from test_med_pulsos import _med
 from test_mqtt import _a_operativo, _sin_reinicio, _ultimo_arranque, configurado
 
 UMBRAL_V = 3.0                      # FR-SON-04: borde inferior de la ventana válida de A3
@@ -85,3 +90,43 @@ def test_montaje_mcp6002_seguidor(testbench, dut_slot, dut_mac, firmware, run_di
         assert sin_falla, "la falla no se cerró al volver a 3,3 V"
         _sin_reinicio(_ultimo_arranque(reg))
         c.passed(f"tope ≤ 3,3 V y 5 V rechazado; cruce en {cruce} V (desvío {UMBRAL_V - cruce:+.3f} V)")
+
+
+MEDIDOR_TRENES = [(20, 100, 200), (200, 60, 120)]   # holgado, y en el borde (60 ms, 10 ms sobre el umbral)
+
+
+@pytest.mark.necesita("bench-pulsos-medidor", "nodo-io-montaje")
+def test_montaje_medidor_pulsos(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """Medidor · llegada-piezas §7 (CR-TB-27). PASS si: (a) en reposo el contacto está abierto y
+    no corre ningún tren; (b) cada tren de MEDIDOR_TRENES suma exactamente sus cierres en el
+    contador del nodo; (c) el banco da cada tren con sent == n, late == 0 y errors == 0 (si no,
+    el fallo es del banco: BancoPulsosError); (d) al final el contacto queda abierto y el nodo no
+    se reinicia. Dura unos 5 min."""
+    tb = testbench
+    with case(tb, "MONTAJE-MEDIDOR", "Contacto del medidor en GPIO18 (CR-TB-27)", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        c.step("Reposo: contacto abierto, sin tren")
+        ent = {x["input"]: x["state"] for x in tb._api_get("/api/stim/inputs").get("inputs", [])}
+        assert ent.get("medidor") == "abierto", f"medidor en reposo = {ent.get('medidor')}: debe ser abierto"
+        assert tb._api_get("/api/stim/meter").get("running") is False, "un tren ya corría antes de empezar"
+        banco.broker_on()
+        t0, reg = _a_operativo(tb, dut_slot, banco, c)
+        antes, _ = _med(reg, t0)
+        sumas, errores = [], []
+        for n, cierre, periodo in MEDIDOR_TRENES:
+            c.step(f"Tren de {n} cierres de {cierre} ms cada {periodo} ms")
+            pulsos(tb, n, cierre, periodo)                 # espera y exige sent, late == 0, errors == 0
+            st = verificar_tren(tb, n)
+            errores.append(st.get("max_error_ms"))
+            despues, _ = _med(reg, time.time())
+            sumas.append(despues - antes)
+            antes = despues
+        c.step("Final: contacto abierto, sin reinicio")
+        ent = {x["input"]: x["state"] for x in tb._api_get("/api/stim/inputs").get("inputs", [])}
+        c.note("", "## Resultado", "",
+               f"- sumas por tren: {sumas} (esperado {[n for n, _, _ in MEDIDOR_TRENES]})",
+               f"- error máximo de flanco por tren (ms): {errores} (tolerancia 2 ms)")
+        assert sumas == [n for n, _, _ in MEDIDOR_TRENES], f"el nodo contó {sumas}"
+        assert ent.get("medidor") == "abierto", f"medidor al final = {ent.get('medidor')}"
+        _sin_reinicio(_ultimo_arranque(reg))
+        c.passed(f"medidor: {sumas} cierres contados; error de flanco ≤ {max(errores)} ms")
