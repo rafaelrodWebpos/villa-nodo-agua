@@ -99,6 +99,11 @@ def pulsos(tb, n, cierre_ms=100, periodo_ms=200, rebotes=0, rebote_ms=0, esperar
     n, cierre_ms, periodo_ms = int(n), int(cierre_ms), int(periodo_ms)
     if n < 1 or not 0 < cierre_ms < periodo_ms or 2 * 2 * rebotes * rebote_ms >= cierre_ms:
         raise ValueError(f"CR-TB-27: tren imposible: {n} × {cierre_ms}/{periodo_ms} ms, {rebotes}×{rebote_ms} ms")
+    if rebotes and (cierre_ms - 4 * rebotes * rebote_ms < 60 or periodo_ms - cierre_ms < 60):
+        # con rebotes, el tren quiere contar: tiene que quedar un cierre seguido y una apertura
+        # de ≥ 60 ms (umbral de 50 ms de FR-MED-01 + margen); si no, cuenta 0 y la culpa no es del nodo
+        raise ValueError(f"CR-TB-27: con {rebotes}×{rebote_ms} ms de rebote, {cierre_ms}/{periodo_ms} ms no deja "
+                         "60 ms cerrados y 60 ms abiertos seguidos")
     r = tb._api_post("/api/stim/meter", {"count": n, "close_ms": cierre_ms, "period_ms": periodo_ms,
                                          "bounces": int(rebotes), "bounce_ms": int(rebote_ms)})
     fin = time.time() + float(r.get("duration_s", n * periodo_ms / 1000))

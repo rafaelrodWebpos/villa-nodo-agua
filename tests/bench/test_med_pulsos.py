@@ -262,7 +262,7 @@ def test_tc_med_a8_aviso_diario(testbench, dut_slot, dut_mac, firmware, run_dir,
 def test_tc_med_a12_umbral_y_rebotes(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-MED-A12 · FR-MED-01 en el banco (su contrato de host, con el hilo real) — tres trenes:
     200 cierres de 60 ms con 60 ms abiertos → +200; 200 de 40 ms (bajo el umbral de 50 ms) → +0;
-    100 cierres de 100 ms con 5 rebotes de 3 ms en cada flanco cada 250 ms → +100. PASS: los tres
+    100 cierres de 150 ms con 5 rebotes de 3 ms en cada flanco cada 300 ms (90 ms cerrados seguidos) → +100. PASS: los tres
     conteos exactos, `total_l` = pulsos × 3,785 L (± 0,01 L) y ningún reinicio."""
     tb = testbench
     with case(tb, "TC-MED-A12", "Medidor: umbral de 50 ms y rebotes", run_dir) as c, \
@@ -271,7 +271,7 @@ def test_tc_med_a12_umbral_y_rebotes(testbench, dut_slot, dut_mac, firmware, run
         t0, reg = _a_operativo(tb, dut_slot, banco, c)
         cuentas = [_med(reg, t0)[0]]
         for paso, (n, cierre, periodo, reb, reb_ms) in enumerate(
-                [(200, 60, 120, 0, 0), (200, 40, 120, 0, 0), (100, 100, 250, 5, 3)], 1):
+                [(200, 60, 120, 0, 0), (200, 40, 120, 0, 0), (100, 150, 300, 5, 3)], 1):
             c.step(f"Tren {paso}: {n} cierres de {cierre} ms cada {periodo} ms, {reb} rebotes de {reb_ms} ms")
             pulsos(tb, n, cierre, periodo, rebotes=reb, rebote_ms=reb_ms)
             cuentas.append(_med(reg, time.time())[0])
