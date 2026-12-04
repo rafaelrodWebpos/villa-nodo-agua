@@ -377,6 +377,7 @@ def test_no_avisa_de_otros_eventos_ni_nodos():
 def test_avisos_por_el_canal_de_mensajes_uno_por_evento():
     (auto,) = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"]
     assert auto["mode"] == "queued"
+    assert auto["triggers"][0]["topic"] == "+/+/+/evento" and auto["triggers"][0]["qos"] == 1
     (rama,) = auto["actions"]
     assert rama["then"][0]["action"] == "script.villa_mensaje"
     assert rama["else"][0]["action"] == "persistent_notification.create"

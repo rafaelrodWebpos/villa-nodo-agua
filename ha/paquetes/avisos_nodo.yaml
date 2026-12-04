@@ -18,6 +18,7 @@ automation:
     triggers:
       - trigger: mqtt
         topic: "+/+/+/evento"
+        qos: 1                         # como lo publica el nodo: el broker no lo baja a 0 hacia HA
     conditions:
       - condition: template
         value_template: >-
