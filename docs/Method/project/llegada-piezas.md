@@ -228,6 +228,36 @@ Llegaron resistencias de 150 Ω al **1 %** (Innfeeltech ×100, más las del kit)
 
 **Libera** (con CR-TB-19): `bench-fuente-4-20ma` → JRN-01.7 y las lecturas de nivel de JRN-01.x.
 
+## 7. Medidor AS200U-75P (testigo, FR-MED) y generador de pulsos (CR-TB-27)
+
+El medidor da **1 pulso por galón** con un contacto seco (reed). En el banco no pasa agua: los
+pulsos los da CR-TB-27, que todavía no está en el fork. El medidor real se prueba en la
+instalación, con la cubeta de C-INS-03.
+
+1. **Cableado del medidor real** (en la casa): los dos hilos del contacto, uno a GPIO18 y otro a
+   GND del nodo. El nodo pone el pull-up. Sin polaridad: es un contacto seco. Comprobar con el
+   portal: un giro lento del dial suma 1 pulso por galón.
+2. **Lo que pide CR-TB-27** (pedido a HARNESS; la forma de la API es una propuesta y está en
+   `tests/bench/estimulos.py::pulsos`):
+   - un contacto a GND en GPIO18 del DUT, aislado de la Pi (un canal de un 4066 o un optoacoplador);
+   - cierres de 3 a 1000 ms, con precisión de **± 2 ms**, para poder separar 40 ms de 60 ms
+     alrededor del umbral de 50 ms;
+   - rebotes programables de 2 a 5 ms en cada flanco, y trenes de hasta 1000 cierres.
+   - Ojo: el control de un CD4066 a 5 V necesita ≥ 3,5 V, así que un GPIO de la Pi (3,3 V) no
+     basta directo.
+3. **Pruebas listas** (en xfail hasta que `bench-pulsos-medidor` pase a `yes`), con su PASS en
+   el plan:
+   - TC-MED-A4: 1000 cierres con rebotes y el Wi-Fi caído a la mitad → 1000 exactos; persistencia
+     tras `reiniciar` y tras un corte.
+   - TC-MED-A5: caudal 2271 L/h ± 5 % y 5 ± 1 publicaciones en 5 min; el medidor no mueve la válvula.
+   - TC-MED-A6: el aviso de consumo con la casa cerrada sale de la cola cuando vuelve el broker.
+   - TC-MED-A7: órdenes inválidas rechazadas.
+   - TC-MED-A8: aviso de consumo diario.
+   - **TC-MED-A12 (nueva):** umbral de 50 ms (60 ms cuenta, 40 ms no) y 5 rebotes de 3 ms,
+     contados en el banco.
+
+**Libera:** `bench-pulsos-medidor` → TC-MED-A4–A8 y A12.
+
 ## Orden recomendado
 
 1. Relé (§5) y zumbador (§4): son sueltos y se ven a simple vista.
