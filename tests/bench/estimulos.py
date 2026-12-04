@@ -86,34 +86,90 @@ def flotador(tb, con_agua):
     tb._api_post("/api/stim/input", {"input": "flotador", "state": "cerrado" if con_agua else "abierto"})
 
 
+# CR-TB-27 en el fork (PR #8, instalado desactivado en 3dded9e): límites de POST /api/stim/meter
+PULSOS_MAX = 1000
+CIERRE_MS = (3, 1000)
+PERIODO_MAX_MS = 60000          # el banco no acepta más; por encima, un tren de 1 por cierre
+REBOTES_MAX = 5
+REBOTE_MS = (2, 5)
+TREN_MAX_S = 3600
+
+
+class BancoPulsosError(RuntimeError):
+    """El tren no salió como se pidió (flancos tarde, escrituras fallidas o cierres de menos):
+    la culpa es del banco, no del nodo; la prueba no puede concluir nada del conteo."""
+
+
+def _tren(tb, n, cierre_ms, periodo_ms, rebotes, rebote_ms):
+    r = tb._api_post("/api/stim/meter", {"count": n, "close_ms": cierre_ms, "period_ms": periodo_ms,
+                                         "bounces": rebotes, "bounce_ms": rebote_ms})
+    return float(r.get("duration_s", n * periodo_ms / 1000))
+
+
+def _esperar_tren(tb, fin):
+    while True:
+        st = tb._api_get("/api/stim/meter")
+        if not st.get("running"):
+            return st
+        if time.time() > fin + 30:
+            raise TimeoutError(f"CR-TB-27: el tren no terminó {fin - time.time() + 30:.0f} s después de lo previsto")
+        time.sleep(min(5.0, max(0.5, fin - time.time())))
+
+
+def verificar_tren(tb, n, st=None):
+    """Estado del último tren (GET /api/stim/meter): exige `sent == n`, `late == 0` y
+    `errors == 0`; si no, BancoPulsosError. Devuelve el estado."""
+    st = st if st is not None else tb._api_get("/api/stim/meter")
+    if st.get("running"):
+        raise BancoPulsosError("CR-TB-27: el tren sigue corriendo")
+    malo = [f"{k}={st.get(k)}" for k, ok in (("sent", st.get("sent") == n), ("late", st.get("late") == 0),
+                                             ("errors", st.get("errors") == 0)) if not ok]
+    if malo:
+        raise BancoPulsosError(f"CR-TB-27: tren de {n} con {', '.join(malo)} "
+                               f"(max_error_ms={st.get('max_error_ms')}): fallo del banco, no del nodo")
+    return st
+
+
 def pulsos(tb, n, cierre_ms=100, periodo_ms=200, rebotes=0, rebote_ms=0, esperar=True):
     """Tren de `n` cierres de contacto seco en GPIO18 del DUT (bench-pulsos-medidor), con
-    `rebotes` rebotes de `rebote_ms` en cada flanco. Con esperar=False vuelve enseguida y el
-    tren sigue; devuelve la hora (time.time()) en que el tren termina.
+    `rebotes` rebotes de `rebote_ms` en cada flanco. Con esperar=True espera al final y verifica
+    el tren (verificar_tren); con esperar=False vuelve enseguida y el tren sigue: el que llama
+    espera hasta la hora devuelta (time.time() del final) y llama a verificar_tren(tb, n).
 
-    API PROPUESTA a HARNESS para CR-TB-27 (llegada-piezas.md §7; si el fork elige otra forma, se
-    cambia solo aquí): POST /api/stim/meter {"count", "close_ms", "period_ms", "bounces",
-    "bounce_ms"} → {"duration_s"}; GET /api/stim/meter → {"running", "sent"}. Un rebote es una
-    apertura de `bounce_ms` seguida de un cierre de `bounce_ms`, al principio y al final de cada
-    cierre, dentro de `close_ms`. Mientras la capacidad siga en `available: no`, la prueba no llega aquí."""
+    API del fork (CR-TB-27, PR #8): POST /api/stim/meter {"count", "close_ms", "period_ms",
+    "bounces", "bounce_ms"} → {"duration_s", ...}; GET /api/stim/meter → {"running", "count",
+    "sent", "max_error_ms", "late", "errors", "tolerance_ms"}; uno a la vez (409). Un rebote es
+    una apertura de `bounce_ms` seguida de un cierre de `bounce_ms`, al principio y al final de
+    cada cierre, dentro de `close_ms`. `duration_s` es un tope (el último cierre acaba
+    periodo − cierre antes). Con periodo_ms > 60000 (límite del banco) cada cierre va como un tren
+    de 1 y la separación la pone el host: solo con esperar=True."""
     n, cierre_ms, periodo_ms = int(n), int(cierre_ms), int(periodo_ms)
-    if n < 1 or not 0 < cierre_ms < periodo_ms or 2 * 2 * rebotes * rebote_ms >= cierre_ms:
-        raise ValueError(f"CR-TB-27: tren imposible: {n} × {cierre_ms}/{periodo_ms} ms, {rebotes}×{rebote_ms} ms")
+    rebotes, rebote_ms = int(rebotes), int(rebote_ms)
+    if not 1 <= n <= PULSOS_MAX or not CIERRE_MS[0] <= cierre_ms <= CIERRE_MS[1] or not cierre_ms < periodo_ms:
+        raise ValueError(f"CR-TB-27: tren imposible: {n} × {cierre_ms}/{periodo_ms} ms")
+    if not 0 <= rebotes <= REBOTES_MAX or (rebotes and not REBOTE_MS[0] <= rebote_ms <= REBOTE_MS[1]):
+        raise ValueError(f"CR-TB-27: rebotes {rebotes} × {rebote_ms} ms fuera de 0–5 × 2–5 ms")
+    if 4 * rebotes * rebote_ms >= cierre_ms:
+        raise ValueError(f"CR-TB-27: {rebotes} × {rebote_ms} ms de rebote no caben en {cierre_ms} ms")
     if rebotes and (cierre_ms - 4 * rebotes * rebote_ms < 60 or periodo_ms - cierre_ms < 60):
         # con rebotes, el tren quiere contar: tiene que quedar un cierre seguido y una apertura
         # de ≥ 60 ms (umbral de 50 ms de FR-MED-01 + margen); si no, cuenta 0 y la culpa no es del nodo
         raise ValueError(f"CR-TB-27: con {rebotes}×{rebote_ms} ms de rebote, {cierre_ms}/{periodo_ms} ms no deja "
                          "60 ms cerrados y 60 ms abiertos seguidos")
-    r = tb._api_post("/api/stim/meter", {"count": n, "close_ms": cierre_ms, "period_ms": periodo_ms,
-                                         "bounces": int(rebotes), "bounce_ms": int(rebote_ms)})
-    fin = time.time() + float(r.get("duration_s", n * periodo_ms / 1000))
+    if n * periodo_ms > TREN_MAX_S * 1000:
+        raise ValueError(f"CR-TB-27: tren de más de {TREN_MAX_S} s")
+    if periodo_ms > PERIODO_MAX_MS:
+        if not esperar:
+            raise ValueError("CR-TB-27: con periodo > 60 s el host separa los cierres: solo con esperar=True")
+        t0 = time.time()
+        for i in range(n):
+            time.sleep(max(0.0, t0 + i * periodo_ms / 1000 - time.time()))
+            fin = time.time() + _tren(tb, 1, cierre_ms, cierre_ms + 60, rebotes, rebote_ms)
+            verificar_tren(tb, 1, _esperar_tren(tb, fin))
+        return time.time()
+    fin = time.time() + _tren(tb, n, cierre_ms, periodo_ms, rebotes, rebote_ms)
     if esperar:
-        while time.time() < fin + 30:
-            time.sleep(min(5.0, max(0.5, fin - time.time())))
-            if not tb._api_get("/api/stim/meter").get("running"):
-                break
-        else:
-            raise TimeoutError(f"CR-TB-27: el tren de {n} pulsos no terminó en {fin - time.time() + 30:.0f} s")
+        verificar_tren(tb, n, _esperar_tren(tb, fin))
     return fin
 
 
