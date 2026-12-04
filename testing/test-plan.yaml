@@ -2306,6 +2306,21 @@ tests:
       con motivo=diario, ninguno con motivo=hora
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a8_aviso_diario
     status: not_run
+  - id: TC-MED-A12
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-MED-01]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board]
+    salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
+    expect: >
+      el contrato de host de FR-MED-01 con el hilo real a GPIO18: 200 cierres de 60 ms con 60 ms abiertos → +200
+      pulsos; 200 de 40 ms → +0; 100 de 150 ms cada 300 ms con 5 rebotes de 3 ms en cada flanco (90 ms cerrados seguidos) → +100; total_l =
+      pulsos × 3,785 L ± 0,01 L; ningún reinicio. Precisión del generador: ± 2 ms (llegada-piezas §7)
+    impl: tests/bench/test_med_pulsos.py::test_tc_med_a12_umbral_y_rebotes
+    status: not_run
   - id: TC-MED-A9
     shape: atomic
     kind: standard
