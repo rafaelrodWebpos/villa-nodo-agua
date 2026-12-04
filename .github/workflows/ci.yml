@@ -30,6 +30,12 @@ jobs:
         run: python3 tests/host/test_limite_espera.py
       - name: Comprobador de las 31 pull-down de los CD4066 (SIP-9), con bus simulado
         run: python3 tests/host/test_pulldown_4066.py
+      - name: Estímulos del banco (CR-TB-16/17/18/22) contra API simulada
+        run: python3 tests/host/test_estimulos_es.py
+      - name: DAC del banco (CR-TB-20) contra API simulada
+        run: python3 tests/host/test_estimulos_dac.py
+      - name: Pulsos del medidor (CR-TB-27) contra la API del fork, simulada
+        run: python3 tests/host/test_estimulos_pulsos.py
 
   test-plan:            # un plan que no carga pone la CI en rojo
     runs-on: ubuntu-latest

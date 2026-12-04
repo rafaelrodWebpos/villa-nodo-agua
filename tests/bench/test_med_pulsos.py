@@ -8,7 +8,7 @@ import time
 import pytest
 
 from benchlib import case
-from estimulos import finales_valvula, pulsos
+from estimulos import finales_valvula, pulsos, verificar_tren
 from test_fase2 import _eventos, _ultimo
 from test_mqtt import T11, _a_operativo, _guardar, _nodo, _suscribir, _ultimo_arranque, configurado
 
@@ -61,6 +61,7 @@ def test_tc_med_a4_conteo_y_persistencia(testbench, dut_slot, dut_mac, firmware,
         time.sleep(100)
         banco.ap_off()
         time.sleep(max(0.0, fin - time.time()) + 2)
+        verificar_tren(tb, 1000)
         p1, _ = _med(reg, time.time())
         banco.ap_on()
         c.step("300 pulsos y «reiniciar»")
