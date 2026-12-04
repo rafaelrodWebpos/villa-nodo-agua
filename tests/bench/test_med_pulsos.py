@@ -256,3 +256,32 @@ def test_tc_med_a8_aviso_diario(testbench, dut_slot, dut_mac, firmware, run_dir,
         c.note("", "## Resultado", "", f"- eventos: {ev}")
         assert [e.get("motivo") for e in ev] == ["diario"], f"se esperaba un solo motivo=diario: {ev}"
         c.passed("un consumo_casa_cerrada motivo=diario con 11,4 L")
+
+
+@pytest.mark.necesita("bench-pulsos-medidor")
+def test_tc_med_a12_umbral_y_rebotes(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-MED-A12 · FR-MED-01 en el banco (su contrato de host, con el hilo real) — tres trenes:
+    200 cierres de 60 ms con 60 ms abiertos → +200; 200 de 40 ms (bajo el umbral de 50 ms) → +0;
+    100 cierres de 100 ms con 5 rebotes de 3 ms en cada flanco cada 250 ms → +100. PASS: los tres
+    conteos exactos, `total_l` = pulsos × 3,785 L (± 0,01 L) y ningún reinicio."""
+    tb = testbench
+    with case(tb, "TC-MED-A12", "Medidor: umbral de 50 ms y rebotes", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        banco.broker_on()
+        t0, reg = _a_operativo(tb, dut_slot, banco, c)
+        cuentas = [_med(reg, t0)[0]]
+        for paso, (n, cierre, periodo, reb, reb_ms) in enumerate(
+                [(200, 60, 120, 0, 0), (200, 40, 120, 0, 0), (100, 100, 250, 5, 3)], 1):
+            c.step(f"Tren {paso}: {n} cierres de {cierre} ms cada {periodo} ms, {reb} rebotes de {reb_ms} ms")
+            pulsos(tb, n, cierre, periodo, rebotes=reb, rebote_ms=reb_ms)
+            cuentas.append(_med(reg, time.time())[0])
+        e = reg.esperar(r"med: pulsos=\d+ total_l=([\d.]+)", MED_ESPERA_S, desde_ts=time.time())
+        total = float(re.search(r"total_l=([\d.]+)", e["text"])[1]) if e else None
+        d = [b - a for a, b in zip(cuentas, cuentas[1:])]
+        c.note("", "## Resultado", "", f"- pulsos por tren: {d} (esperado [200, 0, 100])",
+               f"- total_l: {total}; pulsos: {cuentas[-1]} → {cuentas[-1] * L_PULSO:.2f} L")
+        assert d == [200, 0, 100], f"conteos {d}, esperado [200, 0, 100] (FR-MED-01)"
+        assert total is not None and abs(total - cuentas[-1] * L_PULSO) <= 0.01, f"total_l {total} ≠ pulsos × 3,785 L"
+        sin = [x["text"] for x in _ultimo_arranque(reg) if "boot: " in x["text"] and " fw=" in x["text"]]
+        assert len(sin) <= 1, f"el nodo se reinició: {sin}"
+        c.passed(f"umbral y rebotes: {d}; total_l {total}")
