@@ -90,6 +90,81 @@ def huecos(st, cortes, ciclo_s=60, holgura_s=15, vuelta_s=150):
     return out
 
 
+def status_retenidos(msgs, base):
+    """[(t, status)] de los status con retain = 1 (online) que recibió el suscriptor. El broker
+    solo entrega retain = 1 al suscribirse; a un suscriptor ya suscrito le llega retain = 0. Un
+    retenido a mitad de la prueba prueba, por eso, que el suscriptor se volvió a suscribir."""
+    out = []
+    for m in msgs:
+        if m["topic"] == f"{base}/status" and m["retain"] and m["payload"]:
+            try:
+                st = json.loads(m["payload"])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(st, dict) and st.get("estado") == "online":
+                out.append((m["t"], st))
+    return out
+
+
+def separar_huecos(st, msgs, base, lista, conexiones, fallos_red, ciclo_s=60, holgura_s=15):
+    """Separa los huecos de `huecos()` en (del_nodo, del_suscriptor) (anexo H-97).
+
+    Un hueco es del suscriptor (el lado de la prueba perdió la red; el nodo siguió publicando)
+    solo si se cumplen las cuatro cosas:
+      0. la laptop perdió la red con el banco dentro del hueco: hay algún intento fallido de
+         la Vigia (`fallos_red`, instantes) en él. Si el que se cae es el nodo, el AP o el
+         broker, la API del banco (por la LAN, no por el AP) sigue respondiendo;
+      1. el suscriptor se volvió a suscribir dentro del hueco: hay una reconexión en
+         `conexiones` y llegó un status retenido (retain = 1);
+      2. el uptime_s del último retenido está entre el del status anterior y el siguiente, y
+         se publicó como mucho un ciclo + holgura antes de la reconexión: el nodo publicaba
+         hasta que el suscriptor volvió;
+      3. el uptime_s avanza lo mismo que el reloj a lo largo del hueco (± holgura): sin
+         reinicio ni parada del nodo. Una parada del ciclo de más de ~30 s la corta el
+         watchdog (TC-WDT-02), y el reinicio se ve en el uptime y en la consola.
+    Lo que no se puede ver desde un suscriptor ciego: un ciclo sin publicar que empieza y acaba
+    del todo antes del último retenido. Por eso la prueba informa cada hueco del suscriptor.
+    Todo lo demás es del nodo. Devuelve listas de dict {t, s, motivo/uptime...}."""
+    ret = status_retenidos(msgs, base)
+    nodo, sus = [], []
+    for h0, dur in lista:
+        par = next(((a, b) for a, b in zip(st, st[1:]) if abs(round(a[0], 1) - h0) < 0.11), None)
+        if par is not None and abs((par[1][0] - par[0][0]) - dur) > 0.2:
+            par = None
+        if par is None:
+            nodo.append({"t": h0, "s": dur, "motivo": "sin status de borde"})
+            continue
+        (t0, a), (t1, b) = par
+        u0, u1 = a.get("uptime_s"), b.get("uptime_s")
+        dentro = [(t, r) for t, r in ret if t0 < t <= t1 and isinstance(r.get("uptime_s"), int)]
+        recon = [c for c in conexiones if t0 < c <= t1]
+        motivo = None
+        if not (isinstance(u0, int) and isinstance(u1, int)):
+            motivo = "uptime_s ausente"
+        elif abs((u1 - u0) - (t1 - t0)) > holgura_s:
+            motivo = f"uptime_s avanza {u1 - u0} s en {t1 - t0:.0f} s"
+        elif not any(t0 < f <= t1 for f in fallos_red):
+            motivo = "sin fallo de red de la laptop con el banco dentro del hueco"
+        elif not dentro:
+            motivo = "sin status retenido dentro del hueco (el suscriptor no se volvió a suscribir)"
+        elif not recon:
+            motivo = "sin reconexión del suscriptor dentro del hueco"
+        else:
+            tr, r = dentro[-1]
+            ur = r["uptime_s"]
+            t_pub = t0 + (ur - u0)                    # cuándo lo publicó el nodo, por su uptime
+            if not u0 < ur <= u1:
+                motivo = f"retenido con uptime_s={ur} fuera de ({u0}, {u1}]"
+            elif tr - t_pub > ciclo_s + holgura_s:
+                motivo = f"el último retenido es de {tr - t_pub:.0f} s antes de la reconexión"
+            else:
+                sus.append({"t": h0, "s": dur, "uptime": (u0, ur, u1), "reconexion": round(tr, 1),
+                            "retenido_antes_s": round(tr - t_pub, 1)})
+                continue
+        nodo.append({"t": h0, "s": dur, "motivo": motivo})
+    return nodo, sus
+
+
 REINTENTOS_S = (5, 10, 20)
 SIN_BANCO_MAX_S = 120
 

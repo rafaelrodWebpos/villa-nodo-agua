@@ -1200,7 +1200,13 @@ tests:
       USB_UART_CHIP_RESET) es del banco (upstream #83, #86; PR #87) y se informa sin contar
       como fallo; cualquier otra causa falla. Consola de apoyo (upstream #80): ningún task_wdt
       ni rst: que no sea del banco. Tras cada corte, un status en vivo en ≤ 150 s; fuera de
-      los cortes y de los reinicios del banco, ningún hueco entre status > 75 s. Sin sensores
+      los cortes y de los reinicios del banco, ningún hueco entre status > 75 s. Un hueco es
+      del suscriptor (se informa, no cuenta; H-97) solo si dentro de él la laptop perdió la red
+      con el banco (un intento fallido de la API, que se lee cada 30 s), el suscriptor se volvió a
+      suscribir (reconexión registrada y status retenido online), el uptime_s del retenido está
+      entre los de los bordes y se publicó ≤ 75 s antes de la reconexión, y el uptime_s avanza
+      lo mismo que el reloj (± 15 s); si falta una, el hueco es del nodo y falla (un corte de la
+      laptop más corto que la lectura de 30 s cuenta, por eso, como del nodo). Sin sensores
       aún: no hay Δlecturas ni control med: (el control positivo es el status de cada ciclo).
       Si el AP o el broker cambian de manos (otro uso del banco), not done sin tocar lo ajeno.
       NODO_WDT_HUMO=1: corrida de humo de 15 min con un corte de broker, no cuenta como resultado.
@@ -1276,7 +1282,8 @@ tests:
       retenido con uptime_s=27600 se publicó dentro del hueco; los 5 cortes se recuperaron (3,4 s el
       broker, 26 s el Wi-Fi). El resultado original no se edita; el análisis va en
       test-results/20261121T232146Z-689e4b9/TC-WDT-01-anexo-H-97.md. Pendiente: distinguir una caída
-      del suscriptor de un ciclo sin publicar y repetir la 24 h limpia.
+      del suscriptor de un ciclo sin publicar y repetir la 24 h limpia. Hecho sin banco (2026-12-03,
+      est.separar_huecos, tests/host/test_estabilidad.py con la réplica de H-97): queda repetir la 24 h.
   - id: TC-WDT-02
     shape: atomic
     kind: standard

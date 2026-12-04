@@ -82,6 +82,79 @@ class TestEstabilidad(unittest.TestCase):
         self.assertEqual([(x[1], x[3]) for x in r], [("0x15", "banco"), ("0x7", "nodo"), ("0xc", "nodo")])
 
 
+class TestHuecoDelSuscriptor(unittest.TestCase):
+    """Anexo H-97: un hueco de 240 s en los status en vivo porque el suscriptor perdió la red
+    (Errno 101) mientras el nodo seguía publicando. Réplica con los tiempos de la corrida
+    20261121T232146Z-689e4b9 (relativos a t0 = 0)."""
+    T0, U0 = 27427.16, 27420
+
+    def caso(self, retenido=(27600, 27648.47), vivo=(27660, 27667.16), recon=(27648.0,), extra=(), reset="usb",
+             red=(27469.0, 27600.0)):   # intentos fallidos de la Vigia (Errno 101, 03:00:29–03:03:34)
+        ms = [msg(self.T0 - 60, self.U0 - 60), msg(self.T0, self.U0), msg(vivo[1], vivo[0], reset),
+              msg(vivo[1] + 60, vivo[0] + 60, reset)]
+        if retenido:
+            ms.append(msg(retenido[1], retenido[0], reset, retain=True))
+        ms = sorted(ms + list(extra), key=lambda m: m["t"])
+        st = e.status_vivos(ms, BASE)
+        h = e.huecos(st, [])
+        self.assertEqual(len(h), 1)
+        return e.separar_huecos(st, ms, BASE, h, [0.0, *recon], list(red))
+
+    def test_replica_h97_es_del_suscriptor(self):
+        nodo, sus = self.caso()
+        self.assertEqual(nodo, [])
+        self.assertEqual(len(sus), 1)
+        self.assertEqual(sus[0]["uptime"], (27420, 27600, 27660))
+        self.assertAlmostEqual(sus[0]["retenido_antes_s"], 41.3, places=1)
+
+    def test_sin_fallo_de_red_de_la_laptop_es_del_nodo(self):
+        # el nodo (o el AP o el broker) se cayó y el suscriptor se reconectó, pero la API del
+        # banco siguió respondiendo: la red de la laptop no falló, el hueco es del nodo
+        nodo, sus = self.caso(red=())
+        self.assertEqual(sus, [])
+        self.assertIn("sin fallo de red", nodo[0]["motivo"])
+
+    def test_fallo_de_red_fuera_del_hueco_es_del_nodo(self):
+        self.assertEqual(self.caso(red=(20000.0,))[1], [])
+
+    def test_sin_retenido_es_del_nodo(self):
+        nodo, sus = self.caso(retenido=None)
+        self.assertEqual(sus, [])
+        self.assertIn("sin status retenido", nodo[0]["motivo"])
+
+    def test_retenido_viejo_es_del_nodo(self):
+        # el nodo dejó de publicar tras uptime 27480: el retenido que entrega el broker es viejo
+        nodo, sus = self.caso(retenido=(27480, 27648.47))
+        self.assertEqual(sus, [])
+        self.assertIn("antes de la reconexión", nodo[0]["motivo"])
+
+    def test_retenido_de_antes_del_hueco_es_del_nodo(self):
+        nodo, _ = self.caso(retenido=(27400, 27648.47))
+        self.assertIn("fuera de", nodo[0]["motivo"])
+
+    def test_salto_de_uptime_es_del_nodo(self):
+        # reinicio del nodo dentro del hueco (el del banco, reset=usb, ya lo aparta huecos())
+        nodo, sus = self.caso(retenido=(30, 27648.47), vivo=(60, 27667.16), reset="task_wdt")
+        self.assertEqual(sus, [])
+        self.assertIn("uptime_s avanza", nodo[0]["motivo"])
+
+    def test_uptime_parado_es_del_nodo(self):
+        # el nodo se colgó 180 s sin reiniciar: el uptime_s se publica pero el reloj avanzó más
+        nodo, _ = self.caso(vivo=(27480, 27667.16), retenido=(27470, 27648.47))
+        self.assertIn("uptime_s avanza", nodo[0]["motivo"])
+
+    def test_reconexion_fuera_del_hueco_es_del_nodo(self):
+        nodo, sus = self.caso(recon=(1000.0,))
+        self.assertEqual(sus, [])
+        self.assertIn("sin reconexión", nodo[0]["motivo"])
+
+    def test_retenido_offline_no_cuenta(self):
+        off = {"t": 27648.47, "topic": BASE + "/status", "retain": True,
+               "payload": json.dumps({"estado": "offline", "uptime_s": 27600})}
+        nodo, sus = self.caso(retenido=None, extra=[off])
+        self.assertEqual(sus, [])
+
+
 class Reloj:
     def __init__(self):
         self.t, self.esperas = 1000.0, []

@@ -137,6 +137,7 @@ def test_tc_wdt_01_24h_stability(testbench, dut_slot, dut_mac, firmware, run_dir
             time.sleep(5)
             vigia.llamar("GET /api/serial/output", reg.leer)
             msgs = sub.mensajes()
+            conexiones = list(sub.conexiones)
         if ajeno and not caido:
             # Lo ajeno no se toca: limpiar() no apaga lo que ya no es de la prueba
             ok, ap = vigia.llamar("GET /api/wifi/ap_status", tb.ap_status)
@@ -153,6 +154,7 @@ def test_tc_wdt_01_24h_stability(testbench, dut_slot, dut_mac, firmware, run_dir
         ok, _ = vigia.llamar("GET /api/serial/output", reg.leer)
         ent = reg.entradas
         c.save_log("serie", [e["text"] for e in ent])
+        c.save_log("suscriptor", [f"{t - t0:+.2f} s suscrito ({_hora(t)})" for t in conexiones] or ["ninguna"])
         c.save_log("mqtt", [f"{m['t'] - t0:+.2f} s retain={int(m['retain'])} qos={m['qos']} {m['topic']} {m['payload']}"
                             for m in msgs])
         try:
@@ -187,6 +189,8 @@ def test_tc_wdt_01_24h_stability(testbench, dut_slot, dut_mac, firmware, run_dir
         rst_nodo = [x for x in rst if x[3] == "nodo"]
         wdt = [t.strip() for t in textos if "task_wdt" in t]
         huecos = est.huecos(ventana, cortes, CICLO_S, HOLGURA_S, VUELTA_S)
+        h_nodo, h_sus = est.separar_huecos(st, msgs, base, huecos, conexiones,
+                                           [x["t"] for x in fallidos], CICLO_S, HOLGURA_S)   # anexo H-97
         vueltas = []
         for k in cortes:
             nxt = next((t for t, _ in st if t > k["t_vuelta"]), None)
@@ -201,13 +205,17 @@ def test_tc_wdt_01_24h_stability(testbench, dut_slot, dut_mac, firmware, run_dir
                f"{[(_hora(r['t']), r['reset']) for r in del_banco] or 'ninguno'}",
                f"- reset que cambia sin reinicio: {ajenos or 'ninguno'}",
                f"- consola: rst: {[(x[1], x[2]) for x in rst] or 'ninguno'}; líneas con task_wdt: {len(wdt)}",
-               f"- huecos entre status fuera de cortes y reinicios del banco: {huecos or 'ninguno'}")
+               f"- huecos entre status fuera de cortes y reinicios del banco: {huecos or 'ninguno'}",
+               f"  - del nodo (cuentan): {[(_hora(h['t']), h['s'], h['motivo']) for h in h_nodo] or 'ninguno'}",
+               f"  - del suscriptor (perdió la red; el nodo siguió publicando; no cuentan, H-97): "
+               f"{[(_hora(h['t']), h['s'], h['uptime'], h['retenido_antes_s']) for h in h_sus] or 'ninguno'}",
+               f"- reconexiones del suscriptor: {[_hora(t) for t in conexiones[1:]] or 'ninguna'}")
         assert not wdt, f"reinicio por watchdog (consola): {wdt[:3]}"
         assert not del_nodo, f"reinicio del nodo: {[(r['reset'], r['uptime_antes'], r['uptime_despues']) for r in del_nodo]}"
         assert not rst_nodo, f"rst: que no es del banco en la consola: {rst_nodo[:3]}"
         assert not ajenos, f"reset cambió sin reinicio: {ajenos}"
         assert len(cortes) == len(CORTES), f"solo {len(cortes)} de {len(CORTES)} cortes hechos"
         assert all(v is not None and v <= VUELTA_S for _, _, v in vueltas), f"recuperación tras un corte > {VUELTA_S} s: {vueltas}"
-        assert not huecos, f"huecos entre status (ciclos sin publicar) fuera de los cortes: {huecos[:5]}"
+        assert not h_nodo, f"huecos entre status (ciclos sin publicar) fuera de los cortes: {h_nodo[:5]}"
         c.passed(f"{(t_real_fin - t_ini) / 3600:.2f} h ({_hora(t_ini)} → {_hora(t_real_fin)}), {len(cortes)} cortes: "
                  f"0 reinicios del nodo, {len(del_banco)} del banco, reset={a.get('reset')}")
