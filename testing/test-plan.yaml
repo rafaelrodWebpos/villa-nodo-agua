@@ -722,7 +722,10 @@ tests:
       script.villa_mensaje o, si falta, persistent_notification; texto ≤ 120 caracteres. El aviso en el
       teléfono en ≤ 1 min queda para la puesta en marcha (field, §3.5)
     impl: tests/ha/test_vistas.py   # test_aviso_*, test_sin_ts_*, test_no_avisa_*; CI job ha-config
-    status: not_run
+    status: successful
+    commit: 6d73490
+    date: 2026-12-03
+    ci_run: 47249613947   # ci.yml ha-config (PR #56)
   - id: TC-LOG-05
     shape: atomic
     kind: standard
