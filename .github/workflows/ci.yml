@@ -28,6 +28,8 @@ jobs:
         run: python3 tests/host/test_consola.py
       - name: H-62 límite de esperas del hook de la sesión de IA
         run: python3 tests/host/test_limite_espera.py
+      - name: Comprobador de las 31 pull-down de los CD4066 (SIP-9), con bus simulado
+        run: python3 tests/host/test_pulldown_4066.py
 
   test-plan:            # un plan que no carga pone la CI en rojo
     runs-on: ubuntu-latest

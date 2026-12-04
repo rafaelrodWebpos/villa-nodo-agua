@@ -139,6 +139,40 @@ El que llega es el **CD4066BE** (VANXY ×20).
    **14-dic**. Así, hasta que arranca el portal, todos los interruptores quedan apagados (lazos
    en abierta, finales en cortado, entradas en abierto) en vez de flotando. Carga en cada pin
    del MCP23017: 0,5 mA a 5 V. Comprobar con la Pi apagada: cada línea de control a ≈ 0 V.
+
+   **Montaje con SIP-9 de 10 kΩ** (red de 8 resistencias con un común). Hacen falta 4 SIP-9, que
+   dan 32 posiciones (31 líneas y 1 de repuesto):
+   - **Pin 1 del SIP-9** (marcado con un punto) es el común y va a **GND**. Los pines 2–9 van,
+     cada uno, a una entrada de control. Si se monta al revés, el común queda en una línea y
+     las otras 7 quedan sin pull-down: el comprobador lo detecta.
+   - Entradas de control del CD4066B (DIP-14): interruptor 1 en el pin 13, 2 en el pin 5, 3 en
+     el pin 6 y 4 en el pin 12.
+   - **Un SIP-9 por cada dos 4066**, pegado a ellos. Orden propuesto, si el cableado sigue el
+     orden de los pines de los MCP23017 del `stim.json` (si no, se anota el real en esta tabla):
+
+     | SIP-9 | 4066 | Líneas (`stim.json` del fork) |
+     |---|---|---|
+     | 1 | 1 y 2 | 0x20 GPA0–GPA7: lazos 1–2 (serie, mojada, corto), lazo 3 serie y mojada |
+     | 2 | 3 y 4 | 0x20 GPB0–GPB3 (lazo 3 corto, lazo 4) y 0x21 GPA0–GPA3 (lazo 5, lazo 6 serie) |
+     | 3 | 5 y 6 | 0x21 GPA4–GPB3: lazo 6 mojada y corto, lazos 7–8 |
+     | 4 | 7 y 8 | 0x23 GPA0–GPA6: finales (corte y forzado) y flotador, red y botón; 1 posición libre |
+
+   - Antes de alimentar: con un óhmetro, cada control a GND ≈ 10 kΩ. Es una ayuda del montaje,
+     no el resultado.
+
+   **Prueba lista (sin multímetro):** `scripts/bench/pulldown_4066.py /etc/rfc2217/stim.json`
+   corre en la Pi con el portal parado y el DUT apagado o desconectado. La Pi es de HARNESS: lo
+   corre HARNESS o el propietario.
+   - Activa el pull-up interno del MCP23017 en cada una de las 31 líneas y la lee. Con la
+     pull-down queda en ≈ 0,75 V y lee 0 (ok); sin ella, lee 1 (FALTA, con el nombre de la línea).
+   - Con la pull-down presente no mueve ningún interruptor. En una línea sin ella, el pull-up
+     de la medida la cierra unos ms (por eso el DUT apagado), y al terminar la deja como salida
+     en 0, con el interruptor abierto, en vez de flotando. No toca nada si el portal sigue en
+     marcha. Deja el pull-up como estaba. Un MCP23017 que no responde da «NO SE MIDE» (salida 2).
+   - **PASS:** «31/31 pull-down presentes» y salida 0.
+   - Si las 31 dan 1, no es concluyente: falta el común a GND, o el pull-up del chip está en su
+     máximo (115 µA × 10 kΩ = 1,15 V, por encima de 1,0 V). Se revisa el común y se repite.
+   - Prueba de host con bus simulado en la CI: `tests/host/test_pulldown_4066.py`.
 6. **Abierto:** control a 0 V, > 10 MΩ entre los extremos.
 7. **Señal:** ninguna señal conmutada puede pasar de VDD ni bajar de VSS.
 
