@@ -12,6 +12,7 @@
 import re
 import unicodedata
 from pathlib import Path
+from datetime import datetime, timezone
 
 import jinja2
 import pytest
@@ -306,3 +307,79 @@ def test_pila_baja_por_el_canal_de_mensajes(paquete):
     assert rama["then"][0]["action"] == "script.villa_mensaje"
     assert rama["else"][0]["action"] == "persistent_notification.create"
     assert len(auto["variables"]["mensaje"]) <= 120
+
+
+# --- Avisos de los eventos del nodo (ha/paquetes/avisos_nodo.yaml; FR-VIG-02 a FR-VIG-05) ---
+
+class DisparoMqtt:
+    def __init__(self, topic, payload):
+        self.topic = topic
+        if payload is not None:
+            self.payload_json = payload
+
+
+def _env_ha():
+    env = _env()
+    env.filters["timestamp_custom"] = lambda t, f: datetime.fromtimestamp(float(t), timezone.utc).strftime(f)
+    return env
+
+
+def aviso(topic, payload):
+    """Evalúa la automatización como HA: condición y luego las variables en orden. None si no avisa."""
+    (auto,) = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"]
+    env = _env_ha()
+    ahora = type("Ahora", (), {"timestamp": lambda self: AHORA})()
+    ctx = {"trigger": DisparoMqtt(topic, payload), "now": lambda: ahora}
+    if env.from_string(auto["conditions"][0]["value_template"]).render(**ctx).strip() != "True":
+        return None
+    for k, v in auto["variables"].items():
+        r = env.from_string(v).render(**ctx).strip()
+        ctx[k] = payload if k == "p" else (float(r) if k == "t_evento" else r)
+    return ctx["mensaje"]
+
+
+TOPICO = "sitio1/zona1/agua-a1b2c3/evento"
+TS = 1_800_000_000                # 2027-01-15 08:00 UTC (= AHORA)
+
+
+def test_aviso_casa_cerrada_con_valor_y_hora():          # FR-VIG-02
+    m = aviso(TOPICO, {"tipo": "casa_cerrada", "v": True, "antes": False, "ts": TS, "edad_s": 0})
+    assert "ACTIVADA" in m and "DESACTIVADA" not in m and "15/01 08:00" in m
+    m = aviso(TOPICO, {"tipo": "casa_cerrada", "v": False, "antes": True, "ts": TS, "edad_s": 0})
+    assert "DESACTIVADA" in m
+
+
+def test_aviso_sondas_inactivas():                        # FR-VIG-03
+    assert "inactivas: 8 " in aviso(TOPICO, {"tipo": "sondas_config", "inactivas": [8], "ts": TS, "edad_s": 0})
+    assert "inactivas: ninguna" in aviso(TOPICO, {"tipo": "sondas_config", "inactivas": [], "ts": TS, "edad_s": 0})
+
+
+def test_aviso_consumo_permitido_con_hora_de_fin():        # FR-VIG-04
+    m = aviso(TOPICO, {"tipo": "consumo_permitido", "hasta_min": 40, "ts": TS, "edad_s": 3})
+    assert "hasta las 08:40" in m and "08:00" in m
+
+
+def test_aviso_falla_nvs_con_motivo():                     # FR-VIG-05
+    assert "NVS, init" in aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "init", "ts": TS, "edad_s": 0})
+
+
+def test_sin_ts_la_hora_sale_de_edad_s():
+    m = aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "escritura", "edad_s": 600})
+    assert "15/01 07:50" in m                               # AHORA (08:00) − 10 min
+
+
+def test_no_avisa_de_otros_eventos_ni_nodos():
+    assert aviso(TOPICO, {"tipo": "fuga", "ts": TS, "edad_s": 0}) is None
+    assert aviso("sitio1/zona1/clima-a1b2c3/evento", {"tipo": "falla_nvs", "motivo": "init"}) is None
+    assert aviso(TOPICO, None) is None
+
+
+def test_avisos_por_el_canal_de_mensajes_uno_por_evento():
+    (auto,) = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"]
+    assert auto["mode"] == "queued"
+    (rama,) = auto["actions"]
+    assert rama["then"][0]["action"] == "script.villa_mensaje"
+    assert rama["else"][0]["action"] == "persistent_notification.create"
+    for p in ({"tipo": "consumo_permitido", "hasta_min": 999, "ts": TS, "edad_s": 0},
+              {"tipo": "sondas_config", "inactivas": [1, 2, 3, 4, 5, 6, 7, 8], "ts": TS, "edad_s": 0}):
+        assert len(aviso(TOPICO, p)) <= 120

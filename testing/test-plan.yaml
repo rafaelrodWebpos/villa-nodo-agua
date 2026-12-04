@@ -705,6 +705,24 @@ tests:
     commit: b512a5d
     date: 2026-12-03
     ci_run: 47128335041   # ci.yml host-tests (PR #54)
+  - id: TC-VIG-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-VIG-02, FR-VIG-03, FR-VIG-04, FR-VIG-05]
+    needs: [hosted-ci]
+    expect: >
+      parte de host de los contratos (nivel field) de FR-VIG-02 a 05: ha/paquetes/avisos_nodo.yaml,
+      con el tópico <sitio>/<zona>/agua-<id>/evento, da un aviso por evento casa_cerrada (valor nuevo y
+      hora), sondas_config (inactivas y hora), consumo_permitido (hora de fin = hora del evento +
+      hasta_min, y hora del evento) y falla_nvs (motivo y hora); la hora es ts o, sin ts, la llegada
+      menos edad_s; ningún aviso por otro tipo, otro nodo (clima-) ni un JSON roto; modo queued; por
+      script.villa_mensaje o, si falta, persistent_notification; texto ≤ 120 caracteres. El aviso en el
+      teléfono en ≤ 1 min queda para la puesta en marcha (field, §3.5)
+    impl: tests/ha/test_vistas.py   # test_aviso_*, test_sin_ts_*, test_no_avisa_*; CI job ha-config
+    status: not_run
   - id: TC-LOG-05
     shape: atomic
     kind: standard
@@ -1412,7 +1430,7 @@ tests:
     wave: 1
     phase: 1
     tier: host
-    verifies: [V01, V02, V03, V04, V05, V06, V07, V08, V09, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, FR-VAL-06, FR-VAL-11, FR-EJE-03]
+    verifies: [V01, V02, V03, V04, V05, V06, V07, V08, V09, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, FR-VAL-06, FR-VAL-10, FR-VAL-11, FR-EJE-03]
     needs: [hosted-ci]
     expect: >
       FSD 0.8.4: V13, V14 y V16 no mueven ni reabren con g_ciego (V16 rechaza sondas_en_falla); tras la palanca
