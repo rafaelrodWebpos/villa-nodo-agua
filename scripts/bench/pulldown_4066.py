@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprueba, una por una, las 31 resistencias de 10 kΩ a GND de las entradas de control de los CD4066
+"""Comprueba, una por una, las 32 resistencias de 10 kΩ a GND de las entradas de control de los CD4066
 (SIP-9; llegada-piezas.md §3, paso 5). Corre en la Pi del banco, con el portal PARADO (la Pi es de
 HARNESS: lo corre HARNESS o el propietario, nunca esta sesión), con el DUT APAGADO o desconectado
 del banco: en una línea sin pull-down, el pull-up de la medida cierra su interruptor unos ms.
@@ -18,7 +18,7 @@ arranque el portal.
 Uso en la Pi:  sudo systemctl stop rfc2217-portal   (o lo que HARNESS indique)
                python3 pulldown_4066.py /etc/rfc2217/stim.json
                sudo systemctl start rfc2217-portal
-Sale con 0 si las 31 están, 1 si falta alguna, 2 si no se puede medir (portal en marcha, sin bus)."""
+Sale con 0 si las 32 están, 1 si falta alguna, 2 si no se puede medir (portal en marcha, sin bus)."""
 import json
 import sys
 import time
