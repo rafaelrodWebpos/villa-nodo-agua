@@ -71,6 +71,49 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
    la salida tiene que quedar en 3,0–3,6 V, la ventana válida de FR-SON-04. Con 2,5 V,
    en 2,5 V ± 50 mV. Si cae fuera, se anota y se lleva al PM antes de seguir.
 
+**Diagrama** (MCP6002, DIP-8, vista de arriba; la muesca a la izquierda):
+
+```
+              +---U---+
+   OUT A  1 --|       |-- 8  VDD = 3,3 V (lado de 3,3 V de la Pi)
+   IN A-  2 --|MCP6002|-- 7  OUT B  (sin usar)
+   IN A+  3 --|       |-- 6  IN B-  → unir al 7
+   VSS    4 --|       |-- 5  IN B+  → a GND (la mitad B, en reposo)
+              +-------+
+
+   DAC canal 2 del dac.json ──[10 kΩ]── pin 3        pin 1 ── pin 2 (seguidor)
+   pin 1 ──────────────────────────────────────────→ referencia de los lazos (A3 del 0x4A)
+   pin 4 ── GND común (Pi, DAC y nodo)    100 nF entre pin 8 y pin 4, junto al chip
+```
+
+**Orden de montaje** (con todo apagado):
+1. Chip en la protoboard, la muesca a la izquierda. 100 nF entre los pines 8 y 4.
+2. Pin 8 a 3,3 V y pin 4 a GND (paso 1 de arriba).
+3. Puente del pin 1 al pin 2. Mitad B en reposo: pin 5 a GND y pin 6 al pin 7 (sin esto, la
+   mitad libre puede oscilar y calentar el chip).
+4. Resistencia de 10 kΩ desde la salida del MCP4728 que el `dac.json` asigna al canal 2 (VOUT C
+   si HARNESS sigue el orden 0 = A, 1 = B, 2 = C; confirmarlo en el `dac.json`) hasta el pin 3.
+5. Pin 1 al punto de referencia de los lazos (el que antes iba a 3,3 V fijo).
+6. Encender. Antes de nada, por la API: `GET /api/dac/status` debe mostrar el canal 2 con
+   `max_v` ≤ 3,3 V.
+
+**Pedido a HARNESS** (el fork y la Pi son suyos, este repo no los toca): en
+`/etc/rfc2217/dac.json`, el canal 2 con `max_v` ≤ 3,3 V y `label` «vref lazos», y que
+`POST /api/dac/set` con 5 V en ese canal devuelva error sin escribir.
+
+**Prueba lista** (sin lecturas a ojo): `tests/bench/test_montaje.py::test_montaje_mcp6002_seguidor`.
+Usa la ventana de FR-SON-04 del nodo (falla bajo 3,0 V) como comparador. PASS si se cumplen las
+cuatro cosas:
+- el tope es ≤ 3,3 V y el banco rechaza 5 V;
+- con 3,3 V y los 8 lazos, ningún `falla_vref` en 60 s;
+- bajando la entrada de 10 en 10 mV desde 3,10 V, la falla salta con la entrada en 3,0 V ± 50 mV
+  (es el desvío del seguidor con carga);
+- al volver a 3,3 V aparece «son: vref sin falla» y no hay reinicio.
+
+Dura unos 6 min. Queda en xfail hasta que `bench-vref-lazos`, `bench-lazos-fuga` y
+`nodo-io-montaje` pasen a `yes`. Los pasos 4 y 5 de arriba (± 20 mV sin carga) quedan cubiertos
+por el barrido con carga, que es el caso más exigente.
+
 **Libera:** `bench-vref-lazos` (TC-SON-A4, TC-SON-A5), junto con §1.
 
 ## 3. Interruptor analógico 4066 a 5 V (CR-TB-16/17/18: lazos, finales, flotador, red, botón)

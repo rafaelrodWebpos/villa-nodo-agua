@@ -1,0 +1,83 @@
+"""Puesta en marcha de las piezas del banco que llegan en diciembre (docs/Method/project/llegada-piezas.md).
+Son comprobaciones de la agenda de depuración (testing/debugging-agenda.md, fila 4), no casos del plan:
+prueban el montaje propio hacia este DUT, no un requisito. Quedan en xfail por la marca `necesita`
+hasta que sus capacidades pasen a `yes`; el instrumento es el propio nodo (sus decisiones y su consola),
+nunca una lectura a ojo.
+
+MCP6002 (§2 de llegada-piezas): seguidor de tensión del canal 2 del DAC de CR-TB-20 hacia A3 del 0x4A.
+El nodo no publica la tensión de A3; sí decide «falla_vref» fuera de 3,0–3,6 V (FR-SON-04, 5 s). Se usa
+esa ventana como comparador: con los 8 lazos cargando el seguidor, se baja la entrada en pasos de 10 mV
+desde 3,10 V hasta que el nodo declara la falla; la entrada a la que cruza menos 3,0 V es el desvío del
+seguidor con carga (± 10 mV del paso + el error del ADS1115, ≈ 3 mV)."""
+import time
+
+import pytest
+
+from benchlib import case
+from estimulos import DAC_VREF, secar_sondas, vref_lazos
+from test_mqtt import _a_operativo, _sin_reinicio, _ultimo_arranque, configurado
+
+UMBRAL_V = 3.0                      # FR-SON-04: borde inferior de la ventana válida de A3
+BARRIDO = [round(3.10 - 0.01 * i, 2) for i in range(21)]   # 3,10 → 2,90 V
+PASO_S = 7                          # la falla se declara a los 5 s (FR-SON-04) + margen
+DESVIO_MAX_V = 0.05                 # §2.5: con la carga de los 8 lazos, ± 50 mV
+
+
+def _vio(reg, texto, desde):
+    return [e for e in _ultimo_arranque(reg) if e.get("ts", 0) >= desde and texto in e["text"]]
+
+
+@pytest.mark.necesita("bench-vref-lazos", "bench-lazos-fuga", "nodo-io-montaje")
+def test_montaje_mcp6002_seguidor(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """MCP6002 · llegada-piezas §2, pasos 3–5. PASS si: (a) el canal de A3 tiene tope ≤ 3,3 V y el
+    banco rechaza 5 V; (b) con 3,3 V y los 8 lazos, ningún falla_vref en 60 s (salida en 3,0–3,6 V);
+    (c) el cruce a 3,0 V del barrido está en 3,0 V ± 50 mV; (d) al volver a 3,3 V, «son: vref sin
+    falla» y ningún reinicio."""
+    tb = testbench
+    with case(tb, "MONTAJE-MCP6002", "Seguidor MCP6002 del canal A3", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        c.step("Tope del canal de A3 en el banco (CR-TB-20, dac.json)")
+        canal = next((x for x in tb._api_get("/api/dac/status").get("channels", [])
+                      if x.get("channel") == DAC_VREF), None)
+        assert canal and canal.get("configured"), "canal de A3 sin configurar en dac.json (pedido a HARNESS)"
+        assert float(canal["max_v"]) <= 3.3, f"tope del canal de A3 = {canal['max_v']} V: debe ser ≤ 3,3 V"
+        rechazado = False
+        try:          # el tope es ≤ 3,3 V (comprobado arriba): el banco debe rechazarlo sin escribir
+            tb._api_post("/api/dac/set", {"channel": DAC_VREF, "volts": 5.0})
+        except Exception as exc:   # el driver eleva el error HTTP del rechazo
+            rechazado = True
+            c.note(f"- 5 V al canal de A3: rechazado ({type(exc).__name__})")
+        assert rechazado, "el banco aceptó 5 V en el canal de A3"
+
+        banco.broker_on()
+        vref_lazos(tb, 3.3)
+        secar_sondas(tb)                  # los 8 lazos cargan el seguidor (≈ 1,3 kΩ, ≈ 2,6 mA)
+        cruce = None
+        try:
+            _, reg = _a_operativo(tb, dut_slot, banco, c)
+            c.step("3,3 V con los 8 lazos durante 60 s")
+            t = time.time()
+            time.sleep(60)
+            assert not _vio(reg, "eve: falla_vref", t), "falla_vref con 3,3 V: la salida cae bajo 3,0 V con carga"
+            c.step(f"Barrido {BARRIDO[0]} → {BARRIDO[-1]} V, {PASO_S} s por paso")
+            for v in BARRIDO:
+                t = time.time()
+                vref_lazos(tb, v)
+                time.sleep(PASO_S)
+                if _vio(reg, "eve: falla_vref", t):
+                    cruce = v
+                    break
+        finally:
+            t_vuelta = time.time()
+            vref_lazos(tb, 3.3)
+        time.sleep(10)
+        sin_falla = _vio(reg, "son: vref sin falla", t_vuelta)
+        c.note("", "## Resultado", "",
+               f"- cruce a 3,0 V con la entrada en: {cruce} V"
+               + ("" if cruce is None else f" (desvío del seguidor con carga: {UMBRAL_V - cruce:+.3f} V)"),
+               f"- «son: vref sin falla» al volver a 3,3 V: {'sí' if sin_falla else 'no'}")
+        assert cruce is not None, f"ninguna falla_vref en el barrido hasta {BARRIDO[-1]} V"
+        assert abs(UMBRAL_V - cruce) <= DESVIO_MAX_V, f"desvío del seguidor {UMBRAL_V - cruce:+.3f} V > ± 50 mV"
+        assert sin_falla, "la falla no se cerró al volver a 3,3 V"
+        _sin_reinicio(_ultimo_arranque(reg))
+        c.passed(f"tope ≤ 3,3 V y 5 V rechazado; cruce en {cruce} V (desvío {UMBRAL_V - cruce:+.3f} V)")
