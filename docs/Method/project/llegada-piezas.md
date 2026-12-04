@@ -97,9 +97,12 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
 6. Encender. Antes de nada, por la API: `GET /api/dac/status` debe mostrar el canal 2 con
    `max_v` ≤ 3,3 V.
 
-**Pedido a HARNESS** (el fork y la Pi son suyos, este repo no los toca): en
-`/etc/rfc2217/dac.json`, el canal 2 con `max_v` ≤ 3,3 V y `label` «vref lazos», y que
-`POST /api/dac/set` con 5 V en ese canal devuelva error sin escribir.
+**En el banco (hecho el 2026-12-04):** el fork tiene el canal 2 con `label` «vref lazos» y
+`max_v` 3,3 V; `POST /api/dac/set` con 5 V en ese canal da 400 sin escribir (fork PR #7, revisión
+S6 y arreglos en el PR #10). Instalado en la Pi con el build `3dded9e`, **desactivado**
+(`/etc/rfc2217/dac.json` con `"enabled": false`). El Si5351 del generador queda apagado por
+defecto, así que el DAC puede ir en el bus 1 en 0x60. Al montar: Rafael activa el JSON con el
+bloque de activación y se corre la prueba de montaje en el momento.
 
 **Prueba lista** (sin lecturas a ojo): `tests/bench/test_montaje.py::test_montaje_mcp6002_seguidor`.
 Usa la ventana de FR-SON-04 del nodo (falla bajo 3,0 V) como comparador. PASS si se cumplen las
@@ -231,20 +234,25 @@ Llegaron resistencias de 150 Ω al **1 %** (Innfeeltech ×100, más las del kit)
 ## 7. Medidor AS200U-75P (testigo, FR-MED) y generador de pulsos (CR-TB-27)
 
 El medidor da **1 pulso por galón** con un contacto seco (reed). En el banco no pasa agua: los
-pulsos los da CR-TB-27, que todavía no está en el fork. El medidor real se prueba en la
+pulsos los da CR-TB-27, instalado en la Pi el 2026-12-04 (fork PR #8, build `3dded9e`) y
+**desactivado** hasta el montaje. El medidor real se prueba en la
 instalación, con la cubeta de C-INS-03.
 
 1. **Cableado del medidor real** (en la casa): los dos hilos del contacto, uno a GPIO18 y otro a
    GND del nodo. El nodo pone el pull-up. Sin polaridad: es un contacto seco. Comprobar con el
    portal: un giro lento del dial suma 1 pulso por galón.
-2. **Lo que pide CR-TB-27** (pedido a HARNESS; la forma de la API es una propuesta y está en
+2. **Lo que da CR-TB-27** (hecho en el fork; la API es la propuesta, sin cambios, y está en
    `tests/bench/estimulos.py::pulsos`):
-   - un contacto a GND en GPIO18 del DUT, aislado de la Pi (un canal de un 4066 o un optoacoplador);
+   - un contacto a GND en GPIO18 del DUT, aislado de la Pi: un canal CD4066 en el expansor 0x23,
+     pin 7 (entrada `medidor` del `stim.json`, confirmado por el propietario el 2026-12-04);
    - cierres de 3 a 1000 ms, con precisión de **± 2 ms**, para poder separar 40 ms de 60 ms
      alrededor del umbral de 50 ms;
    - rebotes programables de 2 a 5 ms en cada flanco, y trenes de hasta 1000 cierres.
-   - Ojo: el control de un CD4066 a 5 V necesita ≥ 3,5 V, así que un GPIO de la Pi (3,3 V) no
-     basta directo.
+   - el control del CD4066 a 5 V necesita ≥ 3,5 V: lo da el MCP23017 del lado de 5 V, no un GPIO
+     de la Pi;
+   - el banco mide el error de cada flanco y lo devuelve en `GET /api/stim/meter`
+     (`max_error_ms`, `late` = flancos con más de 2 ms de retraso). Una prueba que cuente cerca
+     del umbral de 50 ms tiene que exigir `late == 0`; si no, el fallo es del banco, no del nodo.
 3. **Pruebas listas** (en xfail hasta que `bench-pulsos-medidor` pase a `yes`), con su PASS en
    el plan:
    - TC-MED-A4: 1000 cierres con rebotes y el Wi-Fi caído a la mitad → 1000 exactos; persistencia
