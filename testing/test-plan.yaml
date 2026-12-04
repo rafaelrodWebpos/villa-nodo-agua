@@ -155,7 +155,7 @@ capabilities:
   bench-ads-desconexion:   {what: desconectar y reconectar un ADS1115 en marcha (FR-IO-06), available: no, reason: sin instrumento; con nodo-io-montaje puede hacerse con bench-operator-prompt (acto físico)}
   bench-dhcp-off:          {what: apagar solo el DHCP del AP del banco con el AP arriba, con contrato DHCP corto (FR-CON-A1), available: no, reason: CR-TB-24 (H-94 del piloto) — próxima ronda del fork}
   bench-broker-blackhole:  {what: descartar (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2), available: no, reason: CR-TB-23 (H-94 del piloto) — próxima ronda del fork}
-  bench-pulsos-medidor:    {what: "tren de cierres de contacto seco en GPIO18 del DUT con duración, periodo y rebote programables (FR-MED-*, H-96)", available: no, reason: "CR-TB-27 (propietario, 2026-11-21) — no implementado en el fork"}
+  bench-pulsos-medidor:    {what: "tren de cierres de contacto seco en GPIO18 del DUT con duración, periodo y rebote programables (FR-MED-*, H-96)", available: no, reason: "CR-TB-27 en el fork (PR #8) e instalado desactivado en 3dded9e (2026-12-04); pasa a yes tras el montaje del CD4066 en 0x23 pin 7 y MONTAJE-MEDIDOR"}
 
   # --- infraestructura propia ---
   hosted-ci:              {what: runner alojado de GitHub (host, build, escaneo de secretos), available: yes}
