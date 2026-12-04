@@ -1,0 +1,54 @@
+# Paquete de Home Assistant: avisos al propietario por los eventos del nodo de agua (FSD §21.1,
+# FR-VIG-02 a FR-VIG-05). El nodo publica cada evento en «<sitio>/<zona>/agua-<id>/evento», sin
+# retain, con el JSON de la cola de eventos (components/eventos/cola_eventos.c):
+#   {"tipo":"casa_cerrada","v":true,"antes":false,"ts":<época s, si hay hora>,"edad_s":N}
+#   {"tipo":"sondas_config","inactivas":[8],…}   {"tipo":"consumo_permitido","hasta_min":40,…}
+#   {"tipo":"falla_nvs","motivo":"init",…}
+# La hora del evento es `ts` si viene; si no, la hora de llegada menos `edad_s` (FR-PUB-04).
+# Canal: script.villa_mensaje (Telegram, de HARNESS); mientras no exista, el aviso queda en las
+# notificaciones de HA y dice que no salió por Telegram (mismo gancho que la estación del tiempo).
+# El plazo de ≤ 1 min y el aviso en el teléfono se prueban en la puesta en marcha (nivel field);
+# aquí, la CI (tests/ha/test_vistas.py) comprueba el filtro y el texto de cada aviso.
+
+automation:
+  - id: agua_aviso_eventos
+    alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido y falla de NVS
+    mode: queued                       # un aviso por evento, aunque lleguen varios juntos
+    max: 20
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/evento"
+        qos: 1                         # como lo publica el nodo: el broker no lo baja a 0 hacia HA
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('tipo') in ['casa_cerrada', 'sondas_config', 'consumo_permitido', 'falla_nvs'] }}
+    variables:
+      p: "{{ trigger.payload_json }}"
+      t_evento: "{{ p.ts if p.get('ts') is number else now().timestamp() - (p.get('edad_s', 0) | float(0)) }}"
+      hora: "{{ t_evento | timestamp_custom('%d/%m %H:%M') }}"
+      mensaje: >-
+        {%- if p.tipo == 'casa_cerrada' -%}
+          Agua: «casa cerrada» ahora {{ 'ACTIVADA' if p.get('v') else 'DESACTIVADA' }} ({{ hora }}).
+        {%- elif p.tipo == 'sondas_config' -%}
+          Agua: sondas de fuga inactivas: {{ p.get('inactivas', []) | join(', ') or 'ninguna' }} ({{ hora }}).
+        {%- elif p.tipo == 'consumo_permitido' -%}
+          Agua: consumo permitido hasta las {{ (t_evento | float(0) + 60 * (p.get('hasta_min', 0) | float(0))) | timestamp_custom('%H:%M') }} (aviso de las {{ hora }}).
+        {%- else -%}
+          Agua: falla de la memoria del nodo (NVS, {{ p.get('motivo', 'sin motivo') }}) ({{ hora }}).
+        {%- endif -%}
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ states('script.villa_mensaje') in ['on', 'off'] }}"
+        then:
+          - action: script.villa_mensaje
+            data:
+              mensaje: "{{ mensaje }}"
+        else:
+          - action: persistent_notification.create
+            data:
+              title: Nodo de agua
+              message: "{{ mensaje }} (No salió por Telegram: falta script.villa_mensaje.)"

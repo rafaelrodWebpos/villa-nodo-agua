@@ -91,10 +91,6 @@ sections:
           action: none
         double_tap_action:
           action: none
-        hold_action:
-          action: none
-        double_tap_action:
-          action: none
       - type: tile                     # abrir: también confirma, como en el prototipo
         entity: valve.agua_valvula
         name: Abrir el agua
