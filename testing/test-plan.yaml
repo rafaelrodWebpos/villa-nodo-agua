@@ -2405,8 +2405,11 @@ tests:
       T08, T14, reasociación FR-CON-A2, T08, T11 a 190 s; T15 a 300 s, T12 ×2, T11 a 345 s; T17, T22 por mqtt_down a 400 s,
       T11 a 410 s; T17, T19) → caidas_red 1, caidas_broker 2; red 100/90; broker 300/45 con inicio 1799999955 (hora válida)
       o null; al final broker 400/10; null antes de la primera; status con los 3 campos al final; 2^32 − 1 se queda; arranque → 0, 0, null
-    impl: null
-    status: not_run
+    impl: tests/host/test_caidas.c (components/conectividad/conectividad_caidas.c, publicador.c)
+    status: successful
+    commit: 1f4be62
+    date: 2026-12-05
+    ci_run: 47570242301
   - id: TC-CAI-A2
     shape: workflow
     kind: deviation

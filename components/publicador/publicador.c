@@ -54,7 +54,17 @@ int pub_status_json(char *buf, size_t cap, const pub_status_t *s)
     poner(&e, ",\"uptime_s\":%" PRIu32 ",\"lecturas\":%" PRIu32 ",\"err_sensor\":%" PRIu32 ",\"ota\":",
           s->uptime_s, s->lecturas, s->err_sensor);
     cadena(&e, s->ota ? s->ota : "ninguno");
-    poner(&e, ",\"hora_valida\":%s,\"eventos_perdidos\":%" PRIu32 "}", s->hora_valida ? "true" : "false", s->eventos_perdidos);
+    poner(&e, ",\"hora_valida\":%s,\"eventos_perdidos\":%" PRIu32, s->hora_valida ? "true" : "false", s->eventos_perdidos);
+    poner(&e, ",\"caidas_red\":%" PRIu32 ",\"caidas_broker\":%" PRIu32 ",\"ultima_caida\":", s->caidas_red, s->caidas_broker);
+    if (!s->hay_ultima) {
+        poner(&e, "null}");
+    } else {
+        poner(&e, "{\"tipo\":");
+        cadena(&e, s->ult_tipo ? s->ult_tipo : "red");
+        if (s->ult_hay_inicio) poner(&e, ",\"inicio\":%lld", (long long)s->ult_inicio);
+        else poner(&e, ",\"inicio\":null");
+        poner(&e, ",\"inicio_uptime_s\":%" PRIu32 ",\"duracion_s\":%" PRIu32 "}}", s->ult_inicio_uptime_s, s->ult_duracion_s);
+    }
     return fin(&e);
 }
 
