@@ -19,8 +19,11 @@ Pruebas: `tests/ha/test_vistas.py` (CI, job `ha-config`), sin HA real.
    `<dominio>.agua_<objeto>` (por ejemplo `sensor.agua_nivel_pct`, `valve.agua_valvula`,
    `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Solo vale al crear la entidad:
    si ya existían con otro ID, actualizar el firmware no las cambia; se borran o renombran una vez
-   en Ajustes → Entidades. HA en sistema métrico (el consumo en galones parte de litros). Ahí se pone también el nombre de la
-   zona de cada sonda.
+   en Ajustes → Entidades. HA en sistema métrico (el consumo en galones parte de litros).
+   Nombre y zona de cada sonda: salen del archivo de la casa (D25; estructura en
+   `casa/casa.ejemplo.yaml`, el real es privado). `python3 scripts/casa/ha_agua.py <casa.yaml>
+   packages/agua_sondas.yaml` genera el paquete: nombre «Fuga · <zona>» y atributos `zona_id`,
+   `zona_tipo` y `zona_clase`. Las automatizaciones usan el tipo y la clase, nunca el nombre.
 4. rtl_433 en el hub, con salida de eventos al broker:
    `-F "mqtt://<broker>:1883,user=<usuario>,pass=<clave>,events=rtl_433/estacion/events"`
    (credenciales fuera del repositorio).

@@ -21,6 +21,17 @@ PORTAL = {                                       # portal_nodo.c: (tipo, mín, m
 }
 I_SECO = (0.2, 20.0)
 REARME_MARGEN = 10                               # nivel_rearme_pct ≥ nivel_critico_pct + 10
+# Esquema de zonas de la casa (villa-nodo-tablero config/esquema/zonas.yaml, FSD del tablero §29.1):
+# tipo de lista cerrada → clase por defecto; la clase puede ir explícita.
+TIPOS = {"dormitorio_principal": "privada", "dormitorio": "restringida", "oficina": "privada",
+         "tecnico": "privada", "servicio": "restringida", "comun": "comun", "bienestar": "restringida",
+         "exterior": "exterior"}
+CLASES = {"privada", "restringida", "comun", "exterior"}
+
+
+def clase(zona):
+    """Clase de una zona: la explícita o la de su tipo."""
+    return zona.get("clase") or TIPOS.get(zona.get("tipo"))
 
 
 def params_firmware(fuente=RAIZ / "components/configuracion/configuracion.c"):
@@ -48,6 +59,13 @@ def validar(casa, params=None):
     for i in ids:
         if not isinstance(i, str) or not ID.match(i):
             err.append(f"zonas: id {i!r} no cumple ^[a-z0-9_-]{{1,32}}$")
+    for z in casa.get("zonas") or []:
+        if not isinstance(z, dict) or not z.get("nombre"):
+            err.append(f"zonas: {z!r} sin nombre")
+        elif z.get("tipo") not in TIPOS:
+            err.append(f"zonas.{z.get('id')}: tipo {z.get('tipo')!r} no está en el esquema")
+        elif clase(z) not in CLASES:
+            err.append(f"zonas.{z.get('id')}: clase {z.get('clase')!r} no está en el esquema")
     na = casa.get("nodo_agua")
     if not isinstance(na, dict):
         return err + ["falta la sección nodo_agua"]
