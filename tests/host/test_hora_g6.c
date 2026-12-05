@@ -67,6 +67,12 @@ static void time_a1(void)
        !strcmp(c.mqtt_pass, "x"), "migración v1");
     portal_config_t c2;
     OK(portal_config_leer(&c, sizeof c, &c2) == 0 && !memcmp(&c, &c2, sizeof c), "v2 tal cual");
+    portal_config_t roto = c;                           /* NVS corrupta: una cadena sin su NUL */
+    memset(roto.zona, 'z', sizeof roto.zona);
+    OK(portal_config_leer(&roto, sizeof roto, &c2) == -1, "v2 con zona sin terminar");
+    portal_config_v1_t r1 = v1;
+    memset(r1.mqtt_pass, 'p', sizeof r1.mqtt_pass);
+    OK(portal_config_leer(&r1, sizeof r1, &c2) == -1 && c2.mqtt_pass[0] == 0, "v1 con clave sin terminar, sin restos");
     v1.version = 7;
     OK(portal_config_leer(&v1, sizeof v1, &c) == -1, "versión desconocida");
     OK(portal_config_leer(&v1, sizeof v1 - 1, &c) == -1, "tamaño raro");
