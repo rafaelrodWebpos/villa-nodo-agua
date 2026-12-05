@@ -67,6 +67,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: C-CFG-01 sin valores iniciales ni prefijos de tópico literales
         run: python3 scripts/ci/c_cfg_01.py
+      - name: S1-G-01 ninguna IP fuera del banco en testing/ ni test-results/
+        run: python3 scripts/ci/ips_evidencia.py
       - name: C-HW-07 ningún GPIO prohibido
         run: python3 scripts/ci/c_hw_07.py
       - name: C-HW-08 consola UART0 y copia por USB-Serial/JTAG
