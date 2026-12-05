@@ -254,9 +254,10 @@ def test_tc_time_a6_sin_ningun_servidor(testbench, dut_slot, dut_mac, firmware, 
             banco.ap_on()                                # el banco solo captura con su AP arriba
             tb.capture_start(dut_mac.lower(), CAPTURA_S)
             t0 = time.time()
-            reg = Registro(tb, dut_slot, t0)
+            reg = Registro(tb, dut_slot, t0 - 60)            # ts de la Pi: puede ir detrás de esta máquina
+            n = reg.arranques()
             tb.serial_reset(dut_slot)
-            assert reg.esperar(re.escape(T11), 150), "sin T11 tras el reset"
+            assert reg.esperar_tras_arranque(re.escape(T11), 150, n), "sin T11 tras el reset"
             fin = time.time() + CAPTURA_S + 60
             res = {}
             while time.time() < fin:

@@ -367,6 +367,26 @@ class Registro:
                 self.desde = max(self.desde, e.get("ts", 0))
         return self.entradas
 
+    def esperar_tras_arranque(self, regex, timeout, arranques_antes):
+        """Primera entrada que casa con regex después de la línea «nodo: boot:» número
+        arranques_antes + 1. No compara relojes: `ts` es del reloj de la Pi y puede ir unos
+        segundos detrás de esta máquina (con el AP arriba, T11 llega a ~2,3 s del reset)."""
+        rx = re.compile(regex)
+        fin = time.time() + timeout
+        while True:
+            ent, n = self.leer(), 0
+            for e in ent:
+                if "nodo: boot: " in e.get("text", ""):
+                    n += 1
+                elif n > arranques_antes and rx.search(e.get("text", "")):
+                    return e
+            if time.time() > fin:
+                return None
+            time.sleep(1)
+
+    def arranques(self):
+        return sum("nodo: boot: " in e.get("text", "") for e in self.leer())
+
     def esperar(self, regex, timeout, desde_ts=0):
         """Primera entrada con ts ≥ desde_ts que casa con regex, o None al vencer timeout."""
         rx = re.compile(regex)
