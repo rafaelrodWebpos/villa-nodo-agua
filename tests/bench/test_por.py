@@ -16,7 +16,7 @@ SECRETOS = {"wifi_pass", "mqtt_pass"}
 # FSD §15: los campos del portal son los heredados de §17 más los del nodo de §19 (interfaz portal)
 NAMES_NODO = {"nodo", *(f"sonda_activa_{n}" for n in range(1, 9)), "rango_transductor_cm", "altura_util_cm",
               "i_marcha_a", "i_seco_a"}
-NAMES_PORTAL = NAMES_17 | NAMES_NODO
+NAMES_PORTAL = NAMES_17 | NAMES_NODO | {"sntp_host"}   # FR-POR-A1 (FSD 0.8.20)
 
 
 def _en_portal(tb, slot, c, tmp_dir=None):
@@ -299,3 +299,64 @@ def test_tc_por_11_no_portal_when_configured(testbench, dut_slot, dut_mac, firmw
         assert control == 200, f"el relé no llega a la red del AP ({control}): la observación del rechazo sería nula"
         assert rechazo and rechazo[0] == "sin respuesta", f"el DUT respondió por HTTP fuera del portal: {rechazo}"
         c.passed(f"sin agua-* en el escaneo y GET a {ipl} sin respuesta HTTP")
+
+
+def _valor_sntp(html):
+    """Valor del <input name="sntp_host"> ('' si no lleva value) o None si no está."""
+    tag = re.search(r'<input [^>]*name="sntp_host"[^>]*>', html)
+    if not tag:
+        return None
+    v = re.search(r'value="([^"]*)"', tag.group(0))
+    return v.group(1) if v else ""
+
+
+def test_tc_por_a2_sntp_host(testbench, dut_slot, run_dir, tmp_path):
+    """TC-POR-A2 · FR-POR-A1 (bench) — el formulario trae sntp_host vacío; un envío con sntp_host =
+    192.0.2.300 se rechaza con el error en ese campo y sin «nvs: config escrita»; con sntp_host vacío el
+    envío se acepta («probando»)."""
+    from urllib.parse import urlencode
+    tb = testbench
+    with case(tb, "TC-POR-A2", "Campo sntp_host del portal", run_dir) as c:
+        ssid = _en_portal(tb, dut_slot, c, tmp_path)
+        assert not tb.ap_status().get("active"), "el AP del banco está activo: la radio no puede unirse al DUT"
+        time.sleep(2)
+        t_envio = time.time()
+        joined = False
+        try:
+            unirse_al_portal(tb, ssid, c)
+            joined = True
+            c.step("GET /: el campo sntp_host está y sale vacío")
+            g = tb.http_request("GET", f"http://{PORTAL_IP}/", timeout=10)
+            (run_dir / "TC-POR-A2-get.html").write_text(g.text)
+            c.step("POST / con sntp_host = 192.0.2.300")
+            malo = tb.http_request("POST", f"http://{PORTAL_IP}/",
+                                   headers={"Content-Type": "application/x-www-form-urlencoded"},
+                                   body=urlencode(dict(BASE_FORM, sntp_host="192.0.2.300")).encode(), timeout=10)
+            (run_dir / "TC-POR-A2-post-malo.html").write_text(malo.text)
+            c.step("POST / con sntp_host vacío")
+            bueno = tb.http_request("POST", f"http://{PORTAL_IP}/",
+                                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                                    body=urlencode(dict(BASE_FORM, sntp_host="")).encode(), timeout=10)
+            (run_dir / "TC-POR-A2-post-vacio.html").write_text(bueno.text)
+        finally:
+            if joined:
+                tb.sta_leave()
+        time.sleep(20)                        # deja terminar la prueba de la red inexistente
+        buf = _lines(tb.serial_output(dut_slot, lines=400, since=t_envio))
+        c.save_log("log", buf)
+        errores = set(re.findall(r'id="err-([a-z_]+)"', malo.text))
+        probando = 'id="estado-probando"' in bueno.text
+        c.note("", "## Resultado", "",
+               f"- GET /: HTTP {g.status_code}, sntp_host = {_valor_sntp(g.text)!r}",
+               f"- POST con 192.0.2.300: HTTP {malo.status_code}, errores {sorted(errores)}, "
+               f"vuelve con {_valor_sntp(malo.text)!r}",
+               f"- POST con sntp_host vacío: HTTP {bueno.status_code}, "
+               + ("probando" if probando else "sin «probando»"),
+               f"- «nvs: config escrita» en el log: {sum('nvs: config escrita' in ln for ln in buf)}")
+        assert g.status_code == 200 and _valor_sntp(g.text) == "", f"el formulario no trae sntp_host vacío: {_valor_sntp(g.text)!r}"
+        assert malo.status_code == 200 and errores == {"sntp_host"}, f"errores {sorted(errores)}, esperado sntp_host"
+        assert 'id="estado-probando"' not in malo.text, "el envío con 192.0.2.300 pasó a «probando»"
+        assert bueno.status_code == 200 and 'id="estado-probando"' in bueno.text, "el envío con sntp_host vacío no se aceptó"
+        # el envío vacío apunta a una red que no existe: nunca llega a escribir; ninguna línea en todo el log
+        assert not any("nvs: config escrita" in ln for ln in buf), "nvs: config escrita tras el envío con 192.0.2.300"
+        c.passed("sntp_host vacío en el formulario; 192.0.2.300 rechazado en su campo sin NVS; vacío aceptado")
