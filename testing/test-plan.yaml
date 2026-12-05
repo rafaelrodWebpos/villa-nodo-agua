@@ -2491,7 +2491,7 @@ tests:
     expect: >
       FSD 0.8.20: revisión + CI del código, Kconfig y sdkconfig*.defaults (con clima:C-CFG-01): el único servidor
       compilado es pool.ntp.org; sntp_host vacío de fábrica y leído de la NVS; ningún nombre ni IP de una casa o del banco
-    impl: scripts/ci/c_cfg_01.py (CI config-checks: check 4, servidores de hora e IP compilados)
+    impl: scripts/ci/c_cfg_01.py (job config-checks de la CI, chequeo 4 — servidores de hora e IP compilados)
     status: successful
     commit: 813643a
     date: 2026-12-05
