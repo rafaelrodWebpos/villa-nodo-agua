@@ -1,0 +1,2 @@
+2026-12-05 12:08:58 -0400 GET /api/serial/output intento 1: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796486903.3866882: <urlopen error [Errno 101] Network is unreachable>
+2026-12-05 12:09:04 -0400 GET /api/serial/output recuperado
