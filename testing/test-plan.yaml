@@ -2475,8 +2475,11 @@ tests:
       FSD 0.8.20: elección (sntp_host vacío, mqtt_host broker.example) → broker.example; ntp.example → ntp.example;
       192.0.2.10 → 192.0.2.10; respaldo siempre pool.ntp.org. Validador: vacío, ntp.example, 192.0.2.10 y 63 caracteres
       aceptados; 64 caracteres, con _, con espacio y 192.0.2.300 rechazados con el campo nombrado y sin escribir en la NVS
-    impl: null
-    status: not_run
+    impl: tests/host/test_hora_g6.c a1 (components/hora/hora.c, portal_validar.c, portal_config.c)
+    status: successful
+    commit: 813643a
+    date: 2026-12-05
+    ci_run: 47571266645
   - id: TC-TIME-A2
     shape: atomic
     kind: standard
@@ -2488,8 +2491,11 @@ tests:
     expect: >
       FSD 0.8.20: revisión + CI del código, Kconfig y sdkconfig*.defaults (con clima:C-CFG-01): el único servidor
       compilado es pool.ntp.org; sntp_host vacío de fábrica y leído de la NVS; ningún nombre ni IP de una casa o del banco
-    impl: null
-    status: not_run
+    impl: scripts/ci/c_cfg_01.py (job config-checks de la CI, chequeo 4 — servidores de hora e IP compilados)
+    status: successful
+    commit: 813643a
+    date: 2026-12-05
+    ci_run: 47571266645
   - id: TC-TIME-A3
     shape: atomic
     kind: standard
@@ -2527,8 +2533,11 @@ tests:
     expect: >
       FSD 0.8.20: planificador SNTP: principal sin respuesta y respaldo con ella → principal, respaldo, sincroniza; los dos
       sin respuesta 5 min → alterna cada 30 s y pide cada ≤ 15 s; la resincronización empieza por el principal
-    impl: null
-    status: not_run
+    impl: tests/host/test_hora_g6.c a5 (components/hora/hora.c)
+    status: successful
+    commit: 813643a
+    date: 2026-12-05
+    ci_run: 47571266645
   - id: TC-TIME-A6
     shape: atomic
     kind: negative
@@ -2571,8 +2580,11 @@ tests:
       t_carrera_max_s, de t_seco_s y t_rearme_min, dentro de las ventanas de 24 h (seco y FR-MED-09), de un periodo
       permitido, entre órdenes de FR-ORD-05/06, con un evento en la cola y con una caída abierta → todo según el monótono;
       ejercicio: salto atrás tras un ejercicio no lo repite y salto adelante sin ejercicio_dias no lo dispara
-    impl: null
-    status: not_run
+    impl: tests/host/test_proteccion.c <escenario> saltos y eje_saltos (components/proteccion/proteccion.c, valvula.c)
+    status: successful
+    commit: 857ecf2
+    date: 2026-12-05
+    ci_run: 47571695496
   - id: TC-TIME-A9
     shape: atomic
     kind: deviation
@@ -2612,8 +2624,11 @@ tests:
     expect: >
       FSD 0.8.20: ejercicio_dias = 7 con hora válida; reinicio simulado el día 5 → ningún ejercicio antes de 7 días del
       arranque nuevo, a la hora ejercicio_hora
-    impl: null
-    status: not_run
+    impl: tests/host/test_proteccion.c eje_reinicio (components/proteccion/proteccion.c)
+    status: successful
+    commit: 857ecf2
+    date: 2026-12-05
+    ci_run: 47571695496
   - id: TC-POR-A2
     shape: atomic
     kind: negative

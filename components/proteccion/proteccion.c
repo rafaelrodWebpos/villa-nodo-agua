@@ -27,6 +27,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
      * ocurridos ahora, que es lo más conservador (siguen contando 24 h más). */
     for (int i = 0; i < nvs->n_cortes && i < BOM_MAX_CORTES; i++) p->bom.cortes[p->bom.n_cortes++] = t_s;
     p->t_s = t_s;
+    p->ultimo_mov_s = t_s;              /* FR-TIME-A5 (P35): sin movimiento, la cuenta empieza en el arranque */
     if (nvs->rearme_reciente) { p->bom.hay_rearme = true; p->bom.rearme_t = t_s; }   /* FR-PER-02 (Q-06) */
     for (int i = 0; i < PROT_N_SONDAS; i++) p->clase[i] = -2;      /* sin lectura todavía */
     for (int k = 0; k < ES_N_ADS; k++) p->ads_ok[k] = true;
@@ -124,7 +125,7 @@ static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t
         emitir(s, PEV_RECHAZO, a.rechazo == VRECH_SONDAS_EN_FALLA ? 3 : a.rechazo == VRECH_BATERIA_CRITICA ? 5
                                : a.rechazo == VRECH_ESTADO ? 6 : 1, 0, 0, 0);
     }
-    if ((a.fila == 6 || a.fila == 12) && e->hora_valida) p->ultimo_mov_s = e->ahora_s;   /* movimiento completo */
+    if (a.fila == 6 || a.fila == 12) p->ultimo_mov_s = e->t_s;          /* movimiento completo (FR-TIME-A5) */
     if (a.fila == 14 || a.fila == 30) p->pospuesto = false;             /* ejercicio completado (FR-EJE-04) */
     if (a.fila == 6) p->t_cierre_ms = (int32_t)a.t_carrera_ms;          /* valvula/state */
     if (a.fila == 12) p->t_apertura_ms = (int32_t)a.t_carrera_ms;
@@ -237,8 +238,7 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         aplicar_val(p, e, VEV_CICLO, s);                       /* V30, de nivel (Q-12) */
     }
     if (e->hora_valida) {                                      /* FR-EJE-01 */
-        if (p->ultimo_mov_s == 0) p->ultimo_mov_s = e->ahora_s;   /* cuenta desde la primera hora válida */
-        eje_entrada_t je = { true, e->hora_local, e->ahora_s, p->ultimo_mov_s, p->cfg.ejercicio_dias,
+        eje_entrada_t je = { true, e->hora_local, e->t_s, p->ultimo_mov_s, p->cfg.ejercicio_dias,
                              p->cfg.ejercicio_hora, !prot_sonda_mojada(p), p->val.bloqueo_fuga };
         if (eje_vencido(&je)) aplicar_val(p, e, VEV_EJERCICIO, s);
     }
@@ -316,7 +316,7 @@ static void orden(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     if (e->orden == PORD_POSPONER) {                                    /* FR-EJE-04 (R-11) */
         if (p->pospuesto) { s->resp_fila = 0; s->resp_rechazo = "estado"; return; }
         p->pospuesto = true;
-        p->ultimo_mov_s = e->hora_valida ? e->ahora_s : 0;              /* sin hora: cuenta desde la primera válida */
+        p->ultimo_mov_s = e->t_s;                                       /* la cuenta vuelve a empezar (FR-TIME-A5) */
         s->resp_fila = 13;                                              /* ref. de la cuenta de V13 */
         return;
     }

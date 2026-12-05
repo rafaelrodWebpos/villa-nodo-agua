@@ -83,12 +83,13 @@ const char *val_nombre_evento(val_evento_t e);
 
 /* FR-EJE-01 (D12): ¿toca el ejercicio? Solo con la hora válida (clima:FR-TIME-02), en la
  * hora local `ejercicio_hora`, con `ejercicio_dias` cumplidos desde el último movimiento
- * completo y con las guardas de V13 (g_seco y bloqueo_fuga = 0). */
+ * completo y con las guardas de V13 (g_seco y bloqueo_fuga = 0). FR-TIME-A5 (P35): los días
+ * se cuentan con el reloj monótono; la hora del día es lo único que sale de la hora. */
 typedef struct {
     bool hora_valida;
     int hora_local;            /* 0–23 */
-    uint32_t ahora_s;          /* hora UTC en s */
-    uint32_t ultimo_mov_s;     /* fin del último movimiento completo */
+    uint32_t mono_s;           /* reloj monótono en s (FR-TIME-A4) */
+    uint32_t ultimo_mov_s;     /* reloj monótono del fin del último movimiento completo o del arranque */
     int ejercicio_dias;
     int ejercicio_hora;
     bool g_seco;

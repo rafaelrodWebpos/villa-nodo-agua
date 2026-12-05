@@ -154,6 +154,13 @@ target_link_libraries(test_proteccion m)
 foreach(caso arranque fuga arranque_mojado restaurar ads sondas seco flotador bateria boton ejercicio flotador_falla vref ciego falla_vref rearme_reinicio portal ordenes fuzz sanear desgaste nvs_falla aviso_nvs trazas)
   add_test(NAME TC-PROT-A1-${caso} COMMAND test_proteccion ${caso})
 endforeach()
+# FSD 0.8.20 (G6): TC-TIME-A8 · FR-TIME-A4/A5 (cada escenario con la hora saltando ±1 h; el ejercicio con saltos);
+# TC-TIME-A11 · FR-TIME-A5 (reinicio a mitad de ejercicio_dias)
+foreach(caso arranque fuga arranque_mojado restaurar ads sondas seco flotador bateria boton flotador_falla vref ciego falla_vref rearme_reinicio portal ordenes fuzz sanear desgaste nvs_falla aviso_nvs trazas)
+  add_test(NAME TC-TIME-A8-${caso} COMMAND test_proteccion ${caso} saltos)
+endforeach()
+add_test(NAME TC-TIME-A8-ejercicio COMMAND test_proteccion eje_saltos)
+add_test(NAME TC-TIME-A11 COMMAND test_proteccion eje_reinicio)
 
 # FSD 0.7.1 (H-93/H-95): TC-CON-A1 · FR-CON-A1/A2 (vigilancia de IP y de broker); TC-PUB-A4 · FR-PUB-04/05 (cola de eventos críticos)
 add_executable(test_vigia test_vigia.c ${COMP}/conectividad/conectividad_vigia.c)
