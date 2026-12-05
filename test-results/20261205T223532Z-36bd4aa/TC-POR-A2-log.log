@@ -1,0 +1,28 @@
+I (13355) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<255,255>, prof:1, snd_ch_cfg:0x0
+I (13365) wifi:station: <mac> join, AID=1, bgn, 20
+I (16385) wifi:station: <mac> join, AID=1, bgn, 20
+I (16505) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
+I (17045) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
+I (17985) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
+I (23935) portal: GET / -> formulario
+I (24015) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (24015) wifi:enable tsf
+I (24035) nodo: wifi: intento 1
+I (24045) nodo: con: PORTAL -> VALIDANDO (envío)
+I (24045) portal: POST / -> probando
+I (24105) nodo: con: VALIDANDO -> VALIDANDO (envío)
+I (24105) portal: POST / -> ocupado
+I (24235) wifi:station: <mac> leave, AID = 1, reason = 8, bss_flags is 33721443, bss:0x3fca72f8
+I (24235) wifi:<ba-del>idx:3, tid:0
+I (24235) wifi:<ba-del>idx:2, tid:7
+I (24235) wifi:new:<1,1>, old:<1,0>, ap:<1,1>, sta:<0,0>, prof:1, snd_ch_cfg:0x0
+I (24245) wifi:scan in process, ignore set current channel
+I (27895) nodo: wifi: intento 2
+I (30795) nodo: val: CERRANDO -> FALLA (tick)
+W (30795) nodo: evento: falla_valvula
+I (31745) nodo: wifi: intento 3
+I (35605) nodo: wifi: intento 4
+I (39465) nodo: wifi: intento 5
+I (43315) nodo: wifi: intento 6
+I (44035) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (44055) nodo: con: VALIDANDO -> PORTAL (wifi_down)

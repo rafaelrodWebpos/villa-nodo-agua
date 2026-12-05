@@ -1,0 +1,179 @@
+I (502) nodo: boot: agua-7f9af8 fw=0.0.0-15965e0-bench reset=usb part=ota_0 img=valida
+I (502) nodo: nodo_agua 0.0.0-15965e0-bench
+I (512) nodo: NODO-BENCH-IMAGE
+I (552) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=
+I (752) nodo: cfg: sitio=sitio1 zona=zona1
+I (752) pp: pp rom version: e7ae62f
+I (752) net80211: net80211 rom version: e7ae62f
+I (762) wifi:wifi driver task: 3fcb6e18, prio:23, stack:6656, core=0
+I (772) wifi:wifi firmware version: da143fa
+I (772) wifi:wifi certification version: v7.0
+I (772) wifi:config NVS flash: enabled
+I (772) wifi:config nano formatting: disabled
+I (782) wifi:Init data frame dynamic rx buffer num: 32
+I (782) wifi:Init static rx mgmt buffer num: 5
+I (792) wifi:Init management short buffer num: 32
+I (792) wifi:Init dynamic tx buffer num: 32
+I (792) wifi:Init static tx FG buffer num: 2
+I (802) wifi:Init static rx buffer size: 1600
+I (802) wifi:Init static rx buffer num: 10
+I (812) wifi:Init dynamic rx buffer num: 32
+I (812) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+W (822) nodo: eve: falla_adc 0x48
+W (822) nodo: eve: falla_adc 0x49
+W (822) nodo: eve: falla_adc 0x4a
+W (822) nodo: son: vref nominal
+I (832) nodo: son: s1 falla
+W (832) nodo: eve: falla_sonda s1 falla
+I (832) nodo: son: s2 falla
+W (842) nodo: eve: falla_sonda s2 falla
+I (842) nodo: son: s3 falla
+W (842) nodo: eve: falla_sonda s3 falla
+I (852) nodo: son: s4 falla
+W (852) nodo: eve: falla_sonda s4 falla
+I (852) nodo: son: s5 falla
+W (852) nodo: eve: falla_sonda s5 falla
+I (862) nodo: son: s6 falla
+W (862) nodo: eve: falla_sonda s6 falla
+I (862) nodo: son: s7 falla
+W (872) nodo: eve: falla_sonda s7 falla
+I (872) nodo: son: s8 falla
+W (872) nodo: eve: falla_sonda s8 falla
+I (882) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
+I (882) nodo: est: cerrada_por=sondas bloqueo_fuga=0 intentos=0
+I (892) wifi_init: rx ba win: 6
+I (892) wifi_init: accept mbox: 6
+I (892) wifi_init: tcpip mbox: 32
+I (892) wifi_init: udp mbox: 6
+I (902) wifi_init: tcp mbox: 6
+I (902) wifi_init: tcp tx win: 5760
+I (902) wifi_init: tcp rx win: 5760
+I (912) wifi_init: tcp mss: 1440
+I (912) wifi_init: WiFi IRAM OP enabled
+I (912) wifi_init: WiFi RX IRAM OP enabled
+I (922) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (962) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (962) wifi:enable tsf
+I (972) nodo: wifi: intento 1
+I (972) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (982) wifi:state: init -> auth (0xb0)
+I (982) wifi:state: auth -> assoc (0x0)
+I (992) wifi:state: assoc -> run (0x10)
+I (992) wifi:state: run -> init (0x2c0)
+I (992) nodo: Init complete
+I (992) main_task: Returned from app_main()
+I (1002) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (2002) nodo: wifi: intento 2
+I (2002) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (4312) wifi:state: init -> auth (0xb0)
+I (4322) wifi:state: auth -> assoc (0x0)
+I (4332) wifi:state: assoc -> run (0x10)
+I (4352) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = <mac>
+I (4352) wifi:security: WPA2-PSK, phy: bgn, rssi: -33, cipher(pairwise:0x3, group:0x3), pmf:0
+I (4362) wifi:pm start, type: 1
+I (4362) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4372) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4392) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4392) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4392) wifi:<ba-add>idx:0 (ifx:0, <mac>), tid:7, ssn:0, winSize:64
+I (15952) nodo: sntp: inicio 192.168.4.1
+I (25952) nodo: sntp: inicio 192.168.4.1
+I (30822) nodo: val: CERRANDO -> FALLA (tick)
+W (30822) nodo: eve: falla_valvula
+I (31062) nodo: val: FALLA -> CERRANDO (ciego)
+W (35952) nodo: sntp: fallo
+I (35962) nodo: sntp: inicio pool.ntp.org
+I (45962) nodo: sntp: inicio pool.ntp.org
+I (55962) nodo: sntp: inicio pool.ntp.org
+I (60752) nodo: ana: niv=falla p=falla i=9.54 vbat=0.00 red=0
+I (60752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+I (61072) nodo: val: CERRANDO -> FALLA (tick)
+W (61072) nodo: eve: falla_valvula
+W (65962) nodo: sntp: fallo
+I (65962) nodo: sntp: inicio 192.168.4.1
+I (75962) nodo: sntp: inicio 192.168.4.1
+I (85962) nodo: sntp: inicio 192.168.4.1
+W (95972) nodo: sntp: fallo
+I (95972) nodo: sntp: inicio pool.ntp.org
+I (105972) nodo: sntp: inicio pool.ntp.org
+I (115972) nodo: sntp: inicio pool.ntp.org
+I (120752) nodo: ana: niv=falla p=falla i=9.64 vbat=0.00 red=0
+I (120752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (125972) nodo: sntp: fallo
+I (125972) nodo: sntp: inicio 192.168.4.1
+I (135972) nodo: sntp: inicio 192.168.4.1
+I (145982) nodo: sntp: inicio 192.168.4.1
+W (155982) nodo: sntp: fallo
+I (155982) nodo: sntp: inicio pool.ntp.org
+I (165982) nodo: sntp: inicio pool.ntp.org
+I (175982) nodo: sntp: inicio pool.ntp.org
+I (180752) nodo: ana: niv=falla p=falla i=9.64 vbat=0.00 red=0
+I (180752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (185982) nodo: sntp: fallo
+I (185982) nodo: sntp: inicio 192.168.4.1
+I (195992) nodo: sntp: inicio 192.168.4.1
+I (205992) nodo: sntp: inicio 192.168.4.1
+W (215992) nodo: sntp: fallo
+I (215992) nodo: sntp: inicio pool.ntp.org
+I (226002) nodo: sntp: inicio pool.ntp.org
+I (236002) nodo: sntp: inicio pool.ntp.org
+I (240752) nodo: ana: niv=falla p=falla i=9.85 vbat=0.00 red=0
+I (240752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (246002) nodo: sntp: fallo
+I (246002) nodo: sntp: inicio 192.168.4.1
+I (256002) nodo: sntp: inicio 192.168.4.1
+I (266012) nodo: sntp: inicio 192.168.4.1
+W (276012) nodo: sntp: fallo
+I (276012) nodo: sntp: inicio pool.ntp.org
+I (286012) nodo: sntp: inicio pool.ntp.org
+I (296012) nodo: sntp: inicio pool.ntp.org
+I (300752) nodo: ana: niv=falla p=falla i=9.78 vbat=0.00 red=0
+I (300752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (306012) nodo: sntp: fallo
+I (306012) nodo: sntp: inicio 192.168.4.1
+I (316022) nodo: sntp: inicio 192.168.4.1
+I (326022) nodo: sntp: inicio 192.168.4.1
+W (336022) nodo: sntp: fallo
+I (336022) nodo: sntp: inicio pool.ntp.org
+I (346032) nodo: sntp: inicio pool.ntp.org
+I (356032) nodo: sntp: inicio pool.ntp.org
+I (360752) nodo: ana: niv=falla p=falla i=9.93 vbat=0.00 red=0
+I (360752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (366032) nodo: sntp: fallo
+I (366032) nodo: sntp: inicio 192.168.4.1
+I (376032) nodo: sntp: inicio 192.168.4.1
+I (386042) nodo: sntp: inicio 192.168.4.1
+W (396042) nodo: sntp: fallo
+I (396042) nodo: sntp: inicio pool.ntp.org
+I (406042) nodo: sntp: inicio pool.ntp.org
+I (416042) nodo: sntp: inicio pool.ntp.org
+I (420752) nodo: ana: niv=falla p=falla i=9.88 vbat=0.00 red=0
+I (420752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (426042) nodo: sntp: fallo
+I (426042) nodo: sntp: inicio 192.168.4.1
+I (436042) nodo: sntp: inicio 192.168.4.1
+I (446052) nodo: sntp: inicio 192.168.4.1
+W (456052) nodo: sntp: fallo
+I (456052) nodo: sntp: inicio pool.ntp.org
+I (466052) nodo: sntp: inicio pool.ntp.org
+I (476052) nodo: sntp: inicio pool.ntp.org
+I (480752) nodo: ana: niv=falla p=falla i=10.00 vbat=0.00 red=0
+I (480752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (486052) nodo: sntp: fallo
+I (486052) nodo: sntp: inicio 192.168.4.1
+I (496062) nodo: sntp: inicio 192.168.4.1
+I (506062) nodo: sntp: inicio 192.168.4.1
+W (516062) nodo: sntp: fallo
+I (516062) nodo: sntp: inicio pool.ntp.org
+I (526072) nodo: sntp: inicio pool.ntp.org
+I (536072) nodo: sntp: inicio pool.ntp.org
+I (540752) nodo: ana: niv=falla p=falla i=9.89 vbat=0.00 red=0
+I (540752) nodo: med: pulsos=1 total_l=3.79 caudal_lh=0 nvs=1
+W (546072) nodo: sntp: fallo
+I (546072) nodo: sntp: inicio 192.168.4.1
+I (556072) nodo: sntp: inicio 192.168.4.1
+I (566072) nodo: sntp: inicio 192.168.4.1
+W (576072) nodo: sntp: fallo
+I (576082) nodo: sntp: inicio pool.ntp.org
+I (586082) nodo: sntp: inicio pool.ntp.org
+I (596082) nodo: sntp: inicio pool.ntp.org

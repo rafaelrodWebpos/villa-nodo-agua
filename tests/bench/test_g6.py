@@ -23,6 +23,7 @@ INICIO = re.compile(r"sntp: inicio (\S+)")
 BOOT = re.compile(r"nodo: boot: \S+ fw=\S+ reset=(\w+)")
 RESPALDO = "pool.ntp.org"
 MEDIDAS = ("nivel", "presion", "corriente_bomba", "medidor")
+UPTIME_T11_S = 30           # status en T11 (~2–12 s) y cada 60 s: uptime ≤ 30 s solo es del arranque nuevo
 T11_VUELTA_S = 150          # reasociación + DHCP + backoff de MQTT (≤ 60 s) con margen
 
 
@@ -255,9 +256,10 @@ def test_tc_time_a6_sin_ningun_servidor(testbench, dut_slot, dut_mac, firmware, 
             tb.capture_start(dut_mac.lower(), CAPTURA_S)
             t0 = time.time()
             reg = Registro(tb, dut_slot, t0 - 60)            # ts de la Pi: puede ir detrás de esta máquina
-            n = reg.arranques()
             tb.serial_reset(dut_slot)
-            assert reg.esperar_tras_arranque(re.escape(T11), 150, n), "sin T11 tras el reset"
+            # T11 por MQTT: el anillo serie del banco pierde líneas tras un reset (upstream #89)
+            m11, p11 = _esperar_status(sub, base, t0, lambda p: p.get("uptime_s", 1e9) <= UPTIME_T11_S, 150)
+            assert p11, f"sin status de T11 (uptime_s ≤ {UPTIME_T11_S}) en 150 s tras el reset"
             fin = time.time() + CAPTURA_S + 60
             res = {}
             while time.time() < fin:
@@ -272,10 +274,14 @@ def test_tc_time_a6_sin_ningun_servidor(testbench, dut_slot, dut_mac, firmware, 
         flujos = res.get("flows") or []
         textos = [e["text"].strip() for e in ent]
         t11 = next((t for t in textos if T11 in t), None)
-        assert t11, "sin T11 en el último arranque"
-        fin_ms = _ms(t11) + (CAPTURA_S - 60) * 1000        # ventana de 9 min tras T11, dentro de la captura
+        # si el anillo serie perdió la línea de T11 (upstream #89), vale el uptime del status de T11
+        t11_ms = _ms(t11) if t11 else p11["uptime_s"] * 1000
+        # uptime_s va en segundos enteros: T11 cae en [t11_ms, t11_fin]; lo de antes de t11_fin puede ser previo
+        t11_fin = _ms(t11) if t11 else t11_ms + 999
+        c.note(f"- T11: {'línea serie' if t11 else 'status MQTT'} a {t11_ms} ms del arranque")
+        fin_ms = t11_ms + (CAPTURA_S - 60) * 1000          # ventana de 9 min tras T11, dentro de la captura
         ev = [(_ms(t), "fallo" if "sntp: fallo" in t else INICIO.search(t).group(1)) for t in textos
-              if (_ms(t) or 0) >= _ms(t11) and _ms(t) <= fin_ms and ("sntp: fallo" in t or INICIO.search(t))]
+              if (_ms(t) or 0) >= t11_ms and _ms(t) <= fin_ms and ("sntp: fallo" in t or INICIO.search(t))]
         inicios = [(ms, s) for ms, s in ev if s != "fallo"]
         huecos = [round((b[0] - a[0]) / 1000, 1) for a, b in zip(inicios, inicios[1:])]
         cambios_sin_fallo, servidor, hubo_fallo, rachas = 0, None, False, []
@@ -290,12 +296,12 @@ def test_tc_time_a6_sin_ningun_servidor(testbench, dut_slot, dut_mac, firmware, 
                 servidor = s
             hubo_fallo = False
         alterna = all(a != b for a, b in zip(rachas, rachas[1:])) and set(rachas) == {BROKER_BANCO, RESPALDO}
-        transiciones = [t for t in textos if " -> " in t and "con: " in t and (_ms(t) or 0) > _ms(t11)]
+        transiciones = [t for t in textos if " -> " in t and "con: " in t and (_ms(t) or 0) > t11_fin]
         st = [p for _, p in _status(msgs, base, t0)]
         cuenta = {m: [x for x in msgs if x["topic"] == f"{base}/{m}" and not x["retain"] and x["payload"]
                       and x["t"] >= t0 + 60] for m in MEDIDAS}
         ts_no_nulo = [(m, x["payload"][:80]) for m, xs in cuenta.items() for x in xs
-                      if json.loads(x["payload"]).get("ts", "falta") is not None]
+                      if json.loads(x["payload"]).get("ts") is not None]   # §9: ts ausente sin hora válida
         unicast_otros = [f for f in flujos if f.get("kind") == "unicast" and f.get("dst") != BROKER_BANCO]
         bcast_otros = [f for f in flujos if f.get("kind") != "unicast" and f.get("dport") not in (67, 68)]
         c.note("", "## Flujos del DUT (captura de cabeceras)", "",

@@ -1155,16 +1155,17 @@ tests:
     verifies: [FR-HA-A1, clima:FR-HA-01]
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-portal-driver, bench-mqtt-broker, bench-serial-monitor, home-assistant-test, dut-board]
     expect: >
-      HA de prueba nuevo (scripts/ha/ha_prueba.py) con la integración MQTT al broker del banco: 1 dispositivo «Agua sitio1 zona1» con las 21 entidades de §14 (valve 1, switch 1, binary_sensor 10, sensor 6, button 2, event 1; FSD 0.4.0: sin % de batería), ninguna unavailable salvo los sensores de medida (expire_after, sin valor hasta tener E/S), tras conectar y tras cada uno de 3 reinicios del DUT, sin duplicados
+      HA de prueba nuevo (scripts/ha/ha_prueba.py) con la integración MQTT al broker del banco: 1 dispositivo «Agua sitio1 zona1» con las 23 entidades de §14 (valve 1, switch 1, binary_sensor 10, sensor 8, button 2, event 1; FSD 0.8.19: con total y caudal del medidor, sin % de batería), ninguna unavailable salvo los sensores de medida (expire_after, sin valor hasta tener E/S), tras conectar y tras cada uno de 3 reinicios del DUT, sin duplicados
     impl: tests/bench/test_ha.py::test_tc_ha_a1_home_assistant_entities
-    status: not_done
-    commit: ee66859
-    date: 2026-11-22
-    ci_run: 45085085658
-    evidence: test-results/20261123T010218Z-ee66859/
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T234557Z-445b130/
     observed: >
-      HA 2026.10.4 de prueba: 1 dispositivo con 21 entidades, sin duplicados tras 3 reinicios. Corrida roja previa por un defecto del test (5 sensores esperados en vez de 6): test-results/20261115T162952Z-44d29c2/. SLOT2, imagen 0.0.0-26c3661-bench.
-    diagnostico: "no estaba levantado el Home Assistant de prueba (scripts/ha/ha_prueba.py up)"
+      HA de prueba: 1 dispositivo «Agua sitio1 zona1» con 23 entidades (sensor 8 con total y caudal del medidor) al conectar
+      y tras cada uno de 3 reinicios, sin duplicados; status de T11 a 10,8–12,8 s de cada reset. Corridas rojas previas del
+      día: T11 buscado en el log serie (upstream #89) y 21 entidades esperadas (defecto del test tras FSD 0.8.19)
 
   - id: TC-TIME-01
     shape: atomic
@@ -2422,8 +2423,14 @@ tests:
       FSD 0.8.20: banco sin Internet (sin hora); AP apagado 90 s → caidas_red 1, ultima_caida red con inicio null y duracion_s
       ≥ 60 y ≤ tiempo del banco + 2; broker parado 60 s → caidas_broker 1, caidas_red sigue en 1, ultima_caida broker
       ≥ 58 s; status de cada ciclo con los mismos valores; sin reinicio
-    impl: null
-    status: not_run
+    impl: tests/bench/test_g6.py::test_tc_cai_a2_caidas_sin_hora
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T223532Z-36bd4aa/
+    observed: >
+      red: duracion_s 138 con 138,9 s medidos por el banco, inicio null; broker 63 s; dos ciclos con los mismos valores; sin reinicio
   - id: TC-CAI-A3
     shape: workflow
     kind: deviation
@@ -2435,8 +2442,14 @@ tests:
     expect: >
       FSD 0.8.20: con hora válida y el suscriptor sincronizado por NTP; AP apagado 120 s y broker parado 120 s →
       ultima_caida red (duracion_s 110–210) y luego broker (110–195); |inicio − instante del corte| ≤ 15 s; ningún inicio anterior al build
-    impl: null
-    status: not_run
+    impl: tests/bench/test_g6.py::test_tc_cai_a3_caidas_con_hora
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T223532Z-36bd4aa/
+    observed: >
+      red 139 s (inicio a +1,4 s del corte), broker 123 s (inicio a +1,0 s); sin reinicio
   - id: TC-CAI-A4
     shape: atomic
     kind: standard
@@ -2448,8 +2461,14 @@ tests:
     expect: >
       FSD 0.8.20: tras TC-CAI-A2, comando serie «reiniciar» (clima E13) → primer status con 0, 0, null y reset=sw;
       AP apagado 30 s → caidas_red = 1
-    impl: null
-    status: not_run
+    impl: tests/bench/test_g6.py::test_tc_cai_a4_reinicio_a_cero
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T223532Z-36bd4aa/
+    observed: >
+      tras el reinicio 0/0/null con reset=sw; tras un corte, 1
   - id: TC-CAI-A5
     shape: atomic
     kind: standard
@@ -2520,8 +2539,14 @@ tests:
     expect: >
       FSD 0.8.20: Internet arriba y el broker del banco sin NTP (la Pi «caída» como servidor de hora); sntp_host vacío;
       reinicio → sntp: inicio <mqtt_host>, sntp: fallo, sntp: inicio pool.ntp.org y sincronizado ≤ 75 s desde wifi_up; sin reinicio
-    impl: null
-    status: not_run
+    impl: tests/bench/test_g6.py::test_tc_time_a4_respaldo
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T223532Z-36bd4aa/
+    observed: >
+      tres intentos a 192.168.4.1, «sntp: fallo», luego pool.ntp.org; sincronizado a 32,4 s
   - id: TC-TIME-A5
     shape: atomic
     kind: standard
@@ -2550,8 +2575,17 @@ tests:
       FSD 0.8.20: banco sin Internet ni NTP; sntp_host vacío; captura 10 min → peticiones alternadas a mqtt_host y
       pool.ntp.org (una por intento, ≤ 15 s entre ellas); ningún otro destino; sin reinicio ni cambio de estado de
       conectividad; hora_valida = false; medidas cada 60 s con ts nulo
-    impl: null
-    status: not_run
+    impl: tests/bench/test_g6.py::test_tc_time_a6_sin_ningun_servidor
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T234557Z-445b130/
+    observed: >
+      53 «sntp: inicio» en 9 min, 18 rachas alternas 192.168.4.1 / pool.ntp.org sin cambio sin fallo previo, hueco máximo
+      10 s; solo unicast a 192.168.4.1 y DHCP; ninguna transición tras T11; 11 status con hora_valida false; 9 publicaciones
+      de cada medida sin ts (§9: ausente sin hora). T11 tomado del status MQTT: el anillo serie del banco pierde líneas tras
+      un reset (upstream SensorsIot/Embedded-AI-Harness#89)
   - id: TC-TIME-A7
     shape: workflow
     kind: negative
@@ -2640,8 +2674,14 @@ tests:
     expect: >
       FSD 0.8.20: aprovisionar por el portal con sntp_host = 192.0.2.300 → rechazo con el campo nombrado y ninguna
       «nvs: config escrita»; con sntp_host vacío → aceptado y el formulario lo muestra vacío
-    impl: null
-    status: not_run
+    impl: tests/bench/test_por.py::test_tc_por_a2_sntp_host
+    status: successful
+    commit: 15965e0
+    date: 2026-12-05
+    ci_run: 47577268890
+    evidence: test-results/20261205T230355Z-5562e9c/
+    observed: >
+      campo sntp_host vacío por defecto; 192.0.2.300 da error solo en sntp_host, sin «probando»; vacío aceptado; sin escritura de NVS
 
 tier_checks:
   host: "ci.yml/host-tests (ctest: tier_smoke + los TC-* host heredados)"
