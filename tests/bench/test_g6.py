@@ -12,7 +12,7 @@ import json
 import re
 import time
 
-from benchlib import case
+from benchlib import Registro, case
 from test_bench_plus import _apagar_fork, _sntp_block
 from test_mqtt import BROKER_BANCO, T11, _a_operativo, _guardar, _ms, _nodo, _sin_reinicio, _suscribir, \
     _ultimo_arranque, configurado
@@ -250,9 +250,13 @@ def test_tc_time_a6_sin_ningun_servidor(testbench, dut_slot, dut_mac, firmware, 
             configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
         banco.broker_on()
         with _suscribir(tb, nodo) as sub:
-            c.step(f"Captura del tráfico del DUT {CAPTURA_S} s desde el reset")
+            c.step(f"AP arriba, captura del tráfico del DUT {CAPTURA_S} s y reset; esperar T11")
+            banco.ap_on()                                # el banco solo captura con su AP arriba
             tb.capture_start(dut_mac.lower(), CAPTURA_S)
-            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            t0 = time.time()
+            reg = Registro(tb, dut_slot, t0)
+            tb.serial_reset(dut_slot)
+            assert reg.esperar(re.escape(T11), 150), "sin T11 tras el reset"
             fin = time.time() + CAPTURA_S + 60
             res = {}
             while time.time() < fin:

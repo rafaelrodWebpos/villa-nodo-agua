@@ -310,13 +310,17 @@ def _valor_sntp(html):
     return v.group(1) if v else ""
 
 
-def test_tc_por_a2_sntp_host(testbench, dut_slot, run_dir, tmp_path):
+def test_tc_por_a2_sntp_host(testbench, dut_slot, firmware, run_dir, tmp_path):
     """TC-POR-A2 · FR-POR-A1 (bench) — el formulario trae sntp_host vacío; un envío con sntp_host =
     192.0.2.300 se rechaza con el error en ese campo y sin «nvs: config escrita»; con sntp_host vacío el
     envío se acepta («probando»)."""
     from urllib.parse import urlencode
     tb = testbench
+    from test_mqtt import grabar
     with case(tb, "TC-POR-A2", "Campo sntp_host del portal", run_dir) as c:
+        c.note(f"- imagen: `{firmware['version']}` (variante {firmware['variant']})")
+        c.step(f"Precondiciones: grabar la imagen de la CI en {dut_slot}")
+        grabar(tb, dut_slot, firmware, c)
         ssid = _en_portal(tb, dut_slot, c, tmp_path)
         assert not tb.ap_status().get("active"), "el AP del banco está activo: la radio no puede unirse al DUT"
         time.sleep(2)

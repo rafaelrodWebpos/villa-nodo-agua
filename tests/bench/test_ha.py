@@ -72,7 +72,8 @@ def test_tc_ha_a1_home_assistant_entities(testbench, dut_slot, dut_mac, firmware
             c.step(f"Reinicio {i} de {REINICIOS}; esperar T11")
             t_r = time.time()
             tb.serial_reset(dut_slot)
-            assert reg.esperar(T11, 130, desde_ts=t_r + 5), f"sin T11 en 130 s tras el reinicio {i}"
+            # con el AP arriba, T11 llega a ~2,3 s del reset: se busca desde el reset mismo
+            assert reg.esperar(T11, 130, desde_ts=t_r), f"sin T11 en 130 s tras el reinicio {i}"
             fases.append((f"reinicio {i}", *_esperar(ha, HA_ESPERA_S)))
         c.save_log("serie", [e["text"] for e in reg.leer()])
         c.note("", "## Resultado", "")
