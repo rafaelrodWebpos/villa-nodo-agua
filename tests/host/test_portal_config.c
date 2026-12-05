@@ -9,7 +9,7 @@
 static int fallos;
 #define ESPERA(cond, ...) do { if (!(cond)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 
-static char *rep(char ch, int n) { static char b[4][128]; static int k; char *p = b[k++ % 4]; memset(p, ch, (size_t)n); p[n] = 0; return p; }
+static char *rep(char ch, int n) { static char b[8][128]; static int k; char *p = b[k++ % 8]; memset(p, ch, (size_t)n); p[n] = 0; return p; }
 
 int main(void)
 {
@@ -19,6 +19,7 @@ int main(void)
         [PORTAL_MQTT_HOST] = "broker-1.local", [PORTAL_MQTT_PORT] = "65535",
         [PORTAL_MQTT_USER] = rep('u', 64), [PORTAL_MQTT_PASS] = "",
         [PORTAL_SITIO] = "sitio_1-a", [PORTAL_ZONA] = "zona1",
+        [PORTAL_SNTP_HOST] = rep('n', 63),                  /* FR-POR-A1 (FSD 0.8.20) */
     };
     portal_validacion_t r;
     portal_validar(v, &r);
@@ -33,7 +34,7 @@ int main(void)
     char puerto[6];
     const char *w[PORTAL_N_CAMPOS];
     portal_config_valores(&c, puerto, w);
-    for (int i = 0; i < PORTAL_N_CLIMA; i++)              /* los 8 de §17; los del nodo van aparte (§19) */
+    for (int i = 0; i < PORTAL_N_CLIMA; i++)              /* los 8 de §17 y sntp_host; los del nodo van aparte (§19) */
         ESPERA(w[i] && strcmp(w[i], v[i]) == 0, "%s cambia: '%.20s' -> '%.20s'", PORTAL_NAME[i], v[i], w[i] ? w[i] : "(null)");
     for (int i = PORTAL_N_CLIMA; i < PORTAL_N_CAMPOS; i++) ESPERA(!w[i], "%s no queda vacío", PORTAL_NAME[i]);
     portal_validar(w, &r);

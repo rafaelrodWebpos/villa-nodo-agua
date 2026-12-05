@@ -12,6 +12,7 @@ const char *const PORTAL_NAME[PORTAL_N_CAMPOS] = {
     [PORTAL_MQTT_HOST] = "mqtt_host", [PORTAL_MQTT_PORT] = "mqtt_port",
     [PORTAL_MQTT_USER] = "mqtt_user", [PORTAL_MQTT_PASS] = "mqtt_pass",
     [PORTAL_SITIO] = "sitio",         [PORTAL_ZONA] = "zona",
+    [PORTAL_SNTP_HOST] = "sntp_host",
     [PORTAL_NODO] = "nodo",
     [PORTAL_SONDA_1] = "sonda_activa_1", [PORTAL_SONDA_2] = "sonda_activa_2", [PORTAL_SONDA_3] = "sonda_activa_3",
     [PORTAL_SONDA_4] = "sonda_activa_4", [PORTAL_SONDA_5] = "sonda_activa_5", [PORTAL_SONDA_6] = "sonda_activa_6",
@@ -65,6 +66,7 @@ static const def_campo_t MQTT[] = {
     {PORTAL_MQTT_PORT, TX_PUERTO,   "number",   NULL,           "min=\"1\" max=\"65535\" required", 0, NULL},
     {PORTAL_MQTT_USER, TX_USUARIO_OPC, "text",     NULL,           "maxlength=\"64\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\"", 0, NULL},
     {PORTAL_MQTT_PASS, TX_CLAVE_OPC,   "password", NULL,           "maxlength=\"64\" autocomplete=\"off\"", 1, NULL},
+    {PORTAL_SNTP_HOST, TX_SNTP_OPC,    "text",     NULL,           "maxlength=\"63\" autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\"", 0, TX_AYUDA_SNTP},
 };
 static const def_campo_t UBICACION[] = {
     {PORTAL_SITIO, TX_SITIO, "text", TX_EJ_SITIO, "maxlength=\"32\" required autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\"", 0, TX_AYUDA_ID},
