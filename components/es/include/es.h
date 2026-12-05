@@ -6,7 +6,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* ---- Pines (C-HW-30, P1) ---- */
+/* ---- Pines (C-HW-30, P1) — placa v1 ----
+ * Son del diseño de la placa, iguales en todas las casas que usan la placa v1: no van en el archivo
+ * de la casa (casa/casa.ejemplo.yaml, D25). Una placa nueva = otro bloque de pines, no otra casa. */
 #define ES_GPIO_SDA          8
 #define ES_GPIO_SCL          9
 #define ES_GPIO_PINZA        4   /* ADC1_CH3 */

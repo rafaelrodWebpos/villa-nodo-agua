@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Valida la sección `nodo_agua` del archivo de una casa (casa/casa.ejemplo.yaml) contra los rangos
+del firmware y saca lo que hay que poner en el portal y los `config/set` (§16). No cambia el
+firmware: los rangos de config/set se leen de components/configuracion/configuracion.c y los del
+portal son los de components/portal/portal_nodo.c (tests/host/test_casa_agua.py comprueba que
+coinciden). Salida sin secretos: el archivo de la casa no lleva claves de Wi-Fi ni de MQTT."""
+import json
+import pathlib
+import re
+import sys
+
+import yaml
+
+RAIZ = pathlib.Path(__file__).resolve().parents[2]
+ID = re.compile(r"^[a-z0-9_-]{1,32}$")          # id_ok() de portal_validar.c
+N_SONDAS = 8
+PORTAL = {                                       # portal_nodo.c: (tipo, mín, máx)
+    "rango_transductor_cm": (int, 50, 1000),
+    "altura_util_cm": (int, 50, 1000),
+    "i_marcha_a": (float, 0.2, 10.0),
+}
+I_SECO = (0.2, 20.0)
+REARME_MARGEN = 10                               # nivel_rearme_pct ≥ nivel_critico_pct + 10
+
+
+def params_firmware(fuente=RAIZ / "components/configuracion/configuracion.c"):
+    """{nombre: (tipo, fábrica, mín, máx)} de CFG_PARAMS."""
+    pat = re.compile(r'\{\s*"(\w+)",\s*CFG_(ENTERO|DECIMAL|BOOL),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\s*\}')
+    return {m[1]: (m[2], float(m[3]), float(m[4]), float(m[5])) for m in pat.finditer(fuente.read_text())}
+
+
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def validar(casa, params=None):
+    """Lista de errores (vacía = válida)."""
+    params = params or params_firmware()
+    err = []
+    if not isinstance(casa, dict):
+        return ["el archivo no es un mapa"]
+    sitio = casa.get("sitio")
+    if not isinstance(sitio, str) or not ID.match(sitio):
+        err.append("sitio: debe cumplir ^[a-z0-9_-]{1,32}$")
+    ids = [z.get("id") for z in casa.get("zonas") or [] if isinstance(z, dict)]
+    if len(ids) != len(set(ids)):
+        err.append("zonas: hay ids repetidos")
+    for i in ids:
+        if not isinstance(i, str) or not ID.match(i):
+            err.append(f"zonas: id {i!r} no cumple ^[a-z0-9_-]{{1,32}}$")
+    na = casa.get("nodo_agua")
+    if not isinstance(na, dict):
+        return err + ["falta la sección nodo_agua"]
+    if na.get("zona") not in ids:
+        err.append(f"nodo_agua.zona {na.get('zona')!r} no está en zonas")
+
+    p = na.get("portal") or {}
+    for k, (t, lo, hi) in PORTAL.items():
+        v = p.get(k)
+        if not _num(v) or (t is int and int(v) != v) or not lo <= v <= hi:
+            err.append(f"portal.{k}: {v!r} fuera de {lo}–{hi}" + (" (entero)" if t is int else ""))
+    seco = p.get("i_seco_a")
+    if seco is not None:
+        if not _num(seco) or not I_SECO[0] <= seco <= I_SECO[1]:
+            err.append(f"portal.i_seco_a: {seco!r} fuera de {I_SECO[0]}–{I_SECO[1]}")
+        elif _num(p.get("i_marcha_a")) and seco <= p["i_marcha_a"]:
+            err.append("portal.i_seco_a: debe ser mayor que i_marcha_a")
+    extra = set(p) - set(PORTAL) - {"i_seco_a"}
+    if extra:
+        err.append(f"portal: campos desconocidos {sorted(extra)}")
+
+    sondas = na.get("sondas") or []
+    ns = [s.get("n") for s in sondas if isinstance(s, dict)]
+    if sorted(ns) != list(range(1, N_SONDAS + 1)):
+        err.append(f"sondas: deben ser exactamente 1–{N_SONDAS}, una vez cada una")
+    for s in sondas:
+        if isinstance(s, dict) and s.get("zona") is not None and s.get("zona") not in ids:
+            err.append(f"sondas[{s.get('n')}].zona {s.get('zona')!r} no está en zonas")
+
+    cfg = na.get("config") or {}
+    for k, v in cfg.items():
+        if k not in params:
+            err.append(f"config.{k}: no es un parámetro de config/set")
+            continue
+        t, _, lo, hi = params[k]
+        if t == "BOOL":
+            if not isinstance(v, bool):
+                err.append(f"config.{k}: debe ser true/false")
+        elif not _num(v) or (t == "ENTERO" and int(v) != v) or not lo <= v <= hi:
+            err.append(f"config.{k}: {v!r} fuera de {lo:g}–{hi:g}" + (" (entero)" if t == "ENTERO" else ""))
+    crit = cfg.get("nivel_critico_pct", params.get("nivel_critico_pct", (0, 0))[1])
+    rear = cfg.get("nivel_rearme_pct", params.get("nivel_rearme_pct", (0, 0))[1])
+    if _num(crit) and _num(rear) and rear < crit + REARME_MARGEN:
+        err.append(f"config: nivel_rearme_pct ({rear}) debe ser ≥ nivel_critico_pct + {REARME_MARGEN}")
+    return err
+
+
+def mensajes(casa):
+    """(portal, [payload de config/set]) para una casa ya validada."""
+    na = casa["nodo_agua"]
+    p = na["portal"]
+    activas = {s["n"]: s.get("zona") is not None for s in na["sondas"]}
+    portal = {"sitio": casa["sitio"], "zona": na["zona"],
+              "rango_transductor_cm": p["rango_transductor_cm"], "altura_util_cm": p["altura_util_cm"],
+              "i_marcha_a": p["i_marcha_a"], "i_seco_a": p.get("i_seco_a"),
+              **{f"sonda_activa_{n}": activas[n] for n in sorted(activas)}}
+    return portal, [{"param": k, "v": v} for k, v in (na.get("config") or {}).items()]
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.splitlines()[0])
+        print("uso: casa_agua.py <casa.yaml> [--mensajes]")
+        return 2
+    casa = yaml.safe_load(pathlib.Path(argv[1]).read_text(encoding="utf-8"))
+    err = validar(casa)
+    for e in err:
+        print(f"ERROR {e}")
+    if err:
+        return 1
+    print("nodo_agua: válido")
+    if "--mensajes" in argv:
+        portal, cfg = mensajes(casa)
+        print("portal:", json.dumps(portal, ensure_ascii=False))
+        topico = f"{casa['sitio']}/{casa['nodo_agua']['zona']}/agua-<id>/config/set"
+        for m in cfg:
+            print(f"{topico} {json.dumps(m)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
