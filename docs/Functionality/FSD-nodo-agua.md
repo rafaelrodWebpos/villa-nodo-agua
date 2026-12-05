@@ -210,7 +210,7 @@ change_history:
     reiniciarse (FR-TIME-A3). Lo propio de agua: todos los plazos, sobre todo los de fugas y
     válvula, van con el reloj monótono y un salto de la hora no adelanta, retrasa ni repite
     ningún evento (FR-TIME-A4); el ejercicio, lo único que usa la hora del día, no se repite
-    ni se adelanta por un salto (FR-TIME-A5, con P35 propuesto). FR-SEC-A2 nombra los dos
+    ni se adelanta por un salto (FR-TIME-A5, P35 aceptado). FR-SEC-A2 nombra los dos
     servidores. `sntp_host` entra en la próxima auditoría del portal (S1). Avisos por Telegram
     de caídas o de falta de hora: no por ahora, solo en HA. Capacidad del banco
     `bench-ntp-lan` pedida como CR-TB-33. Sin 24 h por esta ronda: la de agua va en la primera
@@ -603,7 +603,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P33 | `medidor_falla`: el nivel sube ≥ 10 cm (nivel válido) sin ningún pulso durante esa subida | aceptado [user] H-96 | FR-MED-08 |
 | P34 | Con `casa_cerrada`=true, umbral **diario**: más de **50 L** en las últimas 24 h fuera de los periodos permitidos → `consumo_casa_cerrada` con `motivo`=`diario`; configurable (`consumo_diario_l`). Las fugas lentas solo se ven así: la boya rellena despacio y el medidor no cuenta bien por debajo de 0,25 GPM | aceptado [user] H-96 | FR-MED-09 |
 | P27 | RSSI mínimo de instalación **−75 dBm** | aceptado [user] H-93; el requisito va en la próxima ronda | próxima ronda (hueco P8) |
-| P35 | Ejercicio y saltos de la hora (G6): `ejercicio_dias` se cuenta con el reloj monótono desde el último movimiento completo o, si no lo hubo desde el arranque, desde el arranque; un reinicio vuelve a empezar la cuenta (el ejercicio puede retrasarse, nunca adelantarse). Un salto de la hora que se salta toda la hora `ejercicio_hora` deja el ejercicio para esa hora del día siguiente (retraso ≤ 24 h): es mantenimiento, no protección | propuesto (0.8.20) | FR-TIME-A5 |
+| P35 | Ejercicio y saltos de la hora (G6): `ejercicio_dias` se cuenta con el reloj monótono desde el último movimiento completo o, si no lo hubo desde el arranque, desde el arranque; un reinicio vuelve a empezar la cuenta (el ejercicio puede retrasarse, nunca adelantarse). Un salto de la hora que se salta toda la hora `ejercicio_hora` deja el ejercicio para esa hora del día siguiente (retraso ≤ 24 h): es mantenimiento, no protección | aceptado [user] 2026-12-05 (por el PM) | FR-TIME-A5 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1523,7 +1523,7 @@ saltos (FR-TIME-A3, FR-TIME-A4) y cómo se comporta el ejercicio (FR-TIME-A5).
   sincronización, una resincronización o el cambio entre el principal y el respaldo, hacia
   delante o hacia atrás) no deberá adelantar, retrasar, repetir ni suprimir ningún evento ni
   ninguna transición de §5.3 o §6.2.
-- **FR-TIME-A5** [Must] [derived] (G6, 2026-12-05; P35 **propuesto**): el ejercicio
+- **FR-TIME-A5** [Must] [derived] (G6, 2026-12-05; P35 aceptado 2026-12-05): el ejercicio
   (FR-EJE-01) es lo único del nodo que usa la hora del día. `ejercicio_dias` deberá contarse
   con el reloj monótono (FR-TIME-A4) desde el último movimiento completo o, si no lo hubo desde
   el arranque, desde el arranque. Un salto de la hora no deberá repetir el ejercicio ni
