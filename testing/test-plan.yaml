@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.19
+fsd_version: 0.8.20
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -155,6 +155,7 @@ capabilities:
   bench-ads-desconexion:   {what: desconectar y reconectar un ADS1115 en marcha (FR-IO-06), available: no, reason: sin instrumento; con nodo-io-montaje puede hacerse con bench-operator-prompt (acto físico)}
   bench-dhcp-off:          {what: apagar solo el DHCP del AP del banco con el AP arriba, con contrato DHCP corto (FR-CON-A1), available: no, reason: CR-TB-24 (H-94 del piloto) — próxima ronda del fork}
   bench-broker-blackhole:  {what: descartar (DROP, sin RST) el tráfico del DUT al puerto 1883 (FR-CON-A2), available: no, reason: CR-TB-23 (H-94 del piloto) — próxima ronda del fork}
+  bench-ntp-lan:           {what: servidor NTP en la red del AP del banco, como la Pi de la casa (FR-TIME-A1), available: no, reason: "CR-TB-33 pedida (FSD 0.8.20); el banco no lo reporta todavía"}
   bench-pulsos-medidor:    {what: "tren de cierres de contacto seco en GPIO18 del DUT con duración, periodo y rebote programables (FR-MED-*, H-96)", available: no, reason: "CR-TB-27 en el fork (PR #8) e instalado desactivado en 3dded9e (2026-12-04); pasa a yes tras el montaje del CD4066 en 0x23 pin 7 y MONTAJE-MEDIDOR"}
 
   # --- infraestructura propia ---
@@ -2390,9 +2391,248 @@ tests:
     observed: >
       FSD 0.8.11: 16 payloads de medidor/set con el motivo esperado (payload o accion) y 300 bytes rechazados; JSON de medidor con y sin ts; búfer corto → -1.
 
+  # --- FSD 0.8.20: G2 (caídas sin reinicio) y G6 (hora local); sin implementar (el firmware va en la ronda siguiente) ---
+  - id: TC-CAI-A1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-CAI-A1, FR-CAI-A2, FR-CAI-A3, FR-CAI-A4]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: núcleo de caídas con reloj monótono simulado (T09 ×2, T08, T14, T08, T11 a 10 s; T16 a 100 s, T09 ×3,
+      T08, T14, reasociación FR-CON-A2, T08, T11 a 190 s; T15 a 300 s, T12 ×2, T11 a 345 s; T17, T22 por mqtt_down a 400 s,
+      T11 a 410 s; T17, T19) → caidas_red 1, caidas_broker 2; red 100/90; broker 300/45 con inicio 1799999955 (hora válida)
+      o null; al final broker 400/10; null antes de la primera; status con los 3 campos al final; 2^32 − 1 se queda; arranque → 0, 0, null
+    impl: null
+    status: not_run
+  - id: TC-CAI-A2
+    shape: workflow
+    kind: deviation
+    wave: 2
+    phase: 2
+    tier: bench
+    verifies: [FR-CAI-A1, FR-CAI-A2, FR-CAI-A4]
+    needs: [bench-driver, bench-wifi-ap, bench-wifi-ap-outage, bench-mqtt-broker, bench-broker-outage, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: banco sin Internet (sin hora); AP apagado 90 s → caidas_red 1, ultima_caida red con inicio null y duracion_s
+      ≥ 60 y ≤ tiempo del banco + 2; broker parado 60 s → caidas_broker 1, caidas_red sigue en 1, ultima_caida broker
+      ≥ 58 s; status de cada ciclo con los mismos valores; sin reinicio
+    impl: null
+    status: not_run
+  - id: TC-CAI-A3
+    shape: workflow
+    kind: deviation
+    wave: 2
+    phase: 2
+    tier: bench+
+    verifies: [FR-CAI-A2, FR-CAI-A4]
+    needs: [bench-driver, bench-wifi-ap, bench-wifi-ap-outage, bench-ap-internet, bench-mqtt-broker, bench-broker-outage, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: con hora válida y el suscriptor sincronizado por NTP; AP apagado 120 s y broker parado 120 s →
+      ultima_caida red (duracion_s 110–210) y luego broker (110–195); |inicio − instante del corte| ≤ 15 s; ningún inicio anterior al build
+    impl: null
+    status: not_run
+  - id: TC-CAI-A4
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-CAI-A3]
+    needs: [bench-driver, bench-serial-write, bench-wifi-ap, bench-wifi-ap-outage, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: tras TC-CAI-A2, comando serie «reiniciar» (clima E13) → primer status con 0, 0, null y reset=sw;
+      AP apagado 30 s → caidas_red = 1
+    impl: null
+    status: not_run
+  - id: TC-CAI-A5
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: S2
+    tier: field
+    verifies: [FR-CAI-A1, FR-CAI-A2, FR-CAI-A4]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.20: villa, puesta en marcha; AP del nodo desenchufado 2 min; luego reiniciar el broker de la Pi → en HA
+      caidas_red + 1 con ultima_caida red de 1–2 min con inicio; después caidas_broker + 1
+    impl: null
+    status: not_run
+  - id: TC-TIME-A1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-TIME-A1, FR-POR-A1]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: elección (sntp_host vacío, mqtt_host broker.example) → broker.example; ntp.example → ntp.example;
+      192.0.2.10 → 192.0.2.10; respaldo siempre pool.ntp.org. Validador: vacío, ntp.example, 192.0.2.10 y 63 caracteres
+      aceptados; 64 caracteres, con _, con espacio y 192.0.2.300 rechazados con el campo nombrado y sin escribir en la NVS
+    impl: null
+    status: not_run
+  - id: TC-TIME-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: other
+    verifies: [FR-TIME-A1, FR-POR-A1]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: revisión + CI del código, Kconfig y sdkconfig*.defaults (con clima:C-CFG-01): el único servidor
+      compilado es pool.ntp.org; sntp_host vacío de fábrica y leído de la NVS; ningún nombre ni IP de una casa o del banco
+    impl: null
+    status: not_run
+  - id: TC-TIME-A3
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-TIME-A1]
+    needs: [bench-driver, bench-ntp-lan, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: banco con NTP en la red de su AP y sin Internet; sntp_host vacío; reinicio → sntp: inicio <mqtt_host>
+      y sntp: sincronizado ≤ 30 s desde wifi_up; hora_valida = true (bloqueada hasta CR-TB-33)
+    impl: null
+    status: not_run
+  - id: TC-TIME-A4
+    shape: atomic
+    kind: deviation
+    wave: 2
+    phase: 2
+    tier: bench+
+    verifies: [FR-TIME-A1, FR-TIME-A2]
+    needs: [bench-driver, bench-wifi-ap, bench-ap-internet, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: Internet arriba y el broker del banco sin NTP (la Pi «caída» como servidor de hora); sntp_host vacío;
+      reinicio → sntp: inicio <mqtt_host>, sntp: fallo, sntp: inicio pool.ntp.org y sincronizado ≤ 75 s desde wifi_up; sin reinicio
+    impl: null
+    status: not_run
+  - id: TC-TIME-A5
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-TIME-A2]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: planificador SNTP: principal sin respuesta y respaldo con ella → principal, respaldo, sincroniza; los dos
+      sin respuesta 5 min → alterna cada 30 s y pide cada ≤ 15 s; la resincronización empieza por el principal
+    impl: null
+    status: not_run
+  - id: TC-TIME-A6
+    shape: atomic
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-TIME-A2, FR-TIME-A3]
+    needs: [bench-driver, bench-traffic-capture, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: banco sin Internet ni NTP; sntp_host vacío; captura 10 min → peticiones alternadas a mqtt_host y
+      pool.ntp.org (una por intento, ≤ 15 s entre ellas); ningún otro destino; sin reinicio ni cambio de estado de
+      conectividad; hora_valida = false; medidas cada 60 s con ts nulo
+    impl: null
+    status: not_run
+  - id: TC-TIME-A7
+    shape: workflow
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-TIME-A3]
+    needs: [bench-driver, bench-sntp-block, bench-wifi-ap, bench-mqtt-broker, bench-broker-outage, bench-lazos-fuga, bench-finales-valvula, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: SNTP bloqueado desde el arranque; válvula ABIERTA; mojar la sonda 1 → IN1 ≤ 1,5 s y CERRADA, fuga y
+      valvula/state con ts nulo; broker parado 3 min y lazo 6 abierto 6 s → falla_sonda de la cola con edad_s ± 5 s;
+      hora_valida = false; sin reinicio
+    impl: null
+    status: not_run
+    xfail: {strict: true, reason: depende de la E/S del banco (CR-TB-16/17/22) y de la válvula real}
+  - id: TC-TIME-A8
+    shape: atomic
+    kind: deviation
+    wave: 2
+    phase: 2
+    tier: host
+    verifies: [FR-TIME-A4, FR-TIME-A5]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: reloj monótono y de pared separados; saltos de ±3600 s a mitad de la confirmación de fuga, de
+      t_carrera_max_s, de t_seco_s y t_rearme_min, dentro de las ventanas de 24 h (seco y FR-MED-09), de un periodo
+      permitido, entre órdenes de FR-ORD-05/06, con un evento en la cola y con una caída abierta → todo según el monótono;
+      ejercicio: salto atrás tras un ejercicio no lo repite y salto adelante sin ejercicio_dias no lo dispara
+    impl: null
+    status: not_run
+  - id: TC-TIME-A9
+    shape: atomic
+    kind: deviation
+    wave: 2
+    phase: 2
+    tier: bench+
+    verifies: [FR-TIME-A4]
+    needs: [bench-driver, bench-ap-internet, bench-sntp-block, bench-wifi-ap, bench-mqtt-broker, bench-lazos-fuga, bench-finales-valvula, bench-salidas-dut, nodo-io-montaje, valvula-real, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: SNTP bloqueado desde el arranque; válvula real ABIERTA; el banco corta el final «cerrada» y moja la sonda 1;
+      a los 10 s desbloquear SNTP (salto de la fecha del build a hoy) → FALLA (V07) a t_carrera_max_s ± 1 s, una sola
+      línea A1 y un solo falla_valvula
+    impl: null
+    status: not_run
+    xfail: {strict: true, reason: depende de la E/S del banco (CR-TB-16/17/22) y de la válvula real}
+  - id: TC-TIME-A10
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: S2
+    tier: field
+    verifies: [FR-TIME-A1]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.20: villa con el router sin internet y la Pi con su hora (C-CAJ-01); sntp_host vacío; reiniciar el nodo →
+      hora_valida = true ≤ 30 s desde wifi_up; |ts − hora de la Pi| ≤ 2 s
+    impl: null
+    status: not_run
+  - id: TC-TIME-A11
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: [FR-TIME-A5]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.20: ejercicio_dias = 7 con hora válida; reinicio simulado el día 5 → ningún ejercicio antes de 7 días del
+      arranque nuevo, a la hora ejercicio_hora
+    impl: null
+    status: not_run
+  - id: TC-POR-A2
+    shape: atomic
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-POR-A1]
+    needs: [bench-driver, bench-wifi-ap, bench-portal-driver, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.20: aprovisionar por el portal con sntp_host = 192.0.2.300 → rechazo con el campo nombrado y ninguna
+      «nvs: config escrita»; con sntp_host vacío → aceptado y el formulario lo muestra vacío
+    impl: null
+    status: not_run
+
 tier_checks:
   host: "ci.yml/host-tests (ctest: tier_smoke + los TC-* host heredados)"
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
+
+fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
+  - {date: 2026-12-05, origen: "FSD 0.8.20 (G2/G6); clima 0.9.14 y seguridad 0.7.6 ya tienen el mismo diseño", nota: "decidir si FR-CAI-A1…A4 y FR-TIME-A1/A2 pasan a heredarse de clima (clima:FR-MQTT-10/11, clima:FR-TIME-07/08, subiendo la herencia desde 0.9.9) o se quedan como requisitos propios; hoy son propios porque agua tiene FR-CON-A2 en vez de T27/FR-CON-09 y `eventos_perdidos` en el status"}
+  - {date: 2026-12-05, origen: "FSD 0.8.20, modos de falla 9, 19 y 20", nota: "DECIDIDO por el propietario el 2026-12-05 — sin aviso por Telegram de falta de hora ni de caídas por ahora; solo se ven en HA (hora_valida, caidas_red, caidas_broker, ultima_caida)"}
+  - {date: 2026-12-05, origen: "FSD 0.8.20, FR-POR-A1", nota: "en la ronda del firmware, scripts/ci/c_cfg_01.py tiene que incluir sntp_host (o SNTP) en su lista de campos de cadena (hoy cubre los 7 de clima §17); cambio de CI, va por su PR"}
 
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
