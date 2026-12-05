@@ -1,0 +1,30 @@
+# Ejemplo GENÉRICO de una casa (D25: producto replicable). Una casa = un archivo.
+# El archivo real de cada casa es privado y NUNCA va a este repo; tiene esta misma estructura
+# (sitio, zonas y una sección por nodo) y lo comparten todos los nodos y el tablero.
+# Este repo solo lee la sección `nodo_agua`. Validar y sacar los mensajes:
+#   python3 scripts/casa/casa_agua.py <casa.yaml>              → valida
+#   python3 scripts/casa/casa_agua.py <casa.yaml> --mensajes   → portal + config/set
+sitio: sitio1                  # ^[a-z0-9_-]{1,32}$ (campo «sitio» del portal)
+zonas:                         # id ^[a-z0-9_-]{1,32}$; tipo y clase los usa HA, nunca el nombre
+  - {id: z_coc, nombre: Cocina, tipo: comun}
+  - {id: z_lav, nombre: Lavado, tipo: servicio}
+  - {id: z_ban, nombre: Baño, tipo: comun}
+  - {id: z_tec, nombre: Cuarto técnico, tipo: tecnico, clase: restringida}
+
+nodo_agua:                     # FSD-nodo-agua; pines: placa v1 (components/es/include/es.h), no van aquí
+  zona: z_tec                  # campo «zona» del portal: tópicos <sitio>/<zona>/agua-<id>/…
+  portal:                      # valores del portal de configuración (FR-CFG-A3/A4)
+    rango_transductor_cm: 500  # 50–1000
+    altura_util_cm: 200        # 50–1000
+    i_marcha_a: 0.5            # 0,2–10 A
+    i_seco_a: null             # null = sin configurar; si no, 0,2–20 A y mayor que i_marcha_a
+  sondas:                      # 1–8; zona null = sonda no instalada (sonda_activa = false)
+    - {n: 1, zona: z_coc}
+    - {n: 2, zona: z_lav}
+    - {n: 3, zona: z_ban}
+    - {n: 4, zona: z_tec}
+    - {n: 5, zona: null}
+    - {n: 6, zona: null}
+    - {n: 7, zona: null}
+    - {n: 8, zona: null}
+  config: {}                   # solo lo que difiere de fábrica; nombres y rangos de config/set (§16)
