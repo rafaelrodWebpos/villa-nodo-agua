@@ -21,10 +21,16 @@ typedef struct {
     const char *ota;        /* ninguno | en_curso | ok | rechazado:… | error:… */
     bool hora_valida;
     uint32_t eventos_perdidos;  /* FR-PUB-05: descartados por la cola llena */
+    uint32_t caidas_red, caidas_broker;    /* §13.3, FR-CAI-A1 */
+    bool hay_ultima;                       /* false: "ultima_caida":null */
+    const char *ult_tipo;                  /* red | broker */
+    bool ult_hay_inicio;                   /* false: "inicio":null (sin hora válida, FR-CAI-A4) */
+    int64_t ult_inicio;
+    uint32_t ult_inicio_uptime_s, ult_duracion_s;
 } pub_status_t;
 
 /* Diagnóstico de §9.3 en su orden: estado, fw, rssi, reset, uptime_s, lecturas, err_sensor, ota, hora_valida,
- * y `eventos_perdidos` (FR-PUB-05) al final */
+ * `eventos_perdidos` (FR-PUB-05) y, al final, `caidas_red`, `caidas_broker` y `ultima_caida` (§13.3) */
 int pub_status_json(char *buf, size_t cap, const pub_status_t *s);
 
 /* Last Will de `status` (§9.2) */

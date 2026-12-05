@@ -204,3 +204,8 @@ add_test(NAME TC-OTA-16 COMMAND test_ota_turno)
 add_executable(test_ota_diag test_ota_diag.c ${COMP}/ota/ota_diag.c ${COMP}/ota/ota_politica.c)
 target_include_directories(test_ota_diag PRIVATE ${COMP}/ota/include)
 add_test(NAME TC-OTA-05 COMMAND test_ota_diag)
+
+# FSD 0.8.20 (G2): TC-CAI-A1 · FR-CAI-A1…A4 (caídas sin reinicio en `status`)
+add_executable(test_caidas test_caidas.c ${COMP}/conectividad/conectividad.c ${COMP}/conectividad/conectividad_caidas.c ${COMP}/publicador/publicador.c)
+target_include_directories(test_caidas PRIVATE ${COMP}/conectividad/include ${COMP}/publicador/include)
+add_test(NAME TC-CAI-A1 COMMAND test_caidas)

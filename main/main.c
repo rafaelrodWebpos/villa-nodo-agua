@@ -40,6 +40,7 @@
 
 #include "conectividad.h"
 #include "conectividad_backoff.h"
+#include "conectividad_caidas.h"
 #include "diag_reset.h"
 #include "identidad.h"
 #include "conectividad_sta.h"
@@ -64,6 +65,7 @@ static const char *s_version;
 /* Estado del gestor. Lo cambian el arranque, el servidor HTTP y los eventos
  * Wi-Fi (tareas distintas): toda transición pasa por s_lock. */
 static con_estado_t s_estado = CON_ARRANQUE;
+static caidas_t s_caidas;                    /* §13.3 (G2): en RAM, a 0 solo al arrancar (FR-CAI-A3) */
 static SemaphoreHandle_t s_lock;
 
 static portal_config_t s_pendiente;            /* datos del envío en prueba (T04..T06) */
@@ -117,6 +119,8 @@ static con_transicion_t transicion(con_evento_t ev, con_guardas_t g)
     con_transicion_t t = con_transicion(origen, ev, g);
     if (t.fila) {
         s_estado = t.siguiente;   /* antes de la acción: un evento de la acción ya ve el estado nuevo */
+        /* FR-CAI-A2/A4: antes de la acción, para que el status de la T11 ya lleve la caída */
+        caidas_transicion(&s_caidas, origen, t.siguiente, ev, esp_timer_get_time() / 1000);
         ejecutar(origen, ev, t);
     }
     xSemaphoreGiveRecursive(s_lock);
@@ -600,7 +604,18 @@ static void publicar_status(void)
                        .uptime_s = (uint32_t)(esp_timer_get_time() / 1000000), .lecturas = s_lecturas,
                        .err_sensor = s_err_sensor, .ota = "ninguno", .hora_valida = hora_valida(),   /* FR-TIME-02 */
                        .eventos_perdidos = publicador_perdidos()};                                       /* FR-PUB-05 */
-    char json[256];
+    xSemaphoreTakeRecursive(s_lock, portMAX_DELAY);
+    caidas_t c = s_caidas;                                                                                       /* §13.3 */
+    xSemaphoreGiveRecursive(s_lock);
+    st.caidas_red = c.red;
+    st.caidas_broker = c.broker;
+    st.hay_ultima = c.hay_ultima;
+    st.ult_tipo = caidas_nombre_tipo(c.ult_tipo);
+    st.ult_inicio_uptime_s = c.ult_inicio_uptime_s;
+    st.ult_duracion_s = c.ult_duracion_s;
+    st.ult_hay_inicio = caidas_inicio(&c, st.hora_valida, (int64_t)time(NULL), st.uptime_s, s_build_epoch,
+                                      &st.ult_inicio);                                                           /* FR-CAI-A4 */
+    char json[384];
     if (pub_status_json(json, sizeof json, &st) > 0)
         esp_mqtt_client_publish(s_mqtt, s_top_status, json, 0, 1, 1);          /* §9.2: QoS 1, retain */
 }
@@ -954,6 +969,7 @@ void app_main(void)
     ESP_LOGI(TAG, "%s", BENCH_MARKER);
 #endif
     s_lock = xSemaphoreCreateRecursiveMutex();
+    caidas_iniciar(&s_caidas);                     /* FR-CAI-A3: 0, 0 y null al arrancar */
     s_eventos_mqtt = xQueueCreate(8, sizeof(con_evento_t));
     xTaskCreate(tarea_gestor, "gestor", 6144, NULL, 6, NULL);   /* T11 serializa Discovery (§10.2) en su pila */
 

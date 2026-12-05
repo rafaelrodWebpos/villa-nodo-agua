@@ -31,7 +31,8 @@ static void mqtt02(void)
                       .lecturas = 60, .err_sensor = 0, .ota = "ninguno", .hora_valida = true};
     int n = pub_status_json(b, sizeof b, &s);
     IGUAL(b, "{\"estado\":\"online\",\"fw\":\"0.3.0\",\"rssi\":-61,\"reset\":\"poweron\","
-             "\"uptime_s\":3600,\"lecturas\":60,\"err_sensor\":0,\"ota\":\"ninguno\",\"hora_valida\":true,\"eventos_perdidos\":0}");
+             "\"uptime_s\":3600,\"lecturas\":60,\"err_sensor\":0,\"ota\":\"ninguno\",\"hora_valida\":true,\"eventos_perdidos\":0,"
+             "\"caidas_red\":0,\"caidas_broker\":0,\"ultima_caida\":null}");
     ESPERA(n == (int)strlen(b), "longitud %d", n);
     /* Valores límite y booleano falso; una versión con comillas se escapa (JSON válido) */
     s = (pub_status_t){.online = true, .fw = "0.0.0-9f8d3f8\"x", .rssi = -100, .reset = "usb",
@@ -39,7 +40,8 @@ static void mqtt02(void)
                        .hora_valida = false};
     pub_status_json(b, sizeof b, &s);
     IGUAL(b, "{\"estado\":\"online\",\"fw\":\"0.0.0-9f8d3f8\\\"x\",\"rssi\":-100,\"reset\":\"usb\","
-             "\"uptime_s\":4294967295,\"lecturas\":0,\"err_sensor\":7,\"ota\":\"rechazado:host\",\"hora_valida\":false,\"eventos_perdidos\":0}");
+             "\"uptime_s\":4294967295,\"lecturas\":0,\"err_sensor\":7,\"ota\":\"rechazado:host\",\"hora_valida\":false,\"eventos_perdidos\":0,"
+             "\"caidas_red\":0,\"caidas_broker\":0,\"ultima_caida\":null}");
     /* Salida ordenada: offline */
     s.online = false;
     pub_status_json(b, sizeof b, &s);
@@ -48,7 +50,8 @@ static void mqtt02(void)
     s = (pub_status_t){.online = true};
     pub_status_json(b, sizeof b, &s);
     IGUAL(b, "{\"estado\":\"online\",\"fw\":\"\",\"rssi\":0,\"reset\":\"otro\","
-             "\"uptime_s\":0,\"lecturas\":0,\"err_sensor\":0,\"ota\":\"ninguno\",\"hora_valida\":false,\"eventos_perdidos\":0}");
+             "\"uptime_s\":0,\"lecturas\":0,\"err_sensor\":0,\"ota\":\"ninguno\",\"hora_valida\":false,\"eventos_perdidos\":0,"
+             "\"caidas_red\":0,\"caidas_broker\":0,\"ultima_caida\":null}");
     /* No cabe */
     n = pub_status_json(b, 40, &s);
     ESPERA(n == -1 && b[0] == '\0', "sin espacio: n=%d", n);
