@@ -1239,10 +1239,18 @@ tests:
       testing/banco-semana-*.md que toquen lo cambiado)
     impl: tests/bench/test_wdt.py::test_tc_wdt_01_24h_stability
     status: successful
-    commit: 7e30339   # firmware de main d9239fa (7e30339 solo añade resultados)
-    date: 2026-11-24
+    commit: 543e4f3   # PR #66 (reintentos del AP en la prueba); firmware d9239fa
+    date: 2026-12-05
     ci_run: 45202669354   # imagen de banco 0.0.0-d9239fa
-    evidence: test-results/20261123T182125Z-7e30339/
+    evidence: test-results/20261204T204800Z-543e4f3/
+    intento_6: >
+      2026-12-04 16:50:07 → 2026-12-05 16:50:07 (UTC−4), ES32 del SLOT2, imagen 0.0.0-d9239fa-bench, banco villa-3
+      3dded9e: PASS. 1422 status en vivo, 5 cortes recuperados (broker 3,4–3,5 s, Wi-Fi 26,3–26,4 s), 0 reinicios
+      del nodo ni del banco, ningún hueco entre status, ningún hueco del suscriptor (H-97), 0 task_wdt. Un transitorio
+      de la laptop (12:08:58, serial/output, recuperado al primer reintento). Intento previo del 2026-12-04 16:08:
+      not done a los 33 min por un corte de corriente de la laptop (la prueba no releía el AP; arreglado en PR #66)
+    intento_5_resultado: >
+      commit 7e30339, 2026-11-24, test-results/20261123T182125Z-7e30339/ (antes resultado vigente)
     intento_5: >
       2026-11-23 14:23:29 → 2026-11-24 14:23:29 (UTC−4), ES32-A (SLOT2), imagen 0.0.0-d9239fa-bench (ESP-IDF 6.0.3 + H-95 +
       fix-lost-ip + FSD 0.8.4), banco 6dffd70: PASS. 5 cortes recuperados (broker 3,4–3,6 s, Wi-Fi 26,1–26,3 s), 0 reinicios
