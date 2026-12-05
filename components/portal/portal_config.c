@@ -1,5 +1,6 @@
 /* L1 portal — registro de configuración de §17 (T05, FR-POR-06). Núcleo puro. */
 #include "portal_config.h"
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -51,12 +52,20 @@ void portal_config_valores(const portal_config_t *c, char puerto[6], const char 
     for (int i = PORTAL_N_CLIMA; i < PORTAL_N_CAMPOS; i++) v[i] = NULL;   /* los del nodo van aparte */
 }
 
+/* Toda cadena del registro termina dentro de su campo (una NVS corrupta no lleva a leer de más) */
+#define TERM(f) (memchr((f), 0, sizeof(f)) != NULL)
+static bool terminadas(const portal_config_t *c)
+{
+    return TERM(c->wifi_ssid) && TERM(c->wifi_pass) && TERM(c->mqtt_host) && TERM(c->mqtt_user) &&
+           TERM(c->mqtt_pass) && TERM(c->sitio) && TERM(c->zona) && TERM(c->sntp_host);
+}
+
 int portal_config_leer(const void *blob, size_t len, portal_config_t *c)
 {
     memset(c, 0, sizeof *c);
     if (len == sizeof *c) {
         memcpy(c, blob, sizeof *c);
-        if (c->version == PORTAL_CONFIG_VERSION && memchr(c->sntp_host, 0, sizeof c->sntp_host)) return 0;
+        if (c->version == PORTAL_CONFIG_VERSION && terminadas(c)) return 0;
     } else if (len == sizeof(portal_config_v1_t)) {
         portal_config_v1_t v1;
         memcpy(&v1, blob, sizeof v1);
@@ -71,7 +80,7 @@ int portal_config_leer(const void *blob, size_t len, portal_config_t *c)
             memcpy(c->sitio, v1.sitio, sizeof c->sitio);
             memcpy(c->zona, v1.zona, sizeof c->zona);
             memset(&v1, 0, sizeof v1);               /* sin secretos en la pila */
-            return 0;
+            if (terminadas(c)) return 0;
         }
         memset(&v1, 0, sizeof v1);
     }
