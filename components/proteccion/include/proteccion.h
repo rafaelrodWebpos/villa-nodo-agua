@@ -75,7 +75,7 @@ typedef struct {
     /* hora (FR-EJE-01) y conectividad (LED, prioridad 4) */
     bool hora_valida;
     int hora_local;
-    uint32_t ahora_s;
+    uint32_t ahora_s;                   /* hora UTC: solo para el ts de lo que se encola; ningún plazo (FR-TIME-A4) */
     bool conectado;
     bool nvs_falla;                     /* FR-LOC-07: hubo un falla_nvs en este arranque */
     /* orden MQTT ya validada en su forma (FR-ORD-02), como mucho una por paso */
@@ -159,7 +159,7 @@ typedef struct {
     bool marcha, marcha_cand;
     uint32_t marcha_cambio_ms;
     /* ejercicio y zumbador */
-    uint32_t ultimo_mov_s;
+    uint32_t ultimo_mov_s;              /* reloj monótono (t_s) del último movimiento completo o del arranque */
     int32_t t_cierre_ms, t_apertura_ms;  /* últimos tiempos de carrera (V06, V12); -1 sin medir */
     bool pospuesto;                     /* FR-EJE-04: ya hubo un posponer_ejercicio en este ciclo */
     bool fuga_activa;

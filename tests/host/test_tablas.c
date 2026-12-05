@@ -339,13 +339,13 @@ static void eje(void)
     eje_entrada_t b = { true, 3, T0 + 30 * D, T0, 30, 3, true, false };
     OK(eje_vencido(&b), "no dispara con todo cumplido");
     eje_entrada_t e = b; e.hora_local = 4;          OK(!eje_vencido(&e), "dispara fuera de ejercicio_hora");
-    e = b; e.ahora_s = T0 + 30 * D - 1;             OK(!eje_vencido(&e), "dispara 1 s antes de cumplir los días");
+    e = b; e.mono_s = T0 + 30 * D - 1;             OK(!eje_vencido(&e), "dispara 1 s antes de cumplir los días");
     e = b; e.hora_valida = false;                   OK(!eje_vencido(&e), "dispara sin hora válida");
     e = b; e.bloqueo_fuga = true;                   OK(!eje_vencido(&e), "dispara con bloqueo_fuga");
     e = b; e.g_seco = false;                        OK(!eje_vencido(&e), "dispara con sonda mojada");
     int horas = 0;                                  /* reloj simulado: 40 días hora a hora */
     for (uint32_t t = T0; t < T0 + 40 * D; t += 3600) {
-        e = b; e.ahora_s = t; e.hora_local = (int)((t / 3600) % 24);
+        e = b; e.mono_s = t; e.hora_local = (int)((t / 3600) % 24);
         horas += eje_vencido(&e);
     }
     OK(horas == 10, "días 30–39 a la hora 3: %d disparos (esperado 10 sin mover la válvula)", horas);

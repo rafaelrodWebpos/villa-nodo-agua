@@ -1,7 +1,9 @@
 /* TC-PROT-A1 · la protección completa sobre una planta simulada (FSD §5–§9, §12):
  * válvula con 3 s de carrera y sus finales, 8 lazos, 3 ADS1115, flotador, red, batería,
  * presión, pinza y botón. El núcleo corre cada 10 ms como en el firmware; las medidas
- * llegan cada 250 ms y la corriente cada segundo. Uso: test_proteccion <escenario> */
+ * llegan cada 250 ms y la corriente cada segundo. Uso: test_proteccion <escenario> [saltos]
+ * TC-TIME-A8 (FR-TIME-A4): con «saltos», la hora de pared salta 0, +1 h y −1 h cada 1,7 s y cada
+ * escenario tiene que dar lo mismo (todos sus plazos van por el reloj monótono). */
 #include <stdio.h>
 #include <string.h>
 #include "proteccion.h"
@@ -33,6 +35,7 @@ typedef struct {
     prot_t p;
     planta_t pl;
     uint32_t t;                 /* ms desde el arranque */
+    uint64_t base_ms;           /* reloj monótono saltado sin pasos (dormir) */
     prot_salida_t s;
     bool ambos;                 /* alguna vez IN1 e IN2 a la vez */
     int n_persistir;
@@ -54,13 +57,18 @@ static void sim_iniciar(sim_t *x, const prot_persistente_t *nvs, double pos)
                         .vref_real = 3.3f, .v_a3 = 3.3f, .transductor_ok = true };
 }
 
+static int g_saltos;           /* TC-TIME-A8 */
+
 static void paso(sim_t *x)
 {
     planta_t *pl = &x->pl;
-    prot_entrada_t e = { .t_ms = x->t, .t_s = x->t / 1000,
+    uint64_t mono = x->base_ms + x->t;
+    int k = g_saltos ? (int)((x->t / 1700) % 3) : 0, dh = k == 1 ? 1 : k == 2 ? -1 : 0;
+    prot_entrada_t e = { .t_ms = (uint32_t)mono, .t_s = (uint32_t)(mono / 1000),
                          .fin_abierta = pl->pos >= 1.0, .fin_cerrada = pl->pos <= 0.0,
                          .flotador_agua = pl->flotador_agua, .red_presente = pl->red, .boton = pl->boton,
-                         .conectado = true, .hora_valida = pl->hora_valida, .hora_local = pl->hora_local, .ahora_s = pl->ahora_s,
+                         .conectado = true, .hora_valida = pl->hora_valida, .hora_local = (pl->hora_local + dh + 24) % 24,
+                         .ahora_s = pl->ahora_s + (uint32_t)(dh * 3600),
                          .orden = x->orden, .nvs_falla = pl->nvs_falla };
     x->orden = PORD_NINGUNA;
     if (x->t % 250 == 0) {
@@ -87,6 +95,9 @@ static void paso(sim_t *x)
 }
 
 static void correr(sim_t *x, uint32_t hasta_ms) { while (x->t < hasta_ms) paso(x); }
+
+/* El reloj monótono avanza s segundos sin pasos (planta quieta), y la hora de pared con él */
+static void dormir(sim_t *x, uint32_t s) { x->base_ms += (uint64_t)s * 1000; x->pl.ahora_s += s; }
 
 /* Una orden en el paso siguiente; devuelve la salida de ese paso (FR-ORD-01) */
 static prot_salida_t ordenar(sim_t *x, int o) { x->orden = o; paso(x); return x->s; }
@@ -444,8 +455,9 @@ static void ordenes(void)
     OK(r.resp_fila == 14 && r.resp_rechazo && !strcmp(r.resp_rechazo, "bloqueada") && y.p.bom.estado == BOM_BLOQUEADA, "rearmar en BLOQUEADA");
     /* FR-EJE-04: posponer una vez por ciclo; la segunda se rechaza con estado */
     y.pl.hora_valida = true; y.pl.ahora_s = 1800000000u; correr(&y, y.t + 300);
+    uint32_t t_pos = (uint32_t)((y.base_ms + y.t) / 1000);
     r = ordenar(&y, PORD_POSPONER);
-    OK(!r.resp_rechazo && y.p.ultimo_mov_s == 1800000000u, "posponer: rechazo %s, cuenta %u", r.resp_rechazo ? r.resp_rechazo : "-", (unsigned)y.p.ultimo_mov_s);
+    OK(!r.resp_rechazo && y.p.ultimo_mov_s == t_pos, "posponer: rechazo %s, cuenta %u", r.resp_rechazo ? r.resp_rechazo : "-", (unsigned)y.p.ultimo_mov_s);
     r = ordenar(&y, PORD_POSPONER);
     OK(r.resp_rechazo && !strcmp(r.resp_rechazo, "estado"), "segundo posponer: %s", r.resp_rechazo ? r.resp_rechazo : "-");
     /* ejercicio por orden: V13 con las mismas guardas */
@@ -590,13 +602,13 @@ static void ejercicio(void)
     static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
     x.pl.hora_valida = true; x.pl.hora_local = 2; x.pl.ahora_s = 1800000000u;
     correr(&x, 2000);
-    x.pl.ahora_s += 30 * 86400; x.pl.hora_local = 3;
+    dormir(&x, 30 * 86400); x.pl.hora_local = 3;
     correr(&x, x.t + 1000);
     OK(x.p.val.estado == VAL_CERRANDO && x.p.val.cerrada_por == VCP_EJERCICIO, "V13: %s", val_nombre_estado(x.p.val.estado));
     correr(&x, x.t + 8000);
     OK(x.p.val.estado == VAL_ABIERTA && cuantos(&x, PEV_VAL, 14) == 1 && cuantos(&x, PEV_VAL, 12) == 1, "ejercicio completo: %s", val_nombre_estado(x.p.val.estado));
     /* otro ejercicio 30 días después, con una fuga a mitad del cierre */
-    x.pl.ahora_s += 30 * 86400;
+    dormir(&x, 30 * 86400);
     correr(&x, x.t + 1500);
     x.pl.sonda[0] = MOJADA;
     correr(&x, x.t + 8000);
@@ -855,9 +867,71 @@ static void trazas(void)
     }
 }
 
+/* ---- G6 (FSD 0.8.20): el ejercicio con el reloj monótono (FR-TIME-A5, P35) ---- */
+static void eje_base(sim_t *x)
+{
+    sim_iniciar(x, &LIMPIO, 1.0);
+    x->p.cfg.ejercicio_dias = 7;
+    x->pl.hora_valida = true; x->pl.hora_local = 2; x->pl.ahora_s = 1800000000u;
+    correr(x, 2000);
+}
+
+/* TC-TIME-A8, parte del ejercicio: un salto atrás tras el ejercicio no lo repite; uno adelante sin los días
+ * cumplidos en el monótono no lo dispara; si el salto se salta toda la hora 3, queda para el día siguiente. */
+static void eje_saltos(void)
+{
+    static sim_t x;
+    eje_base(&x);
+    dormir(&x, 7 * 86400); x.pl.hora_local = 3;
+    correr(&x, x.t + 10000);
+    OK(cuantos(&x, PEV_VAL, 14) == 1 && x.p.val.estado == VAL_ABIERTA, "ejercicio a los 7 días: %d", cuantos(&x, PEV_VAL, 14));
+    x.pl.ahora_s -= 3600; x.pl.hora_local = 3;          /* salto atrás dentro de la hora 3 */
+    correr(&x, x.t + 20000);
+    x.pl.ahora_s -= 86400;                              /* y otro de un día entero */
+    correr(&x, x.t + 20000);
+    OK(cuantos(&x, PEV_VAL, 14) == 1, "salto atrás: el ejercicio se repite (%d)", cuantos(&x, PEV_VAL, 14));
+
+    eje_base(&x);
+    dormir(&x, 6 * 86400);
+    x.pl.ahora_s += 2 * 86400; x.pl.hora_local = 3;     /* la hora salta 2 días adelante: 8 días de pared, 6 de monótono */
+    correr(&x, x.t + 20000);
+    OK(cuantos(&x, PEV_VAL, 14) == 0 && x.p.val.estado == VAL_ABIERTA, "salto adelante: se adelanta el ejercicio");
+
+    eje_base(&x);
+    dormir(&x, 7 * 86400 - 3600);                       /* día 7, hora 2 */
+    x.pl.ahora_s += 7200; x.pl.hora_local = 4;          /* salto de 2 h: se salta la hora 3 */
+    correr(&x, x.t + 20000);
+    OK(cuantos(&x, PEV_VAL, 14) == 0, "hora 3 saltada: ejercicio a otra hora");
+    dormir(&x, 86400 - 7200); x.pl.hora_local = 3;      /* la hora 3 del día siguiente */
+    correr(&x, x.t + 10000);
+    OK(cuantos(&x, PEV_VAL, 14) == 1, "hora 3 del día siguiente: %d ejercicios", cuantos(&x, PEV_VAL, 14));
+}
+
+/* TC-TIME-A11: ejercicio_dias = 7; reinicio el día 5 → nada antes de 7 días del arranque nuevo, a la hora 3. */
+static void eje_reinicio(void)
+{
+    static sim_t x;
+    eje_base(&x);
+    dormir(&x, 5 * 86400);
+    uint32_t pared = x.pl.ahora_s;
+    eje_base(&x);                                       /* reinicio: el monótono vuelve a 0 */
+    x.pl.ahora_s = pared;
+    for (int d = 1; d <= 6; d++) {                      /* la hora 3 de los días 1–6 tras el arranque */
+        dormir(&x, 86400); x.pl.hora_local = 3;
+        correr(&x, x.t + 5000);
+        x.pl.hora_local = 2;
+    }
+    OK(cuantos(&x, PEV_VAL, 14) == 0, "ejercicio antes de 7 días del arranque nuevo");
+    dormir(&x, 86400); x.pl.hora_local = 3;
+    correr(&x, x.t + 10000);
+    OK(cuantos(&x, PEV_VAL, 14) == 1 && x.p.val.estado == VAL_ABIERTA, "a los 7 días del arranque nuevo: %d",
+       cuantos(&x, PEV_VAL, 14));
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
+    g_saltos = argc > 2 && !strcmp(argv[2], "saltos");
     if (!strcmp(c, "arranque")) arranque();
     else if (!strcmp(c, "fuga")) fuga();
     else if (!strcmp(c, "arranque_mojado")) arranque_mojado();
@@ -882,6 +956,8 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "nvs_falla")) nvs_falla();
     else if (!strcmp(c, "aviso_nvs")) aviso_nvs();
     else if (!strcmp(c, "trazas")) trazas();
+    else if (!strcmp(c, "eje_saltos")) eje_saltos();
+    else if (!strcmp(c, "eje_reinicio")) eje_reinicio();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

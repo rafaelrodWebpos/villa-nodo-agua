@@ -238,6 +238,6 @@ bool eje_vencido(const eje_entrada_t *e)
 {
     if (!e->hora_valida || !e->g_seco || e->bloqueo_fuga) return false;
     if (e->hora_local != e->ejercicio_hora || e->ejercicio_dias <= 0) return false;
-    if (e->ahora_s < e->ultimo_mov_s) return false;
-    return e->ahora_s - e->ultimo_mov_s >= (uint32_t)e->ejercicio_dias * 86400u;
+    if (e->mono_s < e->ultimo_mov_s) return false;
+    return e->mono_s - e->ultimo_mov_s >= (uint32_t)e->ejercicio_dias * 86400u;
 }
