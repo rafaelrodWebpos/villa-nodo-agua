@@ -16,11 +16,13 @@
 #define TX_SERVIDOR         "Servidor"
 #define TX_PUERTO           "Puerto"
 #define TX_USUARIO_OPC      "Usuario (opcional)"
+#define TX_SNTP_OPC         "Servidor de hora (opcional)"
 #define TX_CLAVE_OPC        "Contraseña (opcional)"
 
 #define TX_BLOQUE_UBICACION "Ubicación"
 #define TX_SITIO            "Sitio"
 #define TX_ZONA             "Zona"
+#define TX_AYUDA_SNTP       "Vacío = el mismo servidor de arriba (la hora la da el servidor de la casa)."
 #define TX_AYUDA_ID         "minúsculas, números, - y _"   /* bajo Sitio y Zona */
 
 /* Ejemplos genéricos (placeholder); nunca un valor real (C-CFG-01) */
@@ -46,6 +48,7 @@
  * general; estos completan el diseño). */
 #define TX_ERR_WIFI_SSID    "Escribe el nombre de la red (1 a 32 caracteres)."
 #define TX_ERR_WIFI_PASS    "Déjala vacía si la red es abierta, o usa de 8 a 63 caracteres sin acentos ni ñ."
+#define TX_ERR_SNTP_HOST    "Déjalo vacío o escribe un nombre (letras, números, . y -) o una dirección IP, hasta 63 caracteres."
 #define TX_ERR_MQTT_HOST    "Escribe un nombre (letras, números, . y -) o una dirección IP, hasta 63 caracteres."
 #define TX_ERR_MQTT_PORT    "Escribe un número entre 1 y 65535."
 #define TX_ERR_MQTT_USER    "Hasta 64 caracteres."

@@ -49,28 +49,48 @@ void hora_iniciar(hora_sntp_t *h)
     memset(h, 0, sizeof *h);
 }
 
+const char *hora_principal(const char *sntp_host, const char *mqtt_host)
+{
+    return sntp_host && *sntp_host ? sntp_host : (mqtt_host ? mqtt_host : "");
+}
+
 unsigned hora_tick(hora_sntp_t *h, int64_t ahora_ms)
 {
     unsigned acc = HORA_NADA;
     if (h->intento && ahora_ms - h->inicio_ms >= HORA_INTENTO_MS) {
         acc |= HORA_FALLO;
         h->intento = false;
-        if (h->sincronizado) {              /* FR-TIME-04: el fallo no invalida; la siguiente, en 1 h */
+        if (h->sincronizado) {              /* FR-TIME-04: el fallo no invalida; la siguiente, en 1 h, al principal */
             h->ref_ms = ahora_ms;
+            h->respaldo = false;
             return acc;
         }
+        h->respaldo = !h->respaldo;         /* FR-TIME-A2: el siguiente intento, al otro servidor */
     }
     if (!h->intento) {
         if (h->sincronizado && ahora_ms - h->ref_ms < HORA_RESYNC_MS) return acc;
+        if (h->sincronizado) h->respaldo = false;   /* la resincronización empieza por el principal */
         h->intento = true;                  /* sin hora (FR-TIME-06) o toca resincronizar (FR-TIME-04) */
         h->inicio_ms = ahora_ms;
     }
     return acc | HORA_PEDIR;                /* dentro de un intento, una petición por tick */
 }
 
+void hora_red_lista(hora_sntp_t *h)
+{
+    h->intento = false;                     /* un intento cortado por la caída no sigue */
+    h->respaldo = false;                    /* el primero tras wifi_up, al principal */
+}
+
+bool hora_al_respaldo(const hora_sntp_t *h)
+{
+    return h->respaldo;
+}
+
 void hora_sincronizada(hora_sntp_t *h, int64_t ahora_ms)
 {
     h->sincronizado = true;
     h->intento = false;
+    h->respaldo = false;
     h->ref_ms = ahora_ms;
 }

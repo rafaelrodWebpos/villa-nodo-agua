@@ -9,6 +9,10 @@
 #define HORA_TICK_MS        10000      /* FR-TIME-06: una petición cada ≤ 15 s sin hora válida (10 s: margen, H-71); divide a HORA_INTENTO_MS */
 #define HORA_INTENTO_MS     30000      /* FR-TIME-04: un intento falla a los 30 s sin respuesta */
 #define HORA_RESYNC_MS    3600000      /* FR-TIME-04: resincronizar cada 1 h */
+#define HORA_RESPALDO     "pool.ntp.org"   /* FR-TIME-A1: el único servidor compilado */
+
+/* FR-TIME-A1: servidor principal = sntp_host si no está vacío; si no, mqtt_host (la Pi). */
+const char *hora_principal(const char *sntp_host, const char *mqtt_host);
 
 /* FR-TIME-02: válida solo si hubo sincronización en este arranque y el reloj
  * no es anterior a la fecha de build (segundos epoch UTC). */
@@ -22,6 +26,7 @@ typedef struct {
     bool intento;           /* hay un intento en curso */
     int64_t inicio_ms;      /* inicio del intento en curso */
     int64_t ref_ms;         /* última sincronización o último intento de resincronización fallido */
+    bool respaldo;          /* FR-TIME-A2: servidor del intento en curso o del siguiente (false = principal) */
 } hora_sntp_t;
 
 typedef enum {
@@ -33,5 +38,9 @@ typedef enum {
 void hora_iniciar(hora_sntp_t *h);
 /* Un tick con IP; devuelve las acciones (bits) a ejecutar en orden: fallo, luego pedir. */
 unsigned hora_tick(hora_sntp_t *h, int64_t ahora_ms);
+/* T08 (wifi_up): el intento cortado no sigue y el siguiente va al principal (FR-TIME-A2). */
+void hora_red_lista(hora_sntp_t *h);
+/* ¿Al respaldo (HORA_RESPALDO) la petición de este intento? (FR-TIME-A2) */
+bool hora_al_respaldo(const hora_sntp_t *h);
 /* El servidor respondió y el reloj quedó puesto. */
 void hora_sincronizada(hora_sntp_t *h, int64_t ahora_ms);

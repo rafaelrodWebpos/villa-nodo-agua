@@ -74,5 +74,7 @@ void portal_validar(const char *const v[PORTAL_N_CAMPOS], portal_validacion_t *o
     if (largo(v[PORTAL_MQTT_PASS]) > 64)     out->error[PORTAL_MQTT_PASS] = TX_ERR_MQTT_PASS;
     if (!id_ok(v[PORTAL_SITIO]))             out->error[PORTAL_SITIO] = TX_ERR_ID;
     if (!id_ok(v[PORTAL_ZONA]))              out->error[PORTAL_ZONA] = TX_ERR_ID;
+    if (largo(v[PORTAL_SNTP_HOST]) && !host_ok(v[PORTAL_SNTP_HOST]))   /* FR-POR-A1: vacío vale */
+                                             out->error[PORTAL_SNTP_HOST] = TX_ERR_SNTP_HOST;
     for (int i = 0; i < PORTAL_N_CAMPOS; i++) if (out->error[i]) out->n_errores++;
 }

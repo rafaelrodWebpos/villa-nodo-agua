@@ -52,7 +52,7 @@ int main(void)
         char pat[64]; snprintf(pat, sizeof pat, "name=\"%s\"", NODO[i]);
         ESPERA(cuenta(html, pat) == 1, "%s aparece %d veces", NODO[i], cuenta(html, pat));
     }
-    ESPERA(cuenta(html, "<input ") == 8 + 13, "hay %d <input> (esperados 21)", cuenta(html, "<input "));
+    ESPERA(cuenta(html, "<input ") == 9 + 13, "hay %d <input> (esperados 22)", cuenta(html, "<input "));
     ESPERA(cuenta(html, "type=\"checkbox\"") == 8 && !strstr(html, " checked"), "casillas: sin valores no salen marcadas");
     {   /* FR-LOC-06: con los valores actuales, la casilla marcada y el número relleno */
         static char h2[8192];
