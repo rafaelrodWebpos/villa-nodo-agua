@@ -1,0 +1,217 @@
+I (502) nodo: boot: agua-7f9af8 fw=0.0.0-15965e0-bench reset=usb part=ota_0 img=valida
+I (502) nodo: nodo_agua 0.0.0-15965e0-bench
+I (512) nodo: NODO-BENCH-IMAGE
+I (552) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=
+I (752) nodo: cfg: sitio=sitio1 zona=zona1
+I (752) pp: pp rom version: e7ae62f
+I (752) net80211: net80211 rom version: e7ae62f
+I (762) wifi:wifi driver task: 3fcb6e18, prio:23, stack:6656, core=0
+I (772) wifi:wifi firmware version: da143fa
+I (772) wifi:wifi certification version: v7.0
+I (772) wifi:config NVS flash: enabled
+I (772) wifi:config nano formatting: disabled
+I (782) wifi:Init data frame dynamic rx buffer num: 32
+I (782) wifi:Init static rx mgmt buffer num: 5
+I (792) wifi:Init management short buffer num: 32
+I (792) wifi:Init dynamic tx buffer num: 32
+I (792) wifi:Init static tx FG buffer num: 2
+I (802) wifi:Init static rx buffer size: 1600
+I (802) wifi:Init static rx buffer num: 10
+I (812) wifi:Init dynamic rx buffer num: 32
+I (812) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+W (822) nodo: eve: falla_adc 0x48
+W (822) nodo: eve: falla_adc 0x49
+W (822) nodo: eve: falla_adc 0x4a
+W (822) nodo: son: vref nominal
+I (832) nodo: son: s1 falla
+W (832) nodo: eve: falla_sonda s1 falla
+I (832) nodo: son: s2 falla
+W (842) nodo: eve: falla_sonda s2 falla
+I (842) nodo: son: s3 falla
+W (842) nodo: eve: falla_sonda s3 falla
+I (852) nodo: son: s4 falla
+W (852) nodo: eve: falla_sonda s4 falla
+I (852) nodo: son: s5 falla
+W (852) nodo: eve: falla_sonda s5 falla
+I (862) nodo: son: s6 falla
+W (862) nodo: eve: falla_sonda s6 falla
+I (862) nodo: son: s7 falla
+W (872) nodo: eve: falla_sonda s7 falla
+I (872) nodo: son: s8 falla
+W (872) nodo: eve: falla_sonda s8 falla
+I (882) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
+I (882) nodo: est: cerrada_por=sondas bloqueo_fuga=0 intentos=0
+I (892) wifi_init: rx ba win: 6
+I (892) wifi_init: accept mbox: 6
+I (892) wifi_init: tcpip mbox: 32
+I (892) wifi_init: udp mbox: 6
+I (902) wifi_init: tcp mbox: 6
+I (902) wifi_init: tcp tx win: 5760
+I (902) wifi_init: tcp rx win: 5760
+I (912) wifi_init: tcp mss: 1440
+I (912) wifi_init: WiFi IRAM OP enabled
+I (912) wifi_init: WiFi RX IRAM OP enabled
+I (922) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (962) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (962) wifi:enable tsf
+I (972) nodo: wifi: intento 1
+I (972) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (972) nodo: Init complete
+I (982) main_task: Returned from app_main()
+I (3392) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (4392) nodo: wifi: intento 2
+I (4402) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8822) nodo: wifi: intento 3
+I (8822) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8832) wifi:state: init -> auth (0xb0)
+I (8842) wifi:state: auth -> assoc (0x0)
+I (8852) wifi:state: assoc -> run (0x10)
+I (8872) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = <mac>
+I (8872) wifi:security: WPA2-PSK, phy: bgn, rssi: -32, cipher(pairwise:0x3, group:0x3), pmf:0
+I (8882) wifi:pm start, type: 1
+I (8882) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (8892) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (8902) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (8902) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (10432) wifi:<ba-add>idx:0 (ifx:0, <mac>), tid:7, ssn:0, winSize:64
+I (11442) nodo: UDP logging -> 192.168.4.1:5555
+I (11442) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (11442) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+I (11442) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (11452) wifi:<ba-add>idx:1 (ifx:0, <mac>), tid:0, ssn:2, winSize:64
+I (11462) nodo: mqtt: intento 1
+I (11802) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (11942) nodo: sntp: inicio 192.168.4.1
+I (12672) wifi:state: run -> init (0x3c0)
+I (12692) wifi:pm stop, total sleep time: 2463000 us / 3805195 us
+I (12692) wifi:<ba-del>idx:1, tid:0
+I (12692) wifi:<ba-del>idx:0, tid:7
+E (12702) transport_base: poll_write select error 113, errno = Software caused connection abort, fd = 55
+W (12702) transport_base: Poll timeout or error, errno=Success, fd=55, timeout_ms=10000
+E (12712) mqtt_client: Writing failed: errno=0
+E (12712) mqtt_client: Error sending disconnect message
+I (12722) nodo: con: OPERATIVO -> CONECTANDO_WIFI (wifi_down)
+I (13722) nodo: wifi: intento 1
+I (13722) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (16142) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (18142) nodo: wifi: intento 2
+I (18152) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (20572) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (24572) nodo: wifi: intento 3
+I (24572) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (27002) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (30822) nodo: val: CERRANDO -> FALLA (tick)
+W (30822) nodo: eve: falla_valvula
+I (31062) nodo: val: FALLA -> CERRANDO (ciego)
+I (35002) nodo: wifi: intento 4
+I (35002) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (37422) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (53422) nodo: wifi: intento 5
+I (53432) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (55852) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (60752) nodo: ana: niv=falla p=falla i=8.86 vbat=0.00 red=0
+I (60752) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (60752) nodo: udplog: descartadas=1 reintentadas=0 cola_llena=0
+I (61072) nodo: val: CERRANDO -> FALLA (tick)
+W (61072) nodo: eve: falla_valvula
+I (87852) nodo: wifi: intento 6
+I (87852) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (90282) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (120752) nodo: ana: niv=falla p=falla i=9.37 vbat=0.00 red=0
+I (120752) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (150282) nodo: wifi: intento 7
+I (150282) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (150292) wifi:state: init -> auth (0xb0)
+I (150302) wifi:state: auth -> assoc (0x0)
+I (150312) wifi:state: assoc -> run (0x10)
+I (150332) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = <mac>
+I (150332) wifi:security: WPA2-PSK, phy: bgn, rssi: -33, cipher(pairwise:0x3, group:0x3), pmf:0
+I (150342) wifi:pm start, type: 1
+I (150342) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (150352) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (150362) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (150372) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (150392) wifi:<ba-add>idx:0 (ifx:0, <mac>), tid:0, ssn:2, winSize:64
+I (150392) wifi:<ba-add>idx:1 (ifx:0, <mac>), tid:7, ssn:0, winSize:64
+I (151402) nodo: UDP logging -> 192.168.4.1:5555
+I (151402) nodo: udplog: descartadas=1 reintentadas=0 cola_llena=0
+I (151402) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+I (151402) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (151412) nodo: mqtt: intento 1
+I (151652) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (151902) nodo: sntp: inicio 192.168.4.1
+E (152772) mqtt_client: esp_mqtt_handle_transport_read_error: transport_read(): EOF
+E (152772) mqtt_client: esp_mqtt_handle_transport_read_error: transport_read() error: errno=128
+E (152782) mqtt_client: mqtt_process_receive: mqtt_message_receive() returned -2
+I (152792) nodo: con: OPERATIVO -> CONECTANDO_BROKER (mqtt_down)
+I (153792) nodo: mqtt: intento 1
+I (153792) mqtt_client: Client force reconnect requested
+I (153792) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (153812) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (153812) transport_base: Failed to open a new connection: 32772
+E (153812) mqtt_client: Error transport connect
+I (153822) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (155822) nodo: mqtt: intento 2
+I (155822) mqtt_client: Client force reconnect requested
+I (155822) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (155842) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (155842) transport_base: Failed to open a new connection: 32772
+E (155842) mqtt_client: Error transport connect
+I (155852) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (159852) nodo: mqtt: intento 3
+I (159852) mqtt_client: Client force reconnect requested
+I (159852) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (159862) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (159862) transport_base: Failed to open a new connection: 32772
+E (159872) mqtt_client: Error transport connect
+I (159872) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (161912) nodo: sntp: inicio 192.168.4.1
+I (167872) nodo: mqtt: intento 4
+I (167872) mqtt_client: Client force reconnect requested
+I (167872) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (167892) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (167892) transport_base: Failed to open a new connection: 32772
+E (167892) mqtt_client: Error transport connect
+I (167902) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (171912) nodo: sntp: inicio 192.168.4.1
+I (180752) nodo: ana: niv=falla p=falla i=9.65 vbat=0.00 red=0
+I (180752) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+W (181912) nodo: sntp: fallo
+I (181912) nodo: sntp: inicio pool.ntp.org
+I (183902) nodo: mqtt: intento 5
+I (183902) mqtt_client: Client force reconnect requested
+I (183902) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (183912) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (183922) transport_base: Failed to open a new connection: 32772
+E (183922) mqtt_client: Error transport connect
+I (183922) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (191912) nodo: sntp: inicio pool.ntp.org
+I (201912) nodo: sntp: inicio pool.ntp.org
+W (211922) nodo: sntp: fallo
+I (211922) nodo: sntp: inicio 192.168.4.1
+I (215922) nodo: mqtt: intento 6
+I (215922) mqtt_client: Client force reconnect requested
+I (215922) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+I (216182) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (221922) nodo: sntp: inicio 192.168.4.1
+I (231922) nodo: sntp: inicio 192.168.4.1
+I (240752) nodo: ana: niv=falla p=falla i=9.98 vbat=0.00 red=0
+I (240752) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+W (241922) nodo: sntp: fallo
+I (241922) nodo: sntp: inicio pool.ntp.org
+I (251922) nodo: sntp: inicio pool.ntp.org
+I (261922) nodo: sntp: inicio pool.ntp.org
+W (271932) nodo: sntp: fallo
+I (271932) nodo: sntp: inicio 192.168.4.1
+I (281932) nodo: sntp: inicio 192.168.4.1
+I (291932) nodo: sntp: inicio 192.168.4.1
+I (300752) nodo: ana: niv=falla p=falla i=10.22 vbat=0.00 red=0
+I (300752) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+W (301932) nodo: sntp: fallo
+I (301932) nodo: sntp: inicio pool.ntp.org
+I (311932) nodo: sntp: inicio pool.ntp.org
+I (321932) nodo: sntp: inicio pool.ntp.org
+W (331942) nodo: sntp: fallo
+I (331942) nodo: sntp: inicio 192.168.4.1
+I (341942) nodo: sntp: inicio 192.168.4.1
+I (351942) nodo: sntp: inicio 192.168.4.1

@@ -162,12 +162,14 @@ def unirse_al_portal(tb, ssid, c, red="192.168.4.", intentos=2):
         c.step(f"El banco se une al AP abierto {ssid} (intento {i})")
         t = time.time()
         ip = str(tb.sta_join(ssid, timeout=20).get("ip", ""))
-        c.note(f"- sta_join intento {i}: ip del banco `{ip}` ({hora_utc(t)} → {hora_utc(time.time())} UTC)")
+        # en la evidencia solo IPs de la red del banco (S1-G-01); otra dirección se nombra por su clase
+        vista = ip if ip.startswith(red) else ("link-local 169.254.x.x" if ip.startswith("169.254.") else "fuera de la red del banco")
+        c.note(f"- sta_join intento {i}: ip del banco `{vista}` ({hora_utc(t)} → {hora_utc(time.time())} UTC)")
         if ip.startswith(red):
             return ip
         tb.sta_leave()
         time.sleep(2)
-    pytest.skip(f"not done: sta_join no obtuvo IP de {red}0/24 en {intentos} intentos (última {ip})")
+    pytest.skip(f"not done: sta_join no obtuvo IP de {red}0/24 en {intentos} intentos (última: {vista})")
 
 
 _MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
