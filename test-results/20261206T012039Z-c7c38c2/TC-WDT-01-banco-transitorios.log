@@ -1,0 +1,16 @@
+2026-12-06 03:00:39 -0400 GET /api/serial/output intento 1: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:00:44 -0400 GET /api/serial/output intento 2: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:00:54 -0400 GET /api/serial/output intento 3: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:14 -0400 GET /api/serial/output intento 4: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:14 -0400 GET /api/wifi/ap_status intento 1: CommandTimeout: GET /api/wifi/ap_status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:19 -0400 GET /api/wifi/ap_status intento 2: CommandTimeout: GET /api/wifi/ap_status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:29 -0400 GET /api/wifi/ap_status intento 3: CommandTimeout: GET /api/wifi/ap_status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:49 -0400 GET /api/wifi/ap_status intento 4: CommandTimeout: GET /api/wifi/ap_status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:49 -0400 GET /api/mqtt/status intento 1: CommandTimeout: GET /api/mqtt/status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:01:54 -0400 GET /api/mqtt/status intento 2: CommandTimeout: GET /api/mqtt/status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:02:04 -0400 GET /api/mqtt/status intento 3: CommandTimeout: GET /api/mqtt/status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:02:24 -0400 GET /api/mqtt/status intento 4: CommandTimeout: GET /api/mqtt/status: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:02:54 -0400 GET /api/serial/output intento 1: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:02:59 -0400 GET /api/serial/output intento 2: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:03:09 -0400 GET /api/serial/output intento 3: CommandTimeout: GET /api/serial/output?slot=SLOT2&lines=500&since=1796540399.2087893: <urlopen error [Errno 101] Network is unreachable>
+2026-12-06 03:03:29 -0400 GET /api/serial/output recuperado
