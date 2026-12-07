@@ -153,9 +153,10 @@ def test_tc_cfg_a2_config_set(testbench, dut_slot, dut_mac, firmware, run_dir, t
                 sub.publicar(top, m); time.sleep(1)
             time.sleep(2)
             c.step("casa_cerrada: true → false, false → false, false → true")
+            time.sleep(max(0.0, t1 + 11 - time.time()))   # FR-ORD-05: 10 s desde t_seco_s=15
             t3 = time.time()
-            for v in ("false", "false", "true"):
-                sub.publicar(top, f'{{"param":"casa_cerrada","v":{v}}}'); time.sleep(2)
+            for v in ("false", "false", "true"):         # FR-ORD-05: una admitida cada 10 s
+                sub.publicar(top, f'{{"param":"casa_cerrada","v":{v}}}'); time.sleep(11)
             c.step("Reiniciar el nodo y esperar T11: config/state debe traer t_seco_s=15")
             t4 = time.time()
             tb.serial_reset(dut_slot)

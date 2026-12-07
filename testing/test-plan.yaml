@@ -190,10 +190,10 @@ tests:
       se graba en SLOT2 la imagen construida por la CI sobre el commit que se prueba, con los offsets de su flash_args y la NVS borrada; tras el reset aparecen la versión, NODO-BENCH-IMAGE (imagen de banco) e «Init complete»
     impl: tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image
     status: successful
-    commit: d9239fa
-    date: 2026-11-23
-    ci_run: 45202669354
-    evidence: test-results/20261123T173916Z-d9239fa/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T021449Z-b44201e/
     observed: >
       paso 0 de banco_con_la_compra (SLOT2 tras soldarle los pines): imagen
       0.0.0-3e3ffe7-bench (drivers de E/S, tarea de protección), grabada con la defensa
@@ -213,10 +213,10 @@ tests:
       arranca sin configuración: el log muestra ARRANQUE -> PORTAL y el escaneo del banco ve el SSID abierto agua-xxxxxx (xxxxxx de la MAC) en ≤ 10 s
     impl: tests/bench/test_jrn01.py::test_jrn_01_1_portal_without_config
     status: successful
-    commit: d9239fa
-    date: 2026-11-23
-    ci_run: 45202669354
-    evidence: test-results/20261123T173916Z-d9239fa/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T021449Z-b44201e/
     observed: >
       repetido con FSD 0.4.0. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.2
@@ -231,10 +231,10 @@ tests:
       el banco envía por el portal su AP, el broker y sitio1/zona1 (ficticios, NFR-SEC-01); el nodo reinicia y se une al AP del banco (con: CONECTANDO_WIFI -> CONECTANDO_BROKER)
     impl: tests/bench/test_jrn01.py::test_jrn_01_2_provision
     status: successful
-    commit: d9239fa
-    date: 2026-11-23
-    ci_run: 45202669354
-    evidence: test-results/20261123T173916Z-d9239fa/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T021449Z-b44201e/
     observed: >
       repetido con FSD 0.4.0. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.3
@@ -249,10 +249,10 @@ tests:
       pasa a OPERATIVO; status retained con estado = online y las configuraciones de Discovery de §14 llegan retained, sin duplicados
     impl: tests/bench/test_jrn01.py::test_jrn_01_3_broker_status_discovery
     status: successful
-    commit: d9239fa
-    date: 2026-11-23
-    ci_run: 45202669354
-    evidence: test-results/20261123T173916Z-d9239fa/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T021449Z-b44201e/
     observed: >
       status y 21 configuraciones de Discovery retenidas (con estado_bateria), sin duplicados. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.4
@@ -1158,10 +1158,10 @@ tests:
       HA de prueba nuevo (scripts/ha/ha_prueba.py) con la integración MQTT al broker del banco: 1 dispositivo «Agua sitio1 zona1» con las 23 entidades de §14 (valve 1, switch 1, binary_sensor 10, sensor 8, button 2, event 1; FSD 0.8.19: con total y caudal del medidor, sin % de batería), ninguna unavailable salvo los sensores de medida (expire_after, sin valor hasta tener E/S), tras conectar y tras cada uno de 3 reinicios del DUT, sin duplicados
     impl: tests/bench/test_ha.py::test_tc_ha_a1_home_assistant_entities
     status: successful
-    commit: 15965e0
-    date: 2026-12-05
-    ci_run: 47577268890
-    evidence: test-results/20261205T234557Z-445b130/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T014933Z-b44201e/
     observed: >
       HA de prueba: 1 dispositivo «Agua sitio1 zona1» con 23 entidades (sensor 8 con total y caudal del medidor) al conectar
       y tras cada uno de 3 reinicios, sin duplicados; status de T11 a 10,8–12,8 s de cada reset. Corridas rojas previas del
@@ -1436,6 +1436,28 @@ tests:
     evidence: CI host-tests (ctest), log del run 43736946928
     observed: >
       27/27 en ctest; el caso pasa en el contenedor IDF 6.0 y en la CI.
+  - id: TC-PRE-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-PRE-01, FR-CFG-A1]
+    needs: [bench-driver, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regresión de unidades (FSD 0.8.21, la presión siempre en psi), sin estímulos de E/S: el tópico presion lleva
+      "u":"psi"; el Discovery de la presión anuncia unit_of_measurement psi; config/state trae p_min_psi = 7 y ningún
+      p_min_bar; config/set p_min_psi = 10,5 aceptado; 2 y 76 rechazados sin config/state (rango 3–75); 10 s después
+      (FR-ORD-05) vuelve a 7; sin reinicio
+    impl: tests/bench/test_psi.py::test_psi_presion_y_p_min
+    status: successful
+    commit: b44201e
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T021449Z-b44201e/
+    observed: >
+      presion {"u":"psi","valido":false} (sin sensor en el banco); Discovery en psi; p_min_psi 7 → 10,5 → 7; 2 y 76
+      rechazados; sin reinicio. Su caso lleva el nombre PSI-01 en la evidencia
   - id: TC-CIC-A1
     shape: atomic
     kind: standard
@@ -1927,10 +1949,10 @@ tests:
       t_seco_s=15 → config/state con 15 y persiste tras reiniciar; 10 rechazos (rango, desconocido, portal) sin config/state; casa_cerrada true→false→false→true → 2 eventos (v, antes) y 3 config/state
     impl: tests/bench/test_fase2.py::test_tc_cfg_a2_config_set
     status: successful
-    commit: 2bbc93e
-    date: 2026-11-29
-    ci_run: 46171976513
-    evidence: test-results/20261129T070316Z-8a99b6b/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T020651Z-b44201e/
     observed: >
       pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-PUB-A2
@@ -1945,10 +1967,10 @@ tests:
       5 min en OPERATIVO → 5 ± 1 de nivel, presion, corriente_bomba y medidor; broker reiniciado → reaparecen los retenidos de §13.1 (bateria solo si ya se conoce)
     impl: tests/bench/test_fase2.py::test_tc_pub_a2_retenidos_y_medidas
     status: successful
-    commit: 2bbc93e
-    date: 2026-11-29
-    ci_run: 46171976513
-    evidence: test-results/20261129T070316Z-8a99b6b/
+    commit: b44201e   # regresión corta del cambio a psi (FSD 0.8.21)
+    date: 2026-12-06
+    ci_run: 47731081588   # imagen de banco 0.0.0-b44201e
+    evidence: test-results/20261207T014933Z-b44201e/
     observed: >
       pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-SEC-A1

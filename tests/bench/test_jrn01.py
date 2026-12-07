@@ -256,11 +256,11 @@ def test_jrn_01_2_provision(testbench, dut_slot, dut_mac, run_dir):
 # --------------------------------------------------------------------------
 # JRN-01.3 · clima:T11, clima:FR-MQTT-08, FR-HA-A1, FR-PUB-02 (parte sin E/S)
 # --------------------------------------------------------------------------
-# Entidades de §14 (componente de HA, objeto); FSD 0.4.0: sin entidad de % de batería
+# Entidades de §14 (componente de HA, objeto); FSD 0.4.0: sin entidad de % de batería; FSD 0.8.19: total y caudal del medidor
 ENTIDADES_14 = [("valve", "valvula"), ("switch", "bomba")] + [("binary_sensor", f"fuga_{n}") for n in range(1, 9)] + [
     ("binary_sensor", "flotador"), ("binary_sensor", "red"), ("sensor", "nivel"), ("sensor", "nivel_pct"),
     ("sensor", "presion"), ("sensor", "corriente_bomba"), ("sensor", "vbat"), ("sensor", "estado_bateria"),
-    ("button", "rearmar_bomba"),
+    ("sensor", "medidor_total"), ("sensor", "medidor_caudal"), ("button", "rearmar_bomba"),
     ("button", "ejercicio"), ("event", "evento")]
 T11_ESPERA_S = 60             # margen de observación desde el reset hasta OPERATIVO (no es un límite del FSD)
 TRAS_T11_S = 10               # tiempo de escucha tras OPERATIVO
@@ -271,8 +271,8 @@ OTA_VALOR = re.compile(r"^(ninguno|en_curso|ok|rechazado:(payload|host|ruta|mism
 
 
 def _tipos_status(st):
-    """Errores de §9.3 en un status: los 9 campos con su tipo (bool no cuenta como entero) y
-    `eventos_perdidos` de FR-PUB-05."""
+    """Errores de §9.3 en un status: los 9 campos con su tipo (bool no cuenta como entero),
+    `eventos_perdidos` de FR-PUB-05 y los tres de G2 (§13.3: caidas_red, caidas_broker, ultima_caida)."""
     def entero(v): return isinstance(v, int) and not isinstance(v, bool)
     reglas = {
         "estado": lambda v: v == "online",
@@ -285,6 +285,9 @@ def _tipos_status(st):
         "ota": lambda v: isinstance(v, str) and bool(OTA_VALOR.match(v)),
         "hora_valida": lambda v: isinstance(v, bool),
         "eventos_perdidos": lambda v: entero(v) and v >= 0,      # FR-PUB-05 (FSD §13.2)
+        "caidas_red": lambda v: entero(v) and v >= 0,            # G2, FR-CAI-A1 (FSD 0.8.20, §13.3)
+        "caidas_broker": lambda v: entero(v) and v >= 0,         # G2, FR-CAI-A1
+        "ultima_caida": lambda v: v is None or (isinstance(v, dict) and v.get("tipo") in ("red", "broker")),
     }
     errores = [f"{k} ausente" for k in reglas if k not in st]
     errores += [f"{k}={st[k]!r}" for k, ok in reglas.items() if k in st and not ok(st[k])]
