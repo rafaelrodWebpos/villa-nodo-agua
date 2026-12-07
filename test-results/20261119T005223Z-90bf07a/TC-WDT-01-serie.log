@@ -8,7 +8,7 @@ I (18776) wifi:pm stop, total sleep time: 830576 us / 1056987 us
 I (18776) wifi:<ba-del>idx:1, tid:0
 I (18776) wifi:<ba-del>idx:0, tid:7
 I (18776) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
-I (18786) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (18786) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (18796) nodo: con: VALIDANDO -> ARRANQUE (wifi_up)
 ESP-ROM:esp32s3-20210327
 Build:Mar 27 2021
@@ -120,7 +120,7 @@ I (896) nodo: son: s7 falla
 W (906) nodo: evento: falla_sonda s7 falla
 I (906) nodo: son: s8 falla
 W (906) nodo: evento: falla_sonda s8 falla
-I (936) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (936) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (936) wifi:enable tsf
 I (936) nodo: wifi: intento 1
 I (936) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
@@ -198,7 +198,7 @@ I (896) nodo: son: s7 falla
 W (906) nodo: evento: falla_sonda s7 falla
 I (906) nodo: son: s8 falla
 W (906) nodo: evento: falla_sonda s8 falla
-I (936) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (936) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (936) wifi:enable tsf
 I (936) nodo: wifi: intento 1
 I (946) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

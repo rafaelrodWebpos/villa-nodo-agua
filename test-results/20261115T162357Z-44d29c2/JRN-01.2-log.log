@@ -50,7 +50,7 @@ I (590) wifi_init: tcp mss: 1440
 I (600) wifi_init: WiFi IRAM OP enabled
 I (600) wifi_init: WiFi RX IRAM OP enabled
 I (610) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (660) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (660) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (660) wifi:Total power save buffer number: 16
 I (660) wifi:Init max length of beacon: 752/752
 I (660) wifi:Init max length of beacon: 752/752
@@ -63,7 +63,7 @@ I (4030) wifi:station: <mac> join, AID=1, bgn, 20
 I (4060) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
 I (4190) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
 I (4820) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
-I (11160) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (11160) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
 I (11160) wifi:enable tsf
 I (11180) nodo: wifi: intento 1
 I (11180) nodo: con: PORTAL -> VALIDANDO (envío)
@@ -94,7 +94,7 @@ I (15330) wifi:pm stop, total sleep time: 1156821 us / 1583953 us
 I (15340) wifi:<ba-del>idx:1, tid:0
 I (15340) wifi:<ba-del>idx:0, tid:7
 I (15340) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
-I (15350) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (15350) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (15360) nodo: con: VALIDANDO -> ARRANQUE (wifi_up)
 I (19360) wifi:flush txq
 I (19360) wifi:stop sw txq
@@ -188,7 +188,7 @@ I (610) wifi_init: tcp mss: 1440
 I (610) wifi_init: WiFi IRAM OP enabled
 I (620) wifi_init: WiFi RX IRAM OP enabled
 I (630) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (670) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (670) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (670) wifi:enable tsf
 I (670) nodo: wifi: intento 1
 I (670) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

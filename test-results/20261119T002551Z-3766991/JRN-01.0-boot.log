@@ -108,7 +108,7 @@ I (886) nodo: son: s7 falla
 W (886) nodo: evento: falla_sonda s7 falla
 I (886) nodo: son: s8 falla
 W (886) nodo: evento: falla_sonda s8 falla
-I (906) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (906) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (916) wifi:Total power save buffer number: 16
 I (916) wifi:Init max length of beacon: 752/752
 I (916) wifi:Init max length of beacon: 752/752

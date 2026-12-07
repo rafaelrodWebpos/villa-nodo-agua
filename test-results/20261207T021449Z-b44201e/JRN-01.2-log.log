@@ -4,7 +4,7 @@ I (14392) wifi:station: <mac> join, AID=1, bgn, 20
 I (14542) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
 I (15362) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
 I (15932) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
-I (22632) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (22632) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
 I (22632) wifi:enable tsf
 I (22652) nodo: wifi: intento 1
 I (22652) nodo: con: PORTAL -> VALIDANDO (envío)
@@ -35,7 +35,7 @@ I (26792) wifi:pm stop, total sleep time: 1200932 us / 1574600 us
 I (26792) wifi:<ba-del>idx:1, tid:0
 I (26792) wifi:<ba-del>idx:0, tid:7
 I (26792) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
-I (26802) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (26802) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (26812) nodo: con: VALIDANDO -> ARRANQUE (wifi_up)
 I (30802) nodo: val: CERRANDO -> FALLA (tick)
 W (30802) nodo: eve: falla_valvula
@@ -155,7 +155,7 @@ I (912) wifi_init: tcp mss: 1440
 I (912) wifi_init: WiFi IRAM OP enabled
 I (912) wifi_init: WiFi RX IRAM OP enabled
 I (932) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (972) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (972) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (972) wifi:enable tsf
 I (972) nodo: wifi: intento 1
 I (972) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

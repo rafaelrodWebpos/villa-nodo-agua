@@ -10,10 +10,10 @@ int main(void)
 {
     char id[IDENTIDAD_LEN];
     memset(id, 'X', sizeof id);
-    /* Contrato: MAC 24:0A:C4:A1:B2:C3 -> agua-a1b2c3 */
-    const uint8_t mac[6] = {0x24, 0x0A, 0xC4, 0xA1, 0xB2, 0xC3};
+    /* Contrato: MAC AA:BB:CC:DD:EE:FF -> agua-ddeeff (marcador: ninguna MAC real en el repo) */
+    const uint8_t mac[6] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
     identidad_desde_mac(mac, id);
-    ESPERA(strcmp(id, "agua-a1b2c3") == 0, "id = '%.*s'", IDENTIDAD_LEN, id);
+    ESPERA(strcmp(id, "agua-ddeeff") == 0, "id = '%.*s'", IDENTIDAD_LEN, id);
     /* Prohibido: mayúsculas, otro prefijo */
     for (int i = 0; id[i]; i++) ESPERA(!(id[i] >= 'A' && id[i] <= 'Z'), "mayúscula en '%s'", id);
     ESPERA(strncmp(id, "agua-", 5) == 0, "prefijo distinto en '%s'", id);

@@ -3,8 +3,8 @@
 # commits que se van a subir contienen:
 #   1. un secreto según gitleaks (misma versión y sha256 que ci.yml), o
 #   2. un valor de .env (p. ej. la dirección del banco) o el host de una URL de .env, o
-#   3. una MAC que no sea del DUT (dut.identity, publicada por H-20) ni la de
-#      ejemplo del FSD: la radio del banco o un teléfono no entran en el repo.
+#   3. una MAC que no sea uno de los marcadores AA:BB:CC:DD:EE:FF o XX:XX:XX:XX:XX:XX
+#      (regla del propietario, 2026-12-07: ninguna MAC va al repo, ni la del DUT).
 # Los patrones se leen de .env en cada ejecución y nunca se escriben en disco.
 # Activación (una vez por clon):  git config core.hooksPath scripts/git-hooks
 set -euo pipefail
@@ -59,12 +59,14 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     hits=$(set +o pipefail; git log -p --format='%B' $range | grep -F -c -f "$patterns" || true)
     [ "$hits" -eq 0 ] || fail "un valor de .env aparece en los commits que se suben ($range)"
   fi
-  # MAC en las líneas añadidas, salvo las del DUT y la de ejemplo del FSD
-  pre=""   # sin plan de pruebas todavía (antes de /harness) no hay MAC del DUT publicada
-  [ -f "$ROOT/testing/test-plan.yaml" ] && pre=$(sed -n 's/^    mac: \([0-9a-fA-F:]\{14\}\).*/\1/p' "$ROOT/testing/test-plan.yaml" | head -1 | tr 'A-F' 'a-f')
+  # MAC en las líneas añadidas (regla del propietario, 2026-12-07: ninguna MAC va al repo,
+  # ni la del DUT). Solo valen los marcadores AA:BB:CC:DD:EE:FF y XX:XX:XX:XX:XX:XX (este
+  # último no es hexadecimal y no entra en el patrón). El historial anterior no se reescribe.
   # (sin pipefail aquí: un grep sin coincidencias no es un error)
-  ajenas=$(set +o pipefail; git log -p --format= $range | grep '^+' | grep -oiE '\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b' | tr 'A-F' 'a-f' \
-           | grep -v -e '^24:0a:c4:a1:b2:c3$' -e '^aa:bb:cc:dd:ee:ff$' | { [ -n "$pre" ] && grep -v "^$pre" || cat; } | sort -u | wc -l)
-  [ "$ajenas" -eq 0 ] || fail "$ajenas MAC ajena(s) al DUT en los commits que se suben ($range); redáctalas (<mac>)"
+  ajenas=$(set +o pipefail; git log -p --format= $range | grep '^+' \
+           | grep -oiE '(^|[^0-9a-f])[0-9a-f]{2}([:-][0-9a-f]{2}){5}([^0-9a-f]|$)' \
+           | grep -oiE '[0-9a-f]{2}([:-][0-9a-f]{2}){5}' | tr 'A-F-' 'a-f:' \
+           | grep -v -x 'aa:bb:cc:dd:ee:ff' | sort -u | wc -l)
+  [ "$ajenas" -eq 0 ] || fail "$ajenas MAC real(es) en los commits que se suben ($range); cámbialas por XX:XX:XX:XX:XX:XX"
 done
 echo "pre-push: $checked commit(s) revisados — gitleaks y $(wc -l < "$patterns") patrón(es) de .env sin hallazgos" >&2

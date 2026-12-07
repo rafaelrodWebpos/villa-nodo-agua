@@ -172,20 +172,14 @@ def unirse_al_portal(tb, ssid, c, red="192.168.4.", intentos=2):
     pytest.skip(f"not done: sta_join no obtuvo IP de {red}0/24 en {intentos} intentos (última: {vista})")
 
 
-_MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
-
-
-def _mac_permitida():
-    """Prefijo de las MAC que pueden quedar en la evidencia: la del DUT (dut.identity,
-    publicada por H-20) y las de sus interfaces (STA, softAP), que comparten los 5
-    primeros bytes. Cualquier otra (la radio del banco, un teléfono) se redacta."""
-    m = re.search(r"^    mac: (\S+)", (REPO / "testing" / "test-plan.yaml").read_text(encoding="utf-8"), re.M)
-    return m.group(1).lower()[:14] if m else None
+MAC_MARCADOR = "XX:XX:XX:XX:XX:XX"
+_MAC = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
 
 
 def redactar_macs(texto):
-    pre = _mac_permitida()
-    return _MAC.sub(lambda m: m.group(0) if pre and m.group(0).lower().startswith(pre) else "<mac>", texto)
+    """Regla del propietario (2026-12-07): ninguna MAC va al repo, ni la del DUT. Toda MAC
+    (con «:» o «-») se reemplaza por el marcador en todo lo que se guarda en test-results/."""
+    return _MAC.sub(MAC_MARCADOR, texto)
 
 
 def credenciales_desechables():
@@ -198,11 +192,11 @@ def credenciales_desechables():
 
 
 def redactar(texto, secretos):
-    """Sustituye cada secreto (y el SSID desechable) por un marcador antes de guardar evidencia."""
+    """Sustituye cada secreto (y el SSID desechable) por un marcador, y toda MAC por el suyo, antes de guardar evidencia."""
     for valor, marca in secretos:
         if valor:
             texto = texto.replace(valor, marca)
-    return texto
+    return redactar_macs(texto)
 
 
 def borrar_nvs(tb, slot, tmp_dir):

@@ -110,7 +110,7 @@ I (892) wifi_init: tcp mss: 1440
 I (892) wifi_init: WiFi IRAM OP enabled
 I (902) wifi_init: WiFi RX IRAM OP enabled
 I (912) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (952) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (952) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (952) wifi:Total power save buffer number: 16
 I (952) wifi:Init max length of beacon: 752/752
 I (952) wifi:Init max length of beacon: 752/752

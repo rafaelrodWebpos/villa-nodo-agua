@@ -7,7 +7,8 @@ import time
 import pytest
 
 from benchlib import (_after_last_reset, _boot_capture, _boot_ids, _lines, borrar_nvs, case,
-                      credenciales_desechables, esperar_lineas, hora_utc, primera, redactar, unirse_al_portal)
+                      credenciales_desechables, esperar_lineas, hora_utc, primera, redactar, redactar_macs,
+                      unirse_al_portal)
 
 PORTAL_IP = "192.168.4.1"          # FSD §11.1: el servidor del portal
 NAMES_17 = {"wifi_ssid", "wifi_pass", "mqtt_host", "mqtt_port",
@@ -57,7 +58,7 @@ def test_tc_por_02_get_form(testbench, dut_slot, run_dir, tmp_path):
             if joined:
                 tb.sta_leave()
         html = r.text
-        (run_dir / "TC-POR-02-get.html").write_text(html)
+        (run_dir / "TC-POR-02-get.html").write_text(redactar_macs(html))
         c.note(f"- respuesta: HTTP {r.status_code}, {len(html)} bytes, `TC-POR-02-get.html`")
         assert r.status_code == 200, f"GET / devolvió {r.status_code}"
         inputs = re.findall(r"<input\b[^>]*>", html)
@@ -103,7 +104,7 @@ def test_tc_por_05_invalid_submit(testbench, dut_slot, run_dir, tmp_path):
                                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                                     body=urlencode(form).encode(), timeout=10)
                 respuestas.append((desc, form, esperados, r, time.time() - t))
-                (run_dir / f"TC-POR-05-post{i}.html").write_text(r.text)
+                (run_dir / f"TC-POR-05-post{i}.html").write_text(redactar_macs(r.text))
         finally:
             if joined:
                 tb.sta_leave()
@@ -162,7 +163,7 @@ def test_tc_por_07_captive_redirects(testbench, dut_slot, run_dir, tmp_path):
                 finally:
                     c.note(f"- GET {ruta}: {hora_utc(t)} → {hora_utc(time.time())} UTC")
                 respuestas.append((ruta, r))
-                (run_dir / f"TC-POR-07{ruta.replace('/', '-').replace('.', '_')}.html").write_text(r.text)
+                (run_dir / f"TC-POR-07{ruta.replace('/', '-').replace('.', '_')}.html").write_text(redactar_macs(r.text))
         finally:
             if joined:
                 tb.sta_leave()
@@ -331,17 +332,17 @@ def test_tc_por_a2_sntp_host(testbench, dut_slot, firmware, run_dir, tmp_path):
             joined = True
             c.step("GET /: el campo sntp_host está y sale vacío")
             g = tb.http_request("GET", f"http://{PORTAL_IP}/", timeout=10)
-            (run_dir / "TC-POR-A2-get.html").write_text(g.text)
+            (run_dir / "TC-POR-A2-get.html").write_text(redactar_macs(g.text))
             c.step("POST / con sntp_host = 192.0.2.300")
             malo = tb.http_request("POST", f"http://{PORTAL_IP}/",
                                    headers={"Content-Type": "application/x-www-form-urlencoded"},
                                    body=urlencode(dict(BASE_FORM, sntp_host="192.0.2.300")).encode(), timeout=10)
-            (run_dir / "TC-POR-A2-post-malo.html").write_text(malo.text)
+            (run_dir / "TC-POR-A2-post-malo.html").write_text(redactar_macs(malo.text))
             c.step("POST / con sntp_host vacío")
             bueno = tb.http_request("POST", f"http://{PORTAL_IP}/",
                                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                                     body=urlencode(dict(BASE_FORM, sntp_host="")).encode(), timeout=10)
-            (run_dir / "TC-POR-A2-post-vacio.html").write_text(bueno.text)
+            (run_dir / "TC-POR-A2-post-vacio.html").write_text(redactar_macs(bueno.text))
         finally:
             if joined:
                 tb.sta_leave()

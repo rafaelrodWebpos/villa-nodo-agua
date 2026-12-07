@@ -122,7 +122,7 @@ W (904) nodo: evento: falla_sonda s7 falla
 I (904) nodo: son: s8 falla
 W (904) nodo: evento: falla_sonda s8 falla
 I (914) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
-I (934) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (934) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (934) wifi:enable tsf
 I (934) nodo: wifi: intento 1
 I (944) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

@@ -109,7 +109,7 @@ W (885) nodo: evento: falla_sonda s7 falla
 I (885) nodo: son: s8 falla
 W (885) nodo: evento: falla_sonda s8 falla
 I (895) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
-I (915) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (915) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (915) wifi:Total power save buffer number: 16
 I (915) wifi:Init max length of beacon: 752/752
 I (915) wifi:Init max length of beacon: 752/752
@@ -229,7 +229,7 @@ W (885) nodo: evento: falla_sonda s7 falla
 I (885) nodo: son: s8 falla
 W (885) nodo: evento: falla_sonda s8 falla
 I (895) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
-I (915) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (915) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (915) wifi:Total power save buffer number: 16
 I (915) wifi:Init max length of beacon: 752/752
 I (915) wifi:Init max length of beacon: 752/752
