@@ -46,7 +46,7 @@ Con §2 además: `bench-vref-lazos` → TC-SON-A4, TC-SON-A5.
   instalar; eso lo decide el propietario.
 - La API: `GET /api/dac/status`, `POST /api/dac/set {"channel":0-3,"volts":x}` y
   `POST /api/dac/reset`. La capacidad se llama `bench-dac`.
-- La conversión de bar y Vbat a voltios va en `tests/bench/estimulos.py`, no en el fork.
+- La conversión de psi y Vbat a voltios va en `tests/bench/estimulos.py`, no en el fork.
 - Cada canal lleva un `max_v` en `/etc/rfc2217/dac.json`. En el ejemplo, los canales 1 y 2
   tienen 3,3 V de máximo, y el canal 2 es la referencia de los lazos, por el seguidor. Eso
   cubre el tope del §2.3.

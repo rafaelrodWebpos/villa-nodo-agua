@@ -8,8 +8,10 @@
  * false y no escribe cm ni pct). */
 bool bom_nivel(float ma, int rango_cm, int util_cm, float *cm, float *pct);
 
-/* FR-PRE-01 (P9): presión = (V − 0,5) / 4,0 × 10 bar; V < 0,3 o > 4,7 → falla (false). */
-bool bom_presion(float v, float *bar);
+/* FR-PRE-01 (P9): presión = (V − 0,5) / 4,0 × PRE_FONDO_PSI; V < 0,3 o > 4,7 → falla (false).
+   La presión va siempre en psi (regla del propietario, 2026-12-06). */
+#define PRE_FONDO_PSI 145.038f      /* fondo de escala del sensor de P9: 1 MPa (10 bar) = 145,038 psi */
+bool bom_presion(float v, float *psi);
 
 /* FR-CIC-01/02 (P7): arranques en una ventana móvil y un aviso por ventana */
 #define CIC_MAX_ARRANQUES 30          /* ciclado_max ≤ 30 (§19) */
@@ -82,7 +84,7 @@ static inline bool bom_rele(const bom_t *b) { return b->estado != BOM_PERMITIDA;
 /* FR-BOM-03 (P6): trabajo en seco = I ≥ i_marcha y I < i_seco y P < p_min durante más de
  * t_seco_s seguidos. Con i_seco ≤ 0 (sin configurar) la detección está inactiva (P6). */
 typedef struct { bool en_curso; uint32_t desde_ms; } sec_t;
-bool sec_muestra(sec_t *s, uint32_t t_ms, float i_a, float p_bar,
+bool sec_muestra(sec_t *s, uint32_t t_ms, float i_a, float p_psi,
                  float i_marcha, float i_seco, float p_min, uint32_t t_seco_s);
 
 /* FR-BOM-05 (P6): nivel válido ≥ nivel_rearme_pct y flotador con agua, sin interrupción,

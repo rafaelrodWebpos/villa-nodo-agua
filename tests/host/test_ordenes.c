@@ -34,7 +34,7 @@ int main(void)
     /* config/set: forma */
     OK(ord_config(L("{\"param\":\"t_seco_s\",\"v\":15}"), p, &v) == ORD_OK && !strcmp(p, "t_seco_s") && v.tipo == ORDV_NUMERO && v.num == 15, "t_seco_s=15");
     OK(ord_config(L("{\"v\":false,\"param\":\"casa_cerrada\"}"), p, &v) == ORD_OK && v.tipo == ORDV_BOOL && !v.b, "casa_cerrada=false");
-    OK(ord_config(L("{\"param\":\"p_min_bar\",\"v\":0.75}"), p, &v) == ORD_OK && v.num == 0.75, "decimal");
+    OK(ord_config(L("{\"param\":\"p_min_psi\",\"v\":10.5}"), p, &v) == ORD_OK && v.num == 10.5, "decimal");
     OK(ord_config(L("{\"param\":\"x\",\"v\":\"1\"}"), p, &v) == ORD_PAYLOAD, "valor de texto");
     OK(ord_config(L("{\"param\":5,\"v\":1}"), p, &v) == ORD_PAYLOAD, "param numérico");
     OK(ord_config(L("{\"param\":\"x\"}"), p, &v) == ORD_PAYLOAD, "sin v");

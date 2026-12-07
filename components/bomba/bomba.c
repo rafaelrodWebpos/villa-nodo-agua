@@ -12,10 +12,10 @@ bool bom_nivel(float ma, int rango_cm, int util_cm, float *cm, float *pct)
     return true;
 }
 
-bool bom_presion(float v, float *bar)
+bool bom_presion(float v, float *psi)
 {
     if (v < 0.3f || v > 4.7f) return false;
-    *bar = (v - 0.5f) / 4.0f * 10.0f;
+    *psi = (v - 0.5f) / 4.0f * PRE_FONDO_PSI;
     return true;
 }
 
@@ -135,10 +135,10 @@ bom_accion_t bom_evento(bom_t *b, const bom_entrada_t *e)
     }
 }
 
-bool sec_muestra(sec_t *s, uint32_t t_ms, float i_a, float p_bar,
+bool sec_muestra(sec_t *s, uint32_t t_ms, float i_a, float p_psi,
                  float i_marcha, float i_seco, float p_min, uint32_t t_seco_s)
 {
-    bool cond = i_seco > 0.0f && i_a >= i_marcha && i_a < i_seco && p_bar < p_min;
+    bool cond = i_seco > 0.0f && i_a >= i_marcha && i_a < i_seco && p_psi < p_min;
     if (!cond) { s->en_curso = false; return false; }
     if (!s->en_curso) { s->en_curso = true; s->desde_ms = t_ms; }
     return t_ms - s->desde_ms > t_seco_s * 1000u;

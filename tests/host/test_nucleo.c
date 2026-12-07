@@ -74,9 +74,9 @@ static void niv(void)
 static void pre(void)
 {
     float b = -1;
-    OK(bom_presion(0.5f, &b) && CERCA(b, 0), "0,5 V: %.3f bar", b);
-    OK(bom_presion(2.5f, &b) && CERCA(b, 5), "2,5 V: %.3f bar", b);
-    OK(bom_presion(4.5f, &b) && CERCA(b, 10), "4,5 V: %.3f bar", b);
+    OK(bom_presion(0.5f, &b) && CERCA(b, 0), "0,5 V: %.3f psi", b);
+    OK(bom_presion(2.5f, &b) && fabsf(b - 72.519f) < 0.01f, "2,5 V: %.3f psi", b);
+    OK(bom_presion(4.5f, &b) && fabsf(b - 145.038f) < 0.01f, "4,5 V: %.3f psi", b);
     OK(!bom_presion(0.29f, &b) && !bom_presion(4.71f, &b), "fuera de 0,3–4,7 V no es falla");
 }
 

@@ -187,9 +187,12 @@ DAC_PRESION, DAC_VBAT, DAC_VREF = 0, 1, 2
 DIV_VBAT = 6.0                       # P5: Vbat = V(A2) × 6 (es_vbat_v)
 
 
-def presion_a_voltios(bar):
-    """C-HW-28 / FR-PRE-01: sensor ratiométrico 0,5–4,5 V para 0–10 bar → V = 0,5 + 0,4 × bar."""
-    return 0.5 + 0.4 * bar
+PRE_FONDO_PSI = 145.038      # C-HW-28: fondo de escala 1 MPa (10 bar) en psi; la presión va siempre en psi
+
+
+def presion_a_voltios(psi):
+    """C-HW-28 / FR-PRE-01: sensor ratiométrico 0,5–4,5 V para 0–145,04 psi → V = 0,5 + 4,0 × psi / 145,038."""
+    return 0.5 + 4.0 * psi / PRE_FONDO_PSI
 
 
 def vbat_a_voltios(voltios):
@@ -222,9 +225,9 @@ def vbat(tb, voltios):
     return dac_volts(tb, DAC_VBAT, vbat_a_voltios(voltios))
 
 
-def presion(tb, bar):
-    """Tensión del sensor de presión equivalente a `bar` (bench-tensiones, canal 0)."""
-    return dac_volts(tb, DAC_PRESION, presion_a_voltios(bar))
+def presion(tb, psi):
+    """Tensión del sensor de presión equivalente a `psi` (bench-tensiones, canal 0)."""
+    return dac_volts(tb, DAC_PRESION, presion_a_voltios(psi))
 
 
 def corriente_nivel(tb, ma):

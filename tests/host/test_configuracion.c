@@ -27,8 +27,12 @@ int main(void)
     OK(cfg_aplicar(&c, "casa_cerrada", true, false, 0, &id, &antes) == CFG_OK && c.v[CFG_CASA_CERRADA] == 0 && antes == 1, "casa_cerrada=false");
     OK(cfg_aplicar(&c, "t_seco_s", false, false, 12.5, &id, &antes) == CFG_TIPO, "entero con decimales");
     OK(cfg_aplicar(&c, "t_seco_s", true, true, 0, &id, &antes) == CFG_TIPO, "entero con bool");
-    OK(cfg_aplicar(&c, "p_min_bar", false, false, 0.75, &id, &antes) == CFG_OK && c.v[CFG_P_MIN_BAR] == 0.75, "p_min_bar=0,75");
-    OK(cfg_aplicar(&c, "p_min_bar", false, false, 0.1, &id, &antes) == CFG_RANGO, "p_min_bar=0,1 (D17: no apaga el seco)");
+    OK(cfg_aplicar(&c, "p_min_psi", false, false, 10.5, &id, &antes) == CFG_OK && c.v[CFG_P_MIN_PSI] == 10.5, "p_min_psi=10,5");
+    OK(cfg_aplicar(&c, "p_min_psi", false, false, 2.0, &id, &antes) == CFG_RANGO, "p_min_psi=2 (D17: no apaga el seco)");
+    /* bloque de NVS de la versión 1 (p_min en bar) → psi, redondeado a 0,5 psi y dentro del rango */
+    { cfg_t m; cfg_fabrica(&m); double casos[][2] = { {0.5, 7.5}, {0.2, 3.0}, {5, 72.5}, {1.5, 22.0} };
+      for (int k = 0; k < 4; k++) { m.v[CFG_P_MIN_PSI] = casos[k][0]; cfg_migrar_v1(&m);
+          OK(m.v[CFG_P_MIN_PSI] == casos[k][1] && cfg_valido(&m), "migración %.1f bar → %.1f psi", casos[k][0], m.v[CFG_P_MIN_PSI]); } }
     /* nivel_rearme_pct ≥ nivel_critico_pct + 10, en los dos sentidos */
     OK(cfg_aplicar(&c, "nivel_rearme_pct", false, false, 19, &id, &antes) == CFG_RANGO, "rearme 19 con crítico 10");
     OK(cfg_aplicar(&c, "nivel_rearme_pct", false, false, 20, &id, &antes) == CFG_OK, "rearme 20 con crítico 10");
@@ -48,7 +52,7 @@ int main(void)
     char b[700];
     cfg_fabrica(&c);
     OK(cfg_json(b, sizeof b, &c) > 0 && strstr(b, "{\"t_carrera_max_s\":30,") == b && strstr(b, "\"casa_cerrada\":true")
-       && strstr(b, "\"p_min_bar\":0.5") && strstr(b, "\"consumo_diario_l\":50}"), "config/state: %s", b);
+       && strstr(b, "\"p_min_psi\":7") && strstr(b, "\"consumo_diario_l\":50}"), "config/state: %s", b);
     OK(cfg_json(b, 40, &c) == -1 && !b[0], "config/state que no cabe");
     c.v[CFG_T_SECO_S] = 0;
     OK(!cfg_valido(&c), "NVS fuera de rango aceptada");

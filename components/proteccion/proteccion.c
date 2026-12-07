@@ -8,7 +8,7 @@ void prot_config_fabrica(prot_config_t *c)
         .t_carrera_max_s = 30, .ejercicio_dias = 30, .ejercicio_hora = 3,
         .nivel_critico_pct = 10, .nivel_rearme_pct = 30, .intentos_max = 3, .t_rearme_s = 10 * 60,
         .rango_transductor_cm = 500, .altura_util_cm = 200,
-        .i_marcha_a = 0.5f, .i_seco_a = 0.0f, .p_min_bar = 0.5f, .t_seco_s = 10,
+        .i_marcha_a = 0.5f, .i_seco_a = 0.0f, .p_min_psi = 7.0f, .t_seco_s = 10,
         .ciclado_max = 6, .ciclado_ventana_s = 60 * 60,
         .zumbador_activo = true, .zumbador_min = 5, .casa_cerrada = true,
     };
@@ -203,7 +203,7 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     bool ok = p->ads_ok[2];
     p->nivel_valido = ok && bom_nivel(es_nivel_ma(e->v_nivel), p->cfg.rango_transductor_cm, p->cfg.altura_util_cm,
                                       &p->nivel_cm, &p->nivel_pct);
-    p->presion_valida = ok && bom_presion(es_presion_sensor_v(e->v_presion), &p->presion_bar);
+    p->presion_valida = ok && bom_presion(es_presion_sensor_v(e->v_presion), &p->presion_psi);
     if (ok) {
         p->vbat = es_vbat_v(e->v_bat);
         ene_estado_t n = ene_clasificar(p->bateria_conocida ? p->bateria : ENE_OK, p->vbat);
@@ -247,8 +247,8 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 static void corriente(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     p->i_rms = e->i_rms;
-    float bar = p->presion_valida ? p->presion_bar : 1e9f;     /* sin presión válida no se declara seco */
-    if (sec_muestra(&p->seco, e->t_ms, e->i_rms, bar, p->cfg.i_marcha_a, p->cfg.i_seco_a, p->cfg.p_min_bar, p->cfg.t_seco_s))
+    float psi = p->presion_valida ? p->presion_psi : 1e9f;     /* sin presión válida no se declara seco */
+    if (sec_muestra(&p->seco, e->t_ms, e->i_rms, psi, p->cfg.i_marcha_a, p->cfg.i_seco_a, p->cfg.p_min_psi, p->cfg.t_seco_s))
         aplicar_bom(p, e, BEV_SECO, s);                        /* B01 */
     bool m = e->i_rms >= p->cfg.i_marcha_a;                    /* P7: arranque = ≥ i_marcha 2 s tras ≥ 2 s por debajo */
     if (m != p->marcha_cand) { p->marcha_cand = m; p->marcha_cambio_ms = e->t_ms; }

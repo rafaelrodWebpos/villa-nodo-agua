@@ -152,7 +152,7 @@ def test_jrn_01_7_seco_y_rearme(testbench, dut_slot, dut_mac, firmware, run_dir,
             configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
         corriente_nivel(tb, 20)
         flotador(tb, True)
-        presion(tb, 2.0)
+        presion(tb, 30.0)
         banco.broker_on()
         with _suscribir(tb, nodo) as sub:
             t0, reg = _a_operativo(tb, dut_slot, banco, c)
@@ -169,7 +169,7 @@ def test_jrn_01_7_seco_y_rearme(testbench, dut_slot, dut_mac, firmware, run_dir,
                 seco = reg.esperar(r"bom: \S+ -> CORTADA", 30, desde_ts=t_s)
                 tb.human_interaction("Apague la carga conocida; confirme", timeout=300)
                 c.step("Presión normal, nivel lleno y flotador con agua 2 min")
-                presion(tb, 2.0)
+                presion(tb, 30.0)
                 t_r = time.time()
                 rearme = reg.esperar(r"bom: \S+ -> PERMITIDA", 200, desde_ts=t_r)
                 msgs = sub.mensajes()

@@ -55,6 +55,7 @@ static cfg_t s_cfg;                             /* parámetros de campo vigentes
 static volatile bool s_cfg_nueva;               /* la tarea de protección la aplica en su paso */
 #define CFG_ESPACIO "config"
 #define CFG_CLAVE   "valores"
+#define CFG_VER 2                               /* 2: p_min_psi (antes p_min_bar, versión 1) */
 typedef struct { uint8_t ver, n; cfg_t c; } cfg_blob_t;       /* sin packed: c alineado */
 
 static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
@@ -69,7 +70,7 @@ static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
     pc->nivel_rearme_pct = (int)c->v[CFG_NIVEL_REARME_PCT];
     pc->t_rearme_s = (uint32_t)c->v[CFG_T_REARME_MIN] * 60u;
     pc->intentos_max = (int)c->v[CFG_INTENTOS_MAX];
-    pc->p_min_bar = (float)c->v[CFG_P_MIN_BAR];
+    pc->p_min_psi = (float)c->v[CFG_P_MIN_PSI];
     pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
     pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX];
     pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
@@ -143,8 +144,10 @@ static void cfg_leer(void)                      /* al arrancar: la de NVS si es 
     cfg_fabrica(&s_cfg);
     nvs_handle_t h; cfg_blob_t b; size_t n = sizeof b;
     if (nvs_open(CFG_ESPACIO, NVS_READONLY, &h) != ESP_OK) return;
-    if (nvs_get_blob(h, CFG_CLAVE, &b, &n) == ESP_OK && n == sizeof b && b.ver == 1 && b.n == CFG_N && cfg_valido(&b.c))
-        s_cfg = b.c;
+    if (nvs_get_blob(h, CFG_CLAVE, &b, &n) == ESP_OK && n == sizeof b && (b.ver == 1 || b.ver == CFG_VER) && b.n == CFG_N) {
+        if (b.ver == 1) cfg_migrar_v1(&b.c);           /* versión 1: p_min en bar */
+        if (cfg_valido(&b.c)) s_cfg = b.c;
+    }
     nvs_close(h);
 }
 
@@ -160,7 +163,7 @@ void config_actual(cfg_t *c)
 
 bool config_guardar_y_aplicar(const cfg_t *c)
 {
-    cfg_blob_t b = { 1, CFG_N, *c };
+    cfg_blob_t b = { CFG_VER, CFG_N, *c };
     nvs_handle_t h;
     if (nvs_open(CFG_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }   /* R-03 */
     bool ok = nvs_set_blob(h, CFG_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK;
@@ -228,7 +231,7 @@ static void foto(prot_t *p)                     /* en la tarea de protección, t
     f.flotador_agua = p->flotador_real; f.red_presente = p->red_presente;
     f.bateria_conocida = p->bateria_conocida; f.bateria = p->bateria; f.vbat = p->vbat;
     f.nivel_valido = p->nivel_valido; f.nivel_cm = p->nivel_cm; f.nivel_pct = p->nivel_pct;
-    f.presion_valida = p->presion_valida; f.presion_bar = p->presion_bar; f.i_rms = p->i_rms;
+    f.presion_valida = p->presion_valida; f.presion_psi = p->presion_psi; f.i_rms = p->i_rms;
     xSemaphoreTake(s_mux, portMAX_DELAY);
     s_foto = f;
     xSemaphoreGive(s_mux);
@@ -472,7 +475,7 @@ static void log_ana(const prot_t *p)   /* A4 */
 {
     char niv[16], pre[16];
     if (p->nivel_valido) snprintf(niv, sizeof niv, "%.0f", p->nivel_cm); else strcpy(niv, "falla");
-    if (p->presion_valida) snprintf(pre, sizeof pre, "%.2f", p->presion_bar); else strcpy(pre, "falla");
+    if (p->presion_valida) snprintf(pre, sizeof pre, "%.1f", p->presion_psi); else strcpy(pre, "falla");
     ESP_LOGI(TAG, "ana: niv=%s p=%s i=%.2f vbat=%.2f red=%d", niv, pre, p->i_rms, p->vbat, p->red_presente);
 }
 

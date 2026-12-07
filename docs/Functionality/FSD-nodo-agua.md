@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.20
+fsd_version: 0.8.21
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -217,6 +217,14 @@ change_history:
     versión completa (regla de la 24 h). (3) §3.6, ronda de la caja negra. (4) §4.5, modos de
     falla de esta ronda (regla 7 del propietario). Requisitos propios de este nodo: la herencia
     sigue en clima 0.9.9. El firmware va en la ronda siguiente.
+  - >-
+    0.8.21 (2026-12-06) [user, 2026-12-06]: regla del propietario, la presión va siempre en psi,
+    nunca en bar. C-HW-28 y P9: el sensor de 0–1 MPa (10 bar) se anota también en psi
+    (0–145,04 psi). FR-PRE-01: `(V − 0,5) / 4,0 × 145,04 psi`. Tópico `presion` con `"u":"psi"`
+    y la entidad de HA en psi. El parámetro `p_min_bar` pasa a `p_min_psi`: 7 psi de fábrica
+    (antes 0,5 bar = 7,25 psi), rango 3–75 psi (antes 0,2–5 bar). Una configuración guardada
+    en bar se convierte al arrancar (× 14,5038, redondeada a 0,5 psi). Línea A4 con `p=<psi>`.
+    FR-BOM-03 con 3 psi y 30 psi (antes 0,2 y 2 bar).
 ```
 
 ## Convenciones de este documento
@@ -335,7 +343,7 @@ No se hereda clima:C-HW-04/05/06 (SHT41 y alimentación por USB). Las nuevas son
 | C-HW-25 [Must] | La pinza de corriente debe ser **no invasiva, de salida en tensión** (tipo SCT-013-030, 30 A → 1 V) y leerse con el ADC1 interno (P10). | [user] D9 · modelo P10 |
 | C-HW-26 [Must] | Cada sonda de fuga debe cablearse como **lazo supervisado** con resistencia de fin de línea de 10 kΩ ± 1 % y resistencia de polarización de 10 kΩ ± 1 % a la referencia del ADS1115 (P4). | [user] D6 · valores P4 |
 | C-HW-27 [Must] | El transductor de nivel debe ser **sumergible, de presión hidrostática, de 4–20 mA**, leído sobre una resistencia de 150 Ω ± 1 % (P18; ± 1 % por regla del propietario: robustez, no precisión [user, 2026-12-02]). | [user] D8 · shunt P18 |
-| C-HW-28 [Must] | El sensor de presión de salida debe ser **ratiométrico de 0,5–4,5 V y 0–10 bar**, alimentado a 5 V y leído con un divisor 2:3 (P9). | [derived] · P9 |
+| C-HW-28 [Must] | El sensor de presión de salida debe ser **ratiométrico de 0,5–4,5 V y 0–1 MPa (0–145,04 psi; 10 bar)**, alimentado a 5 V y leído con un divisor 2:3 (P9). | [derived] · P9 |
 | C-HW-29 [Must] | El nodo debe ir en una **caja IP65**. | [user] D13 |
 | C-HW-30 [Must] | La asignación de pines debe ser exactamente la de la tabla siguiente (P1). | P1 |
 | C-HW-32 [Must] | La salida de pulsos del medidor testigo (C-HW-33) debe llegar a GPIO18 como contacto seco a GND, con pull-up externa de 10 kΩ a 3,3 V, resistencia serie de 1 kΩ y 100 nF a GND junto al conector del nodo (el cable mide hasta 10 m). La pull-up interna también se activa. | [user] H-96 · P28 |
@@ -572,10 +580,10 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P3 | Tiempo máximo de carrera = `t_carrera_max_s`, 30 s de fábrica (rango 5–120 s) | aceptado [user] | FR-VAL-04 |
 | P4 | Bandas del lazo (fracción de la referencia): corto ≤ 0,05; mojada (0,05–0,40]; seca (0,40–0,60]; indeterminada (0,60–0,90]; abierta > 0,90. Cada banda incluye su borde superior, para que en la duda gane la protección [user, 2026-11-15] | aceptado [user] | FR-SON-01 |
 | P5 | Batería LiFePO4 4S: «baja» < 12,4 V, «crítica» < 12,0 V, histéresis 0,2 V; divisor 1:6 | aceptado [user] | FR-ENE-* |
-| P6 | Bomba: `i_marcha_a` 0,5 A; `i_seco_a` sin valor de fábrica (detección por corriente inactiva hasta calibrar); `p_min_bar` 0,5; `t_seco_s` 10 s; rearme con nivel ≥ 30 % y flotador con agua durante 10 min; 3 intentos en 24 h; nivel crítico < 10 % | aceptado [user] | §6 |
+| P6 | Bomba: `i_marcha_a` 0,5 A; `i_seco_a` sin valor de fábrica (detección por corriente inactiva hasta calibrar); `p_min_psi` 7 psi; `t_seco_s` 10 s; rearme con nivel ≥ 30 % y flotador con agua durante 10 min; 3 intentos en 24 h; nivel crítico < 10 % | aceptado [user] | §6 |
 | P7 | Ciclado: arranque = corriente ≥ `i_marcha_a` sostenida 2 s tras ≥ 2 s por debajo; aviso con ≥ 6 arranques en 60 min | aceptado [user] | §6.6 |
 | P8 | Medidas cada 60 s; estados y eventos ≤ 1 s tras el cambio (en OPERATIVO) | aceptado [user] | §13 |
-| P9 | Sensor de presión 0,5–4,5 V, 0–10 bar, divisor 2:3 | aceptado [user] | C-HW-28 |
+| P9 | Sensor de presión 0,5–4,5 V, 0–1 MPa (0–145,04 psi), divisor 2:3 | aceptado [user] | C-HW-28 |
 | P10 | Pinza SCT-013-030; RMS sobre 10 ciclos de 60 Hz con ≥ 2000 muestras/s | aceptado [user] | C-HW-25, FR-IO-04 |
 | P11 | La OTA se rechaza (`ocupado`) con la válvula en movimiento o con una sonda mojada | aceptado [user] | FR-OTA-A1 |
 | P12 | Movimiento manual (palanca): el nodo no vuelve a mover el motor por su cuenta; publica `movimiento_manual` | aceptado [user] | FR-VAL-10 |
@@ -881,7 +889,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
   GPIO14 deberá estar en bajo, y el estado de NVS deberá aplicarse en ≤ 2 s desde el reset.
 - **FR-BOM-03** [Must] [user] D9 (P6): el nodo deberá declarar **trabajo en seco**
   cuando, durante más de `t_seco_s` seguidos, la corriente sea ≥ `i_marcha_a` **y**
-  < `i_seco_a` **y** la presión sea < `p_min_bar`. Mientras `i_seco_a` no esté
+  < `i_seco_a` **y** la presión sea < `p_min_psi`. Mientras `i_seco_a` no esté
   configurado, el nodo no deberá declarar trabajo en seco (la presión sola no basta) y
   deberá publicar `bomba/state.calibrada`=false. Una vez configurado, el portal no deberá
   admitir vaciarlo [user, 2026-11-28, Q-09].
@@ -921,7 +929,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | FR-BOM-01 | Cada estado de §6.1 | Nivel de GPIO14 según la tabla | Otro nivel | bench |
 | FR-BOM-02 | NVS con CORTADA(seco); reset | GPIO14 en bajo durante el arranque y en alto ≤ 2 s tras el reset | Alto antes del reset lógico; bajo después de 2 s | bench |
 | FR-BOM-03 | Lógica pura: series de corriente y presión | Declara seco solo con las tres condiciones durante > `t_seco_s` | Seco con presión alta; seco con 1 s de menos | host |
-| FR-BOM-03 | Manual: `i_seco_a`=1,0; el operador pasa por la pinza 0,8 A ± 0,05 A de 60 Hz (transformador de 9 V CA y carga conocida, comprobado con el multímetro); presión 0,2 bar, 11 s | CORTADA(seco) a los 10 ± 1 s | No cortar; cortar con presión 2 bar | manual |
+| FR-BOM-03 | Manual: `i_seco_a`=1,0; el operador pasa por la pinza 0,8 A ± 0,05 A de 60 Hz (transformador de 9 V CA y carga conocida, comprobado con el multímetro); presión 3 psi, 11 s | CORTADA(seco) a los 10 ± 1 s | No cortar; cortar con presión 30 psi | manual |
 | FR-BOM-03 | `i_seco_a`=1,0 configurado; enviar el portal con `i_seco_a` vacío | Error en el campo; `i_seco_a` sigue en 1,0 en NVS y en el portal; la línea A4 sigue mostrando `i_seco_a`=1,0 | `i_seco_a` vaciado; en la Fase 2, además, `calibrada`=false | bench |
 | FR-BOM-03 | `i_seco_a` sin configurar | No hay corte por corriente (GPIO14 en bajo); en la Fase 2, además, `calibrada`=false | Corte por corriente | bench |
 | FR-BOM-04 | Transductor indicando 80 %; flotador sin agua | CORTADA(flotador) ≤ 1 s | Seguir permitida | bench |
@@ -944,7 +952,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 - **FR-NIV-02** [Must] [user] D8 (P18): una corriente < 3,8 mA o > 20,5 mA deberá
   marcar el transductor en `falla` y publicar el nivel como no válido.
 - **FR-PRE-01** [Must] [derived] (P9): la presión deberá calcularse como
-  `(V − 0,5) / 4,0 × 10 bar`; una tensión < 0,3 V o > 4,7 V deberá marcar el sensor
+  `(V − 0,5) / 4,0 × 145,04 psi`; una tensión < 0,3 V o > 4,7 V deberá marcar el sensor
   en `falla`.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
@@ -952,7 +960,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | FR-NIV-01 | Función pura con 4, 12 y 20 mA, rango 500 cm, altura útil 400 cm | 0 cm; 250 cm / 62,5 %; 500 cm / 100 % (saturado) | Otro valor; % > 100 | host |
 | FR-NIV-01 | El banco inyecta 12,00 mA | Nivel publicado a ± 2 % del rango | Error mayor | bench |
 | FR-NIV-02 | 3,5 mA y 21 mA | `falla` en ≤ 2 s | Nivel numérico válido | bench |
-| FR-PRE-01 | Función pura con 0,5 / 2,5 / 4,5 V; banco con 2,5 V | 0 / 5 / 10 bar; ± 0,2 bar en banco | Otro valor | host + bench |
+| FR-PRE-01 | Función pura con 0,5 / 2,5 / 4,5 V; banco con 2,5 V | 0 / 72,5 / 145,0 psi; ± 3 psi en banco | Otro valor | host + bench |
 
 ### 6.6 Ciclado anormal (D11)
 
@@ -1261,7 +1269,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `bomba/set` | ← | `{"accion":"cortar"\|"permitir"\|"rearmar"}` | 1 | no |
 | `fuga/<n>` (n = 1…8) | → | `{"estado":"seca"\|"mojada"\|"abierta"\|"corto"\|"indeterminada"\|"inactiva","ts":…}` | 1 | sí |
 | `nivel` | → | `{"v":250,"u":"cm","pct":62.5,"valido":true,"ts":…}` | 0 | sí |
-| `presion` | → | `{"v":3.2,"u":"bar","valido":true,"ts":…}` | 0 | sí |
+| `presion` | → | `{"v":46.4,"u":"psi","valido":true,"ts":…}` | 0 | sí |
 | `corriente_bomba` | → | `{"v":4.1,"u":"A","ts":…}` | 0 | sí |
 | `medidor` | → | `{"total_l":12345.67,"caudal_lh":180,"pulsos":3261,"galones_por_pulso":1.0,"ts":…}` (§6.7) | 0 | sí |
 | `medidor/set` | ← | `{"accion":"permitir_consumo","min":90}` (FR-MED-06) | 1 | no |
@@ -1596,7 +1604,7 @@ Parámetros de campo (interfaz `mqtt`, NVS, efecto inmediato; valores de §4.4):
 | `nivel_rearme_pct` | entero | 30 | `nivel_critico_pct`+10 – 90 | P6 |
 | `t_rearme_min` | entero | 10 | 2–120 | P6 |
 | `intentos_max` | entero | 3 | 1–5 | P6 |
-| `p_min_bar` | decimal | 0,5 | 0,2–5 | P6 |
+| `p_min_psi` | decimal | 7 | 3–75 | P6 |
 | `t_seco_s` | entero | 10 | 3–60 | P6 |
 | `ciclado_max` | entero | 6 | 3–30 | P7 |
 | `ciclado_ventana_min` | entero | 60 | 10–240 | P7 |
@@ -1625,7 +1633,7 @@ el banco solo escribe por este último. La imagen de producción no cambia (C-LO
 | A1 | `val: <ESTADO> -> <ESTADO> (<evento>)` | Cada fila de §5.3 |
 | A2 | `bom: <ESTADO> -> <ESTADO> (<evento>)` | Cada fila de §6.2 |
 | A3 | `son: s<n> <clase>` | Cada cambio de clase de un lazo |
-| A4 | `ana: niv=<cm\|falla> p=<bar\|falla> i=<A> vbat=<V> red=<0\|1>` | Cada ciclo de medidas |
+| A4 | `ana: niv=<cm\|falla> p=<psi\|falla> i=<A> vbat=<V> red=<0\|1>` | Cada ciclo de medidas |
 | A5 | `nvs: bloqueos escritos (<n>)` | Cada escritura de FR-PER-01 |
 | A6 | `ord: <tópico> <accion> -> <ok\|rechazado:<motivo>>` | Cada orden recibida |
 | A7 | `i2c: scan sda=8 scl=9 hz=100000 ack=<lista>` | Al arrancar |
@@ -1738,7 +1746,7 @@ antes de la Fase 3 (puerta S3).
 
 Se documentan en `docs/UserDocumentation/Manual-de-usuario.md`: aprovisionamiento
 (heredado), calibración de la bomba en la puesta en marcha (`i_marcha_a`, `i_seco_a`,
-`p_min_bar`), qué hacer ante una fuga, reapertura en persona, rearme de la bomba y
+`p_min_psi`), qué hacer ante una fuga, reapertura en persona, rearme de la bomba y
 cambio de la batería.
 
 ## 24. Verificación y validación
