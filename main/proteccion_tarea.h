@@ -31,7 +31,7 @@ typedef struct {
     bool flotador_agua, red_presente;
     bool bateria_conocida; int bateria; float vbat;
     bool nivel_valido; float nivel_cm, nivel_pct;
-    bool presion_valida; float presion_bar;
+    bool presion_valida; float presion_psi;
     float i_rms;
 } prot_foto_t;
 void proteccion_foto(prot_foto_t *f);

@@ -102,7 +102,7 @@ static void pub_medidas(const prot_foto_t *f)             /* FR-PUB-03 */
     char j[160];
     pub_ts_t t = ts();
     if (pub_medida_json(j, sizeof j, f->nivel_cm, "cm", true, f->nivel_pct, true, f->nivel_valido, t) > 0) publicar("nivel", j, 0, true);
-    if (pub_medida_json(j, sizeof j, f->presion_bar, "bar", false, 0, true, f->presion_valida, t) > 0) publicar("presion", j, 0, true);
+    if (pub_medida_json(j, sizeof j, f->presion_psi, "psi", false, 0, true, f->presion_valida, t) > 0) publicar("presion", j, 0, true);
     if (pub_medida_json(j, sizeof j, f->i_rms, "A", false, 0, false, false, t) > 0) publicar("corriente_bomba", j, 0, true);
     pub_bateria(f);
     med_lectura_t ml;                                    /* FR-MED-04 */

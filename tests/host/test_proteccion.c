@@ -21,7 +21,7 @@ typedef struct {
     int sonda[8];
     bool ads_ok[3];
     float nivel_pct_real;       /* sobre altura útil de fábrica: 200 cm de 500 */
-    float presion_bar, vbat, i_a;
+    float presion_psi, vbat, i_a;
     float vref_real, v_a3;      /* referencia real de los lazos y lo que lee A3 */
     bool transductor_ok;
     bool flotador_agua, red, boton;
@@ -53,7 +53,7 @@ static void sim_iniciar(sim_t *x, const prot_persistente_t *nvs, double pos)
     prot_config_fabrica(&c);
     prot_iniciar(&x->p, &c, nvs, 0);
     x->pl = (planta_t){ .pos = pos, .carrera_ms = 3000, .ads_ok = { true, true, true }, .nivel_pct_real = 50,
-                        .presion_bar = 3.0f, .vbat = 13.2f, .flotador_agua = true, .red = true,
+                        .presion_psi = 45.0f, .vbat = 13.2f, .flotador_agua = true, .red = true,
                         .vref_real = 3.3f, .v_a3 = 3.3f, .transductor_ok = true };
 }
 
@@ -78,7 +78,7 @@ static void paso(sim_t *x)
         e.v_ref = pl->v_a3;
         float cm = pl->nivel_pct_real / 100.0f * 200.0f;                /* altura útil 200 cm */
         e.v_nivel = pl->transductor_ok ? (4.0f + cm / 500.0f * 16.0f) * 150.0f / 1000.0f : 0.3f;   /* 2 mA si falla */
-        e.v_presion = (0.5f + pl->presion_bar / 10.0f * 4.0f) * 2.0f / 3.0f;
+        e.v_presion = (0.5f + pl->presion_psi / PRE_FONDO_PSI * 4.0f) * 2.0f / 3.0f;
         e.v_bat = pl->vbat / 6.0f;
     }
     if (x->t % 1000 == 0) { e.hay_corriente = true; e.i_rms = pl->i_a; }
@@ -319,21 +319,21 @@ static void sondas(void)
     OK(cuantos(&x, PEV_FALLA_SONDA, 6) == 1, "falla de menos de 5 s avisada");
 }
 
-/* FR-BOM-03: 0,8 A con i_seco 1,0 y 0,2 bar → CORTADA(seco) a los 10 ± 1 s; con 2 bar, nunca */
+/* FR-BOM-03: 0,8 A con i_seco 1,0 y 3 psi (umbral 7) → CORTADA(seco) a los 10 ± 1 s; con 30 psi, nunca */
 static void seco(void)
 {
     for (int k = 0; k < 2; k++) {
         static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
         x.p.cfg.i_seco_a = 1.0f;
         correr(&x, 3000);
-        x.pl.i_a = 0.8f; x.pl.presion_bar = k ? 2.0f : 0.2f;
+        x.pl.i_a = 0.8f; x.pl.presion_psi = k ? 30.0f : 3.0f;
         uint32_t t0 = x.t, t_rele = 0;
         while (x.t < t0 + 15000) { paso(&x); if (x.s.rele && !t_rele) t_rele = x.t; }
         if (k == 0) OK(t_rele && t_rele - t0 >= 9000 && t_rele - t0 <= 12000 && x.p.bom.motivo == BMOT_SECO, "corte por seco a los %u ms", t_rele - t0);
         else OK(!t_rele, "corte con presión alta");
     }
     static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);           /* sin calibrar: nunca */
-    y.pl.i_a = 0.8f; y.pl.presion_bar = 0.2f;
+    y.pl.i_a = 0.8f; y.pl.presion_psi = 3.0f;
     correr(&y, 30000);
     OK(!y.s.rele, "corte sin i_seco_a");
 }
@@ -480,7 +480,7 @@ static void mensaje(char *b, size_t cap)
     static const char *const V[] = {
         "{\"accion\":\"abrir\"}", "{\"accion\":\"cerrar\",\"motivo\":\"fuga_remota\"}", "{\"accion\":\"ejercicio\"}",
         "{\"accion\":\"posponer_ejercicio\"}", "{\"accion\":\"permitir\"}", "{\"accion\":\"rearmar\"}", "{\"accion\":\"cortar\"}",
-        "{\"param\":\"casa_cerrada\",\"v\":false}", "{\"param\":\"t_seco_s\",\"v\":60}", "{\"param\":\"p_min_bar\",\"v\":0.2}",
+        "{\"param\":\"casa_cerrada\",\"v\":false}", "{\"param\":\"t_seco_s\",\"v\":60}", "{\"param\":\"p_min_psi\",\"v\":3}",
         "{\"param\":\"intentos_max\",\"v\":5}", "{\"param\":\"nivel_critico_pct\",\"v\":5}", "{\"param\":\"sonda_activa[1]\",\"v\":false}",
         "{\"param\":\"i_seco_a\",\"v\":0}", "{\"param\":\"t_rearme_min\",\"v\":2}", "{\"param\":\"t_seco_s\",\"v\":99999}",
     };
@@ -498,7 +498,7 @@ static void cfg_en_prot(const cfg_t *c, prot_config_t *pc)     /* el mismo repar
     pc->zumbador_activo = c->v[CFG_ZUMBADOR_ACTIVO] != 0; pc->zumbador_min = (uint32_t)c->v[CFG_ZUMBADOR_MIN];
     pc->nivel_critico_pct = (int)c->v[CFG_NIVEL_CRITICO_PCT]; pc->nivel_rearme_pct = (int)c->v[CFG_NIVEL_REARME_PCT];
     pc->t_rearme_s = (uint32_t)c->v[CFG_T_REARME_MIN] * 60u; pc->intentos_max = (int)c->v[CFG_INTENTOS_MAX];
-    pc->p_min_bar = (float)c->v[CFG_P_MIN_BAR]; pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
+    pc->p_min_psi = (float)c->v[CFG_P_MIN_PSI]; pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
     pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX]; pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
 }
 
@@ -571,7 +571,7 @@ static void fuzz(void)
     cfg_fabrica(&cfg);
     z.p.cfg.i_seco_a = 1.0f;
     correr(&z, 2000);
-    z.pl.i_a = 0.8f; z.pl.presion_bar = 0.1f;               /* seco mientras está permitida */
+    z.pl.i_a = 0.8f; z.pl.presion_psi = 1.5f;               /* seco mientras está permitida */
     int seco_sin_corte = 0, sale_bloqueada = 0;
     uint32_t permitida_desde = 0; bool en_perm = false;
     for (int k = 0; k < 20000; k++) {
@@ -639,10 +639,10 @@ static void flotador_falla(void)
     OK(!x.s.rele && x.p.bom.estado == BOM_PERMITIDA && cuantos(&x, PEV_BOM, 5) == 1, "PERMITIDA por B05 a los 10 min + t_rearme_min");
     correr(&x, t0 + 1900000);                                             /* más de 10 min tras el rearme (P20) */
     OK(cuantos(&x, PEV_FLOTADOR_FALLA, 1) == 1 && !x.s.rele, "un solo aviso y sigue permitida");
-    x.pl.i_a = 0.8f; x.pl.presion_bar = 0.2f; x.p.cfg.i_seco_a = 1.0f;   /* la detección de seco sigue protegiendo */
+    x.pl.i_a = 0.8f; x.pl.presion_psi = 3.0f; x.p.cfg.i_seco_a = 1.0f;   /* la detección de seco sigue protegiendo */
     correr(&x, x.t + 13000);
     OK(x.s.rele && x.p.bom.motivo == BMOT_SECO, "seco con el flotador en falla: motivo %d", x.p.bom.motivo);
-    x.pl.i_a = 0; x.pl.presion_bar = 3.0f;
+    x.pl.i_a = 0; x.pl.presion_psi = 45.0f;
     x.pl.boton = true; correr(&x, x.t + 3200); x.pl.boton = false; correr(&x, x.t + 200);   /* B07 con el flotador en falla */
     OK(!x.s.rele, "rearmar con el flotador en falla");
     x.pl.transductor_ok = false;                                          /* sin transductor: B02 otra vez */

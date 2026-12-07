@@ -7,7 +7,7 @@
 typedef enum {
     CFG_T_CARRERA_MAX_S, CFG_EJERCICIO_DIAS, CFG_EJERCICIO_HORA, CFG_CASA_CERRADA, CFG_ZUMBADOR_ACTIVO,
     CFG_ZUMBADOR_MIN, CFG_NIVEL_CRITICO_PCT, CFG_NIVEL_REARME_PCT, CFG_T_REARME_MIN, CFG_INTENTOS_MAX,
-    CFG_P_MIN_BAR, CFG_T_SECO_S, CFG_CICLADO_MAX, CFG_CICLADO_VENTANA_MIN, CFG_GALONES_POR_PULSO,
+    CFG_P_MIN_PSI, CFG_T_SECO_S, CFG_CICLADO_MAX, CFG_CICLADO_VENTANA_MIN, CFG_GALONES_POR_PULSO,
     CFG_CONSUMO_ALERTA_L, CFG_CONSUMO_VENTANA_MIN, CFG_CONSUMO_MARGEN_MIN, CFG_CONSUMO_DIARIO_L,
     CFG_N
 } cfg_id_t;
@@ -30,3 +30,5 @@ cfg_res_t cfg_aplicar(cfg_t *c, const char *nombre, bool es_bool, bool b, double
 int cfg_json(char *buf, size_t cap, const cfg_t *c);
 /* Un cfg leído de la NVS: todos los valores dentro de su rango; si no, se usan los de fábrica */
 bool cfg_valido(const cfg_t *c);
+/* Bloque de NVS de la versión 1 (p_min en bar) a la 2 (psi): × 14,5038, redondeado a 0,5 psi. */
+void cfg_migrar_v1(cfg_t *c);

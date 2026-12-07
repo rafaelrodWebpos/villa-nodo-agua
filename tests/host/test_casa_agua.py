@@ -33,7 +33,7 @@ class TestSincronia(unittest.TestCase):
         p = ca.params_firmware()
         self.assertEqual(len(p), n)
         self.assertEqual(p["nivel_critico_pct"], ("ENTERO", 10, 5, 30))
-        self.assertEqual(p["p_min_bar"][0], "DECIMAL")
+        self.assertEqual(p["p_min_psi"][0], "DECIMAL")
 
     def test_rangos_del_portal_iguales_al_firmware(self):
         src = (RAIZ / "components/portal/portal_nodo.c").read_text()
@@ -99,7 +99,7 @@ class TestErrores(unittest.TestCase):
         self.falla(con(nodo_agua__config={"t_seco_s": 10.5}), "entero")
         self.falla(con(nodo_agua__config={"casa_cerrada": 1}), "true/false")
         self.falla(con(nodo_agua__config={"nivel_critico_pct": 25}), "nivel_rearme_pct")
-        self.assertEqual(ca.validar(con(nodo_agua__config={"p_min_bar": 1.5, "nivel_critico_pct": 20,
+        self.assertEqual(ca.validar(con(nodo_agua__config={"p_min_psi": 20, "nivel_critico_pct": 20,
                                                            "nivel_rearme_pct": 30})), [])
 
     def test_portal_no_entra_por_config(self):

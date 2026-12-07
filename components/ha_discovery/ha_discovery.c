@@ -39,7 +39,7 @@ static const had_def_t DEF[] = {
      "\"state_topic\":\"~/nivel\",\"value_template\":\"" VJ("pct") "\",\"unit_of_measurement\":\"%\","
      "\"state_class\":\"measurement\"", true},
     {"sensor", "presion", "Presión",
-     "\"state_topic\":\"~/presion\",\"value_template\":\"" VJ("v") "\",\"unit_of_measurement\":\"bar\","
+     "\"state_topic\":\"~/presion\",\"value_template\":\"" VJ("v") "\",\"unit_of_measurement\":\"psi\","
      "\"device_class\":\"pressure\",\"state_class\":\"measurement\"", true},
     {"sensor", "corriente_bomba", "Corriente de la bomba",
      "\"state_topic\":\"~/corriente_bomba\",\"value_template\":\"" VJ("v") "\",\"unit_of_measurement\":\"A\","

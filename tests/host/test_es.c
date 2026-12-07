@@ -33,9 +33,9 @@ int main(void)
     /* Nivel (C-HW-27): 12 mA sobre 150 Ω = 1,8 V → 250 cm de 500 */
     float cm, pct;
     OK(fabsf(es_nivel_ma(1.8f) - 12.0f) < 1e-3f && bom_nivel(es_nivel_ma(1.8f), 500, 400, &cm, &pct) && fabsf(cm - 250) < 0.1f, "12 mA");
-    /* Presión (C-HW-28): 2,5 V del sensor con divisor 2:3 = 1,667 V → 5 bar */
-    float bar;
-    OK(bom_presion(es_presion_sensor_v(2.5f * 2 / 3), &bar) && fabsf(bar - 5) < 0.01f, "presión %.3f", bar);
+    /* Presión (C-HW-28): 2,5 V del sensor con divisor 2:3 = 1,667 V → 72,52 psi */
+    float psi;
+    OK(bom_presion(es_presion_sensor_v(2.5f * 2 / 3), &psi) && fabsf(psi - 72.52f) < 0.05f, "presión %.3f psi", psi);
     OK(fabsf(es_vbat_v(2.1f) - 12.6f) < 1e-3f, "Vbat 1:6");
     OK(es_ads_voltios(32767) > 20.5f * ES_SHUNT_OHM / 1000 && es_ads_voltios(32767) > 4.7f * 2 / 3 &&
        es_ads_voltios(32767) > 14.6f / 6 && es_ads_voltios(32767) > ES_VREF_SONDAS_V, "el fondo de escala cubre todos los canales");

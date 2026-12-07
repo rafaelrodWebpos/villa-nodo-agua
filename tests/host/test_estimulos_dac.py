@@ -1,4 +1,4 @@
-"""estimulos.py contra una API simulada de CR-TB-20 (/api/dac/*): conversión de bar y Vbat a
+"""estimulos.py contra una API simulada de CR-TB-20 (/api/dac/*): conversión de psi y Vbat a
 voltios, canal correcto, y rechazo sin escribir cuando la tensión pasa del max_v del canal o el
 canal no está configurado. No toca el banco."""
 import pathlib
@@ -45,13 +45,13 @@ def chequear(nombre, cond):
 
 
 # conversiones puras (C-HW-28 / FR-PRE-01 y P5)
-for bar, v in [(0, 0.5), (5, 2.5), (10, 4.5), (0.2, 0.58)]:
-    chequear(f"presion {bar} bar", cerca(e.presion_a_voltios(bar), v))
+for psi, v in [(0, 0.5), (72.519, 2.5), (145.038, 4.5), (3.0, 0.583)]:
+    chequear(f"presion {psi} psi", cerca(e.presion_a_voltios(psi), v, 1e-3))
 for vb, v in [(12.0, 2.0), (12.4, 12.4 / 6), (13.2, 2.2)]:
     chequear(f"vbat {vb} V", cerca(e.vbat_a_voltios(vb), v))
 
 tb = BancoFalso()
-e.presion(tb, 5)
+e.presion(tb, e.PRE_FONDO_PSI / 2)          # mitad de escala → 2,5 V
 e.vbat(tb, 11.9)
 e.vref_lazos(tb, 3.3)
 e.vref_lazos(tb, 0)
@@ -60,7 +60,7 @@ chequear("escritos", tb.escritos == [(0, 2.5), (1, round(11.9 / 6, 4)), (2, 3.3)
 # fuera de max_v o de 0: ValueError y nada escrito
 for nombre, llamada in [("vref 3,4 V", lambda: e.vref_lazos(tb, 3.4)),
                         ("vbat 20 V (3,33 V en A2)", lambda: e.vbat(tb, 20.0)),
-                        ("presion 12 bar (5,3 V)", lambda: e.presion(tb, 12)),
+                        ("presion 174 psi (5,3 V)", lambda: e.presion(tb, 174)),
                         ("negativa", lambda: e.dac_volts(tb, 0, -0.1)),
                         ("canal 3 sin configurar", lambda: e.dac_volts(tb, 3, 1.0)),
                         ("canal inexistente", lambda: e.dac_volts(tb, 7, 1.0))]:

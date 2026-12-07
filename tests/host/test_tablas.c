@@ -532,29 +532,29 @@ static void bom(void)
     OK(b.estado == BOM_BLOQUEADA && fila_final == 13 && bom_intentos_24h(&b, 6000) == 3, "rearmar repetido: estado %d, fila B%02d", b.estado, fila_final);
 }
 
-/* FR-BOM-03: corriente 0,8 A (i_seco 1,0), presión 0,2 bar → seco a los > 10 s; nunca con presión alta, sin calibrar o 1 s de menos */
+/* FR-BOM-03: corriente 0,8 A (i_seco 1,0), presión 3 psi (umbral 7 psi) → seco a los > 10 s; nunca con presión alta, sin calibrar o 1 s de menos */
 static void seco(void)
 {
     sec_t s = {0}; int a_los = -1;
-    for (uint32_t t = 0; t <= 12000 && a_los < 0; t += 100) if (sec_muestra(&s, t, 0.8f, 0.2f, 0.5f, 1.0f, 0.5f, 10)) a_los = (int)t;
+    for (uint32_t t = 0; t <= 12000 && a_los < 0; t += 100) if (sec_muestra(&s, t, 0.8f, 3.0f, 0.5f, 1.0f, 7.0f, 10)) a_los = (int)t;
     OK(a_los == 10100, "seco a los %d ms (esperado el primer instante > 10 s)", a_los);
     memset(&s, 0, sizeof s); int n = 0;
-    for (uint32_t t = 0; t <= 10000; t += 100) n += sec_muestra(&s, t, 0.8f, 0.2f, 0.5f, 1.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 10000; t += 100) n += sec_muestra(&s, t, 0.8f, 3.0f, 0.5f, 1.0f, 7.0f, 10);
     OK(n == 0, "seco con exactamente t_seco_s (1 s de menos que > 10 s ya da 9,x)");
     memset(&s, 0, sizeof s); n = 0;
-    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.8f, 2.0f, 0.5f, 1.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.8f, 30.0f, 0.5f, 1.0f, 7.0f, 10);
     OK(n == 0, "seco con presión alta");
     memset(&s, 0, sizeof s); n = 0;
-    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.8f, 0.2f, 0.5f, 0.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.8f, 3.0f, 0.5f, 0.0f, 7.0f, 10);
     OK(n == 0, "seco con i_seco_a sin configurar");
     memset(&s, 0, sizeof s); n = 0;
-    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 1.2f, 0.2f, 0.5f, 1.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 1.2f, 3.0f, 0.5f, 1.0f, 7.0f, 10);
     OK(n == 0, "seco con corriente normal (≥ i_seco)");
     memset(&s, 0, sizeof s); n = 0;
-    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.3f, 0.2f, 0.5f, 1.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 30000; t += 100) n += sec_muestra(&s, t, 0.3f, 3.0f, 0.5f, 1.0f, 7.0f, 10);
     OK(n == 0, "seco con la bomba parada (< i_marcha)");
     memset(&s, 0, sizeof s); n = 0;                 /* una muestra con presión alta a los 6 s reinicia la cuenta */
-    for (uint32_t t = 0; t <= 15000; t += 100) n += sec_muestra(&s, t, 0.8f, t == 6000 ? 2.0f : 0.2f, 0.5f, 1.0f, 0.5f, 10);
+    for (uint32_t t = 0; t <= 15000; t += 100) n += sec_muestra(&s, t, 0.8f, t == 6000 ? 30.0f : 3.0f, 0.5f, 1.0f, 7.0f, 10);
     OK(n == 0, "la cuenta no se reinicia con una interrupción");
 }
 

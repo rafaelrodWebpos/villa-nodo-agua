@@ -15,7 +15,7 @@ const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_NIVEL_REARME_PCT]    = { "nivel_rearme_pct",    CFG_ENTERO,  30,  15,  90 },   /* y ≥ crítico + 10 */
     [CFG_T_REARME_MIN]        = { "t_rearme_min",        CFG_ENTERO,  10,  2,   120 },
     [CFG_INTENTOS_MAX]        = { "intentos_max",        CFG_ENTERO,  3,   1,   5 },
-    [CFG_P_MIN_BAR]           = { "p_min_bar",           CFG_DECIMAL, 0.5, 0.2, 5 },
+    [CFG_P_MIN_PSI]           = { "p_min_psi",           CFG_DECIMAL, 7,   3,   75 },
     [CFG_T_SECO_S]            = { "t_seco_s",            CFG_ENTERO,  10,  3,   60 },
     [CFG_CICLADO_MAX]         = { "ciclado_max",         CFG_ENTERO,  6,   3,   30 },
     [CFG_CICLADO_VENTANA_MIN] = { "ciclado_ventana_min", CFG_ENTERO,  60,  10,  240 },
@@ -87,6 +87,11 @@ int cfg_json(char *buf, size_t cap, const cfg_t *c)
     if (n + 2 > cap) { if (cap) buf[0] = 0; return -1; }
     buf[n++] = '}'; buf[n] = 0;
     return (int)n;
+}
+
+void cfg_migrar_v1(cfg_t *c)
+{
+    c->v[CFG_P_MIN_PSI] = round(c->v[CFG_P_MIN_PSI] * 14.5038 * 2.0) / 2.0;
 }
 
 bool cfg_valido(const cfg_t *c)

@@ -27,7 +27,7 @@ typedef struct {
     int nivel_critico_pct, nivel_rearme_pct, intentos_max;
     uint32_t t_rearme_s;
     int rango_transductor_cm, altura_util_cm;
-    float i_marcha_a, i_seco_a, p_min_bar;   /* i_seco_a ≤ 0: sin configurar */
+    float i_marcha_a, i_seco_a, p_min_psi;   /* i_seco_a ≤ 0: sin configurar */
     uint32_t t_seco_s;
     int ciclado_max;
     uint32_t ciclado_ventana_s;
@@ -149,7 +149,7 @@ typedef struct {
     bool ads_ok[ES_N_ADS];
     /* medidas */
     bool nivel_valido, presion_valida;
-    float nivel_cm, nivel_pct, presion_bar, vbat, i_rms;
+    float nivel_cm, nivel_pct, presion_psi, vbat, i_rms;
     ene_estado_t bateria;
     bool bateria_conocida;
     ene_reap_t reap;
