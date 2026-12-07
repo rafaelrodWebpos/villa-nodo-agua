@@ -1,0 +1,91 @@
+I (502) nodo: boot: agua-7f9af8 fw=0.0.0-b44201e-bench reset=usb part=ota_0 img=valida
+I (502) nodo: nodo_agua 0.0.0-b44201e-bench
+I (512) nodo: NODO-BENCH-IMAGE
+I (552) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=
+I (752) nodo: cfg: sitio=sitio1 zona=zona1
+I (752) pp: pp rom version: e7ae62f
+I (752) net80211: net80211 rom version: e7ae62f
+I (762) wifi:wifi driver task: 3fcb6e18, prio:23, stack:6656, core=0
+I (772) wifi:wifi firmware version: da143fa
+I (772) wifi:wifi certification version: v7.0
+I (772) wifi:config NVS flash: enabled
+I (772) wifi:config nano formatting: disabled
+I (782) wifi:Init data frame dynamic rx buffer num: 32
+I (782) wifi:Init static rx mgmt buffer num: 5
+I (792) wifi:Init management short buffer num: 32
+I (792) wifi:Init dynamic tx buffer num: 32
+I (792) wifi:Init static tx FG buffer num: 2
+I (802) wifi:Init static rx buffer size: 1600
+I (802) wifi:Init static rx buffer num: 10
+I (812) wifi:Init dynamic rx buffer num: 32
+I (812) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+W (822) nodo: eve: falla_adc 0x48
+W (822) nodo: eve: falla_adc 0x49
+W (822) nodo: eve: falla_adc 0x4a
+W (822) nodo: son: vref nominal
+I (832) nodo: son: s1 falla
+W (832) nodo: eve: falla_sonda s1 falla
+I (832) nodo: son: s2 falla
+W (842) nodo: eve: falla_sonda s2 falla
+I (842) nodo: son: s3 falla
+W (842) nodo: eve: falla_sonda s3 falla
+I (852) nodo: son: s4 falla
+W (852) nodo: eve: falla_sonda s4 falla
+I (852) nodo: son: s5 falla
+W (852) nodo: eve: falla_sonda s5 falla
+I (862) nodo: son: s6 falla
+W (862) nodo: eve: falla_sonda s6 falla
+I (862) nodo: son: s7 falla
+W (872) nodo: eve: falla_sonda s7 falla
+I (872) nodo: son: s8 falla
+W (872) nodo: eve: falla_sonda s8 falla
+I (882) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
+I (882) nodo: est: cerrada_por=sondas bloqueo_fuga=0 intentos=0
+I (892) wifi_init: rx ba win: 6
+I (892) wifi_init: accept mbox: 6
+I (892) wifi_init: tcpip mbox: 32
+I (892) wifi_init: udp mbox: 6
+I (902) wifi_init: tcp mbox: 6
+I (902) wifi_init: tcp tx win: 5760
+I (902) wifi_init: tcp rx win: 5760
+I (912) wifi_init: tcp mss: 1440
+I (912) wifi_init: WiFi IRAM OP enabled
+I (912) wifi_init: WiFi RX IRAM OP enabled
+I (922) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (962) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (962) wifi:enable tsf
+I (972) nodo: wifi: intento 1
+I (972) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (972) nodo: Init complete
+I (972) main_task: Returned from app_main()
+I (3392) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (4392) nodo: wifi: intento 2
+I (4392) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8822) nodo: wifi: intento 3
+I (8822) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8832) wifi:state: init -> auth (0xb0)
+I (8842) wifi:state: auth -> assoc (0x0)
+I (8852) wifi:state: assoc -> run (0x10)
+I (8872) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = <mac>
+I (8872) wifi:security: WPA2-PSK, phy: bgn, rssi: -22, cipher(pairwise:0x3, group:0x3), pmf:0
+I (8882) wifi:pm start, type: 1
+I (8882) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (8892) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (8902) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (8902) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (10422) wifi:<ba-add>idx:0 (ifx:0, <mac>), tid:7, ssn:0, winSize:64
+I (11432) nodo: UDP logging -> 192.168.4.1:5555
+I (11432) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (11432) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+I (11432) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (11442) wifi:<ba-add>idx:1 (ifx:0, <mac>), tid:0, ssn:2, winSize:64
+I (11452) nodo: mqtt: intento 1
+I (11722) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (11932) nodo: sntp: inicio 192.168.4.1
+I (12782) nodo: ord: config/set p_min_psi -> ok
+I (14732) nodo: ord: config/set p_min_psi -> rechazado:payload
+W (14732) nodo: eve: orden_rechazada config/set payload
+I (16782) nodo: ord: config/set p_min_psi -> rechazado:payload
+W (16782) nodo: eve: orden_rechazada config/set payload
+I (21942) nodo: sntp: inicio 192.168.4.1
+I (23752) nodo: ord: config/set p_min_psi -> ok
