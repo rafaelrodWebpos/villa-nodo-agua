@@ -430,9 +430,9 @@ tests:
       identidad_desde_mac(AA:BB:CC:DD:EE:FF) = agua-ddeeff; sin mayúsculas ni otro prefijo; solo los 3 últimos bytes, con ceros a la izquierda
     impl: tests/host/test_identidad.c
     status: successful
-    commit: 46989e0
-    date: 2026-11-14
-    ci_run: 43670045080   # ci.yml host-tests
+    commit: ba1f2cc   # MAC de ejemplo AA:BB:CC:DD:EE:FF (FSD 0.8.22)
+    date: 2026-12-07
+    ci_run: 47938451600   # ci.yml host-tests
   - id: TC-CON-01
     shape: atomic
     kind: standard
