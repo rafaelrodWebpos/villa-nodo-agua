@@ -1249,8 +1249,9 @@ tests:
       2026-12-05 21:22:46 → 2026-12-06 21:22:46 (UTC−4), ES32 del SLOT2, imagen 0.0.0-15965e0-bench (G2 caídas y G6
       hora), banco 3dded9e: PASS. 1419 status en vivo, 5 cortes recuperados (broker 3,5 s, Wi-Fi 26,1 s), 0 reinicios
       del nodo ni del banco, 0 task_wdt, ningún hueco del nodo. Un hueco del suscriptor de 239,9 s (2026-12-06 02:59:45,
-      la laptop perdió la red, el nodo siguió publicando; uptime_s 20280 → 20460 → 20520): no cuenta por H-97, queda a
-      confirmar por el propietario al leer el informe
+      la laptop perdió la red, el nodo siguió publicando; uptime_s 20280 → 20460 → 20520): no cuenta por H-97. Confirmado por el
+      propietario el 2026-12-06: fue el reinicio programado del router de la laptop (domingos 03:00; la laptop
+      sin Wi-Fi de 03:00:28 a 03:03:21); el nodo siguió publicando sin saltos
     intento_6_resultado: >
       commit 543e4f3, 2026-12-05, ci_run 45202669354 (imagen 0.0.0-d9239fa), test-results/20261204T204800Z-543e4f3/
       (antes resultado vigente)
