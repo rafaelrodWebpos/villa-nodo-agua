@@ -108,7 +108,7 @@ I (886) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
 I (886) wifi_init: WiFi IRAM OP enabled
 I (896) wifi_init: WiFi RX IRAM OP enabled
 I (916) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (956) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (956) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (956) wifi:enable tsf
 I (956) nodo: wifi: intento 1
 I (956) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
@@ -232,7 +232,7 @@ I (887) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
 I (887) wifi_init: WiFi IRAM OP enabled
 I (897) wifi_init: WiFi RX IRAM OP enabled
 I (907) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (947) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (947) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (947) wifi:enable tsf
 I (947) nodo: wifi: intento 1
 I (957) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

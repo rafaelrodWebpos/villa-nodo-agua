@@ -3,7 +3,7 @@ I (13345) wifi:station: <mac> join, AID=1, bgn, 20
 I (13435) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
 I (13825) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
 I (13985) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
-I (20295) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (20295) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
 I (20295) wifi:enable tsf
 I (20315) nodo: wifi: intento 1
 I (20315) nodo: con: PORTAL -> VALIDANDO (envío)
@@ -35,7 +35,7 @@ I (35495) wifi:state: assoc -> run (0x10)
 I (38505) wifi:state: run -> init (0xf00)
 I (38515) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
 I (39515) nodo: wifi: intento 4
-I (40315) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (40315) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (40325) nodo: con: VALIDANDO -> PORTAL (wifi_down)
 --- reset ---
 rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)
@@ -143,7 +143,7 @@ I (895) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
 I (895) wifi_init: WiFi IRAM OP enabled
 I (905) wifi_init: WiFi RX IRAM OP enabled
 I (915) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (965) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (965) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (965) wifi:Total power save buffer number: 16
 I (975) wifi:Init max length of beacon: 752/752
 I (975) wifi:Init max length of beacon: 752/752

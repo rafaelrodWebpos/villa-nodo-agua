@@ -87,7 +87,7 @@ I (610) wifi_init: tcp mss: 1440
 I (610) wifi_init: WiFi IRAM OP enabled
 I (620) wifi_init: WiFi RX IRAM OP enabled
 I (620) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (670) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (670) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (670) wifi:enable tsf
 I (670) nodo: wifi: intento 1
 I (680) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
@@ -137,7 +137,7 @@ I (610) wifi_init: tcp mss: 1440
 I (610) wifi_init: WiFi IRAM OP enabled
 I (620) wifi_init: WiFi RX IRAM OP enabled
 I (620) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
-I (670) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (670) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (670) wifi:enable tsf
 I (670) nodo: wifi: intento 1
 I (680) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

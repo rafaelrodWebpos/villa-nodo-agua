@@ -5,7 +5,7 @@ I (16505) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
 I (17045) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
 I (17985) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
 I (23935) portal: GET / -> formulario
-I (24015) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (24015) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
 I (24015) wifi:enable tsf
 I (24035) nodo: wifi: intento 1
 I (24045) nodo: con: PORTAL -> VALIDANDO (envío)
@@ -24,5 +24,5 @@ I (31745) nodo: wifi: intento 3
 I (35605) nodo: wifi: intento 4
 I (39465) nodo: wifi: intento 5
 I (43315) nodo: wifi: intento 6
-I (44035) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (44035) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (44055) nodo: con: VALIDANDO -> PORTAL (wifi_down)

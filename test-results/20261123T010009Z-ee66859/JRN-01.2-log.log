@@ -3,7 +3,7 @@ I (11525) wifi:station: <mac> join, AID=1, bgn, 20
 I (11595) wifi:<ba-add>idx:2 (ifx:1, <mac>), tid:7, ssn:0, winSize:64
 I (12175) wifi:<ba-add>idx:3 (ifx:1, <mac>), tid:0, ssn:0, winSize:64
 I (13575) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
-I (20195) wifi:mode : sta (b8:f8:62:7f:9a:f8) + softAP (b8:f8:62:7f:9a:f9)
+I (20195) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
 I (20195) wifi:enable tsf
 I (20215) nodo: wifi: intento 1
 I (20215) nodo: con: PORTAL -> VALIDANDO (envío)
@@ -34,7 +34,7 @@ I (27425) wifi:pm stop, total sleep time: 4835661 us / 5580182 us
 I (27425) wifi:<ba-del>idx:1, tid:0
 I (27425) wifi:<ba-del>idx:0, tid:7
 I (27425) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
-I (27435) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+I (27435) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 I (27455) nodo: con: VALIDANDO -> ARRANQUE (wifi_up)
 I (30795) nodo: val: CERRANDO -> FALLA (tick)
 W (30795) nodo: evento: falla_valvula
@@ -152,7 +152,7 @@ W (904) nodo: evento: falla_sonda s7 falla
 I (904) nodo: son: s8 falla
 W (904) nodo: evento: falla_sonda s8 falla
 I (914) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
-I (934) wifi:mode : sta (b8:f8:62:7f:9a:f8)
+I (934) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
 I (944) wifi:enable tsf
 I (944) nodo: wifi: intento 1
 I (944) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)

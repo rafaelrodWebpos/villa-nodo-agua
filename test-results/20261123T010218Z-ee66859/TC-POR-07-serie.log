@@ -109,7 +109,7 @@
 01:37:23.712 I (885) nodo: son: s8 falla
 01:37:23.712 W (885) nodo: evento: falla_sonda s8 falla
 01:37:23.712 I (895) nodo: val: DESCONOCIDA -> CERRANDO (ciego)
-01:37:23.712 I (905) wifi:mode : softAP (b8:f8:62:7f:9a:f9)
+01:37:23.712 I (905) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
 01:37:23.712 I (915) wifi:Total power save buffer number: 16
 01:37:23.712 I (915) wifi:Init max length of beacon: 752/752
 01:37:23.712 I (915) wifi:Init max length of beacon: 752/752
