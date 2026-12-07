@@ -69,6 +69,8 @@ jobs:
         run: python3 scripts/ci/c_cfg_01.py
       - name: S1-G-01 ninguna IP fuera del banco en testing/ ni test-results/
         run: python3 scripts/ci/ips_evidencia.py
+      - name: Ninguna MAC real en el repo (regla del propietario, 2026-12-07)
+        run: python3 scripts/ci/macs_repo.py
       - name: C-HW-07 ningún GPIO prohibido
         run: python3 scripts/ci/c_hw_07.py
       - name: C-HW-08 consola UART0 y copia por USB-Serial/JTAG

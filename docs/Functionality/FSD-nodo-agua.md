@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.21
+fsd_version: 0.8.22
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -225,6 +225,10 @@ change_history:
     (antes 0,5 bar = 7,25 psi), rango 3–75 psi (antes 0,2–5 bar). Una configuración guardada
     en bar se convierte al arrancar (× 14,5038, redondeada a 0,5 psi). Línea A4 con `p=<psi>`.
     FR-BOM-03 con 3 psi y 30 psi (antes 0,2 y 2 bar).
+  - >-
+    0.8.22 (2026-12-07) [user, 2026-12-07]: regla del propietario, las MAC nunca van al repo.
+    El contrato de FR-ID-01 usa la MAC de ejemplo `AA:BB:CC:DD:EE:FF` → `agua-ddeeff` (antes
+    una MAC con un prefijo real de Espressif). Sin cambio de comportamiento.
 ```
 
 ## Convenciones de este documento
@@ -1563,7 +1567,7 @@ saltos (FR-TIME-A3, FR-TIME-A4) y cómo se comporta el ejercicio (FR-TIME-A5).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
-| FR-ID-01 | Función con `24:0A:C4:A1:B2:C3` | `agua-a1b2c3` | Mayúsculas u otro prefijo | host |
+| FR-ID-01 | Función con `AA:BB:CC:DD:EE:FF` | `agua-ddeeff` | Mayúsculas u otro prefijo | host |
 | FR-ID-01 | 3 reinicios | Mismo id en `boot:` | Cambio | bench |
 
 ## 19. Catálogo de configuración

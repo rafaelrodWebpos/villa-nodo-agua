@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.21
+fsd_version: 0.8.22
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -427,7 +427,7 @@ tests:
     needs: [hosted-ci]
     origin: villa-nodo-clima-piloto@ddf8016
     expect: >
-      identidad_desde_mac(24:0A:C4:A1:B2:C3) = agua-a1b2c3; sin mayúsculas ni otro prefijo; solo los 3 últimos bytes, con ceros a la izquierda
+      identidad_desde_mac(AA:BB:CC:DD:EE:FF) = agua-ddeeff; sin mayúsculas ni otro prefijo; solo los 3 últimos bytes, con ceros a la izquierda
     impl: tests/host/test_identidad.c
     status: successful
     commit: 46989e0
