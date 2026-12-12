@@ -147,6 +147,13 @@ add_executable(test_es test_es.c ${COMP}/es/es.c ${COMP}/fugas/fugas.c ${COMP}/b
 target_include_directories(test_es PRIVATE ${NUCLEOS_INC})
 target_link_libraries(test_es m)
 add_test(NAME TC-IO-A1 COMMAND test_es)
+
+# H-100 · ES_TICKS: espera constante de 0 ticks → no compila (positivo y negativo)
+add_executable(test_es_ticks test_es_ticks.c)
+target_include_directories(test_es_ticks PRIVATE ${COMP}/es/include ${CMAKE_CURRENT_SOURCE_DIR}/stubs)
+add_test(NAME H-100-ticks COMMAND test_es_ticks)
+add_test(NAME H-100-ticks-cero-no-compila
+         COMMAND sh -c "! ${CMAKE_C_COMPILER} -fsyntax-only -I${COMP}/es/include -I${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/es_ticks_cero.c 2>err.txt && grep -q 'H-100: espera de 2 ms = 0 ticks' err.txt")
 add_executable(test_proteccion test_proteccion.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS}
                ${COMP}/ordenes/ordenes.c ${COMP}/configuracion/configuracion.c)
 target_include_directories(test_proteccion PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include ${COMP}/ordenes/include ${COMP}/configuracion/include)

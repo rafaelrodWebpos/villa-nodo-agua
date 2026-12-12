@@ -17,6 +17,15 @@ int main(void)
     const uint16_t CFG[4] = { 0xC3E3, 0xD3E3, 0xE3E3, 0xF3E3 };
     for (int c = 0; c < 4; c++) OK(es_ads_config(c) == CFG[c], "config canal %d: 0x%04x", c, es_ads_config(c));
     OK(fabsf(es_ads_voltios(16000) - 2.0f) < 1e-4f && fabsf(es_ads_voltios(-32768) + 4.096f) < 1e-4f, "cuentas → V");
+    /* H-100: el resultado se lee solo con el bit OS = 1; sin él, se sigue sondeando hasta 5 ms */
+    OK(es_ads_espera(true, 0x8583, 1000) == ES_ADS_LISTA, "OS = 1 (fin de conversión, reposo de fábrica)");
+    OK(es_ads_espera(true, 0xC3E3, ES_ADS_TOPE_US) == ES_ADS_LISTA, "OS = 1 en el tope: lista, no falla");
+    OK(es_ads_espera(true, 0x43E3, 1000) == ES_ADS_SEGUIR, "OS = 0 (convirtiendo): seguir, no leer");
+    OK(es_ads_espera(true, 0x0000, ES_ADS_TOPE_US - 1) == ES_ADS_SEGUIR, "OS = 0 justo antes del tope");
+    OK(es_ads_espera(true, 0x43E3, ES_ADS_TOPE_US) == ES_ADS_FALLA, "OS = 0 al tope de 5 ms: falla");
+    OK(es_ads_espera(true, 0x7FFF, 60000) == ES_ADS_FALLA, "OS = 0 mucho después: falla");
+    OK(es_ads_espera(false, 0x8583, 1000) == ES_ADS_FALLA, "registro ilegible: falla aunque diga OS = 1");
+    OK(ES_ADS_TOPE_US == 5000u && ES_ADS_PRIMERA_US < ES_ADS_TOPE_US, "tope de 5 ms");
 
     /* Sondas (C-HW-26, P4): lazo R contra 10 kΩ a 3,3 V → clase; el contrato de banco de FR-SON-01 */
     const struct { float r; son_clase_t c; } L[] = { {10000, SON_SECA}, {3000, SON_MOJADA}, {1e12f, SON_ABIERTA}, {0, SON_CORTO} };

@@ -1618,6 +1618,18 @@ tests:
     impl: tests/host/test_es.c
     status: successful
     commit: 98310bd
+  - id: TC-IO-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 1
+    tier: host
+    verifies: [C-HW-24, FR-SON-01]
+    needs: [hosted-ci]
+    expect: >
+      H-100 (12-dic-2026): el resultado del ADS1115 se lee solo con el bit OS = 1; con OS = 0 se sigue sondeando hasta 5 ms y al tope la lectura falla (falla_adc); registro ilegible = falla. ES_TICKS(ms) da los ticks correctos a 100 Hz y una espera constante de 0 ticks (ES_TICKS(2)) no compila.
+    impl: tests/host/test_es.c, tests/host/test_es_ticks.c, tests/host/es_ticks_cero.c
+    status: implemented
     date: 2026-11-15
     ci_run: 43743225426
     evidence: CI host-tests (ctest), log del run 43743225426
