@@ -60,6 +60,33 @@ ORDEN_ESPACIO_S = 11       # FR-ORD-05: una orden admitida cada 10 s
 DIV_ALTA, DIV_BAJA = 47_000.0, 10_000.0
 ALTO_FRAC = 0.75           # OUT «alto» ≥ 75 % de la fuente
 BAJO_V = 1.0               # OUT «bajo» ≤ 1 V (Hi-Z del DRV8871 cae a 0 por el divisor)
+ADS_DEL_NODO = (0x49, 0x4A)   # quedan en el I²C del ES32 durante la fase 2: nunca en el bus de la Pi
+
+# Decisión de Rafael (12-dic): Azul-1 (0x48) vuelve al bus de la Pi solo para la fase 2.
+PASOS_FASE2_IDA = """\
+FASE 2: mover Azul-1 (ADS1115 0x48) al bus de la Pi. Todo con la fuente de 12 V APAGADA.
+ 1. Protoboard, Azul-1: saca su cable SDA y su cable SCL (van al GPIO 8 = SDA y al GPIO 9 = SCL
+    de la ES32 del SLOT2, nodo-agua).
+    Qué debes ver: Azul-2 y Azul-3 siguen unidas al GPIO 8/9 de la ES32 del SLOT2. Si su cable
+    pasaba por Azul-1, únelo directo a la fila del GPIO 8 (SDA) y del GPIO 9 (SCL).
+ 2. Azul-1: SDA al borne SDA de la Pi y SCL al borne SCL de la Pi (la misma fila que el MCP4728 rojo).
+    Qué debes ver: Azul-1 queda unida solo al MCP4728 y a la Pi; ningún cable entre Azul-1 y Azul-2.
+ 3. Azul-1, pata A0: si todavía tiene el cable del canal A del MCP4728, quítalo.
+ 4. Divisores (uno por salida): OUT1 → 47 kΩ (amarillo-violeta-naranja) → A0 de Azul-1 → 10 kΩ
+    (marrón-negro-naranja) → riel −. Igual OUT2 → 47 kΩ → A1 → 10 kΩ → riel −.
+    Qué debes ver: la de 47 kΩ siempre del lado de OUT; al revés entrarían ~10 V al ADS1115.
+ 5. Enciende la fuente de 12 V.
+    Qué debes ver: con el multímetro, A0 y A1 de Azul-1 por debajo de 2,5 V.
+Mientras Azul-1 está en la Pi el nodo avisa falla_adc 0x48 (sondas 1–4): es lo esperado."""
+
+PASOS_FASE2_VUELTA = """\
+AL TERMINAR LA FASE 2: devolver Azul-1 al nodo.
+ 1. Apaga la fuente de 12 V.
+ 2. Azul-1: saca SDA y SCL de los bornes de la Pi y vuélvelos a la fila del GPIO 8 (SDA) y del
+    GPIO 9 (SCL) de la ES32 del SLOT2 (nodo-agua), junto a Azul-2 y Azul-3.
+    Qué debes ver: en el bus de la Pi solo queda el MCP4728 rojo.
+ 3. Reinicia la ES32 del SLOT2 desde el portal del banco.
+    Qué debes ver: la línea «i2c: scan … ack=0x48,0x49,0x4a» y sin falla_adc 0x48."""
 
 
 def pin_valido(pin):
@@ -580,7 +607,12 @@ def prueba_fase2(b):
     if b.a.pin_contacto in PINES_PRUEBA:
         return ["el pin del contacto no puede ser 23–26"]
     if not b.bus or not b.bus.responde(b.a.ads_out):
-        return [f"no hay ADS1115 en 0x{b.a.ads_out:02x} del bus de la Pi ({b.a.i2c}) para el divisor"]
+        return [f"no hay ADS1115 en 0x{b.a.ads_out:02x} del bus de la Pi ({b.a.i2c}) para el divisor: "
+                "revisar los pasos 1–2 (SDA/SCL de Azul-1 a los bornes de la Pi)"]
+    unidas = [d for d in ADS_DEL_NODO if b.bus.responde(d)]
+    if unidas:
+        return ["el bus de la Pi ve " + ", ".join(f"0x{d:02x}" for d in unidas) + ": el I²C de la Pi y "
+                "el de la ES32 del SLOT2 están unidos (dos maestros). Separar Azul-1 de Azul-2 (paso 2)"]
     ads = ADS(b.bus, b.a.ads_out)
     b.pines.entrada(b.a.pin_contacto, "pu")
     kw = {"con_fase2": True, "ads": ads}
@@ -813,6 +845,8 @@ def args_parser():
     p.add_argument("--pin-contacto", type=int, default=PIN_CONTACTO)
     p.add_argument("--contacto-invertido", action="store_true",
                    help="el módulo SRD dispara con IN bajo (puente en L)")
+    p.add_argument("--cables-listos", action="store_true",
+                   help="fase2: no esperar Enter tras los pasos de cableado (Azul-1 ya en la Pi)")
     p.add_argument("--v12", type=float, default=12.0, help="tensión de la fuente de 12 V medida")
     p.add_argument("--pin-dae", type=int, default=PIN_DAE, help="BCM que lee la línea de GPIO18 (dae)")
     p.add_argument("--segundos", type=float, default=120, help="duración de la captura (dae)")
@@ -840,6 +874,14 @@ def main(argv=None):
             print(f"sin broker en {a.broker}: {e} — se sigue sin MQTT")
             mqtt = None
     b = Banco(a, pines, bus, mqtt)
+    if a.prueba == "fase2":
+        print(PASOS_FASE2_IDA, flush=True)
+        if not a.cables_listos and sys.stdin.isatty():
+            try:
+                input("Enter cuando los pasos estén hechos (Ctrl-C para no correr): ")
+            except (EOFError, KeyboardInterrupt):
+                print("\nno se corre la fase 2")
+                return 2
     resultados = {}
     codigo = 0
     try:
@@ -872,6 +914,8 @@ def main(argv=None):
             b.nota(f"no se pudo dejar el banco en reposo: {e}")
         if mqtt:
             mqtt.cerrar()
+    if a.prueba == "fase2":
+        print(PASOS_FASE2_VUELTA, flush=True)
     b.nota("=== resultado ===")
     for pr, (r, f) in resultados.items():
         b.nota(f"{pr}: {r}")
