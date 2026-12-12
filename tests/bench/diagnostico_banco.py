@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""A-34 F1 · pruebas de banco del diagnóstico guiado: provocan cada falla de nivel del nodo-agua con
+el protoboard y graban lo que el nodo publica por MQTT. ESCRITAS, TODAVÍA SIN CORRER.
+
+Corre EN LA PI DEL BANCO, solo con la biblioteca estándar (reusa tests/bench/protoboard_agua.py:
+el MCP4728 en el bus de la Pi pone la tensión del shunt de 150 Ω en A0 del 0x4A, y su cliente
+MQTT mínimo). No clasifica nada: guarda el historial en JSON y la laptop lo pasa por el motor
+(scripts/diagnostico/verificar_banco.py), que debe dar el código y la primera causa del
+procedimiento. Todo con un comando desde la laptop: scripts/bench/diagnostico.sh <caso|todo>.
+
+Cada grabación termina con la falla todavía presente (el motor clasifica la falla activa);
+después se deja el lazo en 12 mA y se pide deshacer el paso físico, si lo hubo.
+
+Casos (el id es el `prueba_banco.id` de cada diagnostico/procedimientos/AGU-NIV-nn.yaml):
+  "TB-DIAG-NIV-01"  12 mA 60 s y luego 0 mA 120 s                         → AGU-NIV-01 (fija)
+  "TB-DIAG-NIV-02"  12 mA 60 s / 0 mA 15 s, 5 veces                       → AGU-NIV-02 (intermitente)
+  "TB-DIAG-NIV-03"  12 mA 60 s y luego 21 mA 120 s                        → AGU-NIV-03
+  "TB-DIAG-NIV-04"  12 mA; el operador suelta el SDA de la ADS1115 0x4A    → AGU-NIV-04
+  "TB-DIAG-NIV-05"  12 mA fijos 10 min; el operador pasa 5 gal por el DAE  → AGU-NIV-05 (a escala)
+  "TB-DIAG-NIV-06"  de 12,0 a 11,6 mA en 30 min, sin consumo              → AGU-NIV-06 (a escala)
+"""
+import argparse
+import json
+import sys
+import time
+
+from protoboard_agua import DAC, MCP4728_DIR, MQTT, SHUNT_OHM, BusI2C
+
+MA_NORMAL = 12.0           # 1,8 V en el shunt: nivel válido a mitad de rango
+MA_ALTO = 21.0             # 3,15 V: > 20,5 mA (FR-NIV-02)
+
+
+def v_de_ma(ma):
+    return ma * SHUNT_OHM / 1000.0
+
+
+class Grabacion:
+    def __init__(self, mqtt, dac, base):
+        self.mqtt, self.dac, self.base = mqtt, dac, base
+        self.t0 = time.monotonic()
+        self.notas = []
+
+    def nota(self, texto):
+        linea = f"[{time.monotonic() - self.t0:7.1f} s] {texto}"
+        self.notas.append(linea)
+        print(linea, flush=True)
+
+    def lazo(self, ma):
+        v = self.dac.poner(v_de_ma(ma))
+        self.nota(f"lazo {ma:.2f} mA ({v:.3f} V en el shunt)")
+
+    def esperar(self, s):
+        fin = time.monotonic() + s
+        while time.monotonic() < fin:
+            self.mqtt.bombear(0.5)
+
+    def operador(self, texto):
+        """Paso físico: el operador lo hace y pulsa Enter (sesión ssh -t)."""
+        self.nota(f"OPERADOR: {texto}")
+        input(">>> Cuando esté hecho, pulsa Enter: ")
+        self.nota("operador listo")
+
+    def mensajes(self):
+        out = []
+        for m in self.mqtt.msgs:
+            if not m["topic"].startswith(self.base + "/"):
+                continue
+            try:
+                p = json.loads(m["payload"])
+            except ValueError:
+                continue
+            out.append({"t": m["t"] - self.t0, "topic": m["topic"][len(self.base) + 1:], "payload": p})
+        return out
+
+
+def caso_01(g):
+    g.lazo(MA_NORMAL); g.esperar(60)
+    g.lazo(0.0); g.esperar(120)
+
+
+def caso_02(g):
+    for _ in range(5):
+        g.lazo(MA_NORMAL); g.esperar(60)
+        g.lazo(0.0); g.esperar(15)
+
+
+def caso_03(g):
+    g.lazo(MA_NORMAL); g.esperar(60)
+    g.lazo(MA_ALTO); g.esperar(120)
+
+
+def caso_04(g):
+    g.lazo(MA_NORMAL); g.esperar(60)
+    g.operador("Suelta SOLO el cable SDA que llega a la ADS1115 0x4A (la del nivel). "
+               "Qué debes ver: en la consola del nodo, «eve: falla_adc 0x4a» en ≤ 2 s.")
+    g.esperar(60)
+
+
+def caso_05(g):
+    g.lazo(MA_NORMAL); g.esperar(30)
+    g.operador("Abre la llave y pasa la cubeta de 5 gal por el medidor DAE durante los próximos "
+               "10 min. Qué debes ver: el total del medidor sube unos 19 L en el panel.")
+    g.esperar(600)
+
+
+def caso_06(g):
+    pasos = 30
+    for i in range(pasos + 1):                    # 12,0 → 11,6 mA en 30 min (−12,5 cm con 500 cm)
+        g.lazo(MA_NORMAL - 0.4 * i / pasos)
+        g.esperar(60)
+
+
+CASOS = {"TB-DIAG-NIV-01": caso_01, "TB-DIAG-NIV-02": caso_02, "TB-DIAG-NIV-03": caso_03,
+         "TB-DIAG-NIV-04": caso_04, "TB-DIAG-NIV-05": caso_05, "TB-DIAG-NIV-06": caso_06}
+DESHACER = {"TB-DIAG-NIV-04": "Vuelve a poner el cable SDA de la ADS1115 0x4A. Qué debes ver: el nivel válido otra vez.",
+            "TB-DIAG-NIV-05": "Cierra la llave del medidor DAE."}
+
+
+def correr(caso, args):
+    bus = BusI2C(args.i2c)
+    if not bus.responde(args.dac_addr):
+        print(f"NO SE PUEDE MEDIR: el MCP4728 (0x{args.dac_addr:02x}) no responde en {args.i2c}")
+        return None
+    mqtt = MQTT(args.broker)
+    mqtt.suscribir(f"{args.base}/#")
+    g = Grabacion(mqtt, DAC(bus, args.canal_dac, args.dac_addr), args.base)
+    g.nota(f"{caso}: empieza")
+    try:
+        CASOS[caso](g)
+        g.mqtt.bombear(1.0)
+        datos = {"caso": caso, "base": args.base, "mensajes": g.mensajes(), "notas": g.notas}
+    finally:
+        g.lazo(MA_NORMAL)
+        if caso in DESHACER:
+            g.operador(DESHACER[caso])
+        mqtt.cerrar()
+        bus.cerrar()
+    g.nota(f"{caso}: {len(datos['mensajes'])} mensajes grabados")
+    return datos
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("caso", choices=sorted(CASOS) + ["todo"])
+    p.add_argument("--base", required=True, help="raíz MQTT del nodo (sitio/zona/nodo)")
+    p.add_argument("--broker", default="127.0.0.1")
+    p.add_argument("--i2c", default="/dev/i2c-1")
+    p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=MCP4728_DIR)
+    p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
+    p.add_argument("--salida", required=True, help="archivo JSON con las grabaciones")
+    a = p.parse_args(argv)
+    casos = sorted(CASOS) if a.caso == "todo" else [a.caso]
+    out = []
+    for c in casos:
+        d = correr(c, a)
+        if d is None:
+            return 2
+        out.append(d)
+        with open(a.salida, "w", encoding="utf-8") as f:     # se guarda tras cada caso
+            json.dump(out, f, ensure_ascii=False)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

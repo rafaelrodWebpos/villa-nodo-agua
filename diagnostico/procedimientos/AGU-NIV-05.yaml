@@ -1,0 +1,44 @@
+# A-34 · nodo-agua · nivel atascado: no cambia en 24 h pero el medidor DAE contó más de 200 L.
+formato: 1
+codigo: AGU-NIV-05
+nodo: nodo-agua
+sintoma: "El nivel de la cisterna no cambia aunque el medidor cuenta consumo"
+tipo: atascada
+patron: fija
+modo: correctivo
+riesgo: baja_tension
+deteccion:
+  regla: atascada
+  senal: nivel_cm
+  contra: medidor_l
+  ventana_h: 24
+  cambio_max_cm: 2
+  consumo_min_l: 200
+causas:
+  - {id: venteo_tapado, texto: "Tubito de venteo del cable del transductor tapado o mojado"}
+  - {id: transductor_danado, texto: "Transductor de nivel dañado (se quedó en un valor)"}
+  - {id: medidor_pulsos_falsos, texto: "Medidor DAE con pulsos falsos (ruido en el cable)"}
+  - {id: llenado_compensa, texto: "No hay falla: la cisterna se llenaba mientras se consumía"}
+pasos:
+  - id: 1
+    accion: "En la cisterna, mira la punta seca del cable del transductor (donde sale el tubito de venteo)."
+    debes_ver: "La punta fuera del agua, sin tapón, sin agua dentro ni insectos."
+    si: 2
+    no: {causa: venteo_tapado, remedio: "Limpia y seca la punta; pon un tapón de venteo con filtro y deja la punta más alta que el agua.", ir: cierre}
+  - id: 2
+    accion: "Sube el transductor 20 cm con la mano, sin sacarlo del agua, y mira el nivel en el panel."
+    debes_ver: "El nivel baja unos 20 cm en menos de 1 minuto."
+    si: 3
+    no: {causa: transductor_danado, remedio: "Cambia el transductor de nivel por el de repuesto.", ir: cierre}
+  - id: 3
+    accion: "Vuelve a bajar el transductor. Con todas las llaves de agua de la casa cerradas, mira el total del medidor en el panel durante 5 minutos."
+    debes_ver: "El total del medidor no sube."
+    si: {causa: llenado_compensa, remedio: "Ninguno. Si vuelve a salir sin llenado de la cisterna, repite este procedimiento.", ir: cierre}
+    no: {causa: medidor_pulsos_falsos, remedio: "Revisa el cable del medidor: blindaje a tierra en un solo lado y lejos de la bomba; revisa el filtro RC de la entrada (C-HW-32).", ir: cierre}
+cierre:
+  debes_ver: "En las próximas 24 h, el nivel baja cuando el medidor cuenta consumo."
+piezas: ["tapón de venteo con filtro", "transductor de repuesto (si la casa lo tiene)"]
+prueba_banco:
+  id: TB-DIAG-NIV-05
+  provoca: "El MCP4728 deja el nivel fijo (1,8 V) 10 min mientras el operador pasa la cubeta de 5 gal (19 L) por el medidor DAE."
+  ajustes: {ventana_h: 0.15, consumo_min_l: 15}     # la ventana de 24 h y los 200 L, a escala del banco

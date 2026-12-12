@@ -1,0 +1,39 @@
+# A-34 · nodo-agua · deriva (preventivo): el nivel baja de a poco sin consumo en el DAE, semana tras semana.
+formato: 1
+codigo: AGU-NIV-06
+nodo: nodo-agua
+sintoma: "El nivel de la cisterna baja poco a poco sin consumo, semana tras semana"
+tipo: fuera_rango
+patron: deriva
+modo: preventivo
+riesgo: baja_tension
+deteccion:
+  regla: deriva
+  senal: nivel_cm
+  contra: medidor_l
+  dias_min: 14
+  caida_min_cm_dia: 0.5
+  consumo_max_l: 0.5
+causas:
+  - {id: fuga_cisterna, texto: "Fuga en la cisterna (pared, tubería o válvula de limpieza)"}
+  - {id: cero_corrido, texto: "Cero del transductor corrido: hay que recalibrar"}
+  - {id: evaporacion, texto: "Pérdida normal (evaporación): el umbral de deriva está muy bajo para esta cisterna"}
+pasos:
+  - id: 1
+    accion: "Cierra la entrada de llenado de la cisterna y no uses agua. Marca en la pared de la cisterna dónde está el agua y vuelve en 24 h."
+    debes_ver: "El agua sigue en la marca (± 1 cm)."
+    si: 2
+    no: {causa: fuga_cisterna, remedio: "Hay fuga: busca en paredes, tuberías y válvula de limpieza; avisa al técnico para repararla.", ir: cierre}
+  - id: 2
+    accion: "Mide con una vara o una cinta la altura del agua desde el fondo y compárala con el nivel en cm del panel."
+    debes_ver: "La diferencia es menor de 3 cm."
+    esperado: {min: 0, max: 3, unidad: cm}
+    si: {causa: evaporacion, remedio: "Sube caida_min_cm_dia de la deriva en la configuración de la casa para esta cisterna.", ir: cierre}
+    no: {causa: cero_corrido, remedio: "Recalibra el cero del transductor en la configuración de la casa con la altura medida.", ir: cierre}
+cierre:
+  debes_ver: "En las 2 semanas siguientes, sin aviso de deriva y el nivel del panel igual a la medida con la vara (± 3 cm)."
+piezas: ["cinta métrica o vara marcada", "marcador o cinta adhesiva"]
+prueba_banco:
+  id: TB-DIAG-NIV-06
+  provoca: "El MCP4728 baja la tensión del lazo de 1,80 a 1,74 V en 30 min, sin pulsos en el medidor (deriva a escala)."
+  ajustes: {semana_dias: 0.002, dias_min: 0.0139, caida_min_cm_dia: 50}  # 1 «semana» = 2,9 min y 14 «días» = 20 min del banco

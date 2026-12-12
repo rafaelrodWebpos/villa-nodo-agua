@@ -1,0 +1,50 @@
+# A-34 · nodo-agua · el ADS1115 0x4A (nivel en A0) no responde: evento falla_adc con ads 0x4a.
+# Prevalece sobre 01–03: con el ADS caído el nivel también sale inválido, pero el lazo no tiene la culpa.
+formato: 1
+codigo: AGU-NIV-04
+nodo: nodo-agua
+sintoma: "El convertidor del nivel (ADS1115 0x4A) no responde"
+tipo: falta
+patron: fija
+modo: correctivo
+riesgo: baja_tension
+deteccion:
+  regla: estado
+  senal: adc_0x4a
+  valor: falla
+  duracion_s: 0
+  prevalece_sobre: [AGU-NIV-01, AGU-NIV-02, AGU-NIV-03]
+causas:
+  - {id: cable_i2c_suelto, texto: "Cable del I²C (SDA, SCL, 3V3 o GND) suelto en la placa ADS1115"}
+  - {id: sin_3v3, texto: "Falta la alimentación de 3,3 V de la placa ADS1115"}
+  - {id: direccion_cambiada, texto: "Puente ADDR de la placa movido: ya no es la dirección 0x4A"}
+  - {id: placa_ads, texto: "Placa ADS1115 dañada"}
+  - {id: placa_nodo, texto: "Placa del nodo (bus I²C del ESP32)"}
+pasos:
+  - id: 1
+    accion: "Abre la caja del nodo-agua y mira los 4 cables (SDA, SCL, 3V3 y GND) de la placa ADS1115 del nivel (la de ADDR a SDA)."
+    debes_ver: "Los 4 cables puestos y firmes, sin pines doblados."
+    si: 2
+    no: {causa: cable_i2c_suelto, remedio: "Pon el cable en su sitio o cambia el cable o el conector.", ir: cierre}
+  - id: 2
+    accion: "Con el nodo encendido, mide entre VDD y GND de esa placa ADS1115."
+    debes_ver: "Entre 3,2 y 3,4 V."
+    esperado: {min: 3.2, max: 3.4, unidad: V}
+    si: 3
+    no: {causa: sin_3v3, remedio: "Revisa el cable de 3V3 hasta la placa del nodo; si llega bien al cable y no a la placa, cambia el cable.", ir: cierre}
+  - id: 3
+    accion: "Mira el puente ADDR de esa placa ADS1115."
+    debes_ver: "ADDR unido a SDA (dirección 0x4A)."
+    si: 4
+    no: {causa: direccion_cambiada, remedio: "Une ADDR con SDA (0x4A) como dice el esquema.", ir: cierre}
+  - id: 4
+    accion: "Apaga el nodo, cambia la placa ADS1115 por la de repuesto (ADDR a SDA) y enciéndelo."
+    debes_ver: "El evento falla_adc no vuelve y el nivel sale válido en el panel."
+    si: {causa: placa_ads, remedio: "Deja la placa nueva y marca la vieja como dañada.", ir: cierre}
+    no: {causa: placa_nodo, remedio: "La falla es de la placa del nodo: avisa al técnico para cambiarla.", ir: cierre}
+cierre:
+  debes_ver: "Sin eventos falla_adc durante 1 h y el nivel válido en el panel."
+piezas: ["multímetro", "placa ADS1115 de repuesto", "cables dupont o del conector del nodo"]
+prueba_banco:
+  id: TB-DIAG-NIV-04
+  provoca: "El operador suelta el cable SDA de la ADS1115 0x4A 60 s (paso físico con aviso) y lo vuelve a poner."
