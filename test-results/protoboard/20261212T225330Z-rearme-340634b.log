@@ -1,0 +1,10 @@
+# rearme con fw 0.0.0-h100b-bench (PR #86, 340634b), ES32 del SLOT2; consola: niv=50 a 22:54Z y 22:55Z (0,84 V), niv=83 tras 1,0 V; bom: CORTADA -> PERMITIDA (rearme) 23:13:29Z
+[    0.0 s] === rearme ===
+[    0.0 s] sin broker: t_rearme_min = 10 (fábrica 10; si el nodo tiene otro valor, pasar --t-rearme-min)
+[    0.0 s] flotador SIN agua y nivel 41 %: el RELÉ debe estar alto (cortado)
+[    6.1 s] flotador CON agua y nivel 25 % (0.840 V; 25.0 %): 630 s sin rearme
+[  636.4 s] nivel 41.7 % (1.000 V = 6.67 mA): el RELÉ debe bajar a los 600 s
+[ 1236.3 s] rearme a los 599.9 s
+[ 1236.3 s] flotador SIN agua: el RELÉ debe subir en ≤ 5 s
+[ 1236.6 s] === resultado ===
+[ 1236.6 s] rearme: PASA
