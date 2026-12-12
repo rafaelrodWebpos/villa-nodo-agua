@@ -2723,6 +2723,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-05, origen: "FSD 0.8.20 (G2/G6); clima 0.9.14 y seguridad 0.7.6 ya tienen el mismo diseño", nota: "decidir si FR-CAI-A1…A4 y FR-TIME-A1/A2 pasan a heredarse de clima (clima:FR-MQTT-10/11, clima:FR-TIME-07/08, subiendo la herencia desde 0.9.9) o se quedan como requisitos propios; hoy son propios porque agua tiene FR-CON-A2 en vez de T27/FR-CON-09 y `eventos_perdidos` en el status"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, modos de falla 9, 19 y 20", nota: "DECIDIDO por el propietario el 2026-12-05 — sin aviso por Telegram de falta de hora ni de caídas por ahora; solo se ven en HA (hora_valida, caidas_red, caidas_broker, ultima_caida)"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, FR-POR-A1", nota: "en la ronda del firmware, scripts/ci/c_cfg_01.py tiene que incluir sntp_host (o SNTP) en su lista de campos de cadena (hoy cubre los 7 de clima §17); cambio de CI, va por su PR"}
+  - {date: 2026-12-12, origen: "testing/plan-medidor-dae.md (DAE AS200U-75P, H-96)", nota: "agregar al plan TC-MED-A13 (DAE-3, caudal alto con volumen conocido: pulsos del nodo = regla FR-MED-01 sobre la traza, cierre y apertura >= 50 ms, galones_por_pulso +-5 %) y TC-MED-A14 (DAE-4, caudal bajo); bench, IMPORTANTE; script tests/bench/protoboard_agua.py dae"}
 
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}

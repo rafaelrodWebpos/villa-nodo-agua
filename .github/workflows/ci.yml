@@ -36,6 +36,8 @@ jobs:
         run: python3 tests/host/test_estimulos_dac.py
       - name: Pulsos del medidor (CR-TB-27) contra la API del fork, simulada
         run: python3 tests/host/test_estimulos_pulsos.py
+      - name: Pruebas del protoboard (salidas, rearme, fase 2) con Pi y nodo simulados
+        run: python3 tests/host/test_protoboard_agua.py
 
   test-plan:            # un plan que no carga pone la CI en rojo
     runs-on: ubuntu-latest

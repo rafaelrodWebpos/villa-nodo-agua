@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Pruebas del protoboard del nodo-agua (banco-cableado-nodo-agua.md) con un solo comando.
+# Copia tests/bench/protoboard_agua.py a la Pi del banco y lo corre allí (solo Python estándar,
+# pinctrl y /dev/i2c-1: no instala nada); trae el registro a test-results/.
+#   scripts/bench/protoboard.sh salidas            # IN1/IN2/RELÉ + flotador           (~1 min)
+#   scripts/bench/protoboard.sh rearme             # rearme del permiso con el MCP4728 (~6 min con broker)
+#   scripts/bench/protoboard.sh todo               # salidas + rearme
+#   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (con la fuente de 12 V)
+#   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
+# Lo que va después de la prueba se pasa tal cual al script (ver --help en la Pi).
+# Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
+# broker) y, si hacen falta, BENCH_SSH=usuario@pi y BENCH_BASE=sitio/zona/nodo.
+# ssh/scp pueden pedir la clave de la Pi: la escribe el propietario (una sola vez por corrida).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | todo"
+case "$1" in salidas|rearme|fase2|dae|todo) ;; *) fallo "prueba desconocida: $1";; esac
+PRUEBA="$1"; shift
+
+set -a; . ./.env; set +a
+[ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
+HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
+DESTINO="${BENCH_SSH:-pi@$HOST}"
+BASE="${BENCH_BASE:-}"
+if [ -z "$BASE" ] && [ -n "${DUT_MAC:-}" ]; then
+  SUF="$(echo "$DUT_MAC" | tr -d ':-' | tr 'A-F' 'a-f' | tail -c 7)"
+  BASE="sitio1/zona1/agua-$SUF"
+fi
+
+# El candado del banco: nadie más con el banco mientras corre (piloto, 24 h…)
+LOCK="$HOME/villa/banco.lock"
+exec 9>"$LOCK"
+flock -n 9 || fallo "el candado del banco está tomado"
+
+HORA="$(date -u +%Y%m%dT%H%M%SZ)"
+DIR="test-results/protoboard"; mkdir -p "$DIR"
+LOCAL="$DIR/$HORA-$PRUEBA-$(git rev-parse --short HEAD).log"
+CTL="${TMPDIR:-/tmp}/protoboard-ssh-%C"
+SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+
+scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py "$DESTINO:/tmp/protoboard_agua.py"
+ARGS=("$PRUEBA" --salida /tmp/protoboard_agua.log "$@")
+[ -n "$BASE" ] && ARGS+=(--base "$BASE")
+[ "$PRUEBA" = dae ] && ARGS+=(--salida-traza /tmp/protoboard_dae.txt)
+set +e
+ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")"
+RC=$?
+set -e
+scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_agua.log" "$LOCAL" || echo "AVISO: no se trajo el registro"
+if [ "$PRUEBA" = dae ]; then
+  scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_dae.txt" "${LOCAL%.log}-flancos.txt" || echo "AVISO: no se trajo la traza"
+fi
+ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
+[ -f "$LOCAL" ] && echo "registro: $LOCAL"
+case $RC in 0) echo "PASA";; 1) echo "FALLA";; *) echo "NO SE PUDO MEDIR (código $RC)";; esac
+exit $RC

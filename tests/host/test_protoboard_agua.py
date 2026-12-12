@@ -1,0 +1,383 @@
+"""tests/bench/protoboard_agua.py contra una Pi y un nodo simulados (reloj falso): tramas del
+MCP4728 y del ADS1115, lectura de pinctrl, MQTT mínimo, conversiones de nivel y del divisor, y los
+veredictos de las tres pruebas (salidas, rearme, fase2) con un nodo bueno y con nodos que fallan.
+No toca el banco."""
+import json
+import pathlib
+import sys
+import types
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "bench"))
+import protoboard_agua as pa  # noqa: E402
+
+pa.print = lambda *a, **k: None   # el registro de Banco.nota no ensucia la salida de la CI
+
+fallos = []
+
+
+def check(cond, que):
+    if not cond:
+        fallos.append(que)
+
+
+def cerca(a, b, tol=1e-3):
+    return a is not None and abs(a - b) <= tol
+
+
+# ----------------------------------------------------------------- reloj falso
+class Reloj:
+    def __init__(self):
+        self.ahora = 1000.0
+
+    def monotonic(self):
+        return self.ahora
+
+    def sleep(self, dt):
+        self.ahora += max(0.0, dt)
+
+
+# ----------------------------------------------------------------- nodo simulado
+class Nodo:
+    """El ES32-A visto desde la Pi. `t_rearme_s`: rearma tras ese tiempo con flotador agua y nivel ≥ 30 %.
+    Defectos que se pueden inyectar: ignora_nivel, nunca_rearma, in_simultaneos, drv_malo."""
+
+    def __init__(self, reloj, t_rearme_s=120, **defectos):
+        self.r, self.t_rearme_s, self.d = reloj, t_rearme_s, defectos
+        self.agua, self.v_dac, self.rele, self.desde = False, 0.0, 1, None
+        self.in1, self.in2, self.mover_hasta = 0, 0, None
+        self.cfg = {"t_rearme_min": 10, "nivel_rearme_pct": 30}
+        self.salientes, self.estado_publicado = [], 1
+
+    def _tick(self):
+        pct = pa.nivel_pct_de_v(self.v_dac)
+        cond = self.agua and (self.d.get("ignora_nivel") or (pct is not None and pct >= 30))
+        if not self.agua:
+            self.rele, self.desde = 1, None
+        elif not cond:
+            self.desde = None
+        elif self.desde is None:
+            self.desde = self.r.ahora
+        if cond and self.rele and not self.d.get("nunca_rearma") and self.r.ahora - self.desde >= self.t_rearme_s:
+            self.rele = 0
+
+    def niveles(self):
+        self._tick()
+        if self.rele == 0 and self.estado_publicado != 0:
+            self.estado_publicado = 0
+            self.salientes.append(("bomba/state", '{"permiso":"permitida"}'))
+        elif self.rele == 1:
+            self.estado_publicado = 1
+        if self.d.get("in_simultaneos"):
+            return {23: 1, 24: 1, 25: self.rele}
+        if self.mover_hasta is not None and self.r.ahora >= self.mover_hasta:
+            self.in1 = self.in2 = 0
+        return {23: self.in1, 24: self.in2, 25: self.rele}
+
+    def orden(self, topic, payload):
+        """Lo que el firmware haría con las órdenes que usa la prueba (simplificado)."""
+        p = json.loads(payload)
+        if topic.endswith("config/set"):
+            self.cfg[p["param"]] = p["v"]
+            if p["param"] == "t_rearme_min":
+                self.t_rearme_s = p["v"] * 60
+            return [("config/state", json.dumps(self.cfg))]
+        acc = p["accion"]
+        if acc in ("cerrar", "abrir"):
+            self.in1, self.in2 = (1, 0) if acc == "cerrar" else (0, 1)
+            self.mover_hasta = self.r.ahora + 5
+        elif acc == "rearmar" and self.agua:
+            self.rele = 0
+        elif acc == "cortar":
+            self.rele = 1
+        return [("bomba/state", json.dumps({"permiso": "cortada" if self.rele else "permitida"}))]
+
+
+class Pi:
+    """`pinctrl` falso (texto como el de la Pi 4) + bus I²C falso con el MCP4728 y un ADS1115."""
+
+    def __init__(self, nodo, v12=12.0, contacto_invertido=False):
+        self.n, self.v12, self.inv = nodo, v12, contacto_invertido
+        self.modo = {}
+        self.ads_canal = 0
+
+    # pinctrl
+    def run(self, cmd, capture_output, text, timeout):
+        assert cmd[0] == "pinctrl", cmd
+        if cmd[1] == "set":
+            pin = int(cmd[2])
+            assert pin not in pa.PINES_PROHIBIDOS, f"tocó BCM {pin}"
+            self.modo[pin] = cmd[3:]
+            if pin == pa.PIN_FLOT and cmd[3] == "op":
+                self.n.agua = cmd[4] == "dl"
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        v = self.n.niveles()
+        contacto = 1 - v[25] if not self.inv else v[25]           # NO cerrado (0) con la bobina
+        v[16] = contacto
+        v[26] = 0 if self.n.agua else 1
+        lineas = []
+        for pin in range(0, 28):
+            nivel = "hi" if v.get(pin, 0) else "lo"
+            if pin == 26:
+                lineas.append(f"{pin}: op dh pd | {nivel} // GPIO{pin} = output")
+            else:
+                lineas.append(f"{pin}: ip    pd | {nivel} // GPIO{pin} = input")
+        return types.SimpleNamespace(returncode=0, stdout="\n".join(lineas) + "\n", stderr="")
+
+    # I²C
+    def escribir(self, addr, datos):
+        datos = bytes(datos)
+        if addr == pa.MCP4728_DIR:
+            assert datos[0] & 0xF8 == 0x40, "no es Multi-Write (escribiría la EEPROM)"
+            codigo = ((datos[1] & 0x0F) << 8) | datos[2]
+            self.n.v_dac = codigo * pa.MCP4728_FS_V / 4096
+        elif addr == 0x48 and datos[0] == 0x01:
+            self.ads_canal = ((datos[1] << 8 | datos[2]) >> 12) & 0x3
+
+    def leer(self, addr, n):
+        if addr == 0x48:
+            e1, e2 = pa.drv8871_esperado(self.n.in1, self.n.in2)
+            if self.n.d.get("drv_malo"):
+                e1, e2 = e2, e1
+            out = (e1 if self.ads_canal == 0 else e2) * self.v12
+            raw = round(out * pa.DIV_BAJA / (pa.DIV_ALTA + pa.DIV_BAJA) / pa.ADS_FS_V * 32768)
+            return raw.to_bytes(2, "big", signed=True)
+        return b"\x00"
+
+    def responde(self, addr):
+        return addr in (pa.MCP4728_DIR, 0x48)
+
+
+class MQTTFalso:
+    """Lo que Banco usa de MQTT: publicar, bombear, ultimo y msgs (config/state retenido al conectar)."""
+
+    def __init__(self, nodo, base):
+        self.n, self.base, self.msgs = nodo, base, []
+        self.publicadas = []
+        self._entregar([("config/state", json.dumps(nodo.cfg))])
+
+    def _entregar(self, pares):
+        for sub, payload in pares:
+            self.msgs.append({"t": self.n.r.ahora, "topic": f"{self.base}/{sub}", "payload": payload, "retain": False})
+
+    def publicar(self, topic, payload):
+        self.publicadas.append((topic, payload))
+        self._entregar(self.n.orden(topic, payload))
+
+    def bombear(self, espera=0.0):
+        self.n.r.sleep(espera)
+        self._entregar(self.n.salientes)
+        self.n.salientes = []
+
+    ultimo = pa.MQTT.ultimo
+
+
+def correr(prueba, nodo_kw=None, args_extra=(), pi_kw=None, broker=False):
+    reloj = Reloj()
+    viejo = pa.time
+    pa.time = types.SimpleNamespace(monotonic=reloj.monotonic, sleep=reloj.sleep)
+    try:
+        nodo = Nodo(reloj, **(nodo_kw or {}))
+        pi = Pi(nodo, **(pi_kw or {}))
+        a = pa.args_parser().parse_args([prueba, *args_extra])
+        mq = MQTTFalso(nodo, "s/z/agua-x") if broker else None
+        if broker:
+            a.base = "s/z/agua-x"
+        b = pa.Banco(a, pa.Pines(run=pi.run), pi, mq)
+        b.mq = mq
+        if prueba == "salidas":
+            return pa.prueba_salidas(b), nodo, pi
+        if prueba == "rearme":
+            return pa.prueba_rearme(b), nodo, pi
+        return pa.prueba_fase2(b), nodo, pi
+    finally:
+        pa.time = viejo
+
+
+# ----------------------------------------------------------------- piezas
+est = pa.parse_pinctrl(" 23: ip    pd | lo // GPIO23 = input\n 25: ip    pd | hi // GPIO25 = input\n"
+                       " 26: op dh pd | hi // GPIO26 = output\n")
+check(est == {23: ("ip", "pd", 0), 25: ("ip", "pd", 1), 26: ("op", "pd", 1)}, f"parse_pinctrl: {est}")
+
+check(pa.mcp4728_trama("A", 1.0) == bytes([0x40, 0x87, 0xD0]), f"trama A 1,0 V: {pa.mcp4728_trama('A', 1.0).hex()}")
+check(pa.mcp4728_trama("C", 0.0) == bytes([0x44, 0x80, 0x00]), "trama C 0 V")
+for malo in (-0.1, 2.1):
+    try:
+        pa.mcp4728_trama("A", malo)
+        fallos.append(f"MCP4728 aceptó {malo} V")
+    except ValueError:
+        pass
+
+check(pa.ads_config(0) == 0xC383, f"ads_config(0) = {pa.ads_config(0):#x}")
+check(pa.ads_config(1) == 0xD383, f"ads_config(1) = {pa.ads_config(1):#x}")
+check(cerca(pa.ads_voltios(b"\x40\x00"), 2.048), "ads 0x4000 = 2,048 V")
+check(cerca(pa.ads_voltios(b"\xff\xff"), -0.000125), "ads negativo")
+
+check(cerca(pa.nivel_pct_de_v(1.0), 41.667, 0.01), f"1,0 V → {pa.nivel_pct_de_v(1.0)} %")
+check(cerca(pa.nivel_pct_de_v(pa.v_para_nivel_pct(25)), 25.0), "25 % ida y vuelta")
+check(pa.nivel_pct_de_v(0.0) is None, "0 V debe ser nivel inválido")
+check(pa.nivel_pct_de_v(pa.v_para_nivel_pct(25)) < pa.NIVEL_REARME_PCT, "25 % debajo del rearme")
+check(cerca(pa.out_de_adc(12 * 10 / 57), 12.0), "divisor 47k/10k")
+check(pa.drv8871_esperado(1, 0) == (True, False) and pa.drv8871_esperado(1, 1) == (False, False), "tabla DRV8871")
+
+for p in (17, 18, 22, 27):
+    try:
+        pa.pin_valido(p)
+        fallos.append(f"pin_valido aceptó BCM {p}")
+    except ValueError:
+        pass
+check(pa.pin_valido(16) == 16, "BCM 16 libre")
+
+pq, resto = pa.mqtt_paquetes(pa.mqtt_publish("a/b", '{"x":1}', retain=True) + b"\x30")
+check(len(pq) == 1 and resto == b"\x30", f"mqtt_paquetes: {pq} {resto}")
+check(pa.mqtt_decodificar_publish(pq[0][1], pq[0][2]) == ("a/b", '{"x":1}', True), "PUBLISH ida y vuelta")
+largo = "x" * 300
+pq, _ = pa.mqtt_paquetes(pa.mqtt_publish("t", largo))
+check(pa.mqtt_decodificar_publish(pq[0][1], pq[0][2])[1] == largo, "longitud de 2 bytes")
+check(pa.mqtt_connect("c")[0] == 0x10 and pa.mqtt_subscribe(1, "a/#")[0] == 0x82, "CONNECT/SUBSCRIBE")
+
+check(pa.veredicto_rearme(1120.5, 1000, 120) is None, "rearme a tiempo")
+check("antes" in (pa.veredicto_rearme(1100, 1000, 120) or ""), "rearme temprano")
+check("no bajó" in (pa.veredicto_rearme(None, 1000, 120) or ""), "sin rearme")
+check("después" in (pa.veredicto_rearme(1200, 1000, 120) or ""), "rearme tarde")
+
+m = [{"t": i, "in1": 1 if 2 <= i <= 4 else 0, "in2": 0, "rele": 1, "contacto": 0,
+      "v1": 12.0 if 2 <= i <= 4 else 0.0, "v2": 0.0} for i in range(7)]
+m[2]["v1"] = 0.0                                     # transición: se descarta
+f, cob = pa.fallos_fase2(m, 12.0)
+check(not f and ("in", 1, 0) in cob, f"fase2 buena: {f} {cob}")
+m[3]["v1"] = 6.0
+f, _ = pa.fallos_fase2(m, 12.0)
+check(any("OUT1" in x for x in f), "OUT1 a medias debe fallar")
+
+# ----------------------------------------------------------------- pruebas completas simuladas
+f, nodo, pi = correr("salidas")
+check(f == [], f"salidas con nodo bueno: {f}")
+check(pi.modo.get(23) == ["ip", "pd"], f"IN1 no quedó en ip pd: {pi.modo.get(23)}")
+f, *_ = correr("salidas", {"in_simultaneos": True, "t_rearme_s": 9999})
+check(any("C-HW-22" in x for x in f), "IN1 e IN2 a la vez debe fallar")
+f, *_ = correr("salidas", {"ignora_nivel": True, "t_rearme_s": 5})
+check(any("RELÉ=0" in x for x in f), "rearme sin nivel válido debe fallar")
+
+(t, f), nodo, pi = correr("rearme", {"t_rearme_s": 120}, ["--t-rearme-min", "2"])
+check(t == 2 and f == [], f"rearme con nodo bueno: {t} {f}")
+check(cerca(nodo.v_dac, 0.0), "el DAC no volvió a 0 V")
+(t, f), *_ = correr("rearme", {"t_rearme_s": 120, "ignora_nivel": True}, ["--t-rearme-min", "2"])
+check(any("RELÉ=0" in x for x in f), f"rearme con nivel bajo debe fallar: {f}")
+(t, f), *_ = correr("rearme", {"t_rearme_s": 120, "nunca_rearma": True}, ["--t-rearme-min", "2"])
+check(any("no bajó" in x for x in f), f"sin rearme debe fallar: {f}")
+(t, f), *_ = correr("rearme", {"t_rearme_s": 30}, ["--t-rearme-min", "2"])
+check(any("antes" in x for x in f), f"rearme temprano debe fallar: {f}")
+
+f, nodo, pi = correr("fase2")
+check(f == [], f"fase2 sin broker, nodo bueno: {f}")
+f, *_ = correr("fase2", pi_kw={"contacto_invertido": True})
+check(any("contacto" in x for x in f), "contacto invertido debe fallar")
+f, *_ = correr("fase2", args_extra=["--contacto-invertido"], pi_kw={"contacto_invertido": True})
+check(f == [], f"--contacto-invertido con módulo en L: {f}")
+f, *_ = correr("fase2", args_extra=["--pin-contacto", "25"])
+check(f and "23–26" in f[0], f"contacto en 25 debe rechazarse: {f}")
+try:
+    correr("fase2", args_extra=["--pin-contacto", "17"])
+    fallos.append("contacto en BCM 17 aceptado")
+except ValueError:
+    pass
+
+(t, f), nodo, pi = correr("rearme", {"t_rearme_s": 600}, broker=True)
+check(t == 2 and f == [], f"rearme con broker: {t} {f}")
+check(nodo.cfg["t_rearme_min"] == 10, f"t_rearme_min no se devolvió a 10: {nodo.cfg}")
+f, nodo, pi = correr("fase2", broker=True)
+check(f == [], f"fase2 con broker, nodo bueno: {f}")
+f, *_ = correr("fase2", {"drv_malo": True}, broker=True)
+check(any("OUT1" in x for x in f), f"DRV con salidas cruzadas debe fallar: {f}")
+
+# ----------------------------------------------------------------- medidor DAE
+def traza(cierres_ms, abierto_ms, n, rebotes=0, rebote_ms=3):
+    """n cierres de `cierres_ms` cada uno con `abierto_ms` entre ellos; rebotes en cada flanco."""
+    fl, t = [(0.0, False)], 200.0
+    for _ in range(n):
+        for _ in range(rebotes):
+            fl += [(t, True), (t + rebote_ms, False)]
+            t += 2 * rebote_ms
+        fl.append((t, True))
+        t += cierres_ms
+        for _ in range(rebotes):
+            fl += [(t, False), (t + rebote_ms, True)]
+            t += 2 * rebote_ms
+        fl.append((t, False))
+        t += abierto_ms
+    return fl, t + 200
+
+
+fl, fin = traza(60, 60, 10)
+check(pa.pulsos_fsd(fl, fin) == 10, f"60/60 ms: {pa.pulsos_fsd(fl, fin)}")
+fl, fin = traza(40, 200, 5)
+check(pa.pulsos_fsd(fl, fin) == 0, "cierres de 40 ms no cuentan")
+fl, fin = traza(150, 300, 8, rebotes=5)
+check(pa.pulsos_fsd(fl, fin) == 8, f"rebotes de 3 ms: {pa.pulsos_fsd(fl, fin)}")
+res = pa.resumen_dae(fl, fin)
+check(res["cierres"] == 8 and res["rebotes"] > 0 and res["cierre_min_ms"] >= 150, f"resumen con rebotes: {res}")
+f, a = pa.veredicto_dae(res, 8, 8)
+check(not f and not a, f"DAE bueno: {f} {a}")
+fl, fin = traza(70, 300, 4)
+f, a = pa.veredicto_dae(pa.resumen_dae(fl, fin), 4, 4)
+check(not f and a, "cierre de 70 ms: aviso, no falla")
+fl, fin = traza(45, 300, 4)
+f, _ = pa.veredicto_dae(pa.resumen_dae(fl, fin), 0, 0)
+check(any("< 50 ms" in x for x in f), "cierre de 45 ms debe fallar")
+f, _ = pa.veredicto_dae(res, 8, 7)
+check(any("contó 7" in x for x in f), "nodo con un pulso de menos debe fallar")
+
+
+class LectorFalso:
+    def __init__(self, reloj, fl, pin):
+        self.r, self.fl, self.pin, self.t0 = reloj, fl, pin, reloj.ahora
+
+    def nivel(self, pin):
+        assert pin == self.pin
+        t = (self.r.ahora - self.t0) * 1000
+        c = [x for x in self.fl if x[0] <= t][-1][1]
+        return 0 if c else 1
+
+
+reloj = Reloj()
+viejo = pa.time
+pa.time = types.SimpleNamespace(monotonic=reloj.monotonic, sleep=reloj.sleep)
+try:
+    fl, fin = traza(150, 300, 6, rebotes=2)
+    cap, fin_c = pa.capturar(LectorFalso(reloj, fl, 6), 6, fin / 1000, paso_s=0.0005)
+    check(pa.pulsos_fsd(cap, fin_c) == 6, f"captura con reloj falso: {pa.pulsos_fsd(cap, fin_c)}")
+
+    nodo = Nodo(reloj)
+    pi = Pi(nodo)
+    a = pa.args_parser().parse_args(["dae", "--segundos", str(fin / 1000), "--galones", "6"])
+    a.base = "s/z/agua-x"
+    mq = MQTTFalso(nodo, a.base)
+    cuenta = {"n": 100}
+
+    def bombear(espera=0.0):
+        reloj.sleep(espera)
+        mq._entregar([("medidor", json.dumps({"pulsos": cuenta["n"]}))])
+    mq.bombear = bombear
+    b = pa.Banco(a, pa.Pines(run=pi.run), pi, mq)
+    lect = LectorFalso(reloj, fl, 6)
+    orig = pa.capturar
+
+    def capturar_y_contar(*args, **kw):
+        lect.t0 = reloj.ahora
+        r = orig(*args, **kw)
+        cuenta["n"] += 6
+        return r
+    pa.capturar = capturar_y_contar
+    f, res = pa.prueba_dae(b, lector=lect)
+    pa.capturar = orig
+    check(f == [] and res["cierres"] == 6, f"prueba_dae con nodo bueno: {f} {res}")
+    check(pi.modo.get(6) == ["ip", "pn"], f"BCM 6 no quedó en ip pn: {pi.modo.get(6)}")
+finally:
+    pa.time = viejo
+
+if fallos:
+    print("FALLA test_protoboard_agua:")
+    for x in fallos:
+        print("  -", x)
+    sys.exit(1)
+print("ok test_protoboard_agua")
