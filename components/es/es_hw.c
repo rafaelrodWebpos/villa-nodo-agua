@@ -69,7 +69,7 @@ bool es_hw_ads_leer(int k, int canal, int16_t *cuentas)
     for (;;) {
         uint8_t rc = 0x01, c[2] = { 0 };
         bool leido = i2c_master_transmit_receive(s_ads[k], &rc, 1, c, 2, 20) == ESP_OK;
-        es_ads_espera_t e = es_ads_espera(leido, (uint16_t)((c[0] << 8) | c[1]),
+        es_ads_espera_t e = es_ads_espera(leido, (uint16_t)((c[0] << 8) | c[1]), cfg,
                                           (uint32_t)(esp_timer_get_time() - t0));
         if (e == ES_ADS_LISTA) break;
         if (e == ES_ADS_FALLA) return false;

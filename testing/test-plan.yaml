@@ -1618,6 +1618,11 @@ tests:
     impl: tests/host/test_es.c
     status: successful
     commit: 98310bd
+    date: 2026-11-15
+    ci_run: 43743225426
+    evidence: CI host-tests (ctest), log del run 43743225426
+    observed: >
+      FSD 0.6.0: 48/48 en ctest; referencia de los lazos medida o nominal según A3; un mutante (siempre la nominal) lo tumba.
   - id: TC-IO-A2
     shape: atomic
     kind: standard
@@ -1628,13 +1633,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       H-100 (12-dic-2026): el resultado del ADS1115 se lee solo con el bit OS = 1; con OS = 0 se sigue sondeando hasta 5 ms y al tope la lectura falla (falla_adc); registro ilegible = falla. ES_TICKS(ms) da los ticks correctos a 100 Hz y una espera constante de 0 ticks (ES_TICKS(2)) no compila.
-    impl: tests/host/test_es.c, tests/host/test_es_ticks.c, tests/host/es_ticks_cero.c
+    impl: tests/host/test_es.c, tests/host/test_es_ticks.c, tests/host/es_ticks_cero.c (ctest TC-IO-A2-ticks, TC-IO-A2-ticks-cero-no-compila; los casos de es_ads_espera corren dentro de TC-IO-A1)
     status: implemented
-    date: 2026-11-15
-    ci_run: 43743225426
-    evidence: CI host-tests (ctest), log del run 43743225426
-    observed: >
-      FSD 0.6.0: 48/48 en ctest; referencia de los lazos medida o nominal según A3; un mutante (siempre la nominal) lo tumba.
   - id: TC-PROT-A1
     shape: workflow
     kind: standard

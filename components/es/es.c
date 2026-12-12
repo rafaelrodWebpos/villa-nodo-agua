@@ -14,9 +14,10 @@ uint16_t es_ads_config(int canal)
 
 float es_ads_voltios(int16_t c) { return (float)c * ES_ADS_FS_V / 32768.0f; }
 
-es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint32_t transcurrido_us)
+es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_t transcurrido_us)
 {
     if (!leido) return ES_ADS_FALLA;
+    if ((cfg & 0x7FFFu) != (pedido & 0x7FFFu)) return ES_ADS_FALLA;   /* otro canal o el ADS se reinició */
     if (cfg & 0x8000u) return ES_ADS_LISTA;               /* OS = 1: no hay conversión en curso */
     return transcurrido_us >= ES_ADS_TOPE_US ? ES_ADS_FALLA : ES_ADS_SEGUIR;
 }

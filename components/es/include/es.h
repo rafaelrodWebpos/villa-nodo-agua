@@ -45,8 +45,10 @@ float es_ads_voltios(int16_t cuentas);
 #define ES_ADS_TOPE_US      5000u   /* sin el bit OS en 5 ms → lectura fallida (falla_adc) */
 typedef enum { ES_ADS_LISTA, ES_ADS_SEGUIR, ES_ADS_FALLA } es_ads_espera_t;
 /* Un paso de la espera: `leido` = la lectura del registro de configuración salió bien; `cfg` = su
- * valor; `transcurrido_us` = tiempo desde que se pidió la conversión. */
-es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint32_t transcurrido_us);
+ * valor; `pedido` = la palabra escrita (es_ads_config); `transcurrido_us` = tiempo desde que se pidió
+ * la conversión. LISTA exige OS = 1 y el resto del registro igual al pedido (canal, PGA, modo,
+ * velocidad): si el ADS se reinició en medio, el dato no es del canal pedido → FALLA. */
+es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_t transcurrido_us);
 
 /* ---- Conversiones de los canales (P4, P5, P9, P18) ---- */
 #define ES_VREF_SONDAS_V 3.3f     /* referencia nominal de los lazos (FSD 0.6.0, §2.2) */

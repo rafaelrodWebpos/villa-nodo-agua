@@ -4,6 +4,6 @@
 #include <stdint.h>
 typedef uint32_t TickType_t;
 #ifndef configTICK_RATE_HZ
-#define configTICK_RATE_HZ 100
+#error "configTICK_RATE_HZ viene de CONFIG_FREERTOS_HZ de sdkconfig.defaults (tests/host/CMakeLists.txt)"
 #endif
 #define pdMS_TO_TICKS(x) ((TickType_t)(((uint64_t)(x) * (TickType_t)configTICK_RATE_HZ) / (TickType_t)1000U))

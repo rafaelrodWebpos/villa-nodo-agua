@@ -36,3 +36,6 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # La variante de producción firmada se define antes de la Fase 3 (FSD §22).
 # CONFIG_SECURE_BOOT is not set
 # CONFIG_SECURE_FLASH_ENC_ENABLED is not set
+
+# H-100: reloj de FreeRTOS explícito (las esperas se comprueban contra él: ES_TICKS y tests/host)
+CONFIG_FREERTOS_HZ=100

@@ -8,7 +8,7 @@ static int fallos;
 
 int main(void)
 {
-    OK(configTICK_RATE_HZ == 100, "el stub debe usar el reloj del sdkconfig (100 Hz)");
+    OK(configTICK_RATE_HZ == 100, "el reloj del sdkconfig (CONFIG_FREERTOS_HZ) debe ser 100 Hz: si cambia, revisar las esperas y este caso");
     OK(ES_TICKS(10) == 1, "10 ms = 1 tick");
     OK(ES_TICKS(20) == 2, "20 ms = 2 ticks");
     OK(ES_TICKS(250) == 25, "250 ms = 25 ticks");
