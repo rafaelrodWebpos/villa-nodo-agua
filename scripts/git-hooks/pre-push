@@ -38,7 +38,8 @@ if [ -f "$ROOT/.env" ]; then
         true   # un valor que no es URL no puede terminar el bucle en 1 (pipefail + set -e)
       done | sort -u > "$patterns"
 else
-  echo "pre-push: aviso — sin .env, solo se pasa gitleaks" >&2
+  # Sin .env no se pueden revisar la dirección del banco ni DUT_MAC: no se sube (2026-12-12).
+  fail "falta .env (cópialo de .env.example y pon los valores reales)"
 fi
 
 checked=0

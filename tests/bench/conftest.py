@@ -117,10 +117,18 @@ def dut_slot():
 
 @pytest.fixture(scope="session")
 def dut_mac():
-    """MAC de la unidad del banco, leída de dut.identity (publicada, H-20)."""
-    m = re.search(r"^  identity:.*\n(?:    .*\n)*?    mac: (\S+)", PLAN.read_text(encoding="utf-8"), re.M)
-    assert m, "dut.identity.mac no está en el plan"
-    return m.group(1)
+    """MAC de la unidad del banco: DUT_MAC del entorno o de .env (nunca versionado; regla del
+    propietario, 2026-12-12: ninguna MAC en el repo). El plan solo lleva el marcador."""
+    mac = os.environ.get("DUT_MAC")
+    env = REPO / ".env"
+    if not mac and env.is_file():
+        m = re.search(r"^\s*(?:export\s+)?DUT_MAC=[\"']?([0-9A-Fa-f:]{17})", env.read_text(encoding="utf-8"), re.M)
+        mac = m.group(1) if m else None
+    if not mac:
+        pytest.skip("not done: DUT_MAC no está en el entorno ni en .env (precondición)")
+    assert re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", mac), "DUT_MAC con formato inválido"
+    assert mac.lower() != "aa:bb:cc:dd:ee:ff", "DUT_MAC es el marcador de .env.example, no la MAC del DUT"
+    return mac
 
 
 @pytest.fixture(scope="session")
