@@ -1,0 +1,9 @@
+# FALLA no válida: corrió a la vez que otra corrida que seguía viva en la Pi (ssh ControlMaster); el RELÉ bajó por el nivel que puso la otra. Ver 20261212T225330Z-rearme-340634b.log (PASA).
+[    0.0 s] === rearme ===
+[    0.0 s] sin broker: t_rearme_min = 10 (fábrica 10; si el nodo tiene otro valor, pasar --t-rearme-min)
+[    0.0 s] flotador SIN agua y nivel 41 %: el RELÉ debe estar alto (cortado)
+[    6.1 s] flotador CON agua y nivel 25 % (0.840 V; 25.0 %): 630 s sin rearme
+[  636.3 s] nivel 41.7 % (1.000 V = 6.67 mA): el RELÉ debe bajar a los 600 s
+[  727.8 s] === resultado ===
+[  727.8 s] rearme: FALLA
+[  727.8 s]   - el RELÉ bajó a los 91.4 s, antes de t_rearme = 600 s
