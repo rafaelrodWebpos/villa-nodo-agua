@@ -5,11 +5,12 @@
 #   scripts/bench/protoboard.sh salidas            # IN1/IN2/RELÉ + flotador           (~1 min)
 #   scripts/bench/protoboard.sh rearme             # rearme del permiso con el MCP4728 (~6 min con broker)
 #   scripts/bench/protoboard.sh todo               # salidas + rearme
-#   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (con la fuente de 12 V)
+#   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (12 V); dice qué cable mover
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
 # Lo que va después de la prueba se pasa tal cual al script (ver --help en la Pi).
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
-# broker) y, si hacen falta, BENCH_SSH=usuario@pi y BENCH_BASE=sitio/zona/nodo.
+# broker) y, si hacen falta, BENCH_SSH=usuario@pi (por defecto rafael@ y la Pi de TESTBENCH_URL)
+# y BENCH_BASE=sitio/zona/nodo.
 # ssh/scp pueden pedir la clave de la Pi: la escribe el propietario (una sola vez por corrida).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -21,7 +22,7 @@ PRUEBA="$1"; shift
 set -a; . ./.env; set +a
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
-DESTINO="${BENCH_SSH:-pi@$HOST}"
+DESTINO="${BENCH_SSH:-rafael@$HOST}"
 BASE="${BENCH_BASE:-}"
 if [ -z "$BASE" ] && [ -n "${DUT_MAC:-}" ]; then
   SUF="$(echo "$DUT_MAC" | tr -d ':-' | tr 'A-F' 'a-f' | tail -c 7)"

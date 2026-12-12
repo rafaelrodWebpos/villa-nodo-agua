@@ -95,8 +95,9 @@ class Nodo:
 class Pi:
     """`pinctrl` falso (texto como el de la Pi 4) + bus I²C falso con el MCP4728 y un ADS1115."""
 
-    def __init__(self, nodo, v12=12.0, contacto_invertido=False):
+    def __init__(self, nodo, v12=12.0, contacto_invertido=False, dirs=None):
         self.n, self.v12, self.inv = nodo, v12, contacto_invertido
+        self.dirs = (pa.MCP4728_DIR, 0x48) if dirs is None else dirs
         self.modo = {}
         self.ads_canal = 0
 
@@ -144,7 +145,7 @@ class Pi:
         return b"\x00"
 
     def responde(self, addr):
-        return addr in (pa.MCP4728_DIR, 0x48)
+        return addr in self.dirs
 
 
 class MQTTFalso:
@@ -289,6 +290,16 @@ f, nodo, pi = correr("fase2", broker=True)
 check(f == [], f"fase2 con broker, nodo bueno: {f}")
 f, *_ = correr("fase2", {"drv_malo": True}, broker=True)
 check(any("OUT1" in x for x in f), f"DRV con salidas cruzadas debe fallar: {f}")
+# Azul-1 sin mover al bus de la Pi, o los dos buses unidos (dos maestros): no se mide
+f, *_ = correr("fase2", pi_kw={"dirs": (pa.MCP4728_DIR,)})
+check(f and "Azul-1" in f[0] and "0x48" in f[0], f"fase2 sin Azul-1 en la Pi: {f}")
+f, *_ = correr("fase2", pi_kw={"dirs": (pa.MCP4728_DIR, 0x48, 0x49, 0x4A)})
+check(f and "unidos" in f[0] and "0x49" in f[0] and "0x4a" in f[0], f"fase2 con buses unidos: {f}")
+# main de la fase 2: imprime los pasos de ida y de vuelta (sin tty no espera Enter)
+check("SLOT2" in pa.PASOS_FASE2_IDA and "47" in pa.PASOS_FASE2_IDA and "APAGADA" in pa.PASOS_FASE2_IDA,
+      "pasos de ida de la fase 2 incompletos")
+check("ack=0x48,0x49,0x4a" in pa.PASOS_FASE2_VUELTA, "pasos de vuelta sin la comprobación del scan")
+check(pa.args_parser().parse_args(["fase2", "--cables-listos"]).cables_listos, "--cables-listos")
 
 # ----------------------------------------------------------------- medidor DAE
 def traza(cierres_ms, abierto_ms, n, rebotes=0, rebote_ms=3):
