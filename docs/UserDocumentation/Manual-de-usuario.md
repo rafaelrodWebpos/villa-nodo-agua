@@ -41,3 +41,25 @@ dispositivo, no la vivienda (NFR-SEC-01). Están en la documentación privada de
 Reglas: la baja tensión va siempre en tubo propio; las sondas, la válvula y los finales se
 cablean sin empalmes (o con empalme en una caja seca y accesible); la entrada al depósito de
 agua potable lleva un pasamuro estanco; y el venteo del transductor de nivel no se tapa.
+
+## 6. Puesta en marcha — comprobaciones
+
+### 6.1 Cada canal analógico, uno por uno (H-100)
+
+Después de montar y antes de dar el nodo por instalado, se comprueba que **cada valor cae en su
+canal y no en el de al lado**. Se hace con las sondas y sensores reales, un canal a la vez,
+mirando en Home Assistant (o en la consola del nodo) solo ese canal. Si el cambio aparece en otro
+canal, o en dos, **para**: no se instala hasta corregirlo (cableado o firmware).
+
+| ADS1115 | Canal | Señal | Qué se hace | Qué debes ver |
+|---|---|---|---|---|
+| 0x48 | A0…A3 | Sondas de fuga 1–4 | Mojar una sola sonda con un trapo húmedo | Solo esa sonda pasa a *mojada*; las otras siete siguen *seca* |
+| 0x49 | A0…A3 | Sondas de fuga 5–8 | Igual, una sonda a la vez | Solo esa sonda pasa a *mojada* |
+| 0x4A | A0 | Nivel 4–20 mA | Comparar con la altura de agua medida con una regla | El nivel coincide (± 5 cm); la presión, la batería y la referencia no cambian al mover el nivel |
+| 0x4A | A1 | Presión de salida | Abrir un grifo con la bomba en marcha y luego cerrarlo | La presión (psi) baja y sube; el nivel no se mueve |
+| 0x4A | A2 | Tensión de la batería | Medir la batería con el multímetro | La tensión coincide (± 0,3 V) |
+| 0x4A | A3 | Referencia de los lazos | Ver el estado de la referencia | Referencia *medida* y sin `falla_vref` |
+
+Mojar una sonda cierra la válvula (es su trabajo): después de cada sonda, secarla y reabrir la
+válvula en persona como dice la sección 7. Anotar cada fila (fecha, quién, valor visto) en el
+informe de la puesta en marcha.
