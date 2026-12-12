@@ -1,0 +1,8 @@
+[    0.0 s] === salidas ===
+[    0.0 s] flotador SIN agua (BCM 26 alto); 5 s de antirrebote
+[   15.1 s] sin agua: 39 muestras, RELÉ alto en 39; IN1 alto en 0; IN2 alto en 0
+[   15.1 s] DAC a 0 V (0 mA: nivel inválido)
+[   15.1 s] flotador CON agua (BCM 26 bajo): sin nivel válido el RELÉ debe seguir alto 20 s
+[   35.2 s] con agua sin nivel: RELÉ alto en 78 de 78
+[   35.2 s] === resultado ===
+[   35.2 s] salidas: PASA
