@@ -59,7 +59,7 @@ dut:
     features: Wi-Fi, BT 5 (LE), Dual Core + LP Core, 240MHz, Embedded PSRAM 8MB (AP_3v3)
     flash: 8MB detectados (fabricante 20, dispositivo 4017; quad por eFuse, 3,3 V)
     usb: USB-Serial/JTAG (ttyACM del slot en el Pi)
-    mac: b8:f8:62:7f:9a:f8
+    mac: XX:XX:XX:XX:XX:XX   # la real va en DUT_MAC de .env (regla del propietario, 2026-12-12)
     read_by: POST /api/chip/info SLOT2 (esptool v5.6.0 en el Pi), returncode 0
     matches: clima:C-HW-01, clima:C-HW-02 (la PSRAM existe pero el firmware no la requiere, clima:C-HW-03)
     efuses_observed: >
