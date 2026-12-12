@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# A-34 F1: pruebas de banco del diagnóstico guiado (nivel del nodo-agua) con un solo comando.
+# ESCRITO, TODAVÍA SIN CORRER. Copia tests/bench/protoboard_agua.py y tests/bench/diagnostico_banco.py
+# a la Pi, provoca la falla con el protoboard (MCP4728 → shunt de 150 Ω en A0 del 0x4A; pasos físicos
+# con aviso), trae el historial MQTT y lo pasa por el motor en la laptop
+# (scripts/diagnostico/verificar_banco.py): pasa si da el código y la primera causa del procedimiento.
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-01      # lazo abierto fijo          (~3 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-02      # intermitente               (~7 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-03      # 21 mA                      (~3 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-04      # SDA del 0x4A suelto (físico) (~2 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-05      # nivel fijo + 5 gal por el DAE (físico) (~11 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-06      # deriva a escala            (~31 min)
+#   scripts/bench/diagnostico.sh todo
+# Necesita el broker del banco y el nodo del SLOT2 publicando. Lee .env como protoboard.sh.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
+[ $# -ge 1 ] || fallo "falta el caso: TB-DIAG-NIV-01…06 | todo"
+case "$1" in TB-DIAG-NIV-0[1-6]|todo) ;; *) fallo "caso desconocido: $1";; esac
+CASO="$1"; shift
+set -a; . ./.env; set +a
+[ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
+HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
+DESTINO="${BENCH_SSH:-rafael@$HOST}"
+BASE="${BENCH_BASE:-}"
+if [ -z "$BASE" ] && [ -n "${DUT_MAC:-}" ]; then
+  SUF="$(echo "$DUT_MAC" | tr -d ':-' | tr 'A-F' 'a-f' | tail -c 7)"
+  BASE="sitio1/zona1/agua-$SUF"
+fi
+
+[ -n "$BASE" ] || fallo "sin BASE ni DUT_MAC en .env: el diagnóstico necesita el broker"
+
+LOCK="$HOME/villa/banco.lock"
+exec 9>"$LOCK"
+flock -n 9 || fallo "el candado del banco está tomado"
+
+HORA="$(date -u +%Y%m%dT%H%M%SZ)"
+DIR="test-results/diagnostico"; mkdir -p "$DIR"
+LOCAL="$DIR/$HORA-$CASO-$(git rev-parse --short HEAD).json"
+CTL="${TMPDIR:-/tmp}/diagnostico-ssh-%C"
+SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+
+scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py tests/bench/diagnostico_banco.py "$DESTINO:/tmp/"
+ARGS=("$CASO" --base "$BASE" --salida /tmp/diagnostico_banco.json "$@")
+set +e
+ssh -t "${SSHO[@]}" "$DESTINO" "cd /tmp && python3 /tmp/diagnostico_banco.py $(printf "%q " "${ARGS[@]}")"
+RC=$?
+set -e
+scp -q "${SSHO[@]}" "$DESTINO:/tmp/diagnostico_banco.json" "$LOCAL" || echo "AVISO: no se trajo el historial"
+ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
+[ $RC -eq 0 ] || { echo "NO SE PUDO MEDIR (código $RC)"; exit $RC; }
+echo "historial: $LOCAL"
+python3 scripts/diagnostico/verificar_banco.py "$LOCAL"

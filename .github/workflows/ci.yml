@@ -53,6 +53,10 @@ jobs:
           python3 scripts/casa/casa_agua.py casa/casa.ejemplo.yaml --mensajes
       - name: El bloque YAML de cada FSD carga (vigente y borradores)
         run: python3 scripts/ci/fsd_yaml_check.py
+      - name: A-34 diagnóstico guiado — formato de los procedimientos y su prueba de banco escrita
+        run: python3 scripts/ci/diagnostico_check.py
+      - name: A-34 diagnóstico guiado — motor de reglas con historiales simulados (host)
+        run: python3 tests/host/test_diagnostico.py
 
   ha-config:            # ha/: vistas Agua y Tiempo y paquete de la estación, sin HA real
     runs-on: ubuntu-latest

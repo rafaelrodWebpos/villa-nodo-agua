@@ -1,0 +1,61 @@
+# A-34 · nodo-agua · nivel de la cisterna: lazo 4–20 mA abierto (0 mA), falla fija.
+# Señal: transductor 4–20 mA → resistencia de 150 Ω (C-HW-27) → ADS1115 0x4A, A0.
+# Válido de 3,8 a 20,5 mA (FR-NIV-02, P18): en la resistencia, 4 mA = 0,60 V y 20 mA = 3,00 V.
+formato: 1
+codigo: AGU-NIV-01
+nodo: nodo-agua
+sintoma: "Nivel de la cisterna inválido: el lazo no da corriente (0 mA)"
+tipo: falta
+patron: fija
+modo: correctivo
+riesgo: baja_tension
+deteccion:
+  regla: umbral
+  senal: nivel_ma
+  bajo: 3.8
+  duracion_s: 10
+  invalido_cuenta: true          # nivel valido=false sin la mA: se toma como lazo abierto (lo más común)
+  alternativas_sin_valor: [AGU-NIV-03]
+  intermitente: {cambios_por_hora: 3, episodios_min: 2, ventana_h: 24}
+causas:
+  - {id: borne_flojo, texto: "Borne del lazo flojo, sulfatado o con salitre"}
+  - {id: sin_24v, texto: "Falta la alimentación de 24 V del lazo (fusible o elevador, C-HW-31)"}
+  - {id: cable_roto, texto: "Cable del transductor roto, mordido o aplastado"}
+  - {id: transductor_danado, texto: "Transductor de nivel dañado"}
+pasos:
+  - id: 1
+    accion: "Abre la caja del nodo-agua y mira los bornes del lazo de nivel (24V+, LAZO y GND)."
+    debes_ver: "Los 2 cables del transductor (par apantallado) apretados en sus bornes, sin verde ni blanco (sulfato o salitre)."
+    si: 2
+    no: {causa: borne_flojo, remedio: "Limpia con el cepillo y el limpiador de contactos, aprieta los bornes y pon grasa dieléctrica.", ir: cierre}
+  - id: 2
+    accion: "Con el multímetro en V DC, mide entre los bornes 24V+ y GND del lazo de nivel."
+    debes_ver: "Entre 22,8 y 25,2 V."
+    esperado: {min: 22.8, max: 25.2, unidad: V}
+    si: 3
+    no: {causa: sin_24v, remedio: "Revisa el fusible del lazo y la salida del elevador de 24 V (C-HW-31); cambia el que esté malo.", ir: cierre}
+  - id: 3
+    accion: "Mide la tensión entre las dos patas de la resistencia de 150 Ω del lazo."
+    debes_ver: "Entre 0,6 y 3,0 V (4 a 20 mA). Si ves 0 V, responde No."
+    esperado: {min: 0.6, max: 3.0, unidad: V}
+    si: {procedimiento: AGU-NIV-04}      # el lazo da corriente: la falla es del lado del ADS1115
+    no: 4
+  - id: 4
+    accion: "Apaga el nodo. Suelta el par del transductor en el nodo, une las dos puntas del lado de la cisterna y mide la continuidad del cable de punta a punta."
+    debes_ver: "Menos de 5 Ω."
+    esperado: {min: 0, max: 5, unidad: Ω}
+    si: 5
+    no: {causa: cable_roto, remedio: "Cambia el tramo de cable del transductor (apantallado 2 × 0,34 mm²); su ruta y su largo salen de la configuración de la casa.", ir: cierre}
+  - id: 5
+    accion: "Vuelve a conectar el par y enciende el nodo. Mide la tensión en los bornes del transductor, en la cisterna."
+    debes_ver: "12 V o más (C-HW-31)."
+    esperado: {min: 12, max: 25.2, unidad: V}
+    si: {causa: transductor_danado, remedio: "Cambia el transductor de nivel por el de repuesto.", ir: cierre}
+    no: {causa: borne_flojo, remedio: "El cable está bien pero no llega la tensión: revisa y rehaz el empalme o el conector del lado de la cisterna.", ir: cierre}
+cierre:
+  debes_ver: "El panel muestra el nivel en % y no hay cambios válido/inválido durante 1 h."
+piezas: ["multímetro", "destornillador plano pequeño", "cepillo y limpiador de contactos", "grasa dieléctrica",
+         "10 m de cable apantallado 2 × 0,34 mm²", "transductor de repuesto (si la casa lo tiene)"]
+prueba_banco:
+  id: TB-DIAG-NIV-01
+  provoca: "El MCP4728 del protoboard pone 1,8 V (12 mA) en A0 del 0x4A 60 s y luego 0 V (0 mA) 120 s."

@@ -1,0 +1,55 @@
+# A-34 · nodo-agua · nivel de la cisterna: el lazo va y viene entre válido y 0 mA (intermitente).
+# Misma detección que AGU-NIV-01; el motor la reparte por patrón (fija → 01, intermitente → 02).
+formato: 1
+codigo: AGU-NIV-02
+nodo: nodo-agua
+sintoma: "Nivel de la cisterna que va y viene entre válido y sin corriente"
+tipo: falta
+patron: intermitente
+modo: correctivo
+riesgo: baja_tension
+deteccion:
+  regla: umbral
+  senal: nivel_ma
+  bajo: 3.8
+  duracion_s: 10
+  invalido_cuenta: true
+  alternativas_sin_valor: [AGU-NIV-03]
+  intermitente: {cambios_por_hora: 3, episodios_min: 2, ventana_h: 24}
+causas:
+  - {id: borne_flojo, texto: "Borne del lazo flojo o sulfatado"}
+  - {id: cable_roce_pasamuro, texto: "Cable dañado por roce en el pasamuro o en la canaleta"}
+  - {id: humedad_caja, texto: "Humedad dentro de la caja del nodo o en el empalme del transductor"}
+pasos:
+  - id: 1
+    accion: "Abre la caja del nodo-agua y mira los bornes del lazo de nivel (24V+, LAZO y GND)."
+    debes_ver: "Los cables apretados (no se mueven al tirar suave), sin verde ni blanco."
+    si: 2
+    no: {causa: borne_flojo, remedio: "Limpia, aprieta los bornes y pon grasa dieléctrica.", ir: cierre}
+  - id: 2
+    accion: "Mide la tensión en la resistencia de 150 Ω y, mientras miras el multímetro, mueve con la mano el cable del transductor justo a la entrada de los bornes."
+    debes_ver: "La tensión se queda entre 0,6 y 3,0 V y no salta a 0 V al mover el cable."
+    si: 3
+    no: {causa: borne_flojo, remedio: "El falso contacto está en el borne o en la punta del cable: corta la punta, pela de nuevo, aprieta y pon grasa dieléctrica.", ir: cierre}
+  - id: 3
+    accion: "Con el multímetro igual, mueve el cable donde pasa por el pasamuro y por la canaleta."
+    debes_ver: "La tensión no salta a 0 V al mover el cable."
+    si: 4
+    no: {causa: cable_roce_pasamuro, remedio: "Cambia el tramo dañado y protege el paso con un pasacable de goma.", ir: cierre}
+  - id: 4
+    accion: "Mira por dentro la caja del nodo y el empalme del transductor en la cisterna."
+    debes_ver: "Todo seco: sin gotas ni óxido, el empaque de la tapa entero y los prensaestopas apretados."
+    si: 5
+    no: {causa: humedad_caja, remedio: "Seca, cambia el empaque o el prensaestopas y pon una bolsita de sílica; sella el empalme con termocontráctil con adhesivo.", ir: cierre}
+  - id: 5
+    accion: "Mira en el informe del diagnóstico si las caídas coinciden con lluvia."
+    debes_ver: "Las caídas NO coinciden con lluvia."
+    si: {procedimiento: AGU-NIV-01}      # sin pista de humedad: revisión completa del lazo
+    no: {causa: humedad_caja, remedio: "Entra agua con la lluvia: revisa el sellado del empalme y de la caja, y la ruta del cable (que no junte agua).", ir: cierre}
+cierre:
+  debes_ver: "El panel muestra el nivel en % y no hay cambios válido/inválido durante 24 h."
+piezas: ["multímetro", "destornillador plano pequeño", "limpiador de contactos", "grasa dieléctrica",
+         "pasacable de goma", "termocontráctil con adhesivo", "bolsita de sílica"]
+prueba_banco:
+  id: TB-DIAG-NIV-02
+  provoca: "El MCP4728 alterna 1,8 V (12 mA) 60 s y 0 V (0 mA) 15 s, 5 veces seguidas (más de 3 cambios en una hora)."

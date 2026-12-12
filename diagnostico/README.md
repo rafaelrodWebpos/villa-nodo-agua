@@ -1,0 +1,42 @@
+# Diagnóstico guiado A-34 — nodo-agua (fase F1, sin hardware)
+
+El sistema detecta qué señal **falta**, **sobra**, está **fuera de rango** o **atascada**, si la
+falla es **fija**, **intermitente** o una **deriva** lenta, y guía paso a paso (Sí/No, con «qué debes
+ver») hasta la pieza. Por ahora vive aquí; más adelante se muda al repo del hub.
+
+| Archivo | Qué es |
+|---|---|
+| `procedimientos/AGU-NIV-01…06.yaml` | Los 6 procedimientos del nivel de la cisterna (formato 1) |
+| `esquema.py` | El formato 1 (descrito arriba del archivo) y su validador; `cargar()` lee y valida todos |
+| `motor.py` | Motor de reglas: `diagnosticar(historial, procedimientos)`, `desde_mqtt(...)` y `Guia` (paso a paso). Solo biblioteca estándar, local, sin internet |
+| `../scripts/ci/diagnostico_check.py` | CI: formato válido y cada procedimiento con su prueba de banco escrita |
+| `../tests/host/test_diagnostico.py` | Pruebas de host con historiales simulados para cada código |
+| `../tests/bench/diagnostico_banco.py` | Prueba de banco que provoca cada falla con el protoboard (escrita, sin correr) |
+| `../scripts/bench/diagnostico.sh` | La prueba de banco con un comando; `../scripts/diagnostico/verificar_banco.py` la juzga |
+
+## Códigos
+
+| Código | Lo que ve el sistema | Tipo / patrón | Regla |
+|---|---|---|---|
+| AGU-NIV-01 | Lazo en 0 mA (< 3,8 mA ≥ 10 s) | falta / fija | `umbral` sobre `nivel_ma` |
+| AGU-NIV-02 | Va y viene entre válido y 0 mA (> 3 cambios en una hora o ≥ 2 episodios en 24 h) | falta / intermitente | la misma; el motor reparte por patrón |
+| AGU-NIV-03 | > 20,5 mA ≥ 10 s | fuera_rango / fija | `umbral` |
+| AGU-NIV-04 | `falla_adc` del 0x4A | falta / fija | `estado` sobre `adc_0x4a`; prevalece sobre 01–03 |
+| AGU-NIV-05 | El nivel no cambia más de 2 cm en 24 h y el DAE contó ≥ 200 L | atascada / fija | `atascada` |
+| AGU-NIV-06 | Baja ≥ 0,5 cm por cada 24 h sin consumo, todas las semanas, ≥ 14 días | fuera_rango / deriva (preventivo) | `deriva` |
+
+Los umbrales salen de los YAML (una sola fuente) y del FSD (FR-NIV-02, C-HW-27, C-HW-31).
+
+## Comandos
+
+```bash
+python3 scripts/ci/diagnostico_check.py          # formato (CI)
+python3 tests/host/test_diagnostico.py           # motor con historiales simulados (CI)
+scripts/bench/diagnostico.sh TB-DIAG-NIV-01      # banco: provoca la falla y verifica (todavía sin correr)
+```
+
+## Límite conocido
+
+Con el tópico `nivel` de hoy, una lectura inválida no dice si la corriente quedó baja o alta: el
+motor da AGU-NIV-01 (lo más común) con AGU-NIV-03 de alternativa. Para distinguirlos, el nodo tiene
+que publicar `ma` (anotado en `fsd_pending` de `testing/test-plan.yaml`).

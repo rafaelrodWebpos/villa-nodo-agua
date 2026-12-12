@@ -1,0 +1,48 @@
+# A-34 · nodo-agua · nivel de la cisterna: corriente del lazo mayor de 20,5 mA (FR-NIV-02).
+formato: 1
+codigo: AGU-NIV-03
+nodo: nodo-agua
+sintoma: "Nivel de la cisterna inválido: el lazo da más de 20,5 mA"
+tipo: fuera_rango
+patron: fija
+modo: correctivo
+riesgo: baja_tension
+deteccion:
+  regla: umbral
+  senal: nivel_ma
+  alto: 20.5
+  duracion_s: 10
+  intermitente: {cambios_por_hora: 3, episodios_min: 2, ventana_h: 24}
+causas:
+  - {id: agua_conector, texto: "Agua en el conector o en el empalme del transductor"}
+  - {id: cable_en_corto, texto: "Cable del transductor en corto"}
+  - {id: ajuste, texto: "Ajuste: resistencia del lazo que no es de 150 Ω o transductor de otro tipo en la configuración de la casa"}
+  - {id: transductor_danado, texto: "Transductor de nivel dañado (da más corriente de la debida)"}
+pasos:
+  - id: 1
+    accion: "En la cisterna, abre el empalme o el conector del cable del transductor."
+    debes_ver: "Seco por dentro, sin agua ni verde."
+    si: 2
+    no: {causa: agua_conector, remedio: "Seca y rehaz el empalme con termocontráctil con adhesivo; deja la punta de venteo fuera del agua.", ir: cierre}
+  - id: 2
+    accion: "Apaga el nodo. Suelta el par en el nodo y en el transductor, y mide la resistencia entre los dos hilos."
+    debes_ver: "Abierto: más de 1 MΩ."
+    si: 3
+    no: {causa: cable_en_corto, remedio: "Cambia el tramo de cable del transductor.", ir: cierre}
+  - id: 3
+    accion: "Con el nodo apagado, mide la resistencia del lazo (la de 150 Ω) en el nodo."
+    debes_ver: "Entre 148,5 y 151,5 Ω (150 Ω ± 1 %, C-HW-27)."
+    esperado: {min: 148.5, max: 151.5, unidad: Ω}
+    si: 4
+    no: {causa: ajuste, remedio: "Pon una resistencia de 150 Ω ± 1 % (C-HW-27).", ir: cierre}
+  - id: 4
+    accion: "En el panel, abre la configuración de la casa y mira el tipo de transductor de nivel."
+    debes_ver: "Transductor de 4–20 mA, con el rango de su etiqueta."
+    si: {causa: transductor_danado, remedio: "Cambia el transductor de nivel por el de repuesto.", ir: cierre}
+    no: {causa: ajuste, remedio: "Corrige el tipo y el rango del transductor en la configuración de la casa.", ir: cierre}
+cierre:
+  debes_ver: "El panel muestra el nivel en % y la corriente del lazo entre 4 y 20 mA durante 1 h."
+piezas: ["multímetro", "resistencia de 150 Ω ± 1 %", "termocontráctil con adhesivo", "transductor de repuesto (si la casa lo tiene)"]
+prueba_banco:
+  id: TB-DIAG-NIV-03
+  provoca: "El MCP4728 pone 3,15 V (21 mA) en A0 del 0x4A 120 s."
