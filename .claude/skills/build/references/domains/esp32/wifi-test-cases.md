@@ -125,7 +125,7 @@ of publication; at QoS 1 no message is redelivered more than once; no reboot.
 ```
 WiFi Network: TestNetwork
 Password: testpassword123
-DHCP Range: 192.168.1.100-200
+DHCP Range: 192.0.2.100-200
 ```
 
 ### Monitoring Commands
