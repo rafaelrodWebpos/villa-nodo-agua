@@ -57,7 +57,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     # Contar, no `grep -q`: con pipefail, -q corta la tubería en el primer hallazgo,
     # git log muere por SIGPIPE (141) y el `if` leería «sin hallazgo» en un diff
     # de más de ~64 KB (H-74).
-    hits=$(set +o pipefail; git log -p --format='%B' $range | grep -F -c -f "$patterns" || true)
+    # Solo mensajes y líneas añadidas: quitar del repo una línea con un valor de .env es
+    # justo lo que se quiere, y ya está en el historial (no se reescribe; 2026-12-12).
+    hits=$(set +o pipefail; { git log --format='%B' $range; git log -p --format= $range | grep '^+'; } \
+           | grep -F -c -f "$patterns" || true)
     [ "$hits" -eq 0 ] || fail "un valor de .env aparece en los commits que se suben ($range)"
   fi
   # MAC en las líneas añadidas (regla del propietario, 2026-12-07: ninguna MAC va al repo,
