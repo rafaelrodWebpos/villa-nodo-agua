@@ -1,0 +1,8 @@
+[    0.0 s] === rearme ===
+[    0.0 s] sin broker: t_rearme_min = 10 (fábrica 10; si el nodo tiene otro valor, pasar --t-rearme-min)
+[    0.0 s] flotador SIN agua y nivel 41 %: el RELÉ debe estar alto (cortado)
+[    6.1 s] flotador CON agua y nivel 25 % (0.840 V; 25.0 %): 630 s sin rearme
+[  636.2 s] nivel 41.7 % (1.000 V = 6.67 mA): el RELÉ debe bajar a los 600 s
+[ 1281.2 s] === resultado ===
+[ 1281.2 s] rearme: FALLA
+[ 1281.2 s]   - el RELÉ no bajó (sin rearme) en 630 s
