@@ -28,7 +28,7 @@ import time
 import pytest
 
 import estabilidad as est
-from benchlib import case
+from benchlib import case, fecha_hora_rd
 from test_mqtt import _a_operativo, _nodo, _suscribir, configurado
 
 CICLO_S = 60
@@ -48,7 +48,7 @@ else:
 
 
 def _hora(t):
-    return time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(t))
+    return fecha_hora_rd(t)        # §1.6: hora de RD con desfase, sin depender del TZ del contenedor
 
 
 try:

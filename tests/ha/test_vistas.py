@@ -12,7 +12,8 @@
 import re
 import unicodedata
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import jinja2
 import pytest
@@ -318,9 +319,13 @@ class DisparoMqtt:
             self.payload_json = payload
 
 
+ZONA_RD = ZoneInfo("America/Santo_Domingo")
+
+
 def _env_ha():
     env = _env()
-    env.filters["timestamp_custom"] = lambda t, f: datetime.fromtimestamp(float(t), timezone.utc).strftime(f)
+    # como HA con time_zone America/Santo_Domingo: timestamp_custom da la hora local (§1.6)
+    env.filters["timestamp_custom"] = lambda t, f: datetime.fromtimestamp(float(t), ZONA_RD).strftime(f)
     return env
 
 
@@ -339,12 +344,13 @@ def aviso(topic, payload):
 
 
 TOPICO = "sitio1/zona1/agua-a1b2c3/evento"
-TS = 1_800_000_000                # 2027-01-15 08:00 UTC (= AHORA)
+TS = 1_800_000_000                # 2027-01-15 08:00 UTC = 04:00 en hora de RD (= AHORA)
 
 
 def test_aviso_casa_cerrada_con_valor_y_hora():          # FR-VIG-02
     m = aviso(TOPICO, {"tipo": "casa_cerrada", "v": True, "antes": False, "ts": TS, "edad_s": 0})
-    assert "ACTIVADA" in m and "DESACTIVADA" not in m and "15/01 08:00" in m
+    assert "ACTIVADA" in m and "DESACTIVADA" not in m and "15/01 04:00" in m
+    assert "08:00" not in m                                # nunca la hora UTC a la vista (§1.6)
     m = aviso(TOPICO, {"tipo": "casa_cerrada", "v": False, "antes": True, "ts": TS, "edad_s": 0})
     assert "DESACTIVADA" in m
 
@@ -356,7 +362,7 @@ def test_aviso_sondas_inactivas():                        # FR-VIG-03
 
 def test_aviso_consumo_permitido_con_hora_de_fin():        # FR-VIG-04
     m = aviso(TOPICO, {"tipo": "consumo_permitido", "hasta_min": 40, "ts": TS, "edad_s": 3})
-    assert "hasta las 08:40" in m and "08:00" in m
+    assert "hasta las 04:40" in m and "04:00" in m and "08:" not in m
 
 
 def test_aviso_falla_nvs_con_motivo():                     # FR-VIG-05
@@ -365,7 +371,7 @@ def test_aviso_falla_nvs_con_motivo():                     # FR-VIG-05
 
 def test_sin_ts_la_hora_sale_de_edad_s():
     m = aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "escritura", "edad_s": 600})
-    assert "15/01 07:50" in m                               # AHORA (08:00) − 10 min
+    assert "15/01 03:50" in m and "07:50" not in m          # AHORA (04:00 en hora de RD) − 10 min
 
 
 def test_no_avisa_de_otros_eventos_ni_nodos():

@@ -47,10 +47,10 @@ EOF
 echo "precondiciones: OK"
 [ "${1:-}" = "--check" ] && exit 0
 
-# 4 · lanzar (≈ 24 h + preparación); TZ=AST4 → horas locales en la evidencia
+# 4 · lanzar (≈ 24 h + preparación); las horas de la evidencia salen en hora de RD (benchlib.fecha_hora_rd, §1.6)
 echo "lanzada $(date '+%F %T %z'); salida en $SALIDA"
 nohup flock -n "$LOCK" timeout 93600 docker run --rm --network host -v "$PWD":/p -w /p \
-    -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=AST4 -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
+    -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
     /opt/bench-venv/bin/python -m pytest tests/bench/test_wdt.py --firmware-dir "$FW" \
     -p no:cacheprovider -q -rA --tb=short > "$SALIDA" 2>&1 &
 echo "pid $!"
