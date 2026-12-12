@@ -11,6 +11,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "es_ticks.h"
 #include "nvs.h"
 #include "es_hw.h"
 #include "proteccion.h"
@@ -383,7 +384,7 @@ static void tarea_medidas(void *arg)
         memcpy(s_med.v, v, sizeof v);
         s_med.seq++;
         xSemaphoreGive(s_mux);
-        vTaskDelayUntil(&ultimo, pdMS_TO_TICKS(MEDIDAS_MS));
+        vTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS));
     }
 }
 
@@ -400,7 +401,7 @@ static void tarea_pinza(void *arg)
         s_pin.i_rms = i;
         s_pin.seq++;
         xSemaphoreGive(s_mux);
-        vTaskDelay(pdMS_TO_TICKS(PINZA_MS));
+        vTaskDelay(ES_TICKS(PINZA_MS));
     }
 }
 
@@ -538,7 +539,7 @@ static void tarea_proteccion(void *arg)
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }
         if (!(s_g.wdt_bloquear && *s_g.wdt_bloquear)) esp_task_wdt_reset();
-        vTaskDelayUntil(&ultimo, pdMS_TO_TICKS(PROT_PERIODO_MS));
+        vTaskDelayUntil(&ultimo, ES_TICKS(PROT_PERIODO_MS));
     }
 }
 

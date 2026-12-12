@@ -147,6 +147,17 @@ add_executable(test_es test_es.c ${COMP}/es/es.c ${COMP}/fugas/fugas.c ${COMP}/b
 target_include_directories(test_es PRIVATE ${NUCLEOS_INC})
 target_link_libraries(test_es m)
 add_test(NAME TC-IO-A1 COMMAND test_es)
+
+# H-100: el reloj de FreeRTOS del proyecto, leído de sdkconfig.defaults (no fijo en el stub)
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../../sdkconfig.defaults HZ_LINEA REGEX "^CONFIG_FREERTOS_HZ=")
+string(REGEX REPLACE "^CONFIG_FREERTOS_HZ=" "" FREERTOS_HZ "${HZ_LINEA}")
+# H-100 · ES_TICKS: espera constante de 0 ticks → no compila (positivo y negativo)
+add_executable(test_es_ticks test_es_ticks.c)
+target_include_directories(test_es_ticks PRIVATE ${COMP}/es/include ${CMAKE_CURRENT_SOURCE_DIR}/stubs)
+target_compile_definitions(test_es_ticks PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ})
+add_test(NAME TC-IO-A2-ticks COMMAND test_es_ticks)
+add_test(NAME TC-IO-A2-ticks-cero-no-compila
+         COMMAND sh -c "! ${CMAKE_C_COMPILER} -fsyntax-only -DconfigTICK_RATE_HZ=${FREERTOS_HZ} -I${COMP}/es/include -I${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/es_ticks_cero.c 2>err.txt && grep -q 'H-100: espera de 2 ms = 0 ticks' err.txt")
 add_executable(test_proteccion test_proteccion.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS}
                ${COMP}/ordenes/ordenes.c ${COMP}/configuracion/configuracion.c)
 target_include_directories(test_proteccion PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include ${COMP}/ordenes/include ${COMP}/configuracion/include)
@@ -222,3 +233,6 @@ add_executable(test_hora_g6 test_hora_g6.c ${COMP}/hora/hora.c ${COMP}/portal/po
 target_include_directories(test_hora_g6 PRIVATE ${COMP}/hora/include ${COMP}/portal/include)
 add_test(NAME TC-TIME-A1 COMMAND test_hora_g6 a1)
 add_test(NAME TC-TIME-A5 COMMAND test_hora_g6 a5)
+if(NOT FREERTOS_HZ)
+  message(FATAL_ERROR "sdkconfig.defaults sin CONFIG_FREERTOS_HZ (H-100)")
+endif()

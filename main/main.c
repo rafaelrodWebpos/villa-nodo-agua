@@ -33,6 +33,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "es_ticks.h"
 #include "mqtt_client.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -345,7 +346,7 @@ static void reentrada_portal(void)
         nvs_commit(h);
         nvs_close(h);
     }
-    vTaskDelay(pdMS_TO_TICKS(100));                        /* deja salir la línea A10 */
+    vTaskDelay(ES_TICKS(100));                        /* deja salir la línea A10 */
     esp_restart();
 }
 
@@ -549,7 +550,7 @@ static void tarea_gestor(void *arg)
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));                 /* NFR-WDT-01: tarea de conectividad */
     for (;;) {
         esp_task_wdt_reset();
-        if (xQueueReceive(s_eventos_mqtt, &ev, pdMS_TO_TICKS(WDT_ALIMENTO_MS)) == pdTRUE)
+        if (xQueueReceive(s_eventos_mqtt, &ev, ES_TICKS(WDT_ALIMENTO_MS)) == pdTRUE)
             transicion(ev, (con_guardas_t){0});
     }
 }
@@ -882,14 +883,14 @@ static void tarea_ciclo(void *arg)
         xSemaphoreGiveRecursive(s_lock);
         if (operativo) publicar_status();
         /* Espera al ciclo siguiente en tramos, alimentando el watchdog */
-        const TickType_t siguiente = ultimo + pdMS_TO_TICKS(PERIODO_CICLO_MS);
-        while ((TickType_t)(siguiente - xTaskGetTickCount()) - 1u < pdMS_TO_TICKS(PERIODO_CICLO_MS)) {
+        const TickType_t siguiente = ultimo + ES_TICKS(PERIODO_CICLO_MS);
+        while ((TickType_t)(siguiente - xTaskGetTickCount()) - 1u < ES_TICKS(PERIODO_CICLO_MS)) {
             if (!s_wdt_bloquear) esp_task_wdt_reset();
             TickType_t falta = siguiente - xTaskGetTickCount();
-            vTaskDelay(falta < pdMS_TO_TICKS(WDT_ALIMENTO_MS) ? falta : pdMS_TO_TICKS(WDT_ALIMENTO_MS));
+            vTaskDelay(falta < ES_TICKS(WDT_ALIMENTO_MS) ? falta : ES_TICKS(WDT_ALIMENTO_MS));
         }
         ultimo = siguiente;
-        while (s_wdt_bloquear) vTaskDelay(pdMS_TO_TICKS(1000));   /* E13 wdt-test: sin alimentar */
+        while (s_wdt_bloquear) vTaskDelay(ES_TICKS(1000));   /* E13 wdt-test: sin alimentar */
     }
 }
 
@@ -945,7 +946,7 @@ static void tarea_comandos_usj(void *arg)
             uint32_t n = usb_serial_jtag_ll_read_rxfifo(buf, sizeof buf);
             for (uint32_t i = 0; i < n; i++) comando_byte(&l, buf[i]);
         } else {
-            vTaskDelay(pdMS_TO_TICKS(20));
+            vTaskDelay(ES_TICKS(20));
         }
     }
 }

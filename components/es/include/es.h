@@ -37,6 +37,19 @@ uint16_t es_ads_config(int canal);
 /* Cuentas de la conversión → voltios */
 float es_ads_voltios(int16_t cuentas);
 
+/* H-100: el resultado se lee solo cuando la conversión terminó (bit OS = 1 en el registro de
+ * configuración). Antes se esperaba vTaskDelay(pdMS_TO_TICKS(2)) = 0 ticks con el reloj a 100 Hz
+ * y se leía la conversión del canal anterior (corrimiento de un canal en los 3 ADS1115). */
+#define ES_ADS_PRIMERA_US   1000u   /* 860 muestras/s: ~1,16 ms por conversión */
+#define ES_ADS_SONDEO_US    100u    /* pausa entre lecturas del registro de configuración */
+#define ES_ADS_TOPE_US      5000u   /* sin el bit OS en 5 ms → lectura fallida (falla_adc) */
+typedef enum { ES_ADS_LISTA, ES_ADS_SEGUIR, ES_ADS_FALLA } es_ads_espera_t;
+/* Un paso de la espera: `leido` = la lectura del registro de configuración salió bien; `cfg` = su
+ * valor; `pedido` = la palabra escrita (es_ads_config); `transcurrido_us` = tiempo desde que se pidió
+ * la conversión. LISTA exige OS = 1 y el resto del registro igual al pedido (canal, PGA, modo,
+ * velocidad): si el ADS se reinició en medio, el dato no es del canal pedido → FALLA. */
+es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_t transcurrido_us);
+
 /* ---- Conversiones de los canales (P4, P5, P9, P18) ---- */
 #define ES_VREF_SONDAS_V 3.3f     /* referencia nominal de los lazos (FSD 0.6.0, §2.2) */
 #define ES_VREF_MIN_V    3.0f     /* A3 del 0x4A fuera de 3,0–3,6 V: se usa la nominal */

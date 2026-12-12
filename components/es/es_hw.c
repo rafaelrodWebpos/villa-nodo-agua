@@ -7,6 +7,7 @@
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_rom_sys.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -62,7 +63,18 @@ bool es_hw_ads_leer(int k, int canal, int16_t *cuentas)
     uint16_t cfg = es_ads_config(canal);
     uint8_t w[3] = { 0x01, (uint8_t)(cfg >> 8), (uint8_t)cfg };
     if (i2c_master_transmit(s_ads[k], w, sizeof w, 20) != ESP_OK) return false;
-    vTaskDelay(pdMS_TO_TICKS(2));                       /* 860 muestras/s: 1,2 ms por conversión */
+    /* H-100: esperar el bit OS (no un vTaskDelay: 2 ms son 0 ticks con el reloj a 100 Hz) */
+    const int64_t t0 = esp_timer_get_time();
+    esp_rom_delay_us(ES_ADS_PRIMERA_US);
+    for (;;) {
+        uint8_t rc = 0x01, c[2] = { 0 };
+        bool leido = i2c_master_transmit_receive(s_ads[k], &rc, 1, c, 2, 20) == ESP_OK;
+        es_ads_espera_t e = es_ads_espera(leido, (uint16_t)((c[0] << 8) | c[1]), cfg,
+                                          (uint32_t)(esp_timer_get_time() - t0));
+        if (e == ES_ADS_LISTA) break;
+        if (e == ES_ADS_FALLA) return false;
+        esp_rom_delay_us(ES_ADS_SONDEO_US);
+    }
     uint8_t reg = 0x00, r[2];
     if (i2c_master_transmit_receive(s_ads[k], &reg, 1, r, 2, 20) != ESP_OK) return false;
     *cuentas = (int16_t)((r[0] << 8) | r[1]);

@@ -7,6 +7,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "es_ticks.h"
 #include "cola_eventos.h"
 #include "configuracion.h"
 #include "fugas.h"
@@ -183,7 +184,7 @@ static void tarea(void *arg)
     (void)arg;
     uint32_t ultima_med = 0;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(PASO_MS));
+        vTaskDelay(ES_TICKS(PASO_MS));
         bool op = s_g.operativo();
         prot_foto_t f;
         proteccion_foto(&f);
