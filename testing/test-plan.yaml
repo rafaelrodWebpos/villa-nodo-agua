@@ -2040,6 +2040,21 @@ tests:
     evidence: CI host-tests (ctest), log del run 46170629925
     observed: >
       FSD 0.8.11: cerrar (V05 sin bloqueo), ocupado, fuga_activa, ignorada en CERRADA, V08, cortar, sin_agua, nivel_bajo, bloqueada; posponer una vez y la segunda con estado; ejercicio por orden (V13).
+  - id: TC-CFG-B1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: bench
+    verifies: [FR-CFG-A1]
+    needs: [bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.24 (P39, P41; condición de Rafael del 13-dic para el #114): la imagen de antes de nivel_flotador_pct
+      configurada con ejercicio_dias=40 y consumo_diario_l=80; la imagen nueva grabada encima sin borrar la NVS
+      → config/state con 40, 80 y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
+      NVS en blanco y PORTAL
+    impl: tests/bench/test_conserva_config.py::test_tc_cfg_b1_conserva_config (scripts/bench/regresion_corta.sh)
+    status: not_run
   - id: TC-CFG-A1
     shape: atomic
     kind: negative
