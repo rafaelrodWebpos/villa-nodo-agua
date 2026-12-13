@@ -38,9 +38,22 @@ serigrafía, de G hacia el otro extremo: G · 5V · 14 · 13 · 12 · 11 · 10 �
 - **TC-FLO-B1** (banco con el sensor real, §4.10; código en `tests/bench/test_piezas_reales.py`, en xfail hasta poner `flotador-real` en `yes`): las tres posiciones (arriba, abajo y un hilo suelto) dan agua, sin agua y sin agua. La lectura sale de MQTT y de la consola; el operador mueve el flotador cuando el panel se lo pide.
 - Después, las filas que hoy simulan el flotador con IO26 (JRN-01.4 a JRN-01.8, TC-SON-A5 y TC-SEC-A2) siguen con IO26. El flotador real no las sustituye.
 
-**Nota para la villa (no bloquea el banco):** con 6–10 m hasta la cisterna, el catálogo pide un **lazo supervisado
-(ADS1115) o un optoacoplador a 12 V**, no un GPIO directo. Queda como pregunta para la próxima ronda del FSD; está en
-`fsd_pending`.
+**Para la villa: optoacoplador a 12 V (decidido en el FSD 0.8.24, P38 y C-HW-34).** Con 6–10 m hasta la cisterna
+no alcanza un GPIO directo: el flotador cierra los 12 V del nodo hacia el LED de un optoacoplador, y la salida del opto
+va al GPIO 10. **Las piezas no se compran ahora: se compran cerca de instalar la cisterna (2027)** (Rafael, 13-dic-2026).
+El banco sigue con el flotador directo al GPIO 10 (TC-FLO-B1) hasta entonces.
+
+| Pieza (C-HW-34) | Cant. | En casa (`compartido/inventario-en-casa.md`, 13-dic) | Compra |
+|---|---|---|---|
+| Optoacoplador PC817 o equivalente | 1 (+1 de repuesto) | No | Cerca de instalar la cisterna (2027) |
+| TVS bidireccional SMBJ15CA (≥ 15 V de trabajo; la LiFePO4 carga hasta 14,6 V) | 1 (+1) | No | Cerca de instalar la cisterna (2027) |
+| Resistencia 1 kΩ **½ W** (del lado de 12 V, antes del cable) | 1 (+1) | No: el kit de 1 kΩ es de ¼ W, no sirve aquí | Cerca de instalar la cisterna (2027) |
+| Diodo en antiparalelo con el LED del opto (tipo 1N4148) | 1 (+1) | No | Cerca de instalar la cisterna (2027) |
+| Pull-up 10 kΩ a 3,3 V | 1 | Sí (kit de resistencias ¼ W) | — |
+| Condensador 100 nF a GND junto al nodo | 1 | Sí (5 «104»; reservar uno, los demás son del medidor DAE) | — |
+
+Con las piezas, la prueba es C-HW-34 (field): en la obra, con el cable real, flotador cerrado = `agua`, abierto y con un
+hilo suelto = `sin_agua`. El aviso de flotador pegado (FR-BOM-11) ya está en el firmware y en HA.
 
 ---
 
@@ -109,7 +122,8 @@ Hasta entonces no hay ningún paso físico.
 
 | Pieza | Paso físico ese día | Bloqueo antes del paso |
 |---|---|---|
-| Flotador ES7510 | Sí: tester y luego GPIO 10 (7.º desde G) | Ninguno en el banco; en la villa, el largo (fsd_pending) |
+| Flotador ES7510 | Sí: tester y luego GPIO 10 (7.º desde G) | Ninguno en el banco; en la villa va por optoacoplador (C-HW-34) |
+| Piezas del optoacoplador (PC817, SMBJ15CA, 1 kΩ ½ W, diodo) | No se compran ahora | Se compran cerca de instalar la cisterna (2027) |
 | SCT-013 | Solo la **030** (por comprar); la de 100 A va al nodo de energía | La 030 todavía no está comprada |
 | Gravity + INA226 | Sí, tras leer la hoja del GP8302 | Tensión del lazo y direcciones en `/api/i2c/health` |
 | MCP23017 | No (se guarda) | Placa de lazos pausada (§4.10) |

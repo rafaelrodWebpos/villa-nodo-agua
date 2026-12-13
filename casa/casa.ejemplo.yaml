@@ -27,4 +27,10 @@ nodo_agua:                     # FSD-nodo-agua; pines: placa v1 (components/es/i
     - {n: 6, zona: null}
     - {n: 7, zona: null}
     - {n: 8, zona: null}
+  mantenimiento:               # P41: ventana de HA (OTA, ejercicio de la válvula, recordatorio), hora de RD
+    semana: 1                  # 1–4: la n-ésima vez que cae `dia` en el mes (1 = el primero)
+    dia: sabado                # lunes … domingo
+    inicio: "08:00"            # HH:MM; la ventana termina el mismo día
+    duracion_min: 120          # 30–240
   config: {}                   # solo lo que difiere de fábrica; nombres y rangos de config/set (§16)
+                               # p. ej. nivel_flotador_pct: 25 (15–90; P39: nivel al que conmuta el flotador)

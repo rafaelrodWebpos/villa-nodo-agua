@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Paquete de Home Assistant de las sondas de fuga, sacado del archivo de la casa (D25).
+"""Paquete de Home Assistant de la casa para el nodo de agua, sacado del archivo de la casa (D25).
 Pone a cada `binary_sensor.agua_fuga_<n>` el nombre de su zona y los atributos `zona_id`,
 `zona_tipo` y `zona_clase`, para que las automatizaciones usen el tipo y la clase de la zona,
-nunca el nombre de un cuarto. Las sondas no instaladas (zona null) no se tocan.
+nunca el nombre de un cuarto. Las sondas no instaladas (zona null) no se tocan. Además,
+`binary_sensor.agua_ventana_mantenimiento` con la ventana de `nodo_agua.mantenimiento` (P41), que usa
+ha/paquetes/mantenimiento_agua.yaml (FR-MAN-01…03); en la hora de HA, que es la de RD.
 El paquete generado es de la casa: va a `packages/` de HA, nunca al repo.
   python3 scripts/casa/ha_agua.py <casa.yaml> <salida.yaml>"""
 import pathlib
@@ -27,7 +29,20 @@ def paquete(casa):
         custom[f"binary_sensor.agua_fuga_{s['n']}"] = {
             "friendly_name": f"Fuga · {z['nombre']}",
             "zona_id": z["id"], "zona_tipo": z.get("tipo"), "zona_clase": casa_agua.clase(z)}
-    return {"homeassistant": {"customize": custom}}
+    return {"homeassistant": {"customize": custom},
+            "template": [{"binary_sensor": [sensor_ventana(casa_agua.ventana(casa))]}]}
+
+
+def sensor_ventana(v):
+    """La ventana como binary_sensor de plantilla: la n-ésima vez del día en el mes, de inicio a inicio + duración."""
+    h, m = (int(x) for x in v["inicio"].split(":"))
+    ini = h * 60 + m
+    sem, dia = v["semana"], casa_agua.DIAS.index(v["dia"])
+    return {"name": "Agua ventana mantenimiento", "unique_id": "agua_ventana_mantenimiento",
+            "icon": "mdi:calendar-clock",
+            "state": (f"{{% set n = now() %}}{{% set m = n.hour * 60 + n.minute %}}"
+                      f"{{{{ n.weekday() == {dia} and {7 * (sem - 1) + 1} <= n.day <= {7 * sem} "
+                      f"and {ini} <= m < {ini + v['duracion_min']} }}}}")}
 
 
 def main(argv):
@@ -42,7 +57,7 @@ def main(argv):
         return 1
     texto = CABECERA + yaml.safe_dump(paquete(casa), allow_unicode=True, sort_keys=False)
     pathlib.Path(argv[2]).write_text(texto, encoding="utf-8")
-    print(f"{argv[2]}: {len(paquete(casa)['homeassistant']['customize'])} sondas")
+    print(f"{argv[2]}: {len(paquete(casa)['homeassistant']['customize'])} sondas y la ventana de mantenimiento")
     return 0
 
 

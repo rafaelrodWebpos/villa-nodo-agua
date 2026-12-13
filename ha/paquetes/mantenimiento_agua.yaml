@@ -1,0 +1,159 @@
+# Paquete de Home Assistant: ventana de mantenimiento del nodo de agua (FSD P41, FR-MAN-01…03).
+# La ventana la define el archivo de la casa (`nodo_agua.mantenimiento`, D25; de fábrica el primer
+# sábado del mes de 8:00 a 10:00 a. m., hora de RD): scripts/casa/ha_agua.py la convierte en
+# `binary_sensor.agua_ventana_mantenimiento` dentro del paquete generado de la casa. Aquí:
+# - FR-MAN-01: `script.agua_ota` solo manda `cmd/ota` dentro de la ventana; fuera, solo con
+#   `emergencia: true`, que el propietario marca a mano (la tarjeta pide confirmación). La puerta de la
+#   OTA sigue apagada hasta la auditoría S1–S7: este script no la abre.
+# - FR-MAN-02: al abrir la ventana, el botón del nodo `button.agua_ejercicio` (discovery,
+#   `{"accion":"ejercicio","motivo":"manual"}`) y el aviso con `t_cierre_ms` y `t_apertura_ms`, con el
+#   motivo del rechazo o con «sin respuesta» a los 12 min (2 carreras de 120 s como máximo, × 3; regla 7.1).
+# - FR-MAN-03: al abrir la ventana, el recordatorio de las pruebas del mes.
+# Sin HA no pasa nada de esto y el nodo sigue solo: su ejercicio (`ejercicio_dias` = 35) es el respaldo.
+# Canal: script.agua_aviso → script.villa_mensaje (Telegram) o, si falta, notificación de HA.
+# El plazo de ≤ 1 min se prueba en la casa (field); la CI (tests/ha/test_mantenimiento.py) las plantillas.
+
+template:
+  - triggers:                          # el tópico base del nodo, del `status` retenido
+      - trigger: mqtt
+        topic: "+/+/+/status"
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.topic.split('/')[2].startswith('agua-') }}"
+    sensor:
+      - name: Agua topico base
+        unique_id: agua_topico_base
+        state: "{{ trigger.topic.rsplit('/', 1)[0] }}"
+
+input_boolean:
+  agua_ejercicio_pendiente:
+    name: Agua ejercicio pendiente
+    icon: mdi:valve
+
+script:
+  agua_aviso:
+    alias: Nodo de agua — aviso al propietario
+    mode: queued
+    fields:
+      mensaje: {description: Texto del aviso, required: true}
+    sequence:
+      - if:
+          - condition: template
+            value_template: "{{ states('script.villa_mensaje') in ['on', 'off'] }}"
+        then:
+          - action: script.villa_mensaje
+            data:
+              mensaje: "{{ mensaje }}"
+        else:
+          - action: persistent_notification.create
+            data:
+              title: Nodo de agua
+              message: "{{ mensaje }} (No salió por Telegram: falta script.villa_mensaje.)"
+
+  agua_ota:
+    alias: Nodo de agua — OTA (solo en la ventana de mantenimiento)
+    mode: single
+    fields:
+      url: {description: URL https de la imagen firmada, required: true}
+      emergencia: {description: OTA de emergencia fuera de la ventana, confirmada por el propietario, default: false}
+    variables:
+      base: "{{ states('sensor.agua_topico_base') }}"
+      en_ventana: "{{ is_state('binary_sensor.agua_ventana_mantenimiento', 'on') }}"
+    sequence:
+      - if:
+          - condition: template
+            value_template: "{{ (en_ventana or (emergencia | default(false) | bool)) and base.count('/') == 2 }}"
+        then:
+          - action: mqtt.publish
+            data:
+              topic: "{{ base }}/cmd/ota"
+              payload: "{{ {'url': url} | tojson }}"
+              qos: 1
+              retain: false
+        else:
+          - action: script.agua_aviso
+            data:
+              mensaje: >-
+                Agua: OTA NO enviada: {{ 'HA no conoce el nodo' if base.count('/') != 2
+                else 'fuera de la ventana de mantenimiento' }}.
+
+automation:
+  - id: agua_ventana_abre
+    alias: Nodo de agua — ventana de mantenimiento (recordatorio y ejercicio de la válvula)
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.agua_ventana_mantenimiento
+        to: "on"
+    variables:
+      recordatorio: >-
+        Agua: ventana de mantenimiento. Pruebas del mes: 1) moja una sonda con un trapo; 2) apaga 5 min
+        el switch de la Pi (vigilante); 3) flotador y presión contra lo que se ve; 4) borneras con salitre.
+    actions:
+      - action: script.agua_aviso                                   # FR-MAN-03
+        data:
+          mensaje: "{{ recordatorio }}"
+      - if:                                                         # FR-MAN-02
+          - condition: template
+            value_template: "{{ states('button.agua_ejercicio') not in ['unavailable', 'unknown'] }}"
+        then:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.agua_ejercicio_pendiente}
+          - action: button.press
+            target: {entity_id: button.agua_ejercicio}
+        else:
+          - action: script.agua_aviso
+            data:
+              mensaje: "Agua: ejercicio de la válvula NO enviado: el nodo no está disponible en HA."
+
+  - id: agua_ejercicio_resultado
+    alias: Nodo de agua — resultado del ejercicio de la ventana
+    mode: single
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/valvula/state"
+        qos: 1
+      - trigger: mqtt
+        topic: "+/+/+/evento"
+        qos: 1
+    conditions:
+      - condition: state
+        entity_id: input_boolean.agua_ejercicio_pendiente
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and ((trigger.topic.endswith('/valvula/state') and trigger.payload_json.get('estado') == 'abierta'
+                  and (now() - states.input_boolean.agua_ejercicio_pendiente.last_changed).total_seconds() >= 5)
+                  or (trigger.topic.endswith('/evento') and trigger.payload_json.get('tipo') == 'orden_rechazada'
+                      and trigger.payload_json.get('orden') == 'valvula')) }}
+    variables:
+      p: "{{ trigger.payload_json }}"
+      mensaje: >-
+        {%- if p.get('tipo') == 'orden_rechazada' -%}
+          Agua: ejercicio de la válvula RECHAZADO por el nodo (motivo: {{ p.get('motivo', 'sin motivo') }}).
+        {%- else -%}
+          Agua: ejercicio de la válvula hecho: cerró en {{ '%.1f' | format((p.get('t_cierre_ms', 0) | float(0)) / 1000) }} s
+          y abrió en {{ '%.1f' | format((p.get('t_apertura_ms', 0) | float(0)) / 1000) }} s.
+        {%- endif -%}
+    actions:
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.agua_ejercicio_pendiente}
+      - action: script.agua_aviso
+        data:
+          mensaje: "{{ mensaje }}"
+
+  - id: agua_ejercicio_sin_respuesta
+    alias: Nodo de agua — ejercicio de la ventana sin respuesta
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.agua_ejercicio_pendiente
+        to: "on"
+        for: {minutes: 12}
+    actions:
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.agua_ejercicio_pendiente}
+      - action: script.agua_aviso
+        data:
+          mensaje: "Agua: el nodo no respondió al ejercicio de la válvula en 12 min. Revisa la válvula en la próxima visita."
