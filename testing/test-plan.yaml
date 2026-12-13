@@ -146,7 +146,8 @@ capabilities:
   bench-lazos-fuga:        {what: 8 lazos en seca/mojada/abierta/corto, available: no, reason: "CR-TB-16 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/loop"}
   bench-finales-valvula:   {what: forzar y cortar los finales de la válvula real, available: no, reason: "CR-TB-17 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/limit"}
   bench-entradas-digitales: {what: flotador, red presente y botón local, available: no, reason: "CR-TB-18 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/input y /pulse"}
-  bench-fuente-4-20ma:     {what: corriente programable 0–25 mA en la entrada de nivel, available: no, reason: CR-TB-19 — hardware en compras-nodo-agua-banco.md + fork del banco con puerta S6}
+  bench-fuente-4-20ma:     {what: corriente programable 0–25 mA en la entrada de nivel, available: no, reason: "CR-TB-19 — pendiente de pieza: DAC Gravity 4–20 mA (GP8302) e INA226 en camino (13-dic), ficha testing/fichas-piezas-en-camino.md §3; luego la API del fork con puerta S6 y estimulos.corriente_nivel/corriente_nivel_medida"}
+  flotador-real:           {what: flotador ES7510 real en el GPIO 10 de la ES32-A (ficha testing/fichas-piezas-en-camino.md §1), available: no, reason: "pendiente de pieza: el flotador está en camino (13-dic)"}
   bench-tensiones:         {what: 0–5 V en presión y Vbat equivalente, available: no, reason: "CR-TB-20 fusionada en el fork (villa-2, 13a4036), sin instalar en la Pi; estimulos.py ya usa /api/dac/*"}
   bench-senal-pinza:       {what: senoide de 60 Hz de amplitud programable en la entrada de la pinza, available: no, reason: CR-TB-21 retirada por el propietario (2026-11-29, FSD 0.8.14); sus filas pasan a manual con manual-pinza}
   manual-pinza:            {what: transformador de 9 V CA, carga conocida y multímetro del propietario; el cable de la carga pasa por la pinza con N vueltas (FR-IO-04, FR-BOM-03, FR-CIC-02/03), available: unproven}
@@ -713,13 +714,16 @@ tests:
     phase: 2
     tier: bench
     verifies: [FR-BOM-04]
-    needs: [sensores-reales, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-salidas-dut, bench-serial-monitor, dut-board]
+    needs: [flotador-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-salidas-dut, bench-serial-monitor, dut-board]
     expect: >
       flotador ES7510 real en el GPIO 10 de la ES32-A (antes, con el tester: cerrado arriba, abierto abajo).
-      Flotador arriba → flotador = agua en MQTT; abajo → sin agua y el permiso de la bomba se corta en ≤ 1 s
-      (B02, RELÉ = 1); un hilo suelto → sin agua. Una vez por tipo de señal con el sensor real (§4.10).
+      Autoprueba de arranque con flotador=ok:agua. Flotador arriba → flotador = agua en MQTT; abajo → sin_agua
+      y bomba/state CORTADA(flotador) a ≤ 1 s del sin_agua, con el relé a 1 a ≤ 1 s de la línea «bom:» (B02);
+      arriba otra vez → agua; un hilo suelto → sin_agua; hilo puesto → agua (cuenta el estado final de cada
+      paso, por si el contacto rebota). El instante del acto físico no se mide (lo hace una persona); el ≤ 1 s
+      desde la entrada ya lo prueban las filas con IO26. Una vez por tipo de señal con el sensor real (§4.10).
       Ficha: testing/fichas-piezas-en-camino.md §1
-    impl: pendiente (se escribe cuando llegue el flotador; tests/bench/)
+    impl: tests/bench/test_piezas_reales.py::test_tc_flo_b1_flotador_real (pendiente de pieza; xfail por flotador-real)
     status: not_run
   - id: TC-NIV-B1
     shape: atomic
@@ -728,13 +732,15 @@ tests:
     phase: 2
     tier: bench
     verifies: [FR-NIV-01, FR-NIV-02]
-    needs: [bench-fuente-4-20ma, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    needs: [bench-fuente-4-20ma, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       el DAC Gravity 4–20 mA (CR-TB-19) sobre el shunt de 150 Ω al A0 del 0x4A, con el INA226 midiendo la
-      corriente: 4 / 8 / 12 / 16 / 20 mA → nivel según FR-NIV-01 (12 mA → 62,5 % con rango 500 cm y altura útil
-      400 cm) y el INA226 ± 0,2 mA; 3,5 y 21 mA (fuera de 3,8–20,5 mA, P18) → nivel en falla.
+      corriente; rango 500 cm y altura útil 400 cm por el portal: 4 / 8 / 12 / 16 / 20 mA → nivel según FR-NIV-01
+      ± 2 % del rango (12 mA → 250 cm / 62,5 %) y el INA226 ± 0,2 mA; 3,5 y 21 mA (fuera de 3,8–20,5 mA, P18)
+      → nivel con valido=false y sin v, y ninguna publicación válida desde 2 s después del paso; 12 mA al final
+      → válido otra vez. El «≤ 2 s» de FR-NIV-02 no se ve entero por fuera (medidas cada 60 s; fsd_pending).
       Ficha: testing/fichas-piezas-en-camino.md §3
-    impl: pendiente (se escribe cuando llegue el DAC; tests/bench/)
+    impl: tests/bench/test_piezas_reales.py::test_tc_niv_b1_lazo_4_20 (pendiente de pieza; xfail por bench-fuente-4-20ma)
     status: not_run
   - id: TC-MQTT-01
     shape: atomic
@@ -2839,7 +2845,8 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-12, origen: "H-100 (revisión independiente, I2; decisión del propietario: con equipo real según §4.10)", nota: "en la próxima ronda del FSD: agregar a la puesta en marcha (§3.5) una fila field «cada canal analógico uno por uno (8 sondas, nivel, presión, Vbat, Vref): el valor cae en su canal y no en el siguiente»; procedimiento en Manual-de-usuario §6.1 y en el modo Instalación de A-34"}
   - {date: 2026-12-13, origen: "decisión de Rafael del 12-dic (salud del hardware, punto 11 del «revisa todo»); formato acordado con HARNESS el 13-dic", nota: "requisito nuevo para la línea «autoprueba» de la consola (§18): v=1, motivo=arranque|hora, res=ok|falla, pieza=ok|falla|na[:detalle]; piezas del nodo-agua ads48/ads49/ads4a (falla tras 3 intentos fallidos seguidos), flotador (falla:incoherente = FR-BOM-10) y fin (falla:ambas); al arrancar (tope 60 s) y cada hora; sin ID de nodo, MAC, IP ni SSID. Lo verifican TC-DIAG-A1 (host) y TC-DIAG-A2 (banco)"}
   - {date: 2026-12-13, origen: "fichas de las piezas en camino (testing/fichas-piezas-en-camino.md §1) y catálogo de nodos (largos, Rafael 13-dic)", nota: "el flotador (GPIO 10, GPIO directo) aguanta ~3 m según el catálogo, y la cisterna queda a 6–10 m del nodo: decidir en la próxima ronda del FSD si el flotador va por lazo supervisado (ADS1115) o por optoacoplador a 12 V; el banco no se afecta"}
-  - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración: decide Rafael si se compra la 030 o se cambia C-HW-25"}
+  - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración. RESUELTO 13-dic (Rafael, opción a): la de 100 A queda para el nodo de energía y se compra la SCT-013-030; C-HW-25 no cambia (no hace falta tocarlo en la próxima ronda)"}
+  - {date: 2026-12-13, origen: "TC-NIV-B1 (código escrito sin banco, pendiente de pieza)", nota: "FR-NIV-02 pide «falla en ≤ 2 s», pero el nodo publica `nivel` y la línea A4 cada 60 s y no deja rastro del paso a falla: por fuera solo se ve que ninguna publicación desde 2 s después trae un nivel válido. Decidir en la próxima ronda si se agrega un observable (línea de consola o publicación del cambio de validez, como FR-PUB-01) o si la fila de banco pasa a «en la siguiente publicación» y el ≤ 2 s queda en la CI"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

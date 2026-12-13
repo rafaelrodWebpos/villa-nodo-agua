@@ -253,12 +253,13 @@ def primera(entradas, patron, desde_ts=0):
     return next((e for e in entradas if patron in e.get("text", "") and e.get("ts", 0) >= desde_ts), None)
 
 
-def aprovisionar(tb, slot, ssid_portal, c, tmp_dir, mqtt_host="broker.local", mqtt_user="", mqtt_pass=""):
+def aprovisionar(tb, slot, ssid_portal, c, tmp_dir, mqtt_host="broker.local", mqtt_user="", mqtt_pass="", portal=None):
     """Precondición compartida: deja el DUT configurado contra un AP desechable del
     banco nuevo (SSID y clave aleatorios), por el portal, como JRN-01.2: P-NVS-ERASE
     y reset hasta PORTAL, POST válido, AP del banco arriba hasta «nvs: config
     escrita» y el reinicio, y AP abajo. Devuelve (ssid, clave); not done si no se
-    llega a guardar. Nunca escribe las credenciales en la evidencia."""
+    llega a guardar. Nunca escribe las credenciales en la evidencia. `portal`: campos de §19
+    que se agregan al formulario (p. ej. {"altura_util_cm": 400}); sin él, los de fábrica."""
     from urllib.parse import urlencode
     import pytest
     ap_ssid, ap_clave = credenciales_desechables()
@@ -271,6 +272,7 @@ def aprovisionar(tb, slot, ssid_portal, c, tmp_dir, mqtt_host="broker.local", mq
         pytest.skip("not done: el DUT no arrancó en PORTAL tras P-NVS-ERASE")
     form = {"wifi_ssid": ap_ssid, "wifi_pass": ap_clave, "mqtt_host": mqtt_host, "mqtt_port": "1883",
             "mqtt_user": mqtt_user, "mqtt_pass": mqtt_pass, "sitio": "sitio1", "zona": "zona1"}
+    form.update({k: str(v) for k, v in (portal or {}).items()})
     if mqtt_pass:
         c.secretos = list(getattr(c, "secretos", [])) + [(mqtt_pass, "<clave-mqtt-de-prueba>")]
     t_envio = time.time()
