@@ -31,6 +31,11 @@
    El #91 solo había roto la imagen del devcontainer en main (run 49111030142); con el #102 y el #93 vuelve a
    construir. **Lección:** la CI del PR no construye el devcontainer; un bump en tests/bench/requirements.txt se
    prueba antes con `pip install --require-hashes` en un venv limpio. Sin PR de Dependabot abiertos.
+5. **Piezas en camino (13-dic, #103 unido):** fichas en `testing/fichas-piezas-en-camino.md`, con
+   TC-FLO-B1 y TC-NIV-B1 en el plan (not_run, sin código todavía). Preguntas a Rafael: el SCT-013 comprado es
+   de 100 A y no la 030 que pide C-HW-25; el largo del flotador (GPIO directo ~3 m contra los 6–10 m hasta la
+   cisterna) está en fsd_pending; la dirección I²C del GP8302 y del INA226 y la tensión del lazo se leen de la
+   hoja al abrir la caja. **Corrección:** el analizador lógico está «En camino», no en casa (antes dije que sí).
 5. **TC-WDT-01 (24 h):** no hace falta por el #101 (no es un cambio grande, §4.2).
 
 ## Historial
