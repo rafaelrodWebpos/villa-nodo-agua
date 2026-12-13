@@ -203,7 +203,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             return mover(v, e, 20, VAL_CERRANDO);
         /* V22 y V24 desde FALLA: un reintento por episodio de cada causa. mover() borra las dos marcas;
          * aquí se conserva la de la otra causa, o con batería crítica y sondas ciegas a la vez los dos
-         * reintentos se alternarían sin fin (motor 30 s sí, 0,24 s no; banco 13-dic, H-?? pendiente) */
+         * reintentos se alternarían sin fin (motor 30 s sí, 0,24 s no; banco 13-dic, H-101) */
         case VEV_BATERIA_CIERRE:
             if (v->palanca || v->epi_bat) return ignorar;
             v->cerrada_por = VCP_BATERIA;
