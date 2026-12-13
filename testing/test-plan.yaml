@@ -672,6 +672,20 @@ tests:
       fines de carrera cableados). La de motivo=hora no se espera en la regresión corta (1 h)
     impl: "tests/bench/test_diag.py::test_tc_diag_a2_autoprueba_arranque (scripts/bench/tc_diag_a2.sh, tras JRN-01.0)"
     status: not_run
+  - id: TC-MED-B1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: []   # C-HW-32 (pull-up de 10 kΩ del GPIO 18), colocada por Rafael el 13-dic
+    needs: [bench-serial-monitor, dut-board]
+    expect: >
+      con la pull-up de 10 kΩ del GPIO 18 de la ES32-A (SLOT2) y sin medidor conectado, dos líneas
+      «med:» seguidas (60 s) con pulsos=0 sin cambios. Solo lectura, sin reset. No distingue 1 estable
+      de 0 estable: el nivel 1 se confirma aparte
+    impl: "tests/bench/test_medidor_reposo.py::test_tc_med_b1_medidor_reposo (scripts/bench/tc_diag_a2.sh, antes de JRN-01.0)"
+    status: not_run
   - id: TC-MQTT-01
     shape: atomic
     kind: standard

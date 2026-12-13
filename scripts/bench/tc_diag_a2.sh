@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TC-DIAG-A2 (línea «autoprueba» al arrancar) en el slot del DUT, con un solo comando: graba la
 # imagen de banco de .fw-run (JRN-01.0, NVS en blanco) y lee la autoprueba (tests/bench/test_diag.py).
-# Mismas precondiciones que tc_wdt_01_24h.sh; dura unos 2–4 min y corre en primer plano.
+# Antes, TC-MED-B1 (medidor en reposo, solo lectura, sin reset; tests/bench/test_medidor_reposo.py).
+# Mismas precondiciones que tc_wdt_01_24h.sh; dura unos 4–6 min (tope 20) y corre en primer plano.
 #   scripts/bench/tc_diag_a2.sh            # comprueba y corre
 #   scripts/bench/tc_diag_a2.sh --check    # solo comprueba, no toca el banco
 # Ojo: JRN-01.0 borra la NVS (la ES32-A (SLOT2) queda en PORTAL, sin la configuración del banco).
@@ -50,9 +51,9 @@ echo "precondiciones: OK"
 # 4 · correr (primer plano); las horas de la evidencia salen en hora de RD (§1.6)
 echo "corriendo $(date '+%F %T %z'); salida en $SALIDA"
 set +e
-flock -n "$LOCK" timeout 900 docker run --rm --network host -v "$PWD":/p -w /p \
+flock -n "$LOCK" timeout 1200 docker run --rm --network host -v "$PWD":/p -w /p \
     -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
-    /opt/bench-venv/bin/python -m pytest tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image \
+    /opt/bench-venv/bin/python -m pytest tests/bench/test_medidor_reposo.py tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image \
     tests/bench/test_diag.py --firmware-dir "$FW" -p no:cacheprovider -q -rA --tb=short > "$SALIDA" 2>&1
 RC=$?
 set -e
