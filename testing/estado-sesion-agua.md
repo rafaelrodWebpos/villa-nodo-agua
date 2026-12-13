@@ -25,9 +25,12 @@
 3. **Columnas de las azules:** la foto `2026-12-13_protoboard-azules-columnas.jpg` deja la columna c del VDD de
    Azul-1 en 28 o 29. Pedir solo un acercamiento del VDD de Azul-1 junto al número 30, sin tocar cables.
    Qué cable entra en cada pin tampoco se ve; Rafael pidió no mover cables.
-4. **Dependabot de seguridad, abiertos y sin unir:** #91 (pytest 8.3.5 → 9.0.3 en tests/bench, CI verde),
-   #92 (pytest → 9.0.3 en tests/ha, falla `ha-config`, causa sin revisar) y #93 (requests 2.32.3 → 2.33.0 en
-   tests/bench, CI verde). Son dependencias de prueba; falta decidir si los uno (riesgo bajo).
+4. **Dependabot, cerrado (13-dic, 9:10 a. m., Rafael opción a):** #91 (pytest 9.0.3 en tests/bench) y
+   #93 (requests 2.33.0) unidos. #92 cerrado y sustituido por el #102 (unido): hashes de pytest 9.0.3 en tests/ha y
+   `pygments==2.21.0` con hash en los dos archivos, porque pytest 9 lo pide y con `--require-hashes` hace falta fijarlo.
+   El #91 solo había roto la imagen del devcontainer en main (run 49111030142); con el #102 y el #93 vuelve a
+   construir. **Lección:** la CI del PR no construye el devcontainer; un bump en tests/bench/requirements.txt se
+   prueba antes con `pip install --require-hashes` en un venv limpio. Sin PR de Dependabot abiertos.
 5. **TC-WDT-01 (24 h):** no hace falta por el #101 (no es un cambio grande, §4.2).
 
 ## Historial
