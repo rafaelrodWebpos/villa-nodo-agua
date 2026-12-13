@@ -1,6 +1,21 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, noche (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, cierre del día (hora de RD) — lo vigente; lo de abajo es historial
+
+- **FSD 0.8.24 unido (#113):** P38 flotador por optoacoplador a 12 V (C-HW-34); P39 FR-BOM-11 `flotador_pegado`
+  + FR-VIG-06 + `nivel_flotador_pct`; P40 validez del nivel tras 3 lecturas; P41 ventana de mantenimiento
+  (FR-MAN-01…03, `ejercicio_dias` = 35); §4.7 modos de falla. Revisión independiente: SHUT (bc79d27) → OPEN
+  (ac7b6f6), `testing/revision-load-defined-2026-12-13b.md`.
+- **Firmware en PR #114 (rama fw-flotador-pegado), ESPERA AUTORIZACIÓN de Rafael:** FR-BOM-11, filtro de 3
+  lecturas, `nivel_flotador_pct`, `ejercicio_dias` 35, `cfg_cargar` (conserva la config de 19 valores).
+  CI en verde; ctest 115/115 e idf.py build locales. TC-NIV-A3 y TC-BOM-A3 en `implemented` (pasan a
+  successful con el run de main tras unir); TC-BOM-B3 de banco en xfail hasta el DAC.
+- **Pendiente (fsd_pending):** parte de HA (ventana en el ejemplo de casa.yaml, automatizaciones FR-MAN-01…03 y
+  FR-VIG-06, pruebas en tests/ha); decidir FR-MAN-04 (HA fija `ejercicio_dias` con otra ventana).
+- Montaje físico del opto (C-HW-34): TVS SMBJ15CA, 1 kΩ ½ W, diodo antiparalelo, 10 kΩ + 100 nF; revisar
+  inventario antes de pedir piezas.
+
+## Al 13-dic-2026, noche (hora de RD)
 
 - **FSD 0.8.23 unido (#111, 107c769):** P36 vigilante a 3 min / ≤ 4 min (FR-VIG-01, modos 1 y 3, §21.1,
   nota del tablero); P37 línea A12 `niv:` (FR-OBS-A1 = A1–A12, fila de banco de FR-NIV-02); §4.6 modos de
