@@ -44,8 +44,15 @@ with tempfile.TemporaryDirectory() as d:
 d_ = ids_nodo.redactar
 espera(d_("t " + A + "12ab3f/status y " + A + "ddeeff") == "t agua-xxxxxx/status y agua-ddeeff",
        "redactar(): el real se tapa, el marcador se queda")
-espera(d_("clima" + "-F3C6D4 fw 0.0.0-2daa51a") == "clima-xxxxxx fw 0.0.0-2daa51a", "otros nodos y mayúsculas; un SHA no se toca")
+espera(d_("clima" + "-0A1B2C fw 0.0.0-2daa51a") == "clima-xxxxxx fw 0.0.0-2daa51a", "otros nodos y mayúsculas; un SHA no se toca")
 espera(d_(A + "12ab3f7") == A + "12ab3f7", "no corta palabras más largas")
+
+U = "agua" + "_"   # entity_id de HA
+espera(r('"unique_id":"' + A + '12ab3f_presion"') == [A + "12ab3f"], "unique_id de HA <id>_<sensor>: detectado")
+espera(d_('"unique_id":"' + A + '12ab3f_presion"') == '"unique_id":"agua-xxxxxx_presion"', "unique_id de HA: tapado, el sensor se queda")
+espera(r("sensor." + U + "12ab3f_presion") == [U + "12ab3f"], "entity_id de HA (agua_<id>_<sensor>): detectado")
+espera(d_("sensor." + U + "12ab3f_presion") == "sensor.agua_xxxxxx_presion", "entity_id de HA: tapado con su «_»")
+espera(r("sensor." + U + "ddeeff_presion") == [] and r(U + "12ab3f7") == [], "entity_id: marcador y palabra larga no cuentan")
 
 print("fallos:", fallos)
 sys.exit(1 if fallos else 0)

@@ -16,7 +16,9 @@ Uso: python3 ids_nodo.py [--diff BASE] [raíz]"""
 import pathlib, re, subprocess, sys
 
 PREFIJOS = "agua|clima|sauna|piscina|jacuzzi|tablero|gas|bomba|nodo"
-ID = re.compile(rf"(?<![0-9A-Za-z])(?:{PREFIJOS})-([0-9a-fA-F]{{6}})(?![0-9A-Za-z])")
+# Separador «-» (ID, tópicos, unique_id «agua-<id>_<sensor>») o «_» (entity_id de HA, que cambia
+# «-» por «_»: sensor.agua_<id>_presion). Aviso de HARNESS, 12-dic-2026.
+ID = re.compile(rf"(?<![0-9A-Za-z])(?:{PREFIJOS})[-_]([0-9a-fA-F]{{6}})(?![0-9A-Za-z])")
 MARCADORES = {"ddeeff", "000bf0", "a1b2c3"}
 
 
