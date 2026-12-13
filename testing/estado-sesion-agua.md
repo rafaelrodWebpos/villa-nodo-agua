@@ -9,6 +9,11 @@
   Campos igualados a los de HARNESS (villa-nodo-clima-piloto `testing/sintomas.md`, Rafael opción 1): `codigo`,
   `firma`, `causa_probable`, `primer_paso_fisico` (solo foto o mirar, regla P-009) y `prueba`; el multímetro
   pasó a `siguiente_paso`. El checker lo exige.
+- **Banco, 13-dic, 6:24–6:27 p. m. (hora de RD), con el candado:** `scripts/bench/protoboard.sh salidas` PASA
+  (`test-results/protoboard/20261213T222419Z-salidas-a2f5099.log`) y dejó IO26 de la Pi en «ip pn» (leído con
+  `GET /api/gpio/read?pins=23-26`: `26: ip pn | hi`): **pendiente 1 cerrado**. Reinicio de la ES32-A (SLOT2) por
+  `/api/serial/reset`: `i2c: scan … ack=0x48,0x49,0x4a` y `autoprueba: v=1 motivo=arranque res=ok ads48=ok
+  ads49=ok ads4a=ok flotador=ok:sin_agua fin=ok:ninguna`. Candado suelto. La ES32-A sigue con su imagen y en PORTAL.
 - Cuota semanal al 94 % (Rafael): la sesión se detiene aquí. Las 2 preguntas de seguridad de la 0.8.25
   (fsd_pending: párrafo «Finales» de §5.3 frente al firmware; final perdido = palanca, V22/V24) quedan para el
   **sábado** (Rafael).
