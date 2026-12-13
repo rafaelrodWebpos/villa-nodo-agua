@@ -10,7 +10,7 @@
 static int fallos;
 #define ESPERA(cond, ...) do { if (!(cond)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 
-static const char *RE_LECTOR = "^niv: (inicio|valido|falla) -> (valido|falla) (i=[0-9]+\\.[0-9]{2}|ads)$";
+static const char *RE_LECTOR = "^niv: (inicio|valido|falla) -> (valido|falla) (i=-?[0-9]+\\.[0-9]{2}|ads)$";
 
 static bool casa(const char *s)
 {
@@ -48,6 +48,9 @@ int main(void)
     diag_niv_iniciar(&d);                                  /* arranque con el lazo cortado (0 mA) */
     ESPERA(diag_niv_cambio(&d, false, true, 0.0f, l, sizeof l) && strcmp(l, "niv: inicio -> falla i=0.00") == 0,
            "arranque en falla: '%s'", l);
+
+    diag_niv_iniciar(&d);                                  /* lazo abierto: el ADS da un poco por debajo de 0 */
+    ESPERA(diag_niv_cambio(&d, false, true, -0.04f, l, sizeof l) && casa(l), "corriente negativa: '%s'", l);
 
     char corto[8];                                         /* sin desborde con un buffer corto */
     memset(corto, 'x', sizeof corto);

@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.22
+fsd_version: 0.8.23
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-06
+last_updated: 2026-12-13
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -229,6 +229,18 @@ change_history:
     0.8.22 (2026-12-07) [user, 2026-12-07]: regla del propietario, las MAC nunca van al repo.
     El contrato de FR-ID-01 usa la MAC de ejemplo `AA:BB:CC:DD:EE:FF` → `agua-ddeeff` (antes
     una MAC con un prefijo real de Espressif). Sin cambio de comportamiento.
+  - >-
+    0.8.23 (2026-12-13) [user, 2026-12-13]: (1) P36: el vigilante externo avisa a los **3 min**
+    sin latido y en **≤ 4 min** desde el último (antes 15 y ≤ 20 min), igual que el tablero
+    0.26.0; el latido es el mismo (FR-VIG-T13 de HA) y el nodo publica `status` cada 60 s
+    (clima:FR-MQTT-08), así que avisa con 2 `status` seguidos perdidos; uno suelto (hueco de 120 s)
+    no avisa. Cambian FR-VIG-01 y su
+    contrato, los modos de falla 1 y 3 de §4.5 y el riesgo aceptado de §21.1. (2) P37: línea de
+    consola **A12** `niv: <antes> -> <ahora> i=<mA>|ads` al cambiar la validez del nivel, el
+    observable del «falla en ≤ 2 s» de FR-NIV-02 (antes solo se veía en la publicación de
+    medidas y en la A4, cada 60 s); FR-OBS-A1 pasa a A1–A12 y la fila de banco de FR-NIV-02 se
+    mide con A12. El firmware ya la escribe (PR #107, autorizado por el propietario). (3) §4.6,
+    modos de falla de esta ronda (regla 7 del propietario). Sin 24 h: no es un cambio grande.
 ```
 
 ## Convenciones de este documento
@@ -431,13 +443,13 @@ Cada fase se entra solo con lo que entregaron las anteriores.
 
 **Entrega:** drivers de E/S (§12), protección de fugas y válvula (§5), bomba y
 cisterna (§6; del medidor testigo, solo el conteo y la NVS de §6.7), energía (§7, sin publicar), interfaz local (§8), persistencia (§9),
-identidad (§18), líneas de log A1–A11 de §20 (A6, la de las órdenes, en la Fase 2), y portal + Wi-Fi heredados (§15, §10) para
+identidad (§18), líneas de log A1–A12 de §20 (A6, la de las órdenes, en la Fase 2), y portal + Wi-Fi heredados (§15, §10) para
 dejar el nodo aprovisionado.
 
 **Salida:** en verde, en host, target y bench, **con el broker apagado**, los contratos
 de §5–§9, §12, §18 y FR-OBS-A1 cuyo estímulo es local (sondas, finales, flotador,
 botón, red, tensiones, reloj, pulsos del medidor) y que se observan por GPIO o por las
-líneas A1–A11 (A9 da los eventos sin MQTT; A11, `cerrada_por` e intentos). Los parámetros del portal (§19, como `i_seco_a` o `sonda_activa`) se fijan al
+líneas A1–A12 (A9 da los eventos sin MQTT; A11, `cerrada_por` e intentos). Los parámetros del portal (§19, como `i_seco_a` o `sonda_activa`) se fijan al
 aprovisionar, sin MQTT. Los contratos cuyo estímulo, cuya precondición o cuya observación es un
 mensaje MQTT (órdenes, `…/state`, eventos, parámetros fijados por `config/set`, como
 `casa_cerrada`=false) se cierran en la Fase 2, igual que §5.6 (el ejercicio necesita la hora SNTP). Los contratos de §15 y, de los
@@ -616,6 +628,8 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P34 | Con `casa_cerrada`=true, umbral **diario**: más de **50 L** en las últimas 24 h fuera de los periodos permitidos → `consumo_casa_cerrada` con `motivo`=`diario`; configurable (`consumo_diario_l`). Las fugas lentas solo se ven así: la boya rellena despacio y el medidor no cuenta bien por debajo de 0,25 GPM | aceptado [user] H-96 | FR-MED-09 |
 | P27 | RSSI mínimo de instalación **−75 dBm** | aceptado [user] H-93; el requisito va en la próxima ronda | próxima ronda (hueco P8) |
 | P35 | Ejercicio y saltos de la hora (G6): `ejercicio_dias` se cuenta con el reloj monótono desde el último movimiento completo o, si no lo hubo desde el arranque, desde el arranque; un reinicio vuelve a empezar la cuenta (el ejercicio puede retrasarse, nunca adelantarse). Un salto de la hora que se salta toda la hora `ejercicio_hora` deja el ejercicio para esa hora del día siguiente (retraso ≤ 24 h): es mantenimiento, no protección | aceptado [user] 2026-12-05 (por el PM) | FR-TIME-A5 |
+| P36 | Vigilante externo (FR-VIG-01): aviso a los **3 min** sin latido y en **≤ 4 min** desde el último latido, igual que el vigilante del tablero (FSD del tablero 0.26.0, periodo 1 min y gracia 2 min). Antes 15 y ≤ 20 min (H-93). Con `status` cada 60 s, avisa con 2 `status` seguidos perdidos (hueco > 180 s); uno suelto (hueco de 120 s) no avisa (regla 7.2 del propietario) | aceptado [user] 2026-12-13 | FR-VIG-01, §4.5, §21.1 |
+| P37 | Observable de FR-NIV-02: línea A12 de la consola en cada cambio de validez del nivel (y con la primera medida tras el arranque), con la corriente o `ads` si el 0x4A no respondió. No cambia la protección ni lo que se publica | aceptado [user] 2026-12-13 | FR-NIV-02, FR-OBS-A1, §20 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -637,9 +651,9 @@ eléctrica del tópico `red` (§7).
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren |
 |---|---|---|---|---|---|---|---|
-| 1 | Corte de luz total, largo | El nodo no se apaga: sigue con su batería (D2) y lo publica en `red` = `ausente` (FR-ENE-01). Para G2 y G6 no cambia nada mientras el AP y la Pi sigan arriba (C-INS-01) | La protección sigue (§5–§9); si la batería llega a crítica, cierre preventivo (FR-ENE-04). Si el AP o la Pi caen, es el modo 3 | `red` y `bateria` a HA; vigilante externo si el nodo calla 15 min (FR-VIG-01) | Al volver la luz; si el nodo llegó a apagarse, arranca con contadores en 0 y `ultima_caida` = null (FR-CAI-A3) y pide la hora otra vez a la Pi (FR-TIME-A1) | `red`, `bateria`, los contadores y, tras un reinicio, `reset` y `uptime_s` | FR-ENE-01, FR-CAI-A3, FR-TIME-A1 · TC-CAI-A4, TC-TIME-A10 |
+| 1 | Corte de luz total, largo | El nodo no se apaga: sigue con su batería (D2) y lo publica en `red` = `ausente` (FR-ENE-01). Para G2 y G6 no cambia nada mientras el AP y la Pi sigan arriba (C-INS-01) | La protección sigue (§5–§9); si la batería llega a crítica, cierre preventivo (FR-ENE-04). Si el AP o la Pi caen, es el modo 3 | `red` y `bateria` a HA; vigilante externo si el nodo calla 3 min, aviso en ≤ 4 min (FR-VIG-01, P36) | Al volver la luz; si el nodo llegó a apagarse, arranca con contadores en 0 y `ultima_caida` = null (FR-CAI-A3) y pide la hora otra vez a la Pi (FR-TIME-A1) | `red`, `bateria`, los contadores y, tras un reinicio, `reset` y `uptime_s` | FR-ENE-01, FR-CAI-A3, FR-TIME-A1 · TC-CAI-A4, TC-TIME-A10 |
 | 2 | Corte breve o parpadeo (arranque de la planta), y vuelta en bucle | El nodo no lo ve si la batería sostiene la fuente; si se reinicia, `reset` = `poweron` o `brownout` | Un reinicio no es una caída (FR-CAI-A2): los contadores vuelven a 0; los bloqueos se restauran (FR-PER-02). Bucle de reinicios: P26, próxima ronda | Cada reinicio con su `reset` en el primer `status` | Solo | Cada reinicio con su `reset`; HA suma las caídas a través de reinicios | FR-CAI-A2, FR-CAI-A3, FR-PER-02 · TC-CAI-A1, TC-CAI-A4 |
-| 3 | Corte parcial: el nodo vivo, pero cae la red, el AP, el broker o la Pi | `wifi_down` (incluido FR-CON-A1) o `mqtt_down` | La protección sigue sin red (FR-HER-02); los eventos críticos van a la cola (FR-PUB-04); la caída se cuenta una sola vez al empezar (FR-CAI-A2); si cae la Pi, la hora pasa al respaldo (FR-TIME-A2) y, ya válida, se conserva (clima:FR-TIME-04) | HA ve `offline` (LWT); al volver, `ultima_caida` con tipo, inicio y duración; vigilante externo a los 15 min (FR-VIG-01) | Solo: reconexión heredada, FR-CON-A2 si el broker falta 10 min; la caída termina en T11 | La caída con su tipo, inicio y duración aunque no hubo reinicio (eso es G2) | FR-HER-02, FR-CAI-A1…A4, FR-TIME-A2 · TC-CAI-A2, TC-CAI-A3 |
+| 3 | Corte parcial: el nodo vivo, pero cae la red, el AP, el broker o la Pi | `wifi_down` (incluido FR-CON-A1) o `mqtt_down` | La protección sigue sin red (FR-HER-02); los eventos críticos van a la cola (FR-PUB-04); la caída se cuenta una sola vez al empezar (FR-CAI-A2); si cae la Pi, la hora pasa al respaldo (FR-TIME-A2) y, ya válida, se conserva (clima:FR-TIME-04) | HA ve `offline` (LWT); al volver, `ultima_caida` con tipo, inicio y duración; vigilante externo a los 3 min, aviso en ≤ 4 min (FR-VIG-01, P36) | Solo: reconexión heredada, FR-CON-A2 si el broker falta 10 min; la caída termina en T11 | La caída con su tipo, inicio y duración aunque no hubo reinicio (eso es G2) | FR-HER-02, FR-CAI-A1…A4, FR-TIME-A2 · TC-CAI-A2, TC-CAI-A3 |
 | 4 | Batería o fuente baja; batería agotada en un corte largo | `bateria` `baja`/`critica` (FR-ENE-02/03); agotada: el nodo se apaga y al volver arranca con `reset` = `poweron` o `brownout` | Cierre preventivo con la batería crítica y sin red eléctrica (FR-ENE-04); los plazos de esa lógica van por el reloj monótono (FR-TIME-A4). Contadores a 0 tras el apagado | `bateria_baja`, `bateria_critica` (por la cola si no hay broker); tras el apagado, reinicio con su `reset` | Al volver la red eléctrica: FR-ENE-05 | Los eventos de batería y el reinicio | FR-ENE-03, FR-ENE-04, FR-TIME-A4, FR-CAI-A3 · TC-TIME-A8 |
 | 5 | Pérdida de Wi-Fi o de IP; reconexión | `wifi_down`, `IP_LOST` con IP o 60 s sin IP (FR-CON-A1) | T16 o T22 por `wifi_down`: `caidas_red` + 1 solo al salir de OPERATIVO u OTA_DESCARGA, no en cada reintento ni en T14 dentro de la caída (FR-CAI-A2) | El primer `status` al volver lleva `caidas_red` y `ultima_caida` `red` | Solo, ≤ 90 s tras volver el AP (clima:FR-CON-03) | Inicio y duración de la caída de red | FR-CAI-A2, FR-CAI-A4 · TC-CAI-A1, TC-CAI-A2, TC-CAI-A3 |
 | 6 | Broker caído o lento; mensajes acumulados | `mqtt_down` con el Wi-Fi arriba; el broker que no contesta (DROP), FR-CON-A2 | T15 o T22 por `mqtt_down`: `caidas_broker` + 1; la cola de 32 eventos con prioridad de `fuga` (FR-PUB-04/05); los contadores viven en RAM, no en el broker | Al volver, `status` con `caidas_broker`, `ultima_caida` `broker` y `eventos_perdidos` si se llenó la cola | Solo, ≤ 75 s desde que vuelve el broker (clima:FR-CON-04) | Contadores, `ultima_caida`, eventos con `edad_s` | FR-CAI-A2, FR-PUB-04, FR-PUB-05 · TC-CAI-A2, TC-CAI-A3 |
@@ -658,6 +672,37 @@ eléctrica del tópico `red` (§7).
 | 19 | Degradación lenta por salitre, humedad o calor | Para G2: un Wi-Fi que empeora con los meses se ve en `caidas_red` que sube y en `rssi`. Para G6 no aplica | Nada nuevo en el nodo | HA puede comparar los contadores semana a semana (no se pide en esta ronda) | Revisión en persona | Contadores en cada `status` | FR-CAI-A1 · TC-CAI-A5 |
 | 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Las caídas cortas sin reinicio ya no pasan en silencio (G2); la hora no depende de internet (G6) | Sigue protegiendo, contando y con hora de la Pi | Al teléfono: los avisos de HA de siempre (fuga, válvula, bomba, FR-VIG-*) y el vigilante externo; caídas cortas y falta de hora solo se ven en HA, sin Telegram (propietario, 2026-12-05) | Solo, o en la siguiente visita | Contadores, `ultima_caida`, `hora_valida` | FR-CAI-A1, FR-TIME-A1 · TC-CAI-A5, TC-TIME-A10 |
 
+
+### 4.6 Modos de falla — ronda 0.8.23 (vigilante a 3 min y línea A12)
+
+Plantilla del propietario (`compartido/plantilla-modos-de-falla.md`), recorrida completa para lo
+que cambia en esta ronda: el plazo del vigilante externo (P36, FR-VIG-01) y la línea A12 del nivel
+(P37, FR-NIV-02). Lo que ya cubrían §4.5 y las rondas anteriores se cita, no se repite. El vigilante
+no es del firmware: lo cumplen HA y un servicio externo (§25), y el nodo solo publica `status` cada
+60 s (clima:FR-MQTT-08). La A12 no cambia la protección ni lo que se publica.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren |
+|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz total, largo | Como §4.5; si el AP, la Pi o el internet caen con la luz, el servicio externo deja de recibir el latido | La protección sigue con la batería (D2, §4.5) | Vigilante externo: aviso en ≤ 4 min desde el último latido (P36) | Como §4.5 | Como §4.5 | FR-VIG-01 · fila field de §25 |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | Un reinicio deja de publicar `status` unos segundos; la A12 vuelve a salir con «inicio» | Como §4.5 | No avisa por el vigilante si el hueco entre dos `status` es < 3 min (reinicio + reconexión + hasta 60 s desde el último `status`); un bucle que deja ≥ 3 min sin `status` sí | Como §4.5 | Cada reinicio con su `reset` | FR-VIG-01, FR-OBS-A1 |
+| 3 | Corte parcial: nodo vivo, cae la red, el AP, el broker o la Pi | Sin `status` en vivo: el servicio externo no recibe el latido | Como §4.5: la protección sigue sin red (FR-HER-02) | Vigilante externo a los 3 min, aviso en ≤ 4 min (P36) | Solo, al volver; el latido vuelve con el primer `status` | Como §4.5 | FR-VIG-01, FR-CAI-A1…A4 |
+| 4 | Batería o fuente baja; agotada | Como §4.5; agotada = sin `status` | Como §4.5 | Agotada: vigilante en ≤ 4 min | Como §4.5 | Como §4.5 | FR-ENE-02…04, FR-VIG-01 |
+| 5 | Pérdida de Wi-Fi o de IP | Como §4.5 | Como §4.5 | Si dura ≥ 3 min, vigilante en ≤ 4 min; las reconexiones de menos de 3 min no avisan por el vigilante y se ven en `caidas_red` | Como §4.5 | Como §4.5 | FR-VIG-01, FR-CAI-A2 |
+| 6 | Broker caído o lento | Como §4.5 | Como §4.5 | Como el 5 | Como §4.5 | Como §4.5 | FR-VIG-01, FR-CAI-A2 |
+| 7 | Pi o HA caído | Como §4.5 | Como §4.5 | Vigilante externo en ≤ 4 min, por un canal que no depende de la Pi | Como §4.5 | Como §4.5 | FR-VIG-01 |
+| 8 | Internet caído; Telegram no disponible | Como §4.5 | Como §4.5 | El vigilante no depende del internet de la casa (FR-VIG-01): avisa en ≤ 4 min | Como §4.5 | Como §4.5 | FR-VIG-01 |
+| 9 | Sin hora o reloj que salta | La A12 no lleva hora: el banco y la consola la sellan | Nada nuevo | Nada nuevo | — | — | FR-OBS-A1 |
+| 10 | NVS vacía, corrupta o llena | No aplica: P36 y P37 no guardan nada en la NVS | — | — | — | — | — |
+| 11 | Reinicio por watchdog o en bucle | Como el 2 | Como §4.5 | Como el 2 | Como §4.5 | Como §4.5 | FR-VIG-01 |
+| 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Transductor de nivel fuera de 3,8–20,5 mA o 0x4A sin responder: A12 `-> falla` con la corriente o `ads` (P37) | Como §6: el nivel no válido no rearma (FR-BOM-06) y la bomba sigue protegida por el flotador y el seco | La A12 en la consola; `nivel` con `valido`=false en HA en la siguiente publicación (≤ 60 s) | Solo: A12 `-> valido` al volver la corriente | `nivel` con `valido` cada 60 s | FR-NIV-02, FR-OBS-A1 · TC-NIV-A2, TC-NIV-B1 |
+| 13 | Actuador que no responde | No aplica: P36 y P37 no tocan actuadores | — | — | — | — | — |
+| 14 | Contradicción entre dos fuentes | No aplica a esta ronda (flotador frente a transductor: FR-BOM-10, sin cambios) | — | — | — | — | — |
+| 15 | Orden remota duplicada, vieja o fuera de ventana | No aplica: esta ronda no añade órdenes | — | — | — | — | — |
+| 16 | Evento o alarma crítica que se pierde | El aviso del vigilante no sale de la casa: no depende de la cola del nodo | Nada nuevo | Si el nodo calla, el vigilante avisa igual en ≤ 4 min | — | — | FR-VIG-01 |
+| 17 | Dos automatizaciones que se pisan | No aplica: el nodo no tiene automatizaciones; el vigilante es uno solo para el nodo | — | — | — | — | — |
+| 18 | OTA interrumpida o imagen mala | Un OTA que tarda ≥ 3 min sin `status` (descarga y reinicio) avisa por el vigilante | OTA heredada (§11) | Vigilante en ≤ 4 min: es el aviso correcto si el nodo no vuelve; si vuelve, HA lo ve | Rollback heredado | El resultado OTA | FR-VIG-01, FR-OTA-A1/A2 |
+| 19 | Degradación lenta por salitre, humedad o calor | Borneras del lazo de nivel con salitre: corriente que se corre o que cae fuera de 3,8–20,5 mA, con A12 cada vez | Como el 12 | Varias A12 `-> falla` y `-> valido` seguidas delatan un contacto flojo; el aviso de HA por el nivel no válido | Revisión en persona (borneras) | `nivel` con `valido` | FR-NIV-02, FR-OBS-A1 |
+| 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Un nodo que calla avisa a los 3 min, no a los 15 | Sigue protegiendo | Al teléfono en ≤ 4 min por el vigilante; el nivel en falla, por HA | Solo o en la siguiente visita | Como §4.5 | FR-VIG-01, FR-NIV-02 |
 ---
 
 # Parte A — Lógica de aplicación (L2)
@@ -963,7 +1008,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 |---|---|---|---|---|
 | FR-NIV-01 | Función pura con 4, 12 y 20 mA, rango 500 cm, altura útil 400 cm | 0 cm; 250 cm / 62,5 %; 500 cm / 100 % (saturado) | Otro valor; % > 100 | host |
 | FR-NIV-01 | El banco inyecta 12,00 mA | Nivel publicado a ± 2 % del rango | Error mayor | bench |
-| FR-NIV-02 | 3,5 mA y 21 mA | `falla` en ≤ 2 s | Nivel numérico válido | bench |
+| FR-NIV-02 | 3,5 mA y 21 mA (desde 12 mA) | Línea A12 `niv: valido -> falla` en ≤ 2 s; la siguiente publicación de `nivel` con `valido`=false y sin `v`; al volver a 12 mA, `niv: falla -> valido` | Nivel numérico válido después de 2 s; A12 ausente o tarde | bench |
 | FR-PRE-01 | Función pura con 0,5 / 2,5 / 4,5 V; banco con 2,5 V | 0 / 72,5 / 145,0 psi; ± 3 psi en banco | Otro valor | host + bench |
 
 ### 6.6 Ciclado anormal (D11)
@@ -1645,13 +1690,14 @@ el banco solo escribe por este último. La imagen de producción no cambia (C-LO
 | A9 | `eve: <tipo> <detalle>` | Cada evento generado, antes de publicarlo o encolarlo (R-05) |
 | A10 | `loc: reentrada_portal` | Al aceptar la pulsación de FR-LOC-06, antes del reinicio |
 | A11 | `est: cerrada_por=<motivo> bloqueo_fuga=<0\|1> intentos=<n>` | Al arrancar y en cada cambio de uno de los tres valores (Q-06) |
+| A12 | `niv: <inicio\|valido\|falla> -> <valido\|falla> <i=<mA, 2 decimales; puede salir negativa con el lazo abierto>\|ads>` | Con la primera medida tras el arranque y en cada cambio de validez del nivel (FR-NIV-02, P37); `ads` si el 0x4A no respondió |
 
-- **FR-OBS-A1** [Must] [derived]: el nodo deberá escribir las líneas A1–A11 en los
+- **FR-OBS-A1** [Must] [derived]: el nodo deberá escribir las líneas A1–A12 en los
   momentos indicados (A8, H-96).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
-| FR-OBS-A1 | Fase 1: ejecutar los contratos locales de §5, §6, §9 y §6.7 | A1–A5 y A7–A11 con el formato exacto | Formato distinto o ausente | bench |
+| FR-OBS-A1 | Fase 1: ejecutar los contratos locales de §5, §6, §9 y §6.7 | A1–A5 y A7–A12 con el formato exacto | Formato distinto o ausente | bench |
 | FR-OBS-A1 | Fase 2: ejecutar los contratos de §13 (órdenes) | A6 con el formato exacto | Formato distinto o ausente | bench |
 
 ## 21. Seguridad
@@ -1682,7 +1728,7 @@ Tras la pulsación, el portal heredado (clima FR-POR-01/08) es un AP abierto dur
 quien esté al alcance de radio puede aprovisionar antes que el propietario, cambiar el Wi-Fi y
 el broker, y cambiar los parámetros del nodo que el portal muestra (desactivar sondas, con el
 evento `sondas_config`, o la calibración). Si cambia el broker, los avisos de FR-VIG-02, FR-VIG-03 y
-FR-VIG-04 no llegan al propietario; solo llega el de FR-VIG-01 (nodo caído a los 20 min). Riesgo aceptado por
+FR-VIG-04 no llegan al propietario; solo llega el de FR-VIG-01 (nodo caído, aviso en ≤ 4 min; P36). Riesgo aceptado por
 escrito, porque requiere presencia física para la pulsación de 10 s [user, 2026-11-28, Q-02].
 Mientras nadie aprovisione, cada reinicio (por ejemplo, un corte del inversor) vuelve a abrir el
 AP otros 10 min (clima FR-POR-08); el riesgo aceptado lo incluye [user, 2026-11-28, Q-08].
@@ -1789,10 +1835,10 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 - **C-INS-03** [Must] [user] H-96 (P29, 2026-11-23): al instalar el medidor testigo, se pasan
   5 galones medidos con una cubeta y se ajusta `galones_por_pulso` (§19) hasta que el total del
   nodo coincida con ± 2 % (el error del medidor, ±1,5 %, más la lectura de la cubeta).
-- **FR-VIG-01** [Must] [user] H-93 (A-16 del propietario): si durante **15 min** un servicio
+- **FR-VIG-01** [Must] [user] H-93 (A-16 del propietario): si durante **3 min** un servicio
   externo a la casa no recibe el latido que confirma que el nodo publica su `status` en vivo,
-  el propietario deberá recibir un aviso en el teléfono, en **≤ 20 min** desde el último latido
-  [user, 2026-11-23], por un canal que no dependa de la Pi ni de la
+  el propietario deberá recibir un aviso en el teléfono, en **≤ 4 min** desde el último latido
+  [user, 2026-12-13, P36; antes 15 y ≤ 20 min], por un canal que no dependa de la Pi ni de la
   conexión a internet de la casa (por ejemplo, un servicio externo que espera un latido y
   avisa cuando falta). La caída de la Pi, del switch, del router o de internet deberá
   producir el mismo aviso.
@@ -1819,13 +1865,13 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-03 | HA de la casa; aprovisionar por el portal con la sonda 8 inactiva | Un aviso en el teléfono en ≤ 1 min con `inactivas`=[8] y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-02 | HA de la casa; cambiar `casa_cerrada` con la escena «Casa cerrada», con «Preparar llegada» y con un `config/set` manual desde otro cliente | Un aviso en el teléfono por cada cambio en ≤ 1 min, con el valor nuevo y la hora del evento | Un cambio sin aviso; aviso a más de 1 min | field |
-| FR-VIG-01 | Cuatro cortes, uno cada vez: switch de la Pi, la Pi, el internet de la casa (desconectar el módem) y el nodo | En cada uno, aviso en el teléfono en ≤ 20 min desde el corte | Ningún aviso; aviso que llega por la Pi | field |
+| FR-VIG-01 | Cuatro cortes, uno cada vez: switch de la Pi, la Pi, el internet de la casa (desconectar el módem) y el nodo | En cada uno, aviso en el teléfono en ≤ 4 min desde el corte; con un solo `status` descartado en el relé del latido (FR-VIG-T13 de HA; hueco de 120 s), ningún aviso | Ningún aviso; aviso que llega por la Pi | field |
 
 ---
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P35, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P37, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo
