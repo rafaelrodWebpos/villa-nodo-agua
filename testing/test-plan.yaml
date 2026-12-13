@@ -656,7 +656,10 @@ tests:
       ok:agua / ok:sin_agua y falla:incoherente con FR-BOM-10; fin ok:abierta / ok:cerrada / ok:ninguna y
       falla:ambas; sin ID de nodo ni MAC; búfer corto sin desbordar
     impl: "tests/host/test_diag_autoprueba.c (ctest TC-DIAG-A1)"
-    status: not_run
+    status: successful
+    commit: 99ccd82
+    date: 2026-12-13
+    ci_run: 49107978965   # host tests (ctest)
   - id: TC-DIAG-A2
     shape: atomic
     kind: standard
@@ -671,7 +674,17 @@ tests:
       flotador en IO26 de la Pi): ads48=ok ads49=ok ads4a=ok, flotador según IO26 y fin=ok:ninguna (sin
       fines de carrera cableados). La de motivo=hora no se espera en la regresión corta (1 h)
     impl: "tests/bench/test_diag.py::test_tc_diag_a2_autoprueba_arranque (scripts/bench/tc_diag_a2.sh, tras JRN-01.0)"
-    status: not_run
+    status: successful
+    commit: 99ccd82   # firmware de banco 0.0.0-e5e9372-bench (el firmware no cambió entre e5e9372 y 99ccd82)
+    date: 2026-12-13
+    ci_run: 49107167253   # imagen de banco 0.0.0-e5e9372-bench
+    evidence: test-results/20261213T121159Z-99ccd82/
+    observed: >
+      «autoprueba: v=1 motivo=arranque res=ok ads48=ok ads49=ok ads4a=ok flotador=ok:sin_agua fin=ok:ninguna»,
+      una sola en el arranque, a 0,15 s del «nodo: boot:» según el reloj del firmware (502 → 652 ms; el banco
+      marca 0,0 s porque recibe las dos líneas en el mismo lote), y el escaneo dice ack=0x48,0x49,0x4a. La
+      primera corrida (test-results/20261213T120803Z-e5e9372/) falló por la prueba: contaba también el
+      arranque de JRN-01.0. Se corrigió en el #100, y el firmware ya daba una sola línea por arranque.
   - id: TC-MED-B1
     shape: atomic
     kind: standard
@@ -685,7 +698,14 @@ tests:
       «med:» seguidas (60 s) con pulsos=0 sin cambios. Solo lectura, sin reset. No distingue 1 estable
       de 0 estable: el nivel 1 se confirma aparte
     impl: "tests/bench/test_medidor_reposo.py::test_tc_med_b1_medidor_reposo (scripts/bench/tc_diag_a2.sh, antes de JRN-01.0)"
-    status: not_run
+    status: successful
+    commit: 99ccd82
+    date: 2026-12-13
+    evidence: test-results/20261213T121159Z-99ccd82/
+    observed: >
+      dos líneas «med: pulsos=0 total_l=0.00» seguidas a 60 s. Corrió sobre la imagen e5e9372 que había
+      grabado la corrida anterior (NVS en blanco): el contador partió de 0 y no se movió. No prueba que el
+      nivel sea 1 (ver expect); queda por medir.
   - id: TC-MQTT-01
     shape: atomic
     kind: standard

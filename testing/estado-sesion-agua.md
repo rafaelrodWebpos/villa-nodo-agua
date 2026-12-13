@@ -44,3 +44,5 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - Pendiente: correr `scripts/bench/tc_diag_a2.sh` cuando HARNESS escriba «libre» (acordado: no tomar el candado antes de ese mensaje).
 - Rafael: después de TC-DIAG-A2 la ES32-A se queda en modo PORTAL (NVS borrada) hasta la próxima prueba que la configure.
 - Rafael: mandará una foto de las azules desde arriba (sin bloquear nada); hasta entonces no hay pasos de cable sobre las azules.
+- 8:14 a. m.: TC-MED-B1 y TC-DIAG-A2 PASAN (evidencia 20261213T121159Z-99ccd82). La primera corrida falló por la prueba (contaba dos arranques); se arregló en el #100. La ES32-A queda en PORTAL con la imagen e5e9372. Banco entregado a HARNESS para instalar el fork #12.
+- Pendiente de Rafael: medir que el GPIO 18 está en 1 (multímetro), el color del cable del pin 18 y la foto de las azules (columna 28 o 29 y qué cable entra en cada pin).

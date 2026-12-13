@@ -1,0 +1,22 @@
+I (42290102) nodo: val: CERRANDO -> FALLA (tick)
+W (42290102) nodo: eve: falla_valvula
+I (42290342) nodo: val: FALLA -> CERRANDO (ciego)
+I (42290342) nodo: est: cerrada_por=sondas bloqueo_fuga=1 intentos=0
+I (42290352) nodo: nvs: bloqueos escritos (1401)
+I (42300562) nodo: ana: niv=falla p=35.9 i=1.21 vbat=5.66 red=0
+I (42300562) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (42307862) nodo: wifi: intento 677
+I (42307862) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (42310292) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (42320352) nodo: val: CERRANDO -> FALLA (tick)
+W (42320352) nodo: eve: falla_valvula
+I (42320592) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+I (42320592) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (42320602) nodo: nvs: bloqueos escritos (1402)
+I (42350602) nodo: val: CERRANDO -> FALLA (tick)
+W (42350602) nodo: eve: falla_valvula
+I (42350842) nodo: val: FALLA -> CERRANDO (ciego)
+I (42350842) nodo: est: cerrada_por=sondas bloqueo_fuga=1 intentos=0
+I (42350852) nodo: nvs: bloqueos escritos (1403)
+I (42360562) nodo: ana: niv=falla p=34.2 i=1.24 vbat=6.09 red=0
+I (42360562) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
