@@ -1,0 +1,103 @@
+I (502) nodo: boot: agua-7f9af8 fw=0.0.0-2daa51a-bench reset=usb part=ota_0 img=valida
+I (502) nodo: nodo_agua 0.0.0-2daa51a-bench
+I (512) nodo: NODO-BENCH-IMAGE
+I (552) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=0x48,0x49,0x4a
+I (582) nodo: cfg: sitio=sitio1 zona=zona1
+I (592) pp: pp rom version: e7ae62f
+I (592) net80211: net80211 rom version: e7ae62f
+I (602) wifi:wifi driver task: 3fcb6f20, prio:23, stack:6656, core=0
+I (612) wifi:wifi firmware version: da143fa
+I (622) wifi:wifi certification version: v7.0
+I (622) wifi:config NVS flash: enabled
+I (622) wifi:config nano formatting: disabled
+I (622) wifi:Init data frame dynamic rx buffer num: 32
+I (622) wifi:Init static rx mgmt buffer num: 5
+I (632) wifi:Init management short buffer num: 32
+I (632) wifi:Init dynamic tx buffer num: 32
+I (642) wifi:Init static tx FG buffer num: 2
+I (642) wifi:Init static rx buffer size: 1600
+I (652) wifi:Init static rx buffer num: 10
+I (652) wifi:Init dynamic rx buffer num: 32
+I (652) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+I (662) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+I (662) wifi_init: rx ba win: 6
+I (672) wifi_init: accept mbox: 6
+I (672) wifi_init: tcpip mbox: 32
+I (672) wifi_init: udp mbox: 6
+I (672) wifi_init: tcp mbox: 6
+I (682) wifi_init: tcp tx win: 5760
+I (682) wifi_init: tcp rx win: 5760
+I (682) wifi_init: tcp mss: 1440
+I (692) wifi_init: WiFi IRAM OP enabled
+I (692) wifi_init: WiFi RX IRAM OP enabled
+I (702) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (752) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
+I (752) wifi:enable tsf
+I (752) nodo: wifi: intento 1
+I (752) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (762) nodo: Init complete
+I (762) main_task: Returned from app_main()
+W (842) nodo: son: vref nominal
+I (842) nodo: son: s1 mojada
+I (842) nodo: son: s2 mojada
+I (842) nodo: son: s3 mojada
+I (842) nodo: son: s4 mojada
+I (842) nodo: son: s5 mojada
+I (842) nodo: son: s6 mojada
+I (842) nodo: son: s7 mojada
+I (852) nodo: son: s8 mojada
+W (852) nodo: eve: bateria_critica
+I (852) nodo: val: DESCONOCIDA -> CERRANDO (bateria_cierre)
+I (862) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (882) nodo: nvs: bloqueos escritos (1)
+W (1592) nodo: eve: fuga s1
+I (1592) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1592) nodo: eve: fuga s2
+W (1592) nodo: eve: fuga s3
+W (1602) nodo: eve: fuga s4
+I (1602) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1602) nodo: eve: fuga s5
+I (1612) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1612) nodo: eve: fuga s6
+W (1622) nodo: eve: fuga s7
+I (1622) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1622) nodo: eve: fuga s8
+I (1632) nodo: val: CERRANDO -> CERRANDO (fuga)
+I (1632) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+I (1652) nodo: nvs: bloqueos escritos (2)
+I (3182) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (4182) nodo: wifi: intento 2
+I (4182) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8612) nodo: wifi: intento 3
+I (8612) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (11032) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (15032) nodo: wifi: intento 4
+I (15042) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (15042) wifi:state: init -> auth (0xb0)
+I (15062) wifi:state: auth -> assoc (0x0)
+I (15072) wifi:state: assoc -> run (0x10)
+I (15102) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = XX:XX:XX:XX:XX:XX
+I (15102) wifi:security: WPA2-PSK, phy: bgn, rssi: -23, cipher(pairwise:0x3, group:0x3), pmf:0
+I (15112) wifi:pm start, type: 1
+I (15112) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (15122) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (15142) wifi:<ba-add>idx:0 (ifx:0, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+I (15192) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (15192) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (16152) nodo: UDP logging -> 192.168.4.1:5555
+I (16152) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (16152) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+I (16152) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (16162) wifi:<ba-add>idx:1 (ifx:0, XX:XX:XX:XX:XX:XX), tid:0, ssn:2, winSize:64
+I (16172) nodo: mqtt: intento 1
+I (16402) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (16652) nodo: sntp: inicio 192.168.4.1
+I (16892) nodo: ord: config/set p_min_psi -> ok
+I (18892) nodo: ord: config/set p_min_psi -> rechazado:payload
+W (18892) nodo: eve: orden_rechazada config/set payload
+I (20942) nodo: ord: config/set p_min_psi -> rechazado:payload
+W (20942) nodo: eve: orden_rechazada config/set payload
+I (26662) nodo: sntp: inicio 192.168.4.1
+I (27912) nodo: ord: config/set p_min_psi -> ok
+I (30852) nodo: val: CERRANDO -> FALLA (tick)
+W (30852) nodo: eve: falla_valvula

@@ -1,0 +1,141 @@
+20:12:33.203-04:00 ESP-ROM:esp32s3-20210327
+20:12:33.203-04:00 Build:Mar 27 2021
+20:12:33.203-04:00 rst:0x15 (USB_UART_CHIP_RESET),boot:0xa (SPI_FAST_FLASH_BOOT)
+20:12:33.203-04:00 Saved PC:0x403cd9bc
+20:12:33.203-04:00 SPIWP:0xee
+20:12:33.203-04:00 mode:DIO, clock div:2
+20:12:33.203-04:00 load:0x3fce2820,len:0x1534
+20:12:33.203-04:00 load:0x403c8700,len:0xda0
+20:12:33.203-04:00 load:0x403cb700,len:0x2fdc
+20:12:33.203-04:00 entry 0x403c8908
+20:12:33.203-04:00 I (27) boot: ESP-IDF v6.0.3 2nd stage bootloader
+20:12:33.203-04:00 I (27) boot: compile time Dec 13 2026 00:10:02
+20:12:33.203-04:00 I (27) boot: Multicore bootloader
+20:12:33.203-04:00 I (28) boot: chip revision: v0.2
+20:12:33.203-04:00 I (30) boot: efuse block revision: v1.3
+20:12:33.203-04:00 I (34) boot.esp32s3: Boot SPI Speed : 40MHz
+20:12:33.203-04:00 I (38) boot.esp32s3: SPI Mode       : DIO
+20:12:33.203-04:00 I (41) boot.esp32s3: SPI Flash Size : 8MB
+20:12:33.203-04:00 I (45) boot: Enabling RNG early entropy source...
+20:12:33.203-04:00 I (50) boot: Partition Table:
+20:12:33.203-04:00 I (52) boot: ## Label            Usage          Type ST Offset   Length
+20:12:33.203-04:00 I (59) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+20:12:33.203-04:00 I (65) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+20:12:33.203-04:00 I (72) boot:  2 phy_init         RF data          01 01 00011000 00001000
+20:12:33.203-04:00 I (78) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+20:12:33.203-04:00 I (85) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+20:12:33.203-04:00 I (91) boot: End of partition table
+20:12:33.203-04:00 I (95) esp_image: segment 0: paddr=00020020 vaddr=3c0c0020 size=2a714h (173844) map
+20:12:33.203-04:00 I (145) esp_image: segment 1: paddr=0004a73c vaddr=3fc98b00 size=058dch ( 22748) load
+20:12:33.203-04:00 I (152) esp_image: segment 2: paddr=00050020 vaddr=42000020 size=bfdf8h (785912) map
+20:12:33.203-04:00 I (347) esp_image: segment 3: paddr=0010fe20 vaddr=3fc9e3dc size=009a0h (  2464) load
+20:12:33.203-04:00 I (349) esp_image: segment 4: paddr=001107c8 vaddr=40374000 size=14a90h ( 84624) load
+20:12:33.203-04:00 I (376) esp_image: segment 5: paddr=00125260 vaddr=50000000 size=00024h (    36) load
+20:12:33.203-04:00 I (386) boot: Loaded app from partition at offset 0x20000
+20:12:33.203-04:00 I (386) boot: Disabling RNG early entropy source...
+20:12:33.203-04:00 I (396) cpu_start: Multicore app
+20:12:33.203-04:00 I (405) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+20:12:33.203-04:00 I (406) cpu_start: Pro cpu start user code
+20:12:33.203-04:00 I (406) cpu_start: cpu freq: 160000000 Hz
+20:12:33.203-04:00 I (407) app_init: Application information:
+20:12:33.203-04:00 I (411) app_init: Project name:     nodo_agua
+20:12:33.203-04:00 I (415) app_init: App version:      0.0.0-2daa51a-bench
+20:12:33.203-04:00 I (420) app_init: Compile time:     Dec 13 2026 00:10:36
+20:12:33.203-04:00 I (425) app_init: ELF file SHA256:  8545b3338...
+20:12:33.203-04:00 I (429) app_init: ESP-IDF:          v6.0.3
+20:12:33.203-04:00 I (433) efuse_init: Min chip rev:     v0.0
+20:12:33.203-04:00 I (437) efuse_init: Max chip rev:     v0.99
+20:12:33.203-04:00 I (441) efuse_init: Chip rev:         v0.2
+20:12:33.203-04:00 I (445) heap_init: Initializing. RAM available for dynamic allocation:
+20:12:33.203-04:00 I (451) heap_init: At 3FCA7200 len 00042510 (265 KiB): RAM
+20:12:33.203-04:00 I (456) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+20:12:33.203-04:00 I (461) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+20:12:33.203-04:00 I (467) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+20:12:33.203-04:00 I (473) spi_flash: detected chip: generic
+20:12:33.203-04:00 I (476) spi_flash: flash io: dio
+20:12:33.203-04:00 I (480) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+20:12:33.203-04:00 I (485) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+20:12:33.203-04:00 I (492) main_task: Started on CPU0
+20:12:33.203-04:00 I (492) main_task: Calling app_main()
+20:12:33.203-04:00 I (502) nodo: boot: agua-7f9af8 fw=0.0.0-2daa51a-bench reset=usb part=ota_0 img=valida
+20:12:33.203-04:00 I (502) nodo: nodo_agua 0.0.0-2daa51a-bench
+20:12:33.203-04:00 I (512) nodo: NODO-BENCH-IMAGE
+20:12:33.203-04:00 I (542) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=0x48,0x49,0x4a
+20:12:33.203-04:00 I (562) pp: pp rom version: e7ae62f
+20:12:33.203-04:00 I (572) net80211: net80211 rom version: e7ae62f
+20:12:33.203-04:00 I (582) wifi:wifi driver task: 3fcb6d58, prio:23, stack:6656, core=0
+20:12:33.203-04:00 I (592) wifi:wifi firmware version: da143fa
+20:12:33.203-04:00 I (592) wifi:wifi certification version: v7.0
+20:12:33.203-04:00 I (592) wifi:config NVS flash: enabled
+20:12:33.203-04:00 I (592) wifi:config nano formatting: disabled
+20:12:33.203-04:00 I (602) wifi:Init data frame dynamic rx buffer num: 32
+20:12:33.203-04:00 I (602) wifi:Init static rx mgmt buffer num: 5
+20:12:33.203-04:00 I (602) wifi:Init management short buffer num: 32
+20:12:33.203-04:00 I (612) wifi:Init dynamic tx buffer num: 32
+20:12:33.203-04:00 I (612) wifi:Init static tx FG buffer num: 2
+20:12:33.203-04:00 I (622) wifi:Init static rx buffer size: 1600
+20:12:33.203-04:00 I (622) wifi:Init static rx buffer num: 10
+20:12:33.203-04:00 I (622) wifi:Init dynamic rx buffer num: 32
+20:12:33.203-04:00 I (632) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+20:12:33.203-04:00 I (632) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+20:12:33.203-04:00 I (642) wifi_init: rx ba win: 6
+20:12:33.203-04:00 I (642) wifi_init: accept mbox: 6
+20:12:33.203-04:00 I (642) wifi_init: tcpip mbox: 32
+20:12:33.203-04:00 I (652) wifi_init: udp mbox: 6
+20:12:33.203-04:00 I (652) wifi_init: tcp mbox: 6
+20:12:33.203-04:00 I (652) wifi_init: tcp tx win: 5760
+20:12:33.203-04:00 I (662) wifi_init: tcp rx win: 5760
+20:12:33.203-04:00 I (662) wifi_init: tcp mss: 1440
+20:12:33.203-04:00 I (662) wifi_init: WiFi IRAM OP enabled
+20:12:33.203-04:00 I (672) wifi_init: WiFi RX IRAM OP enabled
+20:12:33.203-04:00 W (652) nodo: son: vref nominal
+20:12:33.203-04:00 I (682) nodo: son: s1 mojada
+20:12:33.203-04:00 I (682) nodo: son: s2 mojada
+20:12:33.203-04:00 I (682) nodo: son: s3 mojada
+20:12:33.203-04:00 I (682) nodo: son: s4 mojada
+20:12:33.203-04:00 I (682) nodo: son: s5 mojada
+20:12:33.203-04:00 I (692) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+20:12:33.203-04:00 I (732) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
+20:12:33.203-04:00 I (742) wifi:Total power save buffer number: 16
+20:12:33.203-04:00 I (742) wifi:Init max length of beacon: 752/752
+20:12:33.203-04:00 I (742) wifi:Init max length of beacon: 752/752
+20:12:33.203-04:00 I (742) nodo: son: s6 mojada
+20:12:33.203-04:00 I (742) nodo: son: s7 mojada
+20:12:33.203-04:00 I (742) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1
+20:12:33.203-04:00 I (762) nodo: con: ARRANQUE -> PORTAL (fin_arranque)
+20:12:33.203-04:00 I (762) nodo: son: s8 mojada
+20:12:33.203-04:00 W (762) nodo: eve: bateria_critica
+20:12:33.203-04:00 I (762) nodo: val: DESCONOCIDA -> CERRANDO (bateria_cierre)
+20:12:33.203-04:00 I (772) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+20:12:33.203-04:00 I (782) nodo: Init complete
+20:12:33.203-04:00 I (782) main_task: Returned from app_main()
+20:12:33.203-04:00 I (792) nodo: nvs: bloqueos escritos (1)
+20:12:33.203-04:00 W (1332) nodo: eve: fuga s1
+20:12:33.203-04:00 I (1332) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1332) nodo: eve: fuga s2
+20:12:33.203-04:00 I (1332) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1332) nodo: eve: fuga s3
+20:12:33.203-04:00 I (1332) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1342) nodo: eve: fuga s4
+20:12:33.203-04:00 I (1342) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1342) nodo: eve: fuga s5
+20:12:33.203-04:00 I (1352) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1352) nodo: eve: fuga s6
+20:12:33.203-04:00 I (1352) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1362) nodo: eve: fuga s7
+20:12:33.203-04:00 I (1362) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 W (1362) nodo: eve: fuga s8
+20:12:33.203-04:00 I (1372) nodo: val: CERRANDO -> CERRANDO (fuga)
+20:12:33.203-04:00 I (1372) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+20:12:33.203-04:00 I (1392) nodo: nvs: bloqueos escritos (2)
+20:12:41.066-04:00 I (12942) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<255,255>, prof:1, snd_ch_cfg:0x0
+20:12:44.100-04:00 I (12942) wifi:station: XX:XX:XX:XX:XX:XX join, AID=1, bgn, 20
+20:12:44.100-04:00 I (15972) wifi:station: XX:XX:XX:XX:XX:XX join, AID=1, bgn, 20
+20:12:44.153-04:00 I (16022) wifi:<ba-add>idx:2 (ifx:1, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+20:12:44.549-04:00 I (16422) wifi:<ba-add>idx:3 (ifx:1, XX:XX:XX:XX:XX:XX), tid:0, ssn:0, winSize:64
+20:12:46.493-04:00 I (18362) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.4.2
+20:12:52.762-04:00 I (24632) portal: GET /generate_204 -> 302
+20:12:52.814-04:00 I (24692) portal: GET / -> formulario
+20:12:52.910-04:00 I (24782) portal: GET /hotspot-detect.html -> 302
+20:12:52.992-04:00 I (24862) portal: GET / -> formulario
+20:12:53.088-04:00 I (24962) wifi:station: XX:XX:XX:XX:XX:XX leave, AID = 1, reason = 8, bss_flags is 33721443, bss:0x3fca9e2c
