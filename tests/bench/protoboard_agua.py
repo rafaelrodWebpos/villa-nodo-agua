@@ -27,7 +27,7 @@ Pruebas (cada una sale con 0 = PASA, 1 = FALLA, 2 = no se pudo medir):
 
 Pines de la Pi que usa: 23, 24, 25 (entradas con pull-down), 26 (salida del flotador) y el del
 contacto (16 por defecto). Nunca 17, 18, 22, 27 (EN/BOOT/spare del banco).
-Al terminar deja 23–26 en «ip pd» (como pide el documento de cableado) y el DAC a 0 V.
+Al terminar deja 23–25 en «ip pd» y 26 en «ip pn» (documento de cableado, 13-dic) y el DAC a 0 V.
 """
 import argparse
 import fcntl
@@ -45,6 +45,7 @@ PIN_IN1, PIN_IN2, PIN_RELE, PIN_FLOT = 23, 24, 25, 26
 PIN_CONTACTO = 16
 PINES_PROHIBIDOS = {17, 18, 22, 27}          # EN/BOOT/spare de los slots del banco
 PINES_PRUEBA = {PIN_IN1, PIN_IN2, PIN_RELE, PIN_FLOT}
+REPOSO_PULL = {PIN_IN1: "pd", PIN_IN2: "pd", PIN_RELE: "pd", PIN_FLOT: "pn"}   # 13-dic: 26 sin pull
 
 # --------------------------------------------------------------------------- nodo (FSD / firmware)
 SHUNT_OHM = 150.0          # C-HW-27, es.h ES_SHUNT_OHM
@@ -138,8 +139,11 @@ class Pines:
         self._pinctrl("set", PIN_FLOT, "op", "dl" if con_agua else "dh")
 
     def reposo(self):
+        """23–25 en «ip pd» (leen las salidas push-pull del ES32-A). 26 en «ip pn» (Rafael, 13-dic):
+        con «pd» la pull-down de la Pi pelea con la pull-up interna del GPIO 10 y la línea queda a
+        medias; sin pull manda la pull-up de la ES32 y se lee 1 = sin agua, el lado seguro."""
         for p in sorted(PINES_PRUEBA):
-            self.entrada(p, "pd")
+            self.entrada(p, REPOSO_PULL[p])
 
 
 # --------------------------------------------------------------------------- I²C (ioctl, sin smbus)

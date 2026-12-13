@@ -670,7 +670,7 @@ tests:
       que casa con el regex común; con el protoboard del rearme (las 3 azules en el I²C de la ES32 y el
       flotador en IO26 de la Pi): ads48=ok ads49=ok ads4a=ok, flotador según IO26 y fin=ok:ninguna (sin
       fines de carrera cableados). La de motivo=hora no se espera en la regresión corta (1 h)
-    impl: pendiente (se escribe junto con el PR del firmware; lectura por la API del monitor serie)
+    impl: "tests/bench/test_diag.py::test_tc_diag_a2_autoprueba_arranque (scripts/bench/tc_diag_a2.sh, tras JRN-01.0)"
     status: not_run
   - id: TC-MQTT-01
     shape: atomic
