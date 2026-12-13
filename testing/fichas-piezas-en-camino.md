@@ -56,7 +56,9 @@ El banco sigue con el flotador directo al GPIO 10 (TC-FLO-B1) hasta entonces.
 **FSD 0.8.25 (P42, C-HW-35):** todo contacto que sale del gabinete más de 3 m usa este mismo montaje, uno por contacto.
 Además del flotador, los **finales de la válvula** (GPIO 6 y 7) y el **medidor DAE** (GPIO 18): por eso las cantidades
 de arriba son 4. El firmware no cambia (misma polaridad). Antes de montar el medidor: confirmar en su hoja o etiqueta
-que el reed aguanta ≥ 15 V y ≥ 15 mA (C-HW-32). Pruebas: TC-VAL-B1 y TC-MED-B2 en el banco (§5.4 y §5.5) y
+que el reed aguanta ≥ 15 V y ≥ 15 mA (C-HW-32; si no, la 1 kΩ de ese opto pasa a 2,2 kΩ). Válvula: sus finales
+tienen que ser libres de potencial (ningún hilo compartido con el motor) y van en un cable propio (C-HW-21); si los
+dos finales traen un común, los 12 V entran por el común con una sola 1 kΩ ½ W y cada final va a su opto. Pruebas: TC-VAL-B1 y TC-MED-B2 en el banco (§5.4 y §5.5) y
 **TC-OPT-F1** en la obra.
 
 Con las piezas hay dos pruebas: **TC-FLO-B2** en el banco (abajo, §1b) y **C-HW-34** en la obra (field), con el cable
