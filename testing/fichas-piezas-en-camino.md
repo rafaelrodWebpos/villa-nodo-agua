@@ -45,6 +45,7 @@ El banco sigue con el flotador directo al GPIO 10 (TC-FLO-B1) hasta entonces.
 
 | Pieza (C-HW-34) | Cant. | En casa (`compartido/inventario-en-casa.md`, 13-dic) | Compra |
 |---|---|---|---|
+| Cable de 2 hilos, ≥ 10 m (para TC-FLO-B2 en el banco) | 1 | No | Cerca de instalar la cisterna (2027) |
 | Optoacoplador PC817 o equivalente | 1 (+1 de repuesto) | No | Cerca de instalar la cisterna (2027) |
 | TVS bidireccional SMBJ15CA (≥ 15 V de trabajo; la LiFePO4 carga hasta 14,6 V) | 1 (+1) | No | Cerca de instalar la cisterna (2027) |
 | Resistencia 1 kΩ **½ W** (del lado de 12 V, antes del cable) | 1 (+1) | No: el kit de 1 kΩ es de ¼ W, no sirve aquí | Cerca de instalar la cisterna (2027) |
@@ -52,8 +53,34 @@ El banco sigue con el flotador directo al GPIO 10 (TC-FLO-B1) hasta entonces.
 | Pull-up 10 kΩ a 3,3 V | 1 | Sí (kit de resistencias ¼ W) | — |
 | Condensador 100 nF a GND junto al nodo | 1 | Sí (5 «104»; reservar uno, los demás son del medidor DAE) | — |
 
-Con las piezas, la prueba es C-HW-34 (field): en la obra, con el cable real, flotador cerrado = `agua`, abierto y con un
-hilo suelto = `sin_agua`. El aviso de flotador pegado (FR-BOM-11) ya está en el firmware y en HA.
+Con las piezas hay dos pruebas: **TC-FLO-B2** en el banco (abajo, §1b) y **C-HW-34** en la obra (field), con el cable
+de la obra: flotador cerrado = `agua`, abierto y con un hilo suelto = `sin_agua`. El aviso de flotador pegado
+(FR-BOM-11) ya está en el firmware y en HA.
+
+### 1b. Montaje del optoacoplador en el banco (TC-FLO-B2; piezas de 2027)
+
+Va en el protoboard, junto a la ES32-A (SLOT2). **Las líneas exactas del protoboard se fijan con una foto el día del
+montaje** (regla 4.9): hoy no se sabe cuáles quedarán libres. Esquema (C-HW-34):
+
+| Tramo | De | A | Nota |
+|---|---|---|---|
+| 12 V | **+** del eliminador Steren ELI-1260 (adaptador jack a bornes, borne rojo) | Resistencia 1 kΩ ½ W | Del lado del nodo, antes del cable |
+| TVS | Entre la salida de la 1 kΩ (borne «12 V al cable») y el **−** del eliminador | — | SMBJ15CA, bidireccional: sin polaridad |
+| Cable real, hilo 1 | Borne «12 V al cable» | Un hilo del flotador | ≥ 10 m de 2 hilos (comprarlo con las piezas) |
+| Cable real, hilo 2 | El otro hilo del flotador | **Pin 1 del PC817** (ánodo, el del punto) | |
+| LED del opto | Pin 2 del PC817 (cátodo) | **−** del eliminador | |
+| Diodo | Ánodo al pin 2 y cátodo (raya) al pin 1 del PC817 | — | En antiparalelo con el LED |
+| Salida | Pin 4 del PC817 (colector) | GPIO 10 de la ES32-A (7.º pin desde G, borde del USB-C) | Quitar antes el cable verde de IO26 |
+| Salida | Pin 3 del PC817 (emisor) | GND de la ES32-A (línea − del protoboard) | |
+| Pull-up | 10 kΩ del GPIO 10 a 3,3 V de la ES32-A | — | |
+| Filtro | 100 nF del GPIO 10 a GND, junto a la ES32-A | — | |
+| Tierras | **−** del eliminador | Línea − del protoboard (GND de la ES32-A) | Una sola tierra |
+
+**Antes de conectar la ES32-A** (con el tester): con el flotador arriba, entre los pines 1 y 2 del PC817 hay ~1,1 V
+(LED encendido); abajo, 0 V. Corriente del lazo con el flotador arriba: 10–12 mA con el eliminador de 12 V.
+
+**Qué debe ver Rafael:** arriba = `agua` en HA; abajo = `sin_agua` y el permiso de la bomba cortado; un hilo suelto
+o el hilo de 12 V tocando GND = `sin_agua`, sin que la ES32-A se reinicie.
 
 ---
 
@@ -123,7 +150,7 @@ Hasta entonces no hay ningún paso físico.
 | Pieza | Paso físico ese día | Bloqueo antes del paso |
 |---|---|---|
 | Flotador ES7510 | Sí: tester y luego GPIO 10 (7.º desde G) | Ninguno en el banco; en la villa va por optoacoplador (C-HW-34) |
-| Piezas del optoacoplador (PC817, SMBJ15CA, 1 kΩ ½ W, diodo) | No se compran ahora | Se compran cerca de instalar la cisterna (2027) |
+| Piezas del optoacoplador (PC817, SMBJ15CA, 1 kΩ ½ W, diodo) y cable de ≥ 10 m | No se compran ahora; ese día, §1b y TC-FLO-B2 | Se compran cerca de instalar la cisterna (2027) |
 | SCT-013 | Solo la **030** (por comprar); la de 100 A va al nodo de energía | La 030 todavía no está comprada |
 | Gravity + INA226 | Sí, tras leer la hoja del GP8302 | Tensión del lazo y direcciones en `/api/i2c/health` |
 | MCP23017 | No (se guarda) | Placa de lazos pausada (§4.10) |

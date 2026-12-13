@@ -1,10 +1,12 @@
-"""TC-FLO-B1 y TC-NIV-B1 — interfaz eléctrica con la pieza real, una vez por tipo de señal (§4.10).
+"""TC-FLO-B1, TC-FLO-B2 y TC-NIV-B1 — interfaz eléctrica con la pieza real, una vez por tipo de señal (§4.10).
 
 **Pendientes de pieza** (13-dic-2026): el flotador ES7510 y el DAC Gravity 4–20 mA (GP8302) con el
 INA226 vienen en camino. Las dos quedan en xfail por la marca `necesita` (capacidades `flotador-real`
 y `bench-fuente-4-20ma` en `available: no`) antes de grabar o tocar el banco. El día que llegue la
 pieza: paso físico según `testing/fichas-piezas-en-camino.md`, la capacidad a `yes` y, para el
 nivel, la API del fork en `estimulos.corriente_nivel` y `corriente_nivel_medida` (CR-TB-19).
+TC-FLO-B2 (optoacoplador a 12 V con el cable real, C-HW-34) queda en xfail por `flotador-opto`: sus
+piezas se compran cerca de instalar la cisterna (2027, decisión de Rafael del 13-dic-2026); ficha §1b.
 
 La lógica (B02, FR-NIV-01/02) ya está probada en la CI y, con el flotador simulado por IO26, en el
 banco (JRN-01.4 a 01.8). Aquí se prueba que la señal real llega bien al nodo."""
@@ -125,6 +127,87 @@ def test_tc_flo_b1_flotador_real(testbench, dut_slot, dut_mac, firmware, run_dir
         assert rele and abs(rele[0][0] - bom_lin[0]["ts"]) <= 1.0, \
             f"relé a 1 respecto de la línea bom: {rele} / {bom_lin[0]['ts']} (límite 1 s)"
         c.passed("arriba = agua, abajo = sin_agua con CORTADA(flotador) y relé a 1, hilo suelto = sin_agua")
+
+
+# ---------------------------------------------------------------------------------------------
+# TC-FLO-B2 — flotador por optoacoplador a 12 V con el cable real (C-HW-34, P38; ficha §1b)
+# ---------------------------------------------------------------------------------------------
+
+def _flotador_por_actos(tb, sub, base, c, actos):
+    """Ejecuta [(nombre, aviso al operador)] y devuelve {nombre: [estados de `flotador`]} por ventana."""
+    ventanas = []
+    for nombre, aviso in actos:
+        t = time.time()
+        c.step(nombre)
+        _operador(tb, aviso)
+        time.sleep(ESPERA_S)
+        ventanas.append((nombre, t))
+    fin = time.time()
+    msgs = sub.mensajes()
+    return {n: [p.get("estado") for _, p in _de(msgs, base, "flotador", t, (ventanas[i + 1][1] if i + 1 < len(ventanas) else fin))]
+            for i, (n, t) in enumerate(ventanas)}, msgs
+
+
+@pytest.mark.necesita("flotador-opto", "bench-operator-prompt")
+def test_tc_flo_b2_flotador_opto_cable_real(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-FLO-B2 · C-HW-34, FR-BOM-04 (bench, sensor real por la interfaz de la villa) — el flotador ES7510 al
+    final del cable real (≥ 10 m, 2 hilos) cierra los 12 V del eliminador hacia el LED del optoacoplador; la
+    salida del opto va al GPIO 10 con pull-up de 10 kΩ y 100 nF (ficha §1b). Arriba → `agua` (y la autoprueba
+    de arranque `flotador=ok:agua`); abajo → `sin_agua` con `bomba/state` CORTADA(flotador); un hilo suelto en
+    la bornera → `sin_agua`; el hilo de 12 V del cable tocando GND (cable a tierra, P38: la 1 kΩ limita a
+    ~12 mA) → `sin_agua`, sin reinicio del nodo; al reponer → `agua`. Una vez por tipo de señal con la pieza
+    real (§4.10); la prueba en la villa con el cable de la obra es C-HW-34 (field). La lógica (B02, FR-BOM-11)
+    ya está en la CI."""
+    tb = testbench
+    nodo = _nodo(dut_mac)
+    base = f"sitio1/zona1/{nodo}"
+    with case(tb, "TC-FLO-B2", "Flotador por optoacoplador con el cable real", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        banco.broker_on()
+        with _suscribir(tb, nodo) as sub:
+            c.step("El operador confirma el montaje de la ficha §1b con el flotador ARRIBA")
+            _operador(tb, "Ficha §1b (testing/fichas-piezas-en-camino.md): optoacoplador, TVS, 1 kΩ ½ W, diodo, "
+                          "10 kΩ y 100 nF como dice la ficha; eliminador de 12 V conectado; el flotador al final del "
+                          "cable de ≥ 10 m; el cable verde de IO26 NO está en el GPIO 10 de la ES32-A. Deje el "
+                          "flotador ARRIBA (flotando) y confirme")
+            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            time.sleep(ESPERA_S)
+            c.step("Precondición: permiso PERMITIDA (si no, bomba/set permitir)")
+            sub.publicar(f"{base}/bomba/set", '{"accion":"permitir"}')
+            time.sleep(ESPERA_S)
+            t1 = time.time()
+            flo, msgs = _flotador_por_actos(tb, sub, base, c, [
+                ("abajo", "Baje el flotador: que cuelgue, como con la cisterna vacía. Confirme"),
+                ("arriba", "Suba el flotador otra vez (flotando) y confirme"),
+                ("hilo suelto", "Con el flotador ARRIBA, saque de la bornera del nodo el hilo del cable que va al "
+                                "LED del opto (ficha §1b) y confirme"),
+                ("hilo puesto", "Vuelva a poner ese hilo en la bornera y confirme"),
+                ("cable a tierra", "Con el flotador ARRIBA, toque con el hilo de 12 V del cable (lado del flotador, "
+                                   "ficha §1b) el borne de GND durante 5 s, suéltelo y confirme"),
+                ("final", "Deje el flotador ARRIBA y todo como al principio. Confirme")])
+        ent = _ultimo_arranque(reg)
+        _guardar(c, ent, msgs, t0)
+        auto = [e["text"] for e in ent if "autoprueba" in e["text"] and "motivo=arranque" in e["text"]]
+        arranque = [p.get("estado") for _, p in _de(msgs, base, "flotador", t0, t1)]
+        corte = [p for _, p in _de(msgs, base, "bomba/state", t1)
+                 if p.get("permiso") == "cortada" and p.get("motivo") == "flotador"]
+        c.note("", "## Resultado", "", f"- flotador al arrancar: {arranque}",
+               *[f"- flotador {k}: {v}" for k, v in flo.items()],
+               f"- autoprueba de arranque: {auto[:1]}", f"- bomba/state CORTADA(flotador): {corte[:1]}")
+        _sin_reinicio(ent)
+        assert auto and "flotador=ok:agua" in auto[0], f"autoprueba de arranque con el flotador arriba: {auto[:1]}"
+        assert not arranque or arranque[-1] == "agua", f"flotador al arrancar: {arranque}"
+        # en «cable a tierra» el operador suelta el hilo antes de confirmar: la ventana termina en agua y
+        # tiene que haber pasado por sin_agua
+        for k, esperado in (("abajo", "sin_agua"), ("arriba", "agua"), ("hilo suelto", "sin_agua"),
+                            ("hilo puesto", "agua"), ("final", "agua")):
+            assert flo[k] and flo[k][-1] == esperado or (k == "final" and not flo[k]), \
+                f"flotador {k}: {flo[k]} (esperado terminar en {esperado})"
+        assert "sin_agua" in flo["cable a tierra"] and flo["cable a tierra"][-1] == "agua", \
+            f"cable a tierra: {flo['cable a tierra']} (esperado sin_agua y luego agua)"
+        assert corte, "sin bomba/state CORTADA(flotador) con el flotador abajo"
+        c.passed("por el opto y el cable real: arriba = agua, abajo = sin_agua con CORTADA(flotador), hilo suelto "
+                 "y cable a tierra = sin_agua, sin reinicio")
 
 
 # ---------------------------------------------------------------------------------------------
