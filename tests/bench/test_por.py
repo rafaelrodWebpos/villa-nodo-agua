@@ -171,7 +171,7 @@ def test_tc_por_07_captive_redirects(testbench, dut_slot, run_dir, tmp_path):
             vistas = esperar_lineas(tb, dut_slot, t_ini, [], timeout=0)
             c.save_log("serie", [f"{hora_rd(e.get('ts', 0))} {e.get('text', '')}" for e in vistas])
             arranques = [e for e in vistas if re.search(r"^rst:|nodo: boot: ", e.get("text", ""))]
-            c.note("- arranques del DUT (hora del banco, UTC):",
+            c.note("- arranques del DUT (hora del banco, hora de RD):",
                    *[f"  - {hora_rd(e.get('ts', 0))} `{e['text'].strip()[:90]}`" for e in arranques])
         for ruta, r in respuestas:
             names = {m.group(1) for t in re.findall(r"<input\b[^>]*>", r.text)
