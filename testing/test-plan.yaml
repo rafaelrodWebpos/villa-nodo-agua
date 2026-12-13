@@ -147,6 +147,7 @@ capabilities:
   bench-finales-valvula:   {what: forzar y cortar los finales de la válvula real, available: no, reason: "CR-TB-17 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/limit"}
   bench-entradas-digitales: {what: flotador, red presente y botón local, available: no, reason: "CR-TB-18 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/input y /pulse"}
   bench-fuente-4-20ma:     {what: corriente programable 0–25 mA en la entrada de nivel, available: no, reason: "CR-TB-19 — pendiente de pieza: DAC Gravity 4–20 mA (GP8302) e INA226 en camino (13-dic), ficha testing/fichas-piezas-en-camino.md §3; luego la API del fork con puerta S6 y estimulos.corriente_nivel/corriente_nivel_medida"}
+  flotador-opto:           {what: "flotador ES7510 por optoacoplador a 12 V con cable real ≥ 10 m al GPIO 10 de la ES32-A (C-HW-34; ficha testing/fichas-piezas-en-camino.md §1b)", available: no, reason: "piezas (PC817, SMBJ15CA, 1 kΩ ½ W, diodo, cable) se compran cerca de instalar la cisterna, 2027 (Rafael, 13-dic)"}
   flotador-real:           {what: flotador ES7510 real en el GPIO 10 de la ES32-A (ficha testing/fichas-piezas-en-camino.md §1), available: no, reason: "pendiente de pieza: el flotador está en camino (13-dic)"}
   bench-tensiones:         {what: 0–5 V en presión y Vbat equivalente, available: no, reason: "CR-TB-20 fusionada en el fork (villa-2, 13a4036), sin instalar en la Pi; estimulos.py ya usa /api/dac/*"}
   bench-senal-pinza:       {what: senoide de 60 Hz de amplitud programable en la entrada de la pinza, available: no, reason: CR-TB-21 retirada por el propietario (2026-11-29, FSD 0.8.14); sus filas pasan a manual con manual-pinza}
@@ -724,6 +725,35 @@ tests:
       desde la entrada ya lo prueban las filas con IO26. Una vez por tipo de señal con el sensor real (§4.10).
       Ficha: testing/fichas-piezas-en-camino.md §1
     impl: tests/bench/test_piezas_reales.py::test_tc_flo_b1_flotador_real (pendiente de pieza; xfail por flotador-real)
+    status: not_run
+  - id: TC-FLO-B2
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-BOM-04, C-HW-34]   # C-HW-34 en el banco; su contrato es field (TC-FLO-F1)
+    needs: [flotador-opto, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.24 (P38, C-HW-34): flotador real por optoacoplador a 12 V con cable real ≥ 10 m (ficha §1b).
+      Autoprueba de arranque flotador=ok:agua; arriba → agua; abajo → sin_agua y bomba/state CORTADA(flotador);
+      hilo suelto en la bornera → sin_agua; hilo de 12 V del cable a GND 5 s → sin_agua y luego agua, sin
+      reinicio; al reponer → agua. Una vez por tipo de señal con la pieza real (§4.10)
+    impl: tests/bench/test_piezas_reales.py::test_tc_flo_b2_flotador_opto_cable_real (piezas en 2027; xfail por flotador-opto)
+    status: not_run
+  - id: TC-FLO-F1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: field
+    verifies: [C-HW-34]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.24 (P38): en la obra, con el cable real hasta la cisterna (6–10 m) y el opto montado en el nodo:
+      flotador cerrado → flotador = agua; abierto → sin_agua; al final, un hilo suelto en la bornera → sin_agua.
+      Antes, TC-FLO-B2 en el banco
+    impl: null
     status: not_run
   - id: TC-NIV-B1
     shape: atomic
@@ -2960,7 +2990,6 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-12, origen: "H-100 (revisión independiente, I2; decisión del propietario: con equipo real según §4.10)", nota: "en la próxima ronda del FSD: agregar a la puesta en marcha (§3.5) una fila field «cada canal analógico uno por uno (8 sondas, nivel, presión, Vbat, Vref): el valor cae en su canal y no en el siguiente»; procedimiento en Manual-de-usuario §6.1 y en el modo Instalación de A-34"}
   - {date: 2026-12-13, origen: "decisión de Rafael del 12-dic (salud del hardware, punto 11 del «revisa todo»); formato acordado con HARNESS el 13-dic", nota: "requisito nuevo para la línea «autoprueba» de la consola (§18): v=1, motivo=arranque|hora, res=ok|falla, pieza=ok|falla|na[:detalle]; piezas del nodo-agua ads48/ads49/ads4a (falla tras 3 intentos fallidos seguidos), flotador (falla:incoherente = FR-BOM-10) y fin (falla:ambas); al arrancar (tope 60 s) y cada hora; sin ID de nodo, MAC, IP ni SSID. Lo verifican TC-DIAG-A1 (host) y TC-DIAG-A2 (banco)"}
   - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración. RESUELTO 13-dic (Rafael, opción a): la de 100 A queda para el nodo de energía y se compra la SCT-013-030; C-HW-25 no cambia (no hace falta tocarlo en la próxima ronda)"}
-  - {date: 2026-12-13, origen: "2.ª revisión independiente de la 0.8.24 (hallazgo nuevo 1)", nota: "P41 dice que HA fija ejercicio_dias por config/set cuando la casa tiene otra ventana: falta un FR-MAN-04 [Should] con su contrato field, o dejarlo solo en las automatizaciones de HA. Decidir en la próxima ronda"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

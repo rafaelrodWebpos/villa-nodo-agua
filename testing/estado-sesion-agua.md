@@ -1,6 +1,22 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, 2:00 p. m. (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, tarde, cierre (hora de RD) — lo vigente; lo de abajo es historial
+
+- **Decisiones de Rafael (13-dic):**
+  - FR-MAN-04 queda solo en la herramienta de casa.yaml (`casa_agua.py` deriva `ejercicio_dias`), sin requisito
+    nuevo; se quitó de fsd_pending.
+  - OTA con vuelta atrás (propuesta de HARNESS, villa-nodo-seguridad #45): aprobó la parte reversible (puntos 2
+    a 5). En agua se activa solo después de la auditoría S1–S7 (regla 6.1). El firmware de agua no cambia todavía:
+    cuando toque, va por PR de alto riesgo con su autorización.
+- **Prueba con cable real, sin banco (PR flotador-opto-cable):**
+  - TC-FLO-B2 en `tests/bench/test_piezas_reales.py`: flotador por opto a 12 V con cable ≥ 10 m; arriba, abajo,
+    hilo suelto y cable a tierra. Queda en xfail por la capacidad `flotador-opto` (piezas en 2027).
+  - TC-FLO-F1 (field, C-HW-34): en la obra.
+  - Ficha §1b con el montaje: las líneas del protoboard se fijan con una foto el día del montaje; se agregó el
+    cable de 2 hilos de ≥ 10 m a la compra.
+- Sigue lo de abajo (2:00 p. m.): #114 validado en el banco y ES32-A en PORTAL.
+
+## Al 13-dic-2026, 2:00 p. m. (hora de RD)
 
 - **#114 UNIDO (7de661e, firmware autorizado por Rafael el 13-dic)**, con su condición cumplida en el banco
   (1:13–1:47 p. m.) con la imagen de banco 0.0.0-7de661e-bench (run 49138763955):
