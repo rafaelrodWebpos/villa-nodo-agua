@@ -145,6 +145,29 @@ Hasta entonces no hay ningún paso físico.
 
 ---
 
+## 5. Las demás señales con la pieza y el cable reales (tests/bench/test_senales_reales.py)
+
+Regla 4.10: la interfaz eléctrica se prueba **una vez por tipo de señal con la pieza real**, con el largo de cable del
+catálogo de largos (Rafael, 13-dic-2026). Cada prueba está escrita y queda en xfail por su capacidad hasta que la
+pieza y el cable estén en el banco. **Las líneas del protoboard y los bornes exactos se fijan con una foto el día del
+montaje (regla 4.9)**; aquí va qué se conecta y adónde en la ES32-A (SLOT2) o en las azules.
+
+| § | Prueba | Pieza (en casa?) | Cable real | Adónde |
+|---|---|---|---|---|
+| 5.1 | TC-SON-B1 | Sonda de fuga real + 10 kΩ de fin de línea en la sonda (no está; el kit de 10 kΩ sí) | 20 m de 22 AWG (en camino) | Entrada de la sonda 1: A0 de la azul **0x48**, con su 10 kΩ de polarización a la referencia (A3 del 0x4A) |
+| 5.2 | TC-PRE-B1 | Transductor 0,5–4,5 V, 0–1 MPa (no está) + manómetro | 8 m apantallado, malla a GND solo en el nodo (no está) | 5 V, GND y señal por el divisor 2:3 al **A1 de la azul 0x4A** |
+| 5.3 | TC-NIV-B2 | Transductor sumergible 4–20 mA (no está); elevador MT3608 a 24 V (en casa) | 10 m (no está) | Lazo de 24 V → transductor → 150 Ω a GND; la tensión de la 150 Ω al **A0 de la azul 0x4A** (sacar antes el lazo del DAC si está) |
+| 5.4 | TC-VAL-B1 | Válvula motorizada con finales (no está); puente H DRV8871 (en casa) | Motor: 10 m de 16 AWG (no está); finales: el cable del montaje | Motor a la salida del puente H (IN1 = GPIO 12, IN2 = GPIO 13); final «abierta» al **GPIO 6**, «cerrada» al **GPIO 7**, comunes a GND |
+| 5.5 | TC-MED-B2 | Medidor DAE AS200U-75P (en camino) + manguera y cubeta de 5 galones | Su cable de pulsos (hasta 10 m, C-HW-32) | **GPIO 18** con la 10 kΩ a 3,3 V (ya puesta, 13-dic), 1 kΩ en serie y 100 nF a GND |
+| 5.6 | TC-BOM-B4 | Relé JESSINIE SRD-12VDC (**EN CASA**) + tester | Corto, dentro de la caja | Entrada del módulo al **GPIO 14**; bobina a los 12 V del eliminador; tester entre COM y NC |
+
+**El relé (§5.6) ya está en casa:** antes de montarlo hace falta una **foto del módulo** para ver si se dispara con
+nivel alto o bajo (el GPIO 14 en alto = relé energizado = permiso cortado; si el módulo se dispara en bajo, se
+invertiría) y si su entrada acepta 3,3 V. Con la foto, el paso físico va ese mismo día.
+
+**Qué debe ver Rafael en cada una:** lo pide el panel del banco paso a paso; lo que solo él puede ver (el manómetro, la
+cinta, el clic del relé, la válvula cerrada) se lo pregunta el panel: «Hecho» = sí, «Cancelar» = no.
+
 ## Resumen para el día que llegue
 
 | Pieza | Paso físico ese día | Bloqueo antes del paso |
@@ -154,3 +177,7 @@ Hasta entonces no hay ningún paso físico.
 | SCT-013 | Solo la **030** (por comprar); la de 100 A va al nodo de energía | La 030 todavía no está comprada |
 | Gravity + INA226 | Sí, tras leer la hoja del GP8302 | Tensión del lazo y direcciones en `/api/i2c/health` |
 | MCP23017 | No (se guarda) | Placa de lazos pausada (§4.10) |
+| Relé JESSINIE (en casa) | Sí, tras la foto del módulo (§5.6) | Ninguno |
+| Medidor DAE | Sí: §5.5 y TC-MED-B2 | Manguera y cubeta de 5 galones |
+| Sonda real + 22 AWG | Sí: §5.1 y TC-SON-B1 | El cable de 22 AWG (en camino) |
+| Transductores de presión y nivel, válvula | Sí: §5.2–5.4 | Por comprar, con sus cables |

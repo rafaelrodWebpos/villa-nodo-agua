@@ -14,6 +14,13 @@
   - TC-FLO-F1 (field, C-HW-34): en la obra.
   - Ficha §1b con el montaje: las líneas del protoboard se fijan con una foto el día del montaje; se agregó el
     cable de 2 hilos de ≥ 10 m a la compra.
+- **Las demás señales con pieza y cable reales (PR senales-reales):** `tests/bench/test_senales_reales.py`, todas en
+  xfail por su capacidad, con el montaje en la ficha §5: TC-SON-B1 (sonda, 20 m de 22 AWG), TC-PRE-B1 (presión,
+  8 m apantallado), TC-NIV-B2 (nivel 4–20 mA, 10 m), TC-VAL-B1 (válvula, 10 m de 16 AWG), TC-MED-B2 (medidor DAE)
+  y TC-BOM-B4 (relé). La pinza ya la cubre TC-IO-A7 (manual-pinza). El relé JESSINIE está EN CASA: falta una foto
+  del módulo para dar el paso físico.
+- **Preguntas abiertas para Rafael (catálogo de largos):** el GPIO directo llega a unos 3 m. El medidor (C-HW-32, cable de
+  hasta 10 m) y los finales de carrera de la válvula (GPIO 6 y 7, a la distancia de la válvula) pueden pasarse.
 - Sigue lo de abajo (2:00 p. m.): #114 validado en el banco y ES32-A en PORTAL.
 
 ## Al 13-dic-2026, 2:00 p. m. (hora de RD)
