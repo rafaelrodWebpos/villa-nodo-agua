@@ -138,6 +138,7 @@ TOL_CM = 0.02 * RANGO_CM                # FR-NIV-01 bench: ± 2 % del rango
 TOL_INA_MA = 0.2
 ASIENTO_S = 3                           # el lazo y el ADS1115 se asientan (≥ 2 ticks; §7.1)
 TOPE_PUB_S = 60 * 1.5 + ASIENTO_S       # FR-PUB-03: una medida cada 60 s; tope con margen
+FALLA_S = 2.0                           # FR-NIV-02: falla en ≤ 2 s (límite del FSD, no se estrecha)
 
 
 def nivel_esperado(ma):
@@ -155,8 +156,9 @@ def test_tc_niv_b1_lazo_4_20(testbench, dut_slot, dut_mac, firmware, run_dir, tm
     """TC-NIV-B1 · FR-NIV-01, FR-NIV-02 (bench) — rango 500 cm y altura útil 400 cm por el portal;
     4 / 8 / 12 / 16 / 20 mA → `nivel` (cm y %) según FR-NIV-01 ± 2 % del rango, y el INA226 ± 0,2 mA;
     3,5 y 21 mA → `nivel` con valido=false y sin `v`, y la línea A4 `niv=falla`; 12 mA al final → válido
-    otra vez. Del «falla en ≤ 2 s» (FR-NIV-02) solo se puede ver por fuera que ninguna publicación
-    desde 2 s después del paso trae un nivel válido: el nodo publica las medidas cada 60 s."""
+    otra vez. El «falla en ≤ 2 s» (FR-NIV-02) se mide con la línea `niv: valido -> falla` de la consola
+    (TC-NIV-A2, decisión de Rafael del 13-dic): ≤ 2 s desde el paso; además, ninguna publicación desde
+    2 s después del paso trae un nivel válido."""
     tb = testbench
     nodo = _nodo(dut_mac)
     base = f"sitio1/zona1/{nodo}"
@@ -208,6 +210,10 @@ def test_tc_niv_b1_lazo_4_20(testbench, dut_slot, dut_mac, firmware, run_dir, tm
                 assert p.get("valido") is False and "v" not in p, f"{ma} mA: nivel {p} (esperado valido=false, sin v)"
                 assert all(q.get("valido") is False for q in todas), f"{ma} mA: nivel válido desde 2 s: {todas}"
                 assert a4 is None or "niv=falla" in a4, f"{ma} mA: línea A4 {a4!r}"
+                if k and not es_falla(pasos[k - 1][0]):          # paso de válido a falla
+                    niv = next((e for e in ent if t <= e.get("ts", 0) < hasta and "niv: valido -> falla" in e["text"]), None)
+                    assert niv is not None, f"{ma} mA: sin línea «niv: valido -> falla»"
+                    assert niv["ts"] - t <= FALLA_S, f"{ma} mA: falla a {niv['ts'] - t:.2f} s del paso (límite {FALLA_S} s)"
             else:
                 cm, pct = nivel_esperado(ma)
                 assert p.get("valido") is True, f"{ma} mA: nivel {p} (esperado válido)"

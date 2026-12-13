@@ -738,7 +738,7 @@ tests:
       corriente; rango 500 cm y altura útil 400 cm por el portal: 4 / 8 / 12 / 16 / 20 mA → nivel según FR-NIV-01
       ± 2 % del rango (12 mA → 250 cm / 62,5 %) y el INA226 ± 0,2 mA; 3,5 y 21 mA (fuera de 3,8–20,5 mA, P18)
       → nivel con valido=false y sin v, y ninguna publicación válida desde 2 s después del paso; 12 mA al final
-      → válido otra vez. El «≤ 2 s» de FR-NIV-02 no se ve entero por fuera (medidas cada 60 s; fsd_pending).
+      → válido otra vez; la línea «niv: valido -> falla» (TC-NIV-A2) a ≤ 2 s del paso a 3,5 mA (FR-NIV-02).
       Ficha: testing/fichas-piezas-en-camino.md §3
     impl: tests/bench/test_piezas_reales.py::test_tc_niv_b1_lazo_4_20 (pendiente de pieza; xfail por bench-fuente-4-20ma)
     status: not_run
@@ -1504,6 +1504,21 @@ tests:
     evidence: CI host-tests (ctest), log del run 43736946928
     observed: >
       27/27 en ctest; el caso pasa en el contenedor IDF 6.0 y en la CI.
+  - id: TC-NIV-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 1
+    tier: host
+    verifies: [FR-NIV-02]
+    needs: [hosted-ci]
+    expect: >
+      línea «niv: <antes> -> <ahora> i=<mA>|ads» (observable del cambio de validez del nivel; decisión de Rafael
+      del 13-dic, opción a): sale con la primera medida y en cada cambio, nunca con la misma validez repetida
+      (100 válidos seguidos sin línea); «ads» con el 0x4A sin responder; casa con el regex del lector de
+      TC-NIV-B1; un buffer corto no se desborda
+    impl: tests/host/test_diag_nivel.c (components/diagnostico/diag_nivel.c)
+    status: not_run
   - id: TC-NIV-A1
     shape: atomic
     kind: standard
@@ -2846,7 +2861,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-13, origen: "decisión de Rafael del 12-dic (salud del hardware, punto 11 del «revisa todo»); formato acordado con HARNESS el 13-dic", nota: "requisito nuevo para la línea «autoprueba» de la consola (§18): v=1, motivo=arranque|hora, res=ok|falla, pieza=ok|falla|na[:detalle]; piezas del nodo-agua ads48/ads49/ads4a (falla tras 3 intentos fallidos seguidos), flotador (falla:incoherente = FR-BOM-10) y fin (falla:ambas); al arrancar (tope 60 s) y cada hora; sin ID de nodo, MAC, IP ni SSID. Lo verifican TC-DIAG-A1 (host) y TC-DIAG-A2 (banco)"}
   - {date: 2026-12-13, origen: "fichas de las piezas en camino (testing/fichas-piezas-en-camino.md §1) y catálogo de nodos (largos, Rafael 13-dic)", nota: "el flotador (GPIO 10, GPIO directo) aguanta ~3 m según el catálogo, y la cisterna queda a 6–10 m del nodo: decidir en la próxima ronda del FSD si el flotador va por lazo supervisado (ADS1115) o por optoacoplador a 12 V; el banco no se afecta"}
   - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración. RESUELTO 13-dic (Rafael, opción a): la de 100 A queda para el nodo de energía y se compra la SCT-013-030; C-HW-25 no cambia (no hace falta tocarlo en la próxima ronda)"}
-  - {date: 2026-12-13, origen: "TC-NIV-B1 (código escrito sin banco, pendiente de pieza)", nota: "FR-NIV-02 pide «falla en ≤ 2 s», pero el nodo publica `nivel` y la línea A4 cada 60 s y no deja rastro del paso a falla: por fuera solo se ve que ninguna publicación desde 2 s después trae un nivel válido. Decidir en la próxima ronda si se agrega un observable (línea de consola o publicación del cambio de validez, como FR-PUB-01) o si la fila de banco pasa a «en la siguiente publicación» y el ≤ 2 s queda en la CI"}
+  - {date: 2026-12-13, origen: "TC-NIV-B1 (código escrito sin banco, pendiente de pieza)", nota: "FR-NIV-02 pide «falla en ≤ 2 s», pero el nodo publicaba `nivel` y la A4 cada 60 s sin rastro del paso a falla. Rafael (13-dic, opción a): observable en el firmware = línea de consola «niv: <antes> -> <ahora> i=<mA>|ads» al cambiar la validez (TC-NIV-A2, PR de firmware). En la próxima ronda: agregarla a la tabla de líneas de consola y citarla en la fila de banco de FR-NIV-02"}
   - {date: 2026-12-13, origen: "aviso de HARNESS: FSD del tablero 0.26.0 (#85), paso 1 del plan del 99,95 %", nota: "el vigilante externo del tablero pasa a periodo 1 min y gracia 2 min (aviso a los 3 min sin latido, ≤ 4 min; antes 15 y ≤ 20). FR-VIG-01 de agua (y los modos de falla 1 y 3 de §4, que citan «15 min») sigue con 15 y ≤ 20 min, con el mismo latido (FR-VIG-T13 de HA). CONFIRMADO por Rafael el 13-dic (opción a, directo a AGUA): aplicar en la próxima ronda del FSD a FR-VIG-01 y a los modos de falla 1 y 3 de §4 (aviso a los 3 min sin latido, ≤ 4 min), igual que el tablero"}
   - {date: 2026-12-13, origen: "decisión de Rafael del 13-dic", nota: "ventana de mantenimiento: el primer sábado de cada mes, 8:00–10:00 a. m. (hora de RD). En la próxima ronda del FSD: decidir qué la usa en el nodo-agua (OTA, ejercicio de la válvula, pruebas en la villa) y cómo se configura (casa.yaml, D25), sin bloquear nunca la protección"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
