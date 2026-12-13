@@ -201,14 +201,19 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
         case VEV_FUGA:
             v->bloqueo_fuga = true; v->cerrada_por = VCP_FUGA;
             return mover(v, e, 20, VAL_CERRANDO);
-        case VEV_BATERIA_CIERRE:                                        /* V22 desde FALLA: un reintento por episodio */
+        /* V22 y V24 desde FALLA: un reintento por episodio de cada causa. mover() borra las dos marcas;
+         * aquí se conserva la de la otra causa, o con batería crítica y sondas ciegas a la vez los dos
+         * reintentos se alternarían sin fin (motor 30 s sí, 0,24 s no; banco 13-dic, H-?? pendiente) */
+        case VEV_BATERIA_CIERRE:
             if (v->palanca || v->epi_bat) return ignorar;
             v->cerrada_por = VCP_BATERIA;
-            { val_accion_t a = mover(v, e, 22, VAL_CERRANDO); v->epi_bat = true; return a; }
-        case VEV_CIEGO:                                                 /* V24 desde FALLA: un reintento por episodio */
+            { bool otra = v->epi_ciego; val_accion_t a = mover(v, e, 22, VAL_CERRANDO);
+              v->epi_bat = true; v->epi_ciego = otra; return a; }
+        case VEV_CIEGO:
             if (v->palanca || v->epi_ciego) return ignorar;
             v->cerrada_por = VCP_SONDAS;
-            { val_accion_t a = mover(v, e, 24, VAL_CERRANDO); v->epi_ciego = true; return a; }
+            { bool otra = v->epi_bat; val_accion_t a = mover(v, e, 24, VAL_CERRANDO);
+              v->epi_ciego = true; v->epi_bat = otra; return a; }
         case VEV_FINALES:                                               /* V15 desde FALLA (U-03) */
             if (f == (VFIN_ABIERTA | VFIN_CERRADA)) return ignorar;
             return manual(v, f);
