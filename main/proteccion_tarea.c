@@ -17,6 +17,7 @@
 #include "proteccion.h"
 #include "medidor.h"
 #include "fugas.h"
+#include "diag_autoprueba.h"
 
 static const char *TAG = "nodo";
 
@@ -30,7 +31,9 @@ static const char *TAG = "nodo";
 static proteccion_ganchos_t s_g;
 static prot_t s_prot;
 static SemaphoreHandle_t s_mux;
-static struct { uint32_t seq; bool ads_ok[ES_N_ADS]; float v[12]; } s_med;   /* 8 sondas + nivel, presión, Vbat, referencia */
+static struct { uint32_t seq; bool ads_ok[ES_N_ADS]; float v[12];
+                int fallos_seguidos[ES_N_ADS], intentos[ES_N_ADS]; } s_med;   /* 8 sondas + nivel, presión, Vbat, referencia; intentos para la autoprueba */
+_Static_assert(ES_N_ADS == DIAG_AP_N_ADS, "la autoprueba nombra los 3 ADS1115 de ES_ADS_DIRS");
 static struct { uint32_t seq; float i_rms; } s_pin;
 static uint32_t s_escrituras;
 
@@ -363,6 +366,7 @@ static void tarea_medidas(void *arg)
     (void)arg;
     bool ok[ES_N_ADS] = { true, true, true };
     uint32_t reintento[ES_N_ADS] = { 0 };
+    int fallos[ES_N_ADS] = { 0 }, intentos[ES_N_ADS] = { 0 };   /* autoprueba: solo los intentos hechos */
     TickType_t ultimo = xTaskGetTickCount();
     for (;;) {
         float v[12] = { 0 };
@@ -378,9 +382,13 @@ static void tarea_medidas(void *arg)
             }
             ok[k] = bien;
             if (!bien) reintento[k] = t;
+            fallos[k] = bien ? 0 : (fallos[k] < 1000 ? fallos[k] + 1 : fallos[k]);
+            if (intentos[k] < 1000) intentos[k]++;
         }
         xSemaphoreTake(s_mux, portMAX_DELAY);
         memcpy(s_med.ads_ok, ok, sizeof ok);
+        memcpy(s_med.fallos_seguidos, fallos, sizeof fallos);
+        memcpy(s_med.intentos, intentos, sizeof intentos);
         memcpy(s_med.v, v, sizeof v);
         s_med.seq++;
         xSemaphoreGive(s_mux);
@@ -480,12 +488,36 @@ static void log_ana(const prot_t *p)   /* A4 */
     ESP_LOGI(TAG, "ana: niv=%s p=%s i=%.2f vbat=%.2f red=%d", niv, pre, p->i_rms, p->vbat, p->red_presente);
 }
 
+/* ---- Línea «autoprueba» (decisión de Rafael del 12-dic, punto 11; formato v=1 común con el piloto):
+ * al arrancar, en cuanto cada ADS1115 respondió o falló 3 veces seguidas (tope 60 s), y cada hora. */
+static void autoprueba(const prot_t *p, uint32_t t_ms, uint32_t t0_ms)
+{
+    static bool hecha = false;
+    static uint32_t ultima = 0;
+    diag_ap_entrada_t a = { 0 };
+    xSemaphoreTake(s_mux, portMAX_DELAY);
+    memcpy(a.ads_ultimo_ok, s_med.ads_ok, sizeof a.ads_ultimo_ok);
+    memcpy(a.ads_fallos_seguidos, s_med.fallos_seguidos, sizeof a.ads_fallos_seguidos);
+    memcpy(a.ads_intentos, s_med.intentos, sizeof a.ads_intentos);
+    xSemaphoreGive(s_mux);
+    if (hecha ? t_ms - ultima < DIAG_AP_PERIODO_MS
+              : !diag_ap_arranque_listo(&a) && t_ms - t0_ms < DIAG_AP_ESPERA_ARR_MS) return;
+    a.flotador_agua = p->flotador_real; a.flotador_falla = p->flotador_falla;
+    a.fin_abierta = p->ar_abierta.estable; a.fin_cerrada = p->ar_cerrada.estable;
+    char l[160];
+    bool falla = diag_ap_linea(l, sizeof l, !hecha, &a);
+    if (falla) ESP_LOGW(TAG, "autoprueba: %s", l);
+    else ESP_LOGI(TAG, "autoprueba: %s", l);
+    hecha = true;
+    ultima = t_ms;
+}
+
 /* ---- Tarea de protección: cada 10 ms ---- */
 static void tarea_proteccion(void *arg)
 {
     (void)arg;
     esp_task_wdt_add(NULL);                                    /* NFR-WDT-A1 */
-    uint32_t seq_med = 0, seq_pin = 0, ultimo_ana = ms();
+    uint32_t seq_med = 0, seq_pin = 0, ultimo_ana = ms(), t0_tarea = ultimo_ana;
     static prot_entrada_t e;
     static prot_salida_t s;
     TickType_t ultimo = xTaskGetTickCount();
@@ -538,6 +570,7 @@ static void tarea_proteccion(void *arg)
         for (int i = 0; i < s.n_ev; i++)                       /* FR-LOC-06, tras guardar FR-PER-01 */
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }
+        if (s_prot.arrancado) autoprueba(&s_prot, e.t_ms, t0_tarea);
         if (!(s_g.wdt_bloquear && *s_g.wdt_bloquear)) esp_task_wdt_reset();
         vTaskDelayUntil(&ultimo, ES_TICKS(PROT_PERIODO_MS));
     }

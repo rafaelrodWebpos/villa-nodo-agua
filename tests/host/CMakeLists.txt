@@ -81,6 +81,11 @@ add_executable(test_diag_reset test_diag_reset.c ${COMP}/diagnostico/diag_reset.
 target_include_directories(test_diag_reset PRIVATE ${COMP}/diagnostico/include)
 add_test(NAME TC-DIAG-01 COMMAND test_diag_reset)
 
+# TC-DIAG-A1 · línea «autoprueba» (decisión del 12-dic, punto 11; formato v=1 común con el piloto)
+add_executable(test_diag_autoprueba test_diag_autoprueba.c ${COMP}/diagnostico/diag_autoprueba.c)
+target_include_directories(test_diag_autoprueba PRIVATE ${COMP}/diagnostico/include)
+add_test(NAME TC-DIAG-A1 COMMAND test_diag_autoprueba)
+
 # TC-MQTT-01 · FR-MQTT-02 y TC-MQTT-02 · FR-MQTT-08 (serializadores del publicador)
 add_executable(test_publicador test_publicador.c ${COMP}/publicador/publicador.c)
 target_include_directories(test_publicador PRIVATE ${COMP}/publicador/include)
