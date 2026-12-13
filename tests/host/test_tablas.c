@@ -267,6 +267,29 @@ static void val(void)
         e = (val_entrada_t){ VEV_TICK, N0, true, 30001, true, false }; val_evento(&v, &e);
         e = (val_entrada_t){ VEV_CIEGO, N0, true, 30100, true, false };
         OK(val_evento(&v, &e).fila == 0, "V24: segundo reintento en el mismo episodio");
+        /* V22 + V24 a la vez (banco 13-dic): batería crítica y sondas ciegas, válvula que no llega al
+         * final. Un reintento de cada causa y luego quieta en FALLA; antes se alternaban sin fin */
+        val_iniciar(&v, false, VCP_NINGUNO, T_MAX_S); v.estado = VAL_FALLA;
+        {
+            int reintentos = 0; uint32_t t = 0;
+            for (int k = 0; k < 10; k++) {
+                val_evento_t ev = (k % 2) ? VEV_CIEGO : VEV_BATERIA_CIERRE;
+                e = (val_entrada_t){ ev, N0, true, t, true, true };
+                a = val_evento(&v, &e);
+                if (a.fila == 22 || a.fila == 24) reintentos++;
+                OK(a.motor != VMOT_CERRAR || reintentos <= 2, "V22/V24 alternos: motor otra vez (vuelta %d)", k);
+                t += T_MAX_S * 1000u + 1u;
+                e = (val_entrada_t){ VEV_TICK, N0, true, t, true, true }; val_evento(&v, &e);
+                t += 240u;
+            }
+            OK(reintentos == 2 && v.estado == VAL_FALLA, "V22/V24 alternos: %d reintentos (se esperan 2), estado %d", reintentos, v.estado);
+            val_episodios(&v, false, true);                                         /* termina el de batería */
+            e = (val_entrada_t){ VEV_BATERIA_CIERRE, N0, true, t, true, true };
+            OK(val_evento(&v, &e).fila == 22, "V22: episodio nuevo de batería con sondas aún ciegas");
+            e = (val_entrada_t){ VEV_TICK, N0, true, t + T_MAX_S * 1000u + 1u, true, true }; val_evento(&v, &e);
+            e = (val_entrada_t){ VEV_CIEGO, N0, true, t + T_MAX_S * 1000u + 300u, true, true };
+            OK(val_evento(&v, &e).fila == 0, "V24: el episodio de sondas sigue y no reintenta otra vez");
+        }
         val_iniciar(&v, false, VCP_NINGUNO, T_MAX_S); v.estado = VAL_FALLA;            /* V16 con g_bateria */
         e = (val_entrada_t){ VEV_ABRIR, N0, true, 0, false, true };
         OK(val_evento(&v, &e).fila == 0 && v.estado == VAL_FALLA, "V16 abre con g_bateria");
