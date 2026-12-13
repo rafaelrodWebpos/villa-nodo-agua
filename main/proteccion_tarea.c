@@ -18,6 +18,7 @@
 #include "medidor.h"
 #include "fugas.h"
 #include "diag_autoprueba.h"
+#include "diag_nivel.h"
 
 static const char *TAG = "nodo";
 
@@ -520,6 +521,8 @@ static void tarea_proteccion(void *arg)
     uint32_t seq_med = 0, seq_pin = 0, ultimo_ana = ms(), t0_tarea = ultimo_ana;
     static prot_entrada_t e;
     static prot_salida_t s;
+    static diag_niv_t niv;
+    diag_niv_iniciar(&niv);
     TickType_t ultimo = xTaskGetTickCount();
     for (;;) {
         memset(&e, 0, sizeof e);
@@ -558,6 +561,12 @@ static void tarea_proteccion(void *arg)
         e.conectado = s_g.conectado && s_g.conectado();
         e.nvs_falla = s_nvs_falla;
         prot_paso(&s_prot, &e, &s);
+        if (e.hay_medidas) {                                   /* FR-NIV-02: observable del cambio */
+            char nl[48];
+            if (diag_niv_cambio(&niv, s_prot.nivel_valido, e.ads_ok[2], es_nivel_ma(e.v_nivel), nl, sizeof nl)) {
+                if (s_prot.nivel_valido) ESP_LOGI(TAG, "%s", nl); else ESP_LOGW(TAG, "%s", nl);
+            }
+        }
         es_hw_salidas(s.in1, s.in2, s.rele, s.led_verde, s.led_rojo, s.zumbador);
         if (s.hay_resp) {
             prot_resp_t r = { s.resp_bomba, s.resp_fila, s.resp_rechazo };

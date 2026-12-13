@@ -86,6 +86,11 @@ add_executable(test_diag_autoprueba test_diag_autoprueba.c ${COMP}/diagnostico/d
 target_include_directories(test_diag_autoprueba PRIVATE ${COMP}/diagnostico/include)
 add_test(NAME TC-DIAG-A1 COMMAND test_diag_autoprueba)
 
+# TC-NIV-A2 · FR-NIV-02, línea «niv:» del cambio de validez (decisión de Rafael del 13-dic, opción a)
+add_executable(test_diag_nivel test_diag_nivel.c ${COMP}/diagnostico/diag_nivel.c)
+target_include_directories(test_diag_nivel PRIVATE ${COMP}/diagnostico/include)
+add_test(NAME TC-NIV-A2 COMMAND test_diag_nivel)
+
 # TC-MQTT-01 · FR-MQTT-02 y TC-MQTT-02 · FR-MQTT-08 (serializadores del publicador)
 add_executable(test_publicador test_publicador.c ${COMP}/publicador/publicador.c)
 target_include_directories(test_publicador PRIVATE ${COMP}/publicador/include)
