@@ -1,6 +1,17 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, noche (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, cierre (hora de RD) — lo vigente; lo de abajo es historial
+
+- **Base de síntomas A-34 (PR sintomas-a34, riesgo bajo):** `diagnostico/sintomas.yaml`, AGU-SIN-01…07 con el
+  formato firma → causa probable en la villa → primer paso físico («qué debes ver») → prueba: nivel en 0 mA,
+  presión fuera de rango, sonda abierta, final que no llega, flotador y medidor con el opto sin señal, I²C con
+  ACK en muchas direcciones. La valida `scripts/ci/sintomas_check.py` en la CI (las pruebas citadas existen).
+  No encontré el archivo de HARNESS en los repos locales: el formato sigue el que dio Rafael; si HARNESS tiene
+  campos con otro nombre, se alinean en un PR corto.
+- Cuota semanal al 94 % (Rafael): la sesión se detiene aquí. Siguen esperando a Rafael las 2 preguntas de
+  seguridad de la 0.8.25 (fsd_pending).
+
+## Al 13-dic-2026, noche (hora de RD)
 
 - **FSD 0.8.25 (rama fsd-0.8.25, PR de riesgo bajo: solo FSD, plan, fichas y textos de una prueba de banco):**
   P42 + C-HW-35 nuevo: todo contacto que sale del gabinete más de 3 m va por optoacoplador a 12 V (montaje de
