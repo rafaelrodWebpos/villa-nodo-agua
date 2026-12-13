@@ -48,6 +48,8 @@ RC=$?
 set -e
 scp -q "${SSHO[@]}" "$DESTINO:/tmp/diagnostico_banco.json" "$LOCAL" || echo "AVISO: no se trajo el historial"
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
+# Ningún ID de nodo en la evidencia (Rafael, 12-dic-2026): agua-xxxxxx, como la MAC
+[ -f "$LOCAL" ] && python3 scripts/ci/ids_nodo.py --redactar "$LOCAL"
 [ $RC -eq 0 ] || { echo "NO SE PUDO MEDIR (código $RC)"; exit $RC; }
 echo "historial: $LOCAL"
 python3 scripts/diagnostico/verificar_banco.py "$LOCAL"

@@ -4,8 +4,8 @@
 - Precondiciones: grabar la imagen de la CI en SLOT2
 - Precondiciones: reset; el DUT debe arrancar en PORTAL
 - Precondiciones: el DUT tiene configuración; P-NVS-ERASE y reset
-- DUT en PORTAL: `agua-7f9af8`, fw `0.0.0-15965e0-bench`
-- El banco se une al AP abierto agua-7f9af8 (intento 1)
+- DUT en PORTAL: `agua-xxxxxx`, fw `0.0.0-15965e0-bench`
+- El banco se une al AP abierto agua-xxxxxx (intento 1)
 - sta_join intento 1: ip del banco `192.168.4.2` (23:04:57.448 → 23:05:09.022 UTC)
 - GET /: el campo sntp_host está y sale vacío
 - POST / con sntp_host = 192.0.2.300

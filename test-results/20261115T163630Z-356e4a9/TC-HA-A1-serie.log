@@ -57,7 +57,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -107,7 +107,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -224,7 +224,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -288,7 +288,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -407,7 +407,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -468,7 +468,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1
@@ -587,7 +587,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (471) main_task: Started on CPU0
 I (471) main_task: Calling app_main()
-I (481) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (481) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (481) nodo: nodo_agua 0.0.0-26c3661-bench
 I (491) nodo: NODO-BENCH-IMAGE
 I (521) nodo: cfg: sitio=sitio1 zona=zona1
@@ -650,7 +650,7 @@ I (458) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (463) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (470) main_task: Started on CPU0
 I (470) main_task: Calling app_main()
-I (480) nodo: boot: agua-7f9af8 fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
+I (480) nodo: boot: agua-xxxxxx fw=0.0.0-26c3661-bench reset=usb part=ota_0 img=valida
 I (480) nodo: nodo_agua 0.0.0-26c3661-bench
 I (490) nodo: NODO-BENCH-IMAGE
 I (520) nodo: cfg: sitio=sitio1 zona=zona1

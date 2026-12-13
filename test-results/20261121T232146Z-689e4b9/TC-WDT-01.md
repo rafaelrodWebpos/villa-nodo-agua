@@ -1,11 +1,11 @@
 # TC-WDT-01 — Estabilidad 24 h
 
 - imagen: `0.0.0-3e3ffe7-bench` (variante bench, run CI None)
-- broker del banco (abierto); tópicos bajo `sitio1/zona1/agua-7f9af8/` y `homeassistant/+/agua-7f9af8/`
+- broker del banco (abierto); tópicos bajo `sitio1/zona1/agua-xxxxxx/` y `homeassistant/+/agua-xxxxxx/`
 
 - Precondiciones: grabar la imagen de la CI en SLOT2
 - Precondiciones: P-NVS-ERASE y reset; el DUT debe arrancar en PORTAL
-- El banco se une al AP abierto agua-7f9af8 (intento 1)
+- El banco se une al AP abierto agua-xxxxxx (intento 1)
 - sta_join intento 1: ip del banco `192.168.4.2` (23:22:21.177 → 23:22:30.598 UTC)
 - Precondiciones: POST / con los datos de un AP desechable nuevo
 - precondición: DUT configurado contra un AP desechable nuevo (redactado); AP del banco apagado

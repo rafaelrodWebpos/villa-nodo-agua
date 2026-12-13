@@ -1,8 +1,8 @@
 # TC-POR-05 — Envío inválido por el portal
 
 - Precondiciones: reset; el DUT debe arrancar en PORTAL
-- DUT en PORTAL: `agua-7f9af8`, fw `0.0.0-46989e0-bench`
-- El banco se une al AP abierto agua-7f9af8 (intento 1)
+- DUT en PORTAL: `agua-xxxxxx`, fw `0.0.0-46989e0-bench`
+- El banco se une al AP abierto agua-xxxxxx (intento 1)
 - sta_join intento 1: ip del banco `192.168.4.2` (03:07:28.828 → 03:07:40.104 UTC)
 - POST / con zona con mayúscula y #
 - POST / con wifi_pass de 7 caracteres

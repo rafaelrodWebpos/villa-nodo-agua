@@ -60,7 +60,7 @@ I (464) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (469) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (476) main_task: Started on CPU0
 I (476) main_task: Calling app_main()
-I (486) nodo: boot: agua-7f9af8 fw=0.0.0-673bbe8 reset=sw part=ota_0 img=valida
+I (486) nodo: boot: agua-xxxxxx fw=0.0.0-673bbe8 reset=sw part=ota_0 img=valida
 I (486) nodo: nodo_agua 0.0.0-673bbe8
 I (526) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=
 I (726) nodo: cfg: sitio=sitio1 zona=zona1
@@ -184,7 +184,7 @@ I (465) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (470) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (477) main_task: Started on CPU0
 I (477) main_task: Calling app_main()
-I (487) nodo: boot: agua-7f9af8 fw=0.0.0-673bbe8 reset=usb part=ota_0 img=valida
+I (487) nodo: boot: agua-xxxxxx fw=0.0.0-673bbe8 reset=usb part=ota_0 img=valida
 I (487) nodo: nodo_agua 0.0.0-673bbe8
 I (527) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=
 I (727) nodo: cfg: sitio=sitio1 zona=zona1

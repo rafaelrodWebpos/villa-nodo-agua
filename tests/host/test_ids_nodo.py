@@ -28,11 +28,24 @@ with tempfile.TemporaryDirectory() as d:
     p = pathlib.Path(d)
     (p / "a.txt").write_text("viejo " + A + "12ab3f\n"); g("add", "a.txt"); g("commit", "-qm", "base")
     base = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    espera(ids_nodo.main([d]) == 0, "árbol con IDs viejos: avisa sin fallar")
+    espera(ids_nodo.main([d]) == 1, "árbol con un ID real: falla (cubre la evidencia directa a main)")
     (p / "b.txt").write_text("marcador agua-xxxxxx\n"); g("add", "b.txt"); g("commit", "-qm", "limpio")
     espera(ids_nodo.main(["--diff", base, d]) == 0, "PR sin IDs nuevos: pasa (el viejo no cuenta)")
     (p / "c.txt").write_text("nuevo " + A + "34cd5e\n"); g("add", "c.txt"); g("commit", "-qm", "sucio")
     espera(ids_nodo.main(["--diff", base, d]) == 1, "PR que agrega un ID real: falla")
+
+    espera(ids_nodo.main(["--redactar", str(p / "a.txt"), str(p / "c.txt")]) == 0 and ids_nodo.main([d]) == 0,
+           "tras --redactar, el árbol pasa")
+    espera((p / "a.txt").read_text() == "viejo agua-xxxxxx\n", "--redactar deja «agua-xxxxxx»")
+    (p / "n.log").write_bytes(b"\x00\xff boot: " + A.encode() + b"12ab3f\n")
+    ids_nodo.main(["--redactar", str(p / "n.log")])
+    espera((p / "n.log").read_bytes() == b"\x00\xff boot: agua-xxxxxx\n", "log con NUL y bytes no UTF-8: se redacta sin dañar el resto")
+
+d_ = ids_nodo.redactar
+espera(d_("t " + A + "12ab3f/status y " + A + "ddeeff") == "t agua-xxxxxx/status y agua-ddeeff",
+       "redactar(): el real se tapa, el marcador se queda")
+espera(d_("clima" + "-F3C6D4 fw 0.0.0-2daa51a") == "clima-xxxxxx fw 0.0.0-2daa51a", "otros nodos y mayúsculas; un SHA no se toca")
+espera(d_(A + "12ab3f7") == A + "12ab3f7", "no corta palabras más largas")
 
 print("fallos:", fallos)
 sys.exit(1 if fallos else 0)

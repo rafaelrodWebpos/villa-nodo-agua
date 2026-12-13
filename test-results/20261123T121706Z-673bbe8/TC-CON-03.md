@@ -4,7 +4,7 @@
 
 - Precondiciones: grabar la imagen de la CI en SLOT2
 - Precondiciones: P-NVS-ERASE y reset; el DUT debe arrancar en PORTAL
-- El banco se une al AP abierto agua-7f9af8 (intento 1)
+- El banco se une al AP abierto agua-xxxxxx (intento 1)
 - sta_join intento 1: ip del banco `192.168.4.2` (12:33:45.026 → 12:33:56.486 UTC)
 - Precondiciones: POST / con los datos de un AP desechable nuevo
 - precondición: DUT configurado contra un AP desechable nuevo (redactado); AP del banco apagado

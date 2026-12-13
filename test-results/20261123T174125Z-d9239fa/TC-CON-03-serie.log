@@ -1,4 +1,4 @@
-I (495) nodo: boot: agua-7f9af8 fw=0.0.0-d9239fa-bench reset=usb part=ota_0 img=valida
+I (495) nodo: boot: agua-xxxxxx fw=0.0.0-d9239fa-bench reset=usb part=ota_0 img=valida
 I (495) nodo: nodo_agua 0.0.0-d9239fa-bench
 I (505) nodo: NODO-BENCH-IMAGE
 I (545) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=

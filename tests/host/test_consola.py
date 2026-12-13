@@ -15,7 +15,7 @@ ARRANQUE = [
     "I (368) boot: Loaded app from partition at offset 0x20000",
     "I (369) boot: Disabling RNG early entropy source...",
     "I (475) main_task: Calling app_main()",
-    "I (485) nodo: boot: clima-f3c6d4 fw=0.0.0-x-bench reset=usb part=ota_0 img=valida",
+    "I (485) nodo: boot: clima-xxxxxx fw=0.0.0-x-bench reset=usb part=ota_0 img=valida",
     "I (545) nodo: med: T=30.8 HR=71.1 Td=24.9",
     "I (695) nodo: wifi: intento 1",
     "I (4115) nodo: wifi: intento 2",

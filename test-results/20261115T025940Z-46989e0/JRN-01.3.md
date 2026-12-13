@@ -1,6 +1,6 @@
 # JRN-01.3 — Conectar al broker y publicar status
 
-- broker del banco (abierto); tópicos bajo `sitio1/zona1/agua-7f9af8/`
+- broker del banco (abierto); tópicos bajo `sitio1/zona1/agua-xxxxxx/`
 
 - Precondiciones: AP y broker del banco apagados
 - Arrancar el broker, borrar los retenidos del nodo y suscribirse a sitio1/zona1/# y a su Discovery
@@ -11,7 +11,7 @@
 
 ## Resultado
 
-- primer mensaje: `sitio1/zona1/agua-7f9af8/status` qos=1 a +17.87 s del reset
+- primer mensaje: `sitio1/zona1/agua-xxxxxx/status` qos=1 a +17.87 s del reset
 - payload: `{"estado":"online","fw":"0.0.0-46989e0-bench","rssi":-30,"reset":"usb","uptime_s":4,"lecturas":0,"err_sensor":0,"ota":"ninguno","hora_valida":false}`
 - mensajes del nodo en la ventana: 1
 - status online: 1; Last Will offline: 0 (informativo: un segundo arranque daría 2 y 1)

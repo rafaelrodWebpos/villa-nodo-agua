@@ -25,4 +25,6 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - separar_huecos revisado con la Pi en hora de RD: todas sus entradas son epoch de la laptop; el
   registro del banco usa UTC con desfase en ambos lados. Rehecho sobre la 24 h guardada
   (20261206T012039Z-c7c38c2) con TZ=UTC y con RD: mismo resultado que el informe. Sin cambio de código.
-- Pendiente para Rafael: IDs de nodo del banco en test-results/ (testing/pendientes-propietario.md).
+- IDs de nodo (Rafael, opción 1): árbol limpio (agua-xxxxxx en 357 archivos); benchlib.redactar_macs,
+  protoboard.sh y diagnostico.sh los quitan al guardar la evidencia; ids_nodo.py en el árbol ya bloquea.
+  El historial queda igual.
