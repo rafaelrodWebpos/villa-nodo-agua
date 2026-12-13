@@ -14,3 +14,15 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
   2. Tabla de cableado del banco (repo privado 09-programacion/banco-cableado-nodo-agua.md).
 - Lección: protoboard.sh usa ssh ControlMaster; matar el ssh local no para la prueba en la Pi. La verdad está
   en /tmp/protoboard_agua.log de la Pi.
+
+## Turno de noche 12-dic-2026 (H-54)
+
+- #89 UNIDO (90038bc): 9 filas de la regresión corta → 2daa51a, run 49043952933, evidencia
+  20261213T001158Z-2daa51a; etiqueta de TC-POR-07 en hora de RD (la evidencia cruda no se tocó).
+- #90 UNIDO (4ba1f8c): scripts/ci/ids_nodo.py (ID nuevo en un PR = rojo; los del árbol avisan) y
+  .github/dependabot.yml solo de seguridad (limit 0). Activadas en el repo las alertas y los PR de
+  seguridad de Dependabot; allow_auto_merge = false.
+- separar_huecos revisado con la Pi en hora de RD: todas sus entradas son epoch de la laptop; el
+  registro del banco usa UTC con desfase en ambos lados. Rehecho sobre la 24 h guardada
+  (20261206T012039Z-c7c38c2) con TZ=UTC y con RD: mismo resultado que el informe. Sin cambio de código.
+- Pendiente para Rafael: IDs de nodo del banco en test-results/ (testing/pendientes-propietario.md).
