@@ -6,10 +6,12 @@
   formato firma → causa probable en la villa → primer paso físico («qué debes ver») → prueba: nivel en 0 mA,
   presión fuera de rango, sonda abierta, final que no llega, flotador y medidor con el opto sin señal, I²C con
   ACK en muchas direcciones. La valida `scripts/ci/sintomas_check.py` en la CI (las pruebas citadas existen).
-  No encontré el archivo de HARNESS en los repos locales: el formato sigue el que dio Rafael; si HARNESS tiene
-  campos con otro nombre, se alinean en un PR corto.
-- Cuota semanal al 94 % (Rafael): la sesión se detiene aquí. Siguen esperando a Rafael las 2 preguntas de
-  seguridad de la 0.8.25 (fsd_pending).
+  Campos igualados a los de HARNESS (villa-nodo-clima-piloto `testing/sintomas.md`, Rafael opción 1): `codigo`,
+  `firma`, `causa_probable`, `primer_paso_fisico` (solo foto o mirar, regla P-009) y `prueba`; el multímetro
+  pasó a `siguiente_paso`. El checker lo exige.
+- Cuota semanal al 94 % (Rafael): la sesión se detiene aquí. Las 2 preguntas de seguridad de la 0.8.25
+  (fsd_pending: párrafo «Finales» de §5.3 frente al firmware; final perdido = palanca, V22/V24) quedan para el
+  **sábado** (Rafael).
 
 ## Al 13-dic-2026, noche (hora de RD)
 
