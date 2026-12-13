@@ -1,6 +1,17 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, 8:45 a. m. (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, mediodía (hora de RD) — lo vigente; lo de abajo es historial
+
+- **#104 unido (8d359a9):** TC-FLO-B1 y TC-NIV-B1 escritas en `tests/bench/test_piezas_reales.py`, en xfail
+  hasta que llegue la pieza (capacidades `flotador-real` y `bench-fuente-4-20ma` en `no`). El día que llegue:
+  paso físico de la ficha, capacidad a `yes`; para el nivel, además, la API de CR-TB-19 en
+  `estimulos.corriente_nivel` y `corriente_nivel_medida` (INA226) y sus direcciones en `/api/i2c/health`.
+- **SCT-013 (Rafael, 13-dic, opción a):** la de 100 A va al nodo de energía; para el nodo-agua se compra la
+  SCT-013-030 (C-HW-25 sin cambio). Falta anotar la compra en el registro de compras (repo privado, lo hace el PM).
+- **fsd_pending nuevo:** el «≤ 2 s» de FR-NIV-02 no se ve por fuera (nivel y A4 cada 60 s).
+- Lo de abajo (8:45 a. m.) sigue vigente salvo el punto 5 de pendientes (pinza: ya decidido).
+
+## Al 13-dic-2026, 8:45 a. m. (hora de RD)
 
 - **main:** el #101 unido (e814789) y este commit de estado. Unidos el 13-dic: #96 (autoprueba), #97 (TC-DIAG-A2
   + IO26 `ip pn`), #98 (etiqueta ES32-A), #99 (TC-MED-B1), #100 (TC-DIAG-A2 cuenta solo el último arranque) y
