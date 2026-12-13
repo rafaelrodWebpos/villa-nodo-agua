@@ -1,0 +1,217 @@
+"""TC-FLO-B1 y TC-NIV-B1 — interfaz eléctrica con la pieza real, una vez por tipo de señal (§4.10).
+
+**Pendientes de pieza** (13-dic-2026): el flotador ES7510 y el DAC Gravity 4–20 mA (GP8302) con el
+INA226 vienen en camino. Las dos quedan en xfail por la marca `necesita` (capacidades `flotador-real`
+y `bench-fuente-4-20ma` en `available: no`) antes de grabar o tocar el banco. El día que llegue la
+pieza: paso físico según `testing/fichas-piezas-en-camino.md`, la capacidad a `yes` y, para el
+nivel, la API del fork en `estimulos.corriente_nivel` y `corriente_nivel_medida` (CR-TB-19).
+
+La lógica (B02, FR-NIV-01/02) ya está probada en la CI y, con el flotador simulado por IO26, en el
+banco (JRN-01.4 a 01.8). Aquí se prueba que la señal real llega bien al nodo."""
+import json
+import re
+import time
+
+import pytest
+
+from benchlib import case
+from estimulos import corriente_nivel, corriente_nivel_medida, leer_salidas
+from test_mqtt import _a_operativo, _guardar, _nodo, _sin_reinicio, _suscribir, _ultimo_arranque, configurado
+
+ESPERA_S = 3                  # tras cada acto: FR-PUB-01 publica en ≤ 1 s; ×3 (§7.1)
+TOPE_OPERADOR_S = 600
+
+
+def _operador(tb, msg):
+    if not tb.human_interaction(msg, timeout=TOPE_OPERADOR_S):
+        pytest.skip("not done: el operador no confirmó el acto físico")
+
+
+def _json(m):
+    try:
+        return json.loads(m["payload"])
+    except ValueError:
+        return {}
+
+
+def _de(msgs, base, sub, desde, hasta=float("inf")):
+    """[(t, payload)] del tópico `base/sub` con payload, en [desde, hasta)."""
+    return [(m["t"], _json(m)) for m in msgs
+            if m["topic"] == f"{base}/{sub}" and m["payload"] and desde <= m["t"] < hasta]
+
+
+# ---------------------------------------------------------------------------------------------
+# TC-FLO-B1 — flotador ES7510 real en el GPIO 10 de la ES32-A (ficha §1)
+# ---------------------------------------------------------------------------------------------
+
+@pytest.mark.necesita("flotador-real", "bench-operator-prompt", "bench-salidas-dut")
+def test_tc_flo_b1_flotador_real(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-FLO-B1 · FR-BOM-04 (bench, sensor real) — flotador arriba → `agua`; abajo → `sin_agua` y el
+    permiso CORTADA(flotador) con el relé a 1; un hilo suelto con el flotador arriba → `sin_agua`
+    (cable cortado = lado seguro). El instante del acto físico no se mide (lo hace una persona): el
+    ≤ 1 s se comprueba entre lo que el nodo ve y lo que hace (línea `bom:` → relé, mismo reloj del
+    banco; `flotador` → `bomba/state` en MQTT). El ≤ 1 s desde la entrada ya lo prueban las filas con
+    IO26."""
+    tb = testbench
+    nodo = _nodo(dut_mac)
+    base = f"sitio1/zona1/{nodo}"
+    with case(tb, "TC-FLO-B1", "Flotador real", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
+        banco.broker_on()
+        with _suscribir(tb, nodo) as sub:
+            c.step("El operador confirma el montaje de la ficha §1 con el flotador ARRIBA")
+            _operador(tb, "Ficha §1 (testing/fichas-piezas-en-camino.md): un hilo del flotador en el GPIO 10 de la "
+                          "ES32-A (7.º pin desde G, borde del USB-C) y el otro en la línea − del protoboard; el cable "
+                          "verde de IO26 NO está en el GPIO 10. Deje el flotador ARRIBA (flotando) y confirme")
+            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            time.sleep(ESPERA_S)
+
+            c.step("Precondición: permiso PERMITIDA (si no, bomba/set permitir)")
+            bom = _de(sub.mensajes(), base, "bomba/state", t0)
+            if not bom or bom[-1][1].get("permiso") != "permitida":
+                sub.publicar(f"{base}/bomba/set", '{"accion":"permitir"}')
+                time.sleep(ESPERA_S)
+                bom = _de(sub.mensajes(), base, "bomba/state", t0)
+            if not bom or bom[-1][1].get("permiso") != "permitida":
+                pytest.skip(f"not done: el permiso no está en PERMITIDA antes de bajar el flotador: "
+                            f"{bom[-1][1] if bom else 'sin bomba/state'}")
+
+            t_abajo = time.time()
+            c.step("Flotador ABAJO")
+            _operador(tb, "Baje el flotador: que cuelgue, como con la cisterna vacía. Confirme")
+            time.sleep(ESPERA_S)
+            t_arriba = time.time()
+            c.step("Flotador ARRIBA otra vez")
+            _operador(tb, "Suba el flotador otra vez (flotando) y confirme")
+            time.sleep(ESPERA_S)
+            t_hilo = time.time()
+            c.step("Hilo suelto con el flotador ARRIBA")
+            try:
+                _operador(tb, "Con el flotador ARRIBA, saque del protoboard el hilo del flotador que va a la línea − "
+                              "(el del GPIO 10 se queda) y confirme")
+                time.sleep(ESPERA_S)
+            finally:
+                t_vuelta = time.time()
+                tb.human_interaction("Vuelva a poner ese hilo en la línea − del protoboard y confirme",
+                                     timeout=TOPE_OPERADOR_S)
+                time.sleep(ESPERA_S)
+            t_fin = time.time()
+            msgs = sub.mensajes()
+        ent = _ultimo_arranque(reg)
+        _guardar(c, ent, msgs, t0)
+        flo = {k: [p.get("estado") for _, p in _de(msgs, base, "flotador", a, b)]
+               for k, (a, b) in {"arranque": (t0, t_abajo), "abajo": (t_abajo, t_arriba), "arriba": (t_arriba, t_hilo),
+                                 "hilo suelto": (t_hilo, t_vuelta), "hilo puesto": (t_vuelta, t_fin)}.items()}
+        auto = [e["text"] for e in ent if "autoprueba" in e["text"] and "motivo=arranque" in e["text"]]
+        corte_mqtt = [(t, p) for t, p in _de(msgs, base, "bomba/state", t_abajo, t_arriba)
+                      if p.get("permiso") == "cortada" and p.get("motivo") == "flotador"]
+        sin_agua_t = next((t for t, p in _de(msgs, base, "flotador", t_abajo, t_arriba)
+                           if p.get("estado") == "sin_agua"), None)
+        bom_lin = [e for e in ent if re.search(r"bom: PERMITIDA -> CORTADA \(flotador_sin_agua\)", e["text"])]
+        rele = [(t, v) for t, s, v in leer_salidas(tb, t_abajo - 1, t_arriba) if s == "rele" and v]
+        c.note("", "## Resultado", "", *[f"- flotador {k}: {v}" for k, v in flo.items()],
+               f"- autoprueba de arranque: {auto[:1]}", f"- bomba/state CORTADA(flotador): {[p for _, p in corte_mqtt]}",
+               f"- línea bom: {[e['text'] for e in bom_lin]}", f"- relé a 1: {rele}")
+        _sin_reinicio(ent)
+        assert auto and "flotador=ok:agua" in auto[0], f"autoprueba de arranque con el flotador arriba: {auto[:1]}"
+        for k, esperado in (("arranque", "agua"), ("abajo", "sin_agua"), ("arriba", "agua"),
+                            ("hilo suelto", "sin_agua"), ("hilo puesto", "agua")):
+            # un rebote del contacto puede dar un cambio de más (§7.2): cuenta el estado final de la ventana
+            assert flo[k] and flo[k][-1] == esperado, f"flotador {k}: {flo[k]} (esperado terminar en {esperado})"
+        assert corte_mqtt and sin_agua_t is not None, "sin bomba/state CORTADA(flotador) con el flotador abajo"
+        assert corte_mqtt[0][0] - sin_agua_t <= 1.0, \
+            f"bomba/state a {corte_mqtt[0][0] - sin_agua_t:.2f} s del flotador sin_agua (límite 1 s)"
+        assert len(bom_lin) == 1, f"líneas bom: con el flotador abajo: {[e['text'] for e in bom_lin]}"
+        assert rele and abs(rele[0][0] - bom_lin[0]["ts"]) <= 1.0, \
+            f"relé a 1 respecto de la línea bom: {rele} / {bom_lin[0]['ts']} (límite 1 s)"
+        c.passed("arriba = agua, abajo = sin_agua con CORTADA(flotador) y relé a 1, hilo suelto = sin_agua")
+
+
+# ---------------------------------------------------------------------------------------------
+# TC-NIV-B1 — DAC Gravity 4–20 mA + INA226 sobre el shunt de 150 Ω al A0 del 0x4A (ficha §3)
+# ---------------------------------------------------------------------------------------------
+
+RANGO_CM, ALTURA_CM = 500, 400          # como TC-NIV-A1 (host); por el portal (§19)
+PASOS_MA = (4.0, 8.0, 12.0, 16.0, 20.0, 3.5, 21.0, 12.0)   # el último: vuelve solo a válido
+FALLA_MA = (3.8, 20.5)                  # P18, FR-NIV-02
+TOL_CM = 0.02 * RANGO_CM                # FR-NIV-01 bench: ± 2 % del rango
+TOL_INA_MA = 0.2
+ASIENTO_S = 3                           # el lazo y el ADS1115 se asientan (≥ 2 ticks; §7.1)
+TOPE_PUB_S = 60 * 1.5 + ASIENTO_S       # FR-PUB-03: una medida cada 60 s; tope con margen
+
+
+def nivel_esperado(ma):
+    """FR-NIV-01: cm = (I − 4) / 16 × rango; % de la altura útil, saturado a 100."""
+    cm = (ma - 4.0) / 16.0 * RANGO_CM
+    return cm, min(100.0, cm / ALTURA_CM * 100.0)
+
+
+def es_falla(ma):
+    return ma < FALLA_MA[0] or ma > FALLA_MA[1]
+
+
+@pytest.mark.necesita("bench-fuente-4-20ma", "bench-operator-prompt")
+def test_tc_niv_b1_lazo_4_20(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-NIV-B1 · FR-NIV-01, FR-NIV-02 (bench) — rango 500 cm y altura útil 400 cm por el portal;
+    4 / 8 / 12 / 16 / 20 mA → `nivel` (cm y %) según FR-NIV-01 ± 2 % del rango, y el INA226 ± 0,2 mA;
+    3,5 y 21 mA → `nivel` con valido=false y sin `v`, y la línea A4 `niv=falla`; 12 mA al final → válido
+    otra vez. Del «falla en ≤ 2 s» (FR-NIV-02) solo se puede ver por fuera que ninguna publicación
+    desde 2 s después del paso trae un nivel válido: el nodo publica las medidas cada 60 s."""
+    tb = testbench
+    nodo = _nodo(dut_mac)
+    base = f"sitio1/zona1/{nodo}"
+    with case(tb, "TC-NIV-B1", "Lazo 4–20 mA de nivel", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path,
+                        portal={"rango_transductor_cm": RANGO_CM, "altura_util_cm": ALTURA_CM}) as banco:
+        banco.broker_on()
+        pasos = []
+        with _suscribir(tb, nodo) as sub:
+            c.step("El operador confirma el montaje de la ficha §3")
+            _operador(tb, "Ficha §3 (testing/fichas-piezas-en-camino.md): el lazo del DAC Gravity pasa por el INA226 "
+                          "y por la resistencia de 150 Ω de la entrada de nivel, y su tensión llega al A0 de la azul "
+                          "0x4A; ninguna otra fuente en ese A0. Confirme")
+            corriente_nivel(tb, 12.0)
+            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            try:
+                for ma in PASOS_MA:
+                    c.step(f"{ma} mA en el lazo de nivel")
+                    t = time.time()
+                    corriente_nivel(tb, ma)
+                    time.sleep(ASIENTO_S)
+                    ina = corriente_nivel_medida(tb)
+                    pub = None
+                    while time.time() < t + TOPE_PUB_S and pub is None:
+                        pub = next(iter(_de(sub.mensajes(), base, "nivel", t + ASIENTO_S)), None)
+                        if pub is None:
+                            time.sleep(1)
+                    pasos.append((ma, t, ina, pub))
+            finally:
+                corriente_nivel(tb, 12.0)
+            msgs = sub.mensajes()
+        ent = _ultimo_arranque(reg)
+        _guardar(c, ent, msgs, t0)
+        cfg = [p for _, p in _de(msgs, base, "config/state", t0)]
+        c.note("", "## Resultado", "", f"- config/state: rango {cfg[-1].get('rango_transductor_cm') if cfg else None}, "
+                                       f"altura {cfg[-1].get('altura_util_cm') if cfg else None}",
+               *[f"- {ma} mA: INA226 {ina} mA; nivel {p[1] if p else None}" for ma, _, ina, p in pasos])
+        _sin_reinicio(ent)
+        assert cfg and cfg[-1].get("rango_transductor_cm") == RANGO_CM and cfg[-1].get("altura_util_cm") == ALTURA_CM, \
+            f"config/state no trae rango {RANGO_CM} y altura {ALTURA_CM}: {cfg[-1:]}"
+        for k, (ma, t, ina, pub) in enumerate(pasos):
+            assert pub is not None, f"{ma} mA: sin publicación de nivel en {TOPE_PUB_S:.0f} s"
+            assert abs(ina - ma) <= TOL_INA_MA, f"{ma} mA: el INA226 mide {ina} mA (± {TOL_INA_MA}); el banco no da lo pedido"
+            p = pub[1]
+            hasta = pasos[k + 1][1] if k + 1 < len(pasos) else float("inf")
+            todas = [q for _, q in _de(msgs, base, "nivel", t + 2.0, hasta)]
+            a4 = next((e["text"] for e in ent if t + ASIENTO_S <= e.get("ts", 0) < hasta and "ana: niv=" in e["text"]), None)
+            if es_falla(ma):
+                assert p.get("valido") is False and "v" not in p, f"{ma} mA: nivel {p} (esperado valido=false, sin v)"
+                assert all(q.get("valido") is False for q in todas), f"{ma} mA: nivel válido desde 2 s: {todas}"
+                assert a4 is None or "niv=falla" in a4, f"{ma} mA: línea A4 {a4!r}"
+            else:
+                cm, pct = nivel_esperado(ma)
+                assert p.get("valido") is True, f"{ma} mA: nivel {p} (esperado válido)"
+                assert abs(p.get("v", -1e9) - cm) <= TOL_CM, f"{ma} mA: {p.get('v')} cm (esperado {cm:.1f} ± {TOL_CM:.0f})"
+                assert abs(p.get("pct", -1e9) - pct) <= TOL_CM / ALTURA_CM * 100 and p["pct"] <= 100, \
+                    f"{ma} mA: {p.get('pct')} % (esperado {pct:.1f})"
+        c.passed("4–20 mA en 5 pasos dentro de ± 2 % del rango; 3,5 y 21 mA en falla; vuelve solo a válido")

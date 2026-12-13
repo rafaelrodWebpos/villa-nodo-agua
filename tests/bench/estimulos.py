@@ -231,8 +231,15 @@ def presion(tb, psi):
 
 
 def corriente_nivel(tb, ma):
-    """Corriente del lazo de nivel en mA, 0–25 (bench-fuente-4-20ma)."""
+    """Corriente del lazo de nivel en mA, 0–25 (bench-fuente-4-20ma; DAC Gravity GP8302, pendiente de
+    pieza: ficha testing/fichas-piezas-en-camino.md §3)."""
     _pendiente("CR-TB-19", f"{ma} mA en la entrada de nivel")
+
+
+def corriente_nivel_medida(tb):
+    """Corriente del lazo de nivel en mA medida por el INA226 del banco, independiente del DAC
+    (bench-fuente-4-20ma; pendiente de pieza, ficha §3)."""
+    _pendiente("CR-TB-19", "lectura del INA226 del lazo de nivel")
 
 
 def boton(tb, ms, esperar=True):

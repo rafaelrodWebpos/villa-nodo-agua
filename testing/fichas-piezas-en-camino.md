@@ -35,7 +35,7 @@ serigrafía, de G hacia el otro extremo: G · 5V · 14 · 13 · 12 · 11 · 10 �
 - Flotador abajo o un hilo suelto: «sin agua», y en ≤ 1 s el permiso de la bomba se corta (B02, FR-BOM-04): el relé pasa a 1 (IO25 = hi).
 
 **Prueba de banco que lo valida:**
-- **TC-FLO-B1** (nueva, banco con el sensor real, §4.10): las tres posiciones (arriba, abajo y un hilo suelto) dan agua, sin agua y sin agua. La lectura sale de MQTT y de la consola; el operador mueve el flotador cuando el panel se lo pide.
+- **TC-FLO-B1** (banco con el sensor real, §4.10; código en `tests/bench/test_piezas_reales.py`, en xfail hasta poner `flotador-real` en `yes`): las tres posiciones (arriba, abajo y un hilo suelto) dan agua, sin agua y sin agua. La lectura sale de MQTT y de la consola; el operador mueve el flotador cuando el panel se lo pide.
 - Después, las filas que hoy simulan el flotador con IO26 (JRN-01.4 a JRN-01.8, TC-SON-A5 y TC-SEC-A2) siguen con IO26. El flotador real no las sustituye.
 
 **Nota para la villa (no bloquea el banco):** con 6–10 m hasta la cisterna, el catálogo pide un **lazo supervisado
@@ -52,12 +52,12 @@ serigrafía, de G hacia el otro extremo: G · 5V · 14 · 13 · 12 · 11 · 10 �
 | Qué espera el firmware | **C-HW-25 [Must]:** pinza de **salida en tensión**, tipo **SCT-013-030 (30 A → 1 V RMS)**. El firmware resta la media, así que la señal entra polarizada a media escala |
 | Cable y largo | Cable de fábrica de la pinza (~1 m), dentro del tablero. La pinza va en la fase de la bomba |
 
-> **⚠ No cuadra con el firmware.** El registro de compras dice «SCT-013 **100 A**». Ese modelo (SCT-013-000) tiene
-> **salida en corriente** (100 A → 50 mA) y necesita una resistencia de carga. **Sin ella no se conecta a ningún pin:**
-> un transformador de corriente con el secundario abierto puede dar tensiones altas y dañar la entrada. Antes de dar el
-> paso: (a) leer la etiqueta de la pinza que llegue; (b) si dice SCT-013-030, sigue esta ficha; (c) si dice SCT-013-000
-> o 100 A, es para el nodo de energía (va en la misma compra que el shunt de 100 A y los INA226), y para el nodo-agua
-> hace falta la 030 o cambiar C-HW-25, que es decisión de Rafael.
+> **Decidido (Rafael, 13-dic-2026, opción a):** la SCT-013 de **100 A** que viene en camino (SCT-013-000, salida en
+> corriente, 100 A → 50 mA) **queda para el nodo de energía** (va con el shunt de 100 A y los INA226). Para el
+> nodo-agua **se compra la SCT-013-030** que pide C-HW-25; el FSD no cambia. **La de 100 A no se conecta a ninguna
+> ES32 del nodo-agua:** sin su resistencia de carga, un transformador de corriente con el secundario abierto puede dar
+> tensiones altas y dañar la entrada. El día que llegue una pinza, leer la etiqueta: solo la que dice **030** sigue
+> esta ficha.
 
 **Qué debe ver Rafael (con la SCT-013-030):**
 - Sin carga: `corriente_bomba` cerca de 0 A (el ruido aceptable lo fija TC-IO-A7, no esta ficha).
@@ -85,7 +85,7 @@ serigrafía, de G hacia el otro extremo: G · 5V · 14 · 13 · 12 · 11 · 10 �
 - Con menos de 3,8 mA o más de 20,5 mA (P18, FR-NIV-02), `nivel` pasa a falla. Se prueba con 3,5 y 21 mA.
 
 **Prueba que lo valida:**
-- **TC-NIV-B1** (nueva, banco): rampa de 4 a 20 mA en 5 pasos más 3,5 y 21 mA (los dos fuera de 3,8–20,5 mA). Compara `nivel` publicado, la corriente del INA226 y el A0 del 0x4A.
+- **TC-NIV-B1** (banco; código en `tests/bench/test_piezas_reales.py`, en xfail hasta poner `bench-fuente-4-20ma` en `yes` y rellenar `corriente_nivel` y `corriente_nivel_medida` en `estimulos.py`): rampa de 4 a 20 mA en 5 pasos más 3,5 y 21 mA (los dos fuera de 3,8–20,5 mA). Compara el `nivel` publicado (y la línea A4) con la corriente que mide el INA226; el A0 del 0x4A no se lee por fuera.
 - Después, la parte de nivel de **JRN-01.7** y **TB-DIAG-NIV-03** (A-34), que sigue BLOQUEADA hasta que `nivel` publique `ma` (fsd_pending).
 
 ---
@@ -110,6 +110,6 @@ Hasta entonces no hay ningún paso físico.
 | Pieza | Paso físico ese día | Bloqueo antes del paso |
 |---|---|---|
 | Flotador ES7510 | Sí: tester y luego GPIO 10 (7.º desde G) | Ninguno en el banco; en la villa, el largo (fsd_pending) |
-| SCT-013 | Solo si la etiqueta dice **030** | Si es la de 100 A, decide Rafael (C-HW-25) |
+| SCT-013 | Solo la **030** (por comprar); la de 100 A va al nodo de energía | La 030 todavía no está comprada |
 | Gravity + INA226 | Sí, tras leer la hoja del GP8302 | Tensión del lazo y direcciones en `/api/i2c/health` |
 | MCP23017 | No (se guarda) | Placa de lazos pausada (§4.10) |
