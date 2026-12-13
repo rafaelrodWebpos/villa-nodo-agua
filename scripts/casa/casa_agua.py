@@ -29,6 +29,53 @@ TIPOS = {"dormitorio_principal": "privada", "dormitorio": "restringida", "oficin
 CLASES = {"privada", "restringida", "comun", "exterior"}
 
 
+DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]   # weekday() de Python
+VENTANA_FABRICA = {"semana": 1, "dia": "sabado", "inicio": "08:00", "duracion_min": 120}   # P41
+HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def ventana(casa):
+    """La ventana de mantenimiento de la casa (P41): la de `nodo_agua.mantenimiento` o la de fábrica."""
+    return {**VENTANA_FABRICA, **(casa.get("nodo_agua", {}).get("mantenimiento") or {})}
+
+
+def periodo_max_dias(v, desde=2027, anios=8):
+    """Días del periodo más largo entre dos ventanas seguidas (P41: el `ejercicio_dias` que fija HA)."""
+    import datetime
+    d = DIAS.index(v["dia"])
+    fechas = []
+    for a in range(desde, desde + anios):
+        for m in range(1, 13):
+            primero = datetime.date(a, m, 1)
+            fechas.append(primero + datetime.timedelta(days=(d - primero.weekday()) % 7 + 7 * (v["semana"] - 1)))
+    return max((b - a).days for a, b in zip(fechas, fechas[1:]))
+
+
+def _validar_ventana(m):
+    if m is None:
+        return []
+    if not isinstance(m, dict):
+        return ["mantenimiento: debe ser un mapa"]
+    err = []
+    extra = set(m) - set(VENTANA_FABRICA)
+    if extra:
+        err.append(f"mantenimiento: campos desconocidos {sorted(extra)}")
+    v = {**VENTANA_FABRICA, **m}
+    if not isinstance(v["semana"], int) or isinstance(v["semana"], bool) or not 1 <= v["semana"] <= 4:
+        err.append(f"mantenimiento.semana: {v['semana']!r} fuera de 1–4")
+    if v["dia"] not in DIAS:
+        err.append(f"mantenimiento.dia: {v['dia']!r} no es un día ({', '.join(DIAS)})")
+    hm = HHMM.match(str(v["inicio"])) if isinstance(v["inicio"], str) else None
+    if not hm:
+        err.append(f"mantenimiento.inicio: {v['inicio']!r} no es HH:MM (entre comillas)")
+    dur = v["duracion_min"]
+    if not isinstance(dur, int) or isinstance(dur, bool) or not 30 <= dur <= 240:
+        err.append(f"mantenimiento.duracion_min: {dur!r} fuera de 30–240")
+    elif hm and int(hm[1]) * 60 + int(hm[2]) + dur > 24 * 60:
+        err.append("mantenimiento: la ventana debe terminar el mismo día (inicio + duracion_min ≤ 24:00)")
+    return err
+
+
 def clase(zona):
     """Clase de una zona: la explícita o la de su tipo."""
     return zona.get("clase") or TIPOS.get(zona.get("tipo"))
@@ -106,6 +153,7 @@ def validar(casa, params=None):
                 err.append(f"config.{k}: debe ser true/false")
         elif not _num(v) or (t == "ENTERO" and int(v) != v) or not lo <= v <= hi:
             err.append(f"config.{k}: {v!r} fuera de {lo:g}–{hi:g}" + (" (entero)" if t == "ENTERO" else ""))
+    err += _validar_ventana(na.get("mantenimiento"))
     crit = cfg.get("nivel_critico_pct", params.get("nivel_critico_pct", (0, 0))[1])
     rear = cfg.get("nivel_rearme_pct", params.get("nivel_rearme_pct", (0, 0))[1])
     if _num(crit) and _num(rear) and rear < crit + REARME_MARGEN:
@@ -122,7 +170,13 @@ def mensajes(casa):
               "rango_transductor_cm": p["rango_transductor_cm"], "altura_util_cm": p["altura_util_cm"],
               "i_marcha_a": p["i_marcha_a"], "i_seco_a": p.get("i_seco_a"),
               **{f"sonda_activa_{n}": activas[n] for n in sorted(activas)}}
-    return portal, [{"param": k, "v": v} for k, v in (na.get("config") or {}).items()]
+    cfg = dict(na.get("config") or {})
+    # P41: con otra ventana, ejercicio_dias = el periodo más largo entre dos ventanas (con la de fábrica, 35)
+    dias = periodo_max_dias(ventana(casa))
+    fabrica = params_firmware().get("ejercicio_dias", (0, 35))[1]
+    if "ejercicio_dias" not in cfg and dias != fabrica:
+        cfg["ejercicio_dias"] = dias
+    return portal, [{"param": k, "v": v} for k, v in cfg.items()]
 
 
 def main(argv):

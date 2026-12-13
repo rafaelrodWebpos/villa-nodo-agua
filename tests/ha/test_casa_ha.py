@@ -53,7 +53,7 @@ def test_cli_escribe_un_paquete_valido(tmp_path):
                         str(RAIZ / "casa/casa.ejemplo.yaml"), str(salida)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
     p = yaml.safe_load(salida.read_text(encoding="utf-8"))
-    assert set(p) == {"homeassistant"} and len(p["homeassistant"]["customize"]) == 4
+    assert set(p) == {"homeassistant", "template"} and len(p["homeassistant"]["customize"]) == 4
 
 
 def test_ningun_paquete_del_repo_nombra_una_zona_del_ejemplo():
