@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from benchlib import Registro, case
+from benchlib import Registro, case, ultimo_arranque
 
 # El regex del lector común (hw-salud.sh), acordado con HARNESS el 13-dic
 RE_LECTOR = re.compile(r"^.*autoprueba: v=1 motivo=(arranque|hora) res=(ok|falla)"
@@ -38,7 +38,7 @@ def test_tc_diag_a2_autoprueba_arranque(testbench, dut_slot, run_dir):
             pytest.skip(f"not done: {dut_slot} no presente")
         hit, reg, t_reset = None, None, 0.0
         for intento in range(1, INTENTOS + 1):
-            c.step(f"Reset de la ES32 del {dut_slot} y espera de la autoprueba (intento {intento})")
+            c.step(f"Reset de la ES32-A ({dut_slot}) y espera de la autoprueba (intento {intento})")
             t_reset = time.time()
             tb.serial_reset(dut_slot)
             reg = Registro(tb, dut_slot, t_reset - 1.0)
@@ -52,17 +52,23 @@ def test_tc_diag_a2_autoprueba_arranque(testbench, dut_slot, run_dir):
         time.sleep(OTRA_S)
         entradas = reg.leer()
         c.save_log("serie", [e.get("text", "") for e in entradas])
-        arranques = [e for e in entradas if re.search(RE_ARRANQUE, e.get("text", ""))]
+        # Solo el último arranque: la ventana de lectura (y su solape de 2 s) puede traer el arranque
+        # anterior, el de JRN-01.0 (pasó el 13-dic, 8:08 a. m.: dos arranques, una línea en cada uno)
+        i0 = ultimo_arranque(entradas)
+        ultimo = entradas[i0:] if i0 is not None else entradas
+        arranques = [e for e in ultimo if re.search(RE_ARRANQUE, e.get("text", ""))]
+        if arranques:
+            hit = arranques[0]
         texto = hit["text"].strip()
-        boot = next((e for e in entradas if "nodo: boot: " in e.get("text", "")), None)
+        boot = next((e for e in ultimo if "nodo: boot: " in e.get("text", "")), None)
         demora = hit.get("ts", 0) - (boot.get("ts", 0) if boot else t_reset)
-        scan = next((e["text"].strip() for e in entradas if "i2c: scan" in e.get("text", "")), None)
+        scan = next((e["text"].strip() for e in ultimo if "i2c: scan" in e.get("text", "")), None)
         c.note(f"- línea: `{texto}`",
                f"- a {demora:.1f} s de «nodo: boot:» (tope del firmware {TOPE_FW_S} s)",
-               f"- líneas de arranque vistas: {len(arranques)}",
+               f"- líneas de arranque en el último arranque: {len(arranques)}",
                f"- escaneo del I²C: `{scan}`" if scan else "- escaneo del I²C: no visto (anillo serie, #89)")
         assert RE_LECTOR.match(texto), f"no casa con el regex del lector: {texto}"
-        assert len(arranques) == 1, f"{len(arranques)} líneas de arranque en un solo arranque"
+        assert len(arranques) == 1, f"{len(arranques)} líneas de arranque en el último arranque"
         assert demora <= TOPE_FW_S + 5, f"la línea salió a {demora:.1f} s (tope {TOPE_FW_S} s)"
         p = _piezas(texto)
         for ads in ("ads48", "ads49", "ads4a"):
