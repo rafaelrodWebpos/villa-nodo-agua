@@ -20,7 +20,6 @@ import pytest
 from benchlib import borrar_nvs, case
 from test_mqtt import _a_operativo, _guardar, _nodo, _suscribir, configurado, grabar
 
-T11 = r"con: CONECTANDO_BROKER -> OPERATIVO \(mqtt_up\)"
 T11_ESPERA_S = 90
 ORDEN_S = 11                     # FR-ORD-05: una orden admitida cada 10 s
 
@@ -28,6 +27,19 @@ ORDEN_S = 11                     # FR-ORD-05: una orden admitida cada 10 s
 def _ultimo(msgs, topic, desde=0):
     ms = [m for m in msgs if m["topic"] == topic and m["t"] >= desde and m["payload"]]
     return json.loads(ms[-1]["payload"]) if ms else None
+
+
+def _online(sub, base, version, desde, tope_s):
+    """T11 visto por MQTT: status online con `fw` = version, publicado desde `desde`. La consola del banco no
+    sirve aquí: tras grabar, el nodo arranca y llega a T11 antes de que se pueda leer (13-dic, 1.ª corrida)."""
+    fin = time.time() + tope_s
+    while True:
+        st = [json.loads(m["payload"]) for m in sub.mensajes()
+              if m["topic"] == f"{base}/status" and m["t"] >= desde and m["payload"]]
+        hit = next((p for p in st if p.get("estado") == "online" and p.get("fw") == version), None)
+        if hit or time.time() > fin:
+            return hit
+        time.sleep(1)
 
 
 def _imagen(d):
@@ -64,10 +76,10 @@ def test_tc_cfg_b1_conserva_config(testbench, dut_slot, dut_mac, firmware, run_d
                     cfg_viejo = _ultimo(sub.mensajes(), estado, t1)
 
                     c.step("Grabar encima la imagen nueva, sin borrar la NVS; esperar T11")
-                    grabar(tb, dut_slot, firmware, c)
                     t2 = time.time()
+                    grabar(tb, dut_slot, firmware, c)      # el nodo arranca y puede llegar a T11 durante la grabación
                     tb.serial_reset(dut_slot)
-                    ok2 = reg.esperar(T11, T11_ESPERA_S, desde_ts=t2)
+                    ok2 = _online(sub, base, firmware["version"], time.time(), T11_ESPERA_S)
                     time.sleep(5)
                     cfg_nuevo = _ultimo(sub.mensajes(), estado, t2)
 
@@ -76,7 +88,7 @@ def test_tc_cfg_b1_conserva_config(testbench, dut_slot, dut_mac, firmware, run_d
                     sub.publicar(top, '{"param":"nivel_flotador_pct","v":40}'); time.sleep(3)
                     t4 = time.time()
                     tb.serial_reset(dut_slot)
-                    ok4 = reg.esperar(T11, T11_ESPERA_S, desde_ts=t4)
+                    ok4 = _online(sub, base, firmware["version"], t4, T11_ESPERA_S)
                     time.sleep(5)
                     msgs = sub.mensajes()
                 ent = reg.leer()
@@ -87,16 +99,15 @@ def test_tc_cfg_b1_conserva_config(testbench, dut_slot, dut_mac, firmware, run_d
             tb.serial_reset(dut_slot)
         cfg_40 = _ultimo(msgs, estado, t3)
         cfg_tras = _ultimo(msgs, estado, t4)
-        version_nueva = any(e.get("ts", 0) >= t2 and firmware["version"] in e.get("text", "") for e in ent)
         campos = ("ejercicio_dias", "consumo_diario_l", "nivel_flotador_pct")
         ver = lambda p: {k: (p or {}).get(k) for k in campos}
         c.note("", "## Resultado", "",
                f"- imagen vieja tras config/set: {ver(cfg_viejo)}",
-               f"- imagen nueva grabada encima: {ver(cfg_nuevo)} (versión nueva en el arranque: {version_nueva})",
+               f"- imagen nueva grabada encima: {ver(cfg_nuevo)} (status online con la versión nueva: {bool(ok2)})",
                f"- tras nivel_flotador_pct=40: {ver(cfg_40)}; tras reiniciar: {ver(cfg_tras)}")
         assert cfg_viejo and cfg_viejo.get("ejercicio_dias") == 40 and cfg_viejo.get("consumo_diario_l") == 80 \
             and "nivel_flotador_pct" not in cfg_viejo, f"imagen vieja: {cfg_viejo}"
-        assert ok2 and version_nueva, "la imagen nueva no llegó a OPERATIVO o no se vio su versión en el arranque"
+        assert ok2, "la imagen nueva no publicó status online con su versión (T11) tras grabar encima"
         assert cfg_nuevo and ver(cfg_nuevo) == {"ejercicio_dias": 40, "consumo_diario_l": 80, "nivel_flotador_pct": 20}, \
             f"la imagen nueva no conservó la configuración: {cfg_nuevo}"
         assert cfg_40 and cfg_40.get("nivel_flotador_pct") == 40, f"config/set nivel_flotador_pct=40: {cfg_40}"
