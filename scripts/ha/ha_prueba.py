@@ -30,6 +30,7 @@ import urllib.request
 HA_IMAGEN = "homeassistant/home-assistant:2026.10.4"   # estable, publicada el 2026-10-24
 NOMBRE = "ha-prueba"
 PUERTO = 8123
+ZONA = "America/Santo_Domingo"      # §1.6
 URL = f"http://127.0.0.1:{PUERTO}"
 REPO = pathlib.Path(__file__).resolve().parents[2]
 ENV = REPO / ".ha-prueba.env"
@@ -79,7 +80,10 @@ def down():
 def up():
     down()
     d = tempfile.mkdtemp(prefix="ha-prueba-")
-    _docker("run", "-d", "--name", NOMBRE, "-p", f"127.0.0.1:{PUERTO}:{PUERTO}", "-e", "TZ=UTC",
+    # §1.6: HA muestra las horas en hora de RD, como el de la casa (la zona va por nombre, nunca ±4 a mano)
+    pathlib.Path(d, "configuration.yaml").write_text(
+        f"default_config:\nhomeassistant:\n  time_zone: {ZONA}\n")
+    _docker("run", "-d", "--name", NOMBRE, "-p", f"127.0.0.1:{PUERTO}:{PUERTO}", "-e", f"TZ={ZONA}",
             "-v", f"{d}:/config", HA_IMAGEN)
     fin = time.time() + 300
     while True:
@@ -106,7 +110,10 @@ def up():
         except urllib.error.HTTPError as e:
             if e.code != 403:      # 403: paso ya hecho
                 raise
-    ver = _http("GET", "/api/config", token=acceso).get("version")
+    cfg = _http("GET", "/api/config", token=acceso)
+    ver = cfg.get("version")
+    if cfg.get("time_zone") != ZONA:
+        sys.exit(f"ha-prueba: la zona de HA es {cfg.get('time_zone')}, no {ZONA}")
     ENV.write_text(f"HA_URL={URL}\nHA_CLIENT_ID={CLIENT_ID}\nHA_REFRESH_TOKEN={tok['refresh_token']}\n")
     print(f"ha-prueba: Home Assistant {ver} listo en {URL}; credenciales en {ENV.name} (no versionado)")
 

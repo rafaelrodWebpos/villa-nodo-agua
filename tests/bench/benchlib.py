@@ -6,6 +6,8 @@ import pathlib
 import re
 import threading
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -147,9 +149,19 @@ def _boot_ids(lines: list) -> list:
 
 
 
-def hora_utc(t: float) -> str:
-    """HH:MM:SS.mmm UTC de un instante epoch (para cruzar la evidencia con el log del banco)."""
-    return time.strftime("%H:%M:%S", time.gmtime(t)) + f".{int(t * 1000) % 1000:03d}"
+ZONA_RD = ZoneInfo("America/Santo_Domingo")     # reglas §1.6: lo que lee una persona va en hora de RD
+
+
+def hora_rd(t: float) -> str:
+    """HH:MM:SS.mmm-04:00 de un instante epoch, en hora de RD y con su desfase (§1.6): se lee en
+    hora local y se cruza sin ambigüedad con el `ts` epoch del banco."""
+    d = datetime.fromtimestamp(t, ZONA_RD)
+    return d.strftime("%H:%M:%S") + f".{int(t * 1000) % 1000:03d}" + d.isoformat()[-6:]
+
+
+def fecha_hora_rd(t: float) -> str:
+    """AAAA-MM-DD HH:MM:SS-04:00 de un instante epoch, en hora de RD (§1.6)."""
+    return datetime.fromtimestamp(t, ZONA_RD).isoformat(sep=" ", timespec="seconds")
 
 
 def unirse_al_portal(tb, ssid, c, red="192.168.4.", intentos=2):
@@ -164,7 +176,7 @@ def unirse_al_portal(tb, ssid, c, red="192.168.4.", intentos=2):
         ip = str(tb.sta_join(ssid, timeout=20).get("ip", ""))
         # en la evidencia solo IPs de la red del banco (S1-G-01); otra dirección se nombra por su clase
         vista = ip if ip.startswith(red) else ("link-local 169.254.x.x" if ip.startswith("169.254.") else "fuera de la red del banco")
-        c.note(f"- sta_join intento {i}: ip del banco `{vista}` ({hora_utc(t)} → {hora_utc(time.time())} UTC)")
+        c.note(f"- sta_join intento {i}: ip del banco `{vista}` ({hora_rd(t)} → {hora_rd(time.time())})")
         if ip.startswith(red):
             return ip
         tb.sta_leave()
