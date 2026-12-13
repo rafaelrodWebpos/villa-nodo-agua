@@ -1,0 +1,19 @@
+# Dependabot SOLO para seguridad (Rafael, 12-dic-2026): open-pull-requests-limit: 0 apaga los PR de
+# versiones; los PR de seguridad no cuentan para ese límite y siguen llegando si «Dependabot security
+# updates» está activo en el repo. Sin auto-merge: cada PR lo revisa y lo une una persona por §3.1
+# (las Actions y los requisitos con hash son de la CI; riesgo bajo si la CI queda en verde).
+# Los componentes de ESP-IDF (idf_component.yml) no los cubre Dependabot.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: pip
+    directories:
+      - /scripts/ci
+      - /tests/ha
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
