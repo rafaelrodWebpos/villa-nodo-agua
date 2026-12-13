@@ -147,6 +147,12 @@ capabilities:
   bench-finales-valvula:   {what: forzar y cortar los finales de la válvula real, available: no, reason: "CR-TB-17 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/limit"}
   bench-entradas-digitales: {what: flotador, red presente y botón local, available: no, reason: "CR-TB-18 fusionada en el fork (villa-2, c24881a), sin instalar; estimulos.py ya usa /api/stim/input y /pulse"}
   bench-fuente-4-20ma:     {what: corriente programable 0–25 mA en la entrada de nivel, available: no, reason: "CR-TB-19 — pendiente de pieza: DAC Gravity 4–20 mA (GP8302) e INA226 en camino (13-dic), ficha testing/fichas-piezas-en-camino.md §3; luego la API del fork con puerta S6 y estimulos.corriente_nivel/corriente_nivel_medida"}
+  sonda-real:              {what: "sonda de fuga real con sus 2 × 10 kΩ (C-HW-26) al final de 20 m de 22 AWG en la sonda 1 (ficha §5.1)", available: no, reason: "pendiente de pieza: la sonda real y el cable de 22 AWG (en camino)"}
+  presion-real:            {what: "transductor de presión 0,5–4,5 V, 0–1 MPa (C-HW-28) con 8 m de cable apantallado en el A1 del 0x4A, manómetro y llave (ficha §5.2)", available: no, reason: "pendiente de compra: transductor y cable apantallado"}
+  nivel-real:              {what: "transductor sumergible 4–20 mA (C-HW-27) a 24 V del elevador (C-HW-31) con 10 m de cable, tubo o cubeta ≥ 50 cm y cinta (ficha §5.3)", available: no, reason: "pendiente de compra: transductor; el elevador MT3608 está en casa"}
+  valvula-real:            {what: "válvula motorizada real con finales, motor por 10 m de 16 AWG desde el puente H, multímetro (ficha §5.4)", available: no, reason: "pendiente de compra: válvula y cable de 16 AWG; el puente H del nodo (DRV8871) está en casa"}
+  medidor-real:            {what: "medidor DAE AS200U-75P (C-HW-33) con su cable de pulsos en el GPIO 18 (C-HW-32), manguera y cubeta de 5 galones (ficha §5.5)", available: no, reason: "pendiente de pieza: el medidor está en camino"}
+  rele-real:               {what: "módulo de relé de 12 V (JESSINIE SRD-12VDC) en el GPIO 14 de la ES32-A, con el tester en COM–NC (ficha §5.6)", available: no, reason: "pieza EN CASA (inventario 13-dic); falta el montaje: foto del módulo para ver su disparo (alto/bajo) y su entrada a 3,3 V"}
   flotador-opto:           {what: "flotador ES7510 por optoacoplador a 12 V con cable real ≥ 10 m al GPIO 10 de la ES32-A (C-HW-34; ficha testing/fichas-piezas-en-camino.md §1b)", available: no, reason: "piezas (PC817, SMBJ15CA, 1 kΩ ½ W, diodo, cable) se compran cerca de instalar la cisterna, 2027 (Rafael, 13-dic)"}
   flotador-real:           {what: flotador ES7510 real en el GPIO 10 de la ES32-A (ficha testing/fichas-piezas-en-camino.md §1), available: no, reason: "pendiente de pieza: el flotador está en camino (13-dic)"}
   bench-tensiones:         {what: 0–5 V en presión y Vbat equivalente, available: no, reason: "CR-TB-20 fusionada en el fork (villa-2, 13a4036), sin instalar en la Pi; estimulos.py ya usa /api/dac/*"}
@@ -740,6 +746,84 @@ tests:
       hilo suelto en la bornera → sin_agua; hilo de 12 V del cable a GND 5 s → sin_agua y luego agua, sin
       reinicio; al reponer → agua. Una vez por tipo de señal con la pieza real (§4.10)
     impl: tests/bench/test_piezas_reales.py::test_tc_flo_b2_flotador_opto_cable_real (piezas en 2027; xfail por flotador-opto)
+    status: not_run
+  - id: TC-SON-B1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-SON-01, FR-SON-02, C-HW-26]
+    needs: [sonda-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      sonda real con 20 m de 22 AWG en la sonda 1: seca → seca; mojada con agua de la llave → mojada y válvula cerrada por fuga; hilo cortado → abierta y falla_sonda (≤ 15 s); puenteada → corto. Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_son_b1_sonda_real_cable_20m (xfail por sonda-real)
+    status: not_run
+  - id: TC-PRE-B1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-PRE-01, C-HW-28]
+    needs: [presion-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      transductor real con 8 m apantallado: al aire 0 ± 2,9 psi; con la llave, igual al manómetro ± 2,9 psi (lo confirma el operador); 5 medidas quietas con dispersión ≤ 1 psi; hilo de señal suelto → valido=false. Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_pre_b1_presion_real_cable_8m (xfail por presion-real)
+    status: not_run
+  - id: TC-NIV-B2
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-NIV-01, FR-NIV-02, C-HW-27, C-HW-31]
+    needs: [nivel-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      transductor sumergible real a 24 V con 10 m: al aire 0 ± 10 cm; sumergido ≥ 50 cm, igual a la cinta ± 10 cm (lo confirma el operador); lazo cortado → valido=false. Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_niv_b2_nivel_real_cable_10m (xfail por nivel-real)
+    status: not_run
+  - id: TC-VAL-B1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-VAL-04, FR-VAL-05]
+    needs: [valvula-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      válvula real, motor por 10 m de 16 AWG y finales con el cable del montaje: cerrar → cerrada con t_cierre_ms y cerrada de verdad (operador); abrir → abierta con t_apertura_ms; tensión en la válvula con el motor andando ≥ 95 % de la fuente (catálogo: caída ≤ 5 %). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_val_b1_valvula_real_cable_10m (xfail por valvula-real)
+    status: not_run
+  - id: TC-MED-B2
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-MED-01, FR-MED-02, C-HW-32]
+    needs: [medidor-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      medidor DAE real: sin pulsos 2 min en reposo; cubeta de 5 galones → total_l + 18,93 ± 1,1 L; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_med_b2_medidor_real (xfail por medidor-real)
+    status: not_run
+  - id: TC-BOM-B4
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: bench
+    verifies: [FR-BOM-04]
+    needs: [rele-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
+      relé real de 12 V en el GPIO 14: permitida → COM–NC cerrado; cortar → clic y NC abierto; permitir → NC cerrado otra vez (lo confirma el operador con el tester). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+    impl: tests/bench/test_senales_reales.py::test_tc_bom_b4_rele_real (xfail por rele-real)
     status: not_run
   - id: TC-FLO-F1
     shape: atomic
