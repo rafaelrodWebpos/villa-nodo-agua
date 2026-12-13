@@ -43,15 +43,21 @@ no alcanza un GPIO directo: el flotador cierra los 12 V del nodo hacia el LED de
 va al GPIO 10. **Las piezas no se compran ahora: se compran cerca de instalar la cisterna (2027)** (Rafael, 13-dic-2026).
 El banco sigue con el flotador directo al GPIO 10 (TC-FLO-B1) hasta entonces.
 
-| Pieza (C-HW-34) | Cant. | En casa (`compartido/inventario-en-casa.md`, 13-dic) | Compra |
+| Pieza (C-HW-34 y C-HW-35; un juego por contacto: flotador, los 2 finales de la válvula y el medidor) | Cant. | En casa (`compartido/inventario-en-casa.md`, 13-dic) | Compra |
 |---|---|---|---|
 | Cable de 2 hilos, ≥ 10 m (para TC-FLO-B2 en el banco) | 1 | No | Cerca de instalar la cisterna (2027) |
-| Optoacoplador PC817 o equivalente | 1 (+1 de repuesto) | No | Cerca de instalar la cisterna (2027) |
-| TVS bidireccional SMBJ15CA (≥ 15 V de trabajo; la LiFePO4 carga hasta 14,6 V) | 1 (+1) | No | Cerca de instalar la cisterna (2027) |
-| Resistencia 1 kΩ **½ W** (del lado de 12 V, antes del cable) | 1 (+1) | No: el kit de 1 kΩ es de ¼ W, no sirve aquí | Cerca de instalar la cisterna (2027) |
-| Diodo en antiparalelo con el LED del opto (tipo 1N4148) | 1 (+1) | No | Cerca de instalar la cisterna (2027) |
-| Pull-up 10 kΩ a 3,3 V | 1 | Sí (kit de resistencias ¼ W) | — |
-| Condensador 100 nF a GND junto al nodo | 1 | Sí (5 «104»; reservar uno, los demás son del medidor DAE) | — |
+| Optoacoplador PC817 o equivalente | 4 (+1 de repuesto) | No | Cerca de instalar la cisterna (2027) |
+| TVS bidireccional SMBJ15CA (≥ 15 V de trabajo; la LiFePO4 carga hasta 14,6 V) | 4 (+1) | No | Cerca de instalar la cisterna (2027) |
+| Resistencia 1 kΩ **½ W** (del lado de 12 V, antes del cable) | 4 (+1) | No: el kit de 1 kΩ es de ¼ W, no sirve aquí | Cerca de instalar la cisterna (2027) |
+| Diodo en antiparalelo con el LED del opto (tipo 1N4148) | 4 (+1) | No | Cerca de instalar la cisterna (2027) |
+| Pull-up 10 kΩ a 3,3 V | 4 | Sí (kit de resistencias ¼ W; la del GPIO 18 ya está puesta en el banco) | — |
+| Condensador 100 nF a GND junto al nodo | 4 | Sí (5 «104»; reservar 4) | — |
+
+**FSD 0.8.25 (P42, C-HW-35):** todo contacto que sale del gabinete más de 3 m usa este mismo montaje, uno por contacto.
+Además del flotador, los **finales de la válvula** (GPIO 6 y 7) y el **medidor DAE** (GPIO 18): por eso las cantidades
+de arriba son 4. El firmware no cambia (misma polaridad). Antes de montar el medidor: confirmar en su hoja o etiqueta
+que el reed aguanta ≥ 15 V y ≥ 15 mA (C-HW-32). Pruebas: TC-VAL-B1 y TC-MED-B2 en el banco (§5.4 y §5.5) y
+**TC-OPT-F1** en la obra.
 
 Con las piezas hay dos pruebas: **TC-FLO-B2** en el banco (abajo, §1b) y **C-HW-34** en la obra (field), con el cable
 de la obra: flotador cerrado = `agua`, abierto y con un hilo suelto = `sin_agua`. El aviso de flotador pegado
@@ -157,8 +163,8 @@ montaje (regla 4.9)**; aquí va qué se conecta y adónde en la ES32-A (SLOT2) o
 | 5.1 | TC-SON-B1 | Sonda de fuga real + 10 kΩ de fin de línea en la sonda (no está; el kit de 10 kΩ sí) | 20 m de 22 AWG (en camino) | Entrada de la sonda 1: A0 de la azul **0x48**, con su 10 kΩ de polarización a la referencia (A3 del 0x4A) |
 | 5.2 | TC-PRE-B1 | Transductor 0,5–4,5 V, 0–1 MPa (no está) + manómetro | 8 m apantallado, malla a GND solo en el nodo (no está) | 5 V, GND y señal por el divisor 2:3 al **A1 de la azul 0x4A** |
 | 5.3 | TC-NIV-B2 | Transductor sumergible 4–20 mA (no está); elevador MT3608 a 24 V (en casa) | 10 m (no está) | Lazo de 24 V → transductor → 150 Ω a GND; la tensión de la 150 Ω al **A0 de la azul 0x4A** (sacar antes el lazo del DAC si está) |
-| 5.4 | TC-VAL-B1 | Válvula motorizada con finales (no está); puente H DRV8871 (en casa) | Motor: 10 m de 16 AWG (no está); finales: el cable del montaje | Motor a la salida del puente H (IN1 = GPIO 12, IN2 = GPIO 13); final «abierta» al **GPIO 6**, «cerrada» al **GPIO 7**, comunes a GND |
-| 5.5 | TC-MED-B2 | Medidor DAE AS200U-75P (en camino) + manguera y cubeta de 5 galones | Su cable de pulsos (hasta 10 m, C-HW-32) | **GPIO 18** con la 10 kΩ a 3,3 V (ya puesta, 13-dic), 1 kΩ en serie y 100 nF a GND |
+| 5.4 | TC-VAL-B1 | Válvula motorizada con finales (no está); puente H DRV8871 (en casa) | Motor: 10 m de 16 AWG (no está); finales: el cable del montaje | Motor a la salida del puente H (IN1 = GPIO 12, IN2 = GPIO 13); cada final por su optoacoplador a 12 V (montaje de §1b, uno por final): salida del opto de «abierta» al **GPIO 6** y la de «cerrada» al **GPIO 7** (C-HW-35) |
+| 5.5 | TC-MED-B2 | Medidor DAE AS200U-75P (en camino) + manguera y cubeta de 5 galones | Su cable de pulsos (hasta 10 m, C-HW-32) | Por su optoacoplador a 12 V (montaje de §1b; la 1 kΩ ½ W va del lado de 12 V) al **GPIO 18**, con la 10 kΩ a 3,3 V (ya puesta, 13-dic) de pull-up y 100 nF a GND (C-HW-32, C-HW-35) |
 | 5.6 | TC-BOM-B4 | Relé JESSINIE SRD-12VDC (**EN CASA**) + tester | Corto, dentro de la caja | Entrada del módulo al **GPIO 14**; bobina a los 12 V del eliminador; tester entre COM y NC |
 
 **El relé (§5.6) ya está en casa:** antes de montarlo hace falta una **foto del módulo** para ver si se dispara con

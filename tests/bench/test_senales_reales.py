@@ -229,16 +229,18 @@ def test_tc_niv_b2_nivel_real_cable_10m(testbench, dut_slot, dut_mac, firmware, 
 
 @pytest.mark.necesita("valvula-real", "bench-operator-prompt")
 def test_tc_val_b1_valvula_real_cable_10m(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
-    """TC-VAL-B1 · FR-VAL-04, FR-VAL-05, V-table (bench, actuador real) — válvula motorizada real con el motor
-    al final de 10 m de 16 AWG (caída ≤ 5 %, catálogo) y sus finales de carrera con el cable del montaje:
+    """TC-VAL-B1 · FR-VAL-04, FR-VAL-05, C-HW-35, V-table (bench, actuador real) — válvula motorizada real con
+    el motor al final de 10 m de 16 AWG (caída ≤ 5 %, catálogo) y sus finales de carrera con el cable del
+    montaje, cada uno por su optoacoplador a 12 V (FSD 0.8.25, P42; montaje de la ficha §1b):
     `valvula/set` cerrar → `cerrada` con `t_cierre_ms` dentro de `t_carrera_max_s` y la válvula cerrada de
     verdad (lo confirma el operador); abrir → `abierta` con `t_apertura_ms`; la tensión en los bornes de la
     válvula con el motor andando ≥ 95 % de la de la fuente (el operador la mide)."""
     tb = testbench
     with _sesion(tb, dut_slot, dut_mac, firmware, run_dir, tmp_path, "TC-VAL-B1", "Válvula real con cable de 10 m",
                  "Ficha §5.4: la válvula motorizada real con el motor al final de los 10 m de 16 AWG en la salida "
-                 "del puente H y sus dos finales en el GPIO 6 («abierta») y el GPIO 7 («cerrada») con el cable "
-                 "del montaje; la válvula ABIERTA. Confirme") as (c, sub, base, t0, reg):
+                 "del puente H y sus dos finales, cada uno por su optoacoplador a 12 V (montaje de la ficha §1b), "
+                 "al GPIO 6 («abierta») y al GPIO 7 («cerrada») con el cable del montaje; la válvula ABIERTA. "
+                 "Confirme") as (c, sub, base, t0, reg):
         top = f"{base}/valvula/set"
         ini = _esperar(sub, base, "valvula/state", t0, lambda p: "estado" in p, ESPERA_S)
         if not ini or ini.get("estado") != "abierta":
@@ -276,14 +278,14 @@ TOL_MED = 0.02 * LITROS_CUBETA * 3   # C-INS-03 pide ± 2 % tras el ajuste; en e
 
 @pytest.mark.necesita("medidor-real", "bench-operator-prompt")
 def test_tc_med_b2_medidor_real(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
-    """TC-MED-B2 · FR-MED-01, FR-MED-02, C-HW-32 (bench, sensor real) — medidor DAE con su cable de pulsos en el
-    GPIO 18 (pull-up 10 kΩ, 1 kΩ en serie y 100 nF): sin agua, ningún pulso en 2 min; una cubeta de 5 galones
+    """TC-MED-B2 · FR-MED-01, FR-MED-02, C-HW-32, C-HW-35 (bench, sensor real) — medidor DAE con su cable de
+    pulsos por un optoacoplador a 12 V al GPIO 18 (FSD 0.8.25, P42; montaje de la ficha §1b): sin agua, ningún pulso en 2 min; una cubeta de 5 galones
     (18,93 L) por el medidor → `total_l` sube 18,93 ± 1,1 L; al terminar, ningún pulso más en 2 min. La
     calibración fina es C-INS-03 (field)."""
     tb = testbench
     with _sesion(tb, dut_slot, dut_mac, firmware, run_dir, tmp_path, "TC-MED-B2", "Medidor DAE real",
-                 "Ficha §5.5: el medidor DAE con su cable de pulsos en el GPIO 18 de la ES32-A (con la 10 kΩ, la "
-                 "1 kΩ y los 100 nF), conectado a la manguera, la llave CERRADA. Confirme") as (c, sub, base, t0, reg):
+                 "Ficha §5.5: el medidor DAE con su cable de pulsos por el optoacoplador a 12 V (montaje de la "
+                 "ficha §1b) al GPIO 18 de la ES32-A, conectado a la manguera, la llave CERRADA. Confirme") as (c, sub, base, t0, reg):
         antes = _esperar(sub, base, "medidor", t0, lambda p: "total_l" in p, PUB_MEDIDA_S)
         time.sleep(120)
         reposo = [p.get("pulsos") for _, p in _de(sub.mensajes(), base, "medidor", t0)]

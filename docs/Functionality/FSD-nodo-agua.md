@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.24
+fsd_version: 0.8.25
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -255,6 +255,17 @@ change_history:
     válvula por orden de HA y recordatorio de pruebas; `ejercicio_dias` pasa a 35 de fábrica. El
     nodo no conoce la ventana: nada de ella frena la protección. (5) §4.7, modos de falla de esta
     ronda. El firmware de P39 y P40 va en un PR aparte que espera la autorización del propietario.
+  - >-
+    0.8.25 (2026-12-13) [user, 2026-12-13]: decisión del propietario sobre el catálogo de largos de
+    cable (P42). (1) Regla general, **C-HW-35** nuevo: todo contacto seco que sale del gabinete más
+    de 3 m llega a su GPIO por un **optoacoplador a 12 V** con el montaje del flotador (C-HW-34),
+    uno por contacto. (2) Pasan a ese montaje los **finales de carrera de la válvula** (GPIO6 y
+    GPIO7; C-HW-21) y el **medidor DAE** (GPIO18; C-HW-32, cable de hasta 10 m); el flotador ya lo
+    tenía (P38). (3) Misma polaridad que hoy (contacto cerrado = opto conduce = GPIO en bajo) y el
+    opto con su filtro tarda < 5 ms frente a los 50 ms del antirrebote: FR-IO-05, FR-VAL-05
+    (≤ 100 ms) y FR-MED-01 (≥ 50 ms) no cambian y **el firmware no cambia**. C-HW-32 deja de
+    pedir la pull-up interna del GPIO18 (el firmware nunca la activó; basta la externa). (4) §4.8,
+    modos de falla de esta ronda. Sin 24 h: no es un cambio grande.
 ```
 
 ## Convenciones de este documento
@@ -366,7 +377,7 @@ No se hereda clima:C-HW-04/05/06 (SHT41 y alimentación por USB). Las nuevas son
 | ID | Restricción | Procedencia |
 |---|---|---|
 | C-HW-20 [Must] | El nodo y la válvula deben alimentarse de una fuente de **12 V CC con batería LiFePO4 propia** (mini UPS de CC). La fuente debe conectarse a un circuito respaldado por el inversor de la vivienda. La placa toma 5 V de un regulador CC-CC desde los 12 V. | [user] D2 |
-| C-HW-21 [Must] | La válvula debe ser **de bola motorizada de 12 V CC, de dos hilos con inversión de polaridad**, con finales de carrera de «abierta» y «cerrada» (contactos secos) y palanca manual. Debe mantener su posición sin alimentación. | [user] D1 |
+| C-HW-21 [Must] | La válvula debe ser **de bola motorizada de 12 V CC, de dos hilos con inversión de polaridad**, con finales de carrera de «abierta» y «cerrada» (contactos secos, que llegan al nodo por C-HW-35) y palanca manual. Debe mantener su posición sin alimentación. | [user] D1 |
 | C-HW-22 [Must] | El motor de la válvula debe manejarse con un **puente H** (tipo DRV8871 o equivalente de ≥ 2 A) que no permita activar los dos sentidos a la vez. | [user] D13 |
 | C-HW-23 [Must] | El permiso de la bomba debe actuar sobre una **bobina de relé de 12 V** que maneje un contactor dimensionado para la bomba. El circuito de la bomba debe pasar por el **contacto NC**: relé sin energía = bomba permitida. El tablero debe tener un selector manual «Auto / Puenteado». El ESP32 no conmuta 120/240 V. | [user] D3 |
 | C-HW-24 [Must] | Las entradas analógicas de las sondas, del nivel, de la presión y de Vbat deben leerse con **3 ADS1115** en el bus I²C (SDA = GPIO8, SCL = GPIO9, 100 kHz) en las direcciones **0x48, 0x49 y 0x4A** (P1). | [user] D13 · direcciones P1 |
@@ -376,10 +387,11 @@ No se hereda clima:C-HW-04/05/06 (SHT41 y alimentación por USB). Las nuevas son
 | C-HW-28 [Must] | El sensor de presión de salida debe ser **ratiométrico de 0,5–4,5 V y 0–1 MPa (0–145,04 psi; 10 bar)**, alimentado a 5 V y leído con un divisor 2:3 (P9). | [derived] · P9 |
 | C-HW-29 [Must] | El nodo debe ir en una **caja IP65**. | [user] D13 |
 | C-HW-30 [Must] | La asignación de pines debe ser exactamente la de la tabla siguiente (P1). | P1 |
-| C-HW-32 [Must] | La salida de pulsos del medidor testigo (C-HW-33) debe llegar a GPIO18 como contacto seco a GND, con pull-up externa de 10 kΩ a 3,3 V, resistencia serie de 1 kΩ y 100 nF a GND junto al conector del nodo (el cable mide hasta 10 m). La pull-up interna también se activa. | [user] H-96 · P28 |
+| C-HW-32 [Must] | La salida de pulsos del medidor testigo (C-HW-33), un contacto seco (reed), debe llegar a GPIO18 por un **optoacoplador a 12 V** con el montaje de C-HW-34 (C-HW-35; el cable mide hasta 10 m): la resistencia de ≈ 1 kΩ y ½ W va del lado de 12 V, antes del cable, y en el nodo van la pull-up externa de 10 kΩ a 3,3 V y 100 nF a GND. El reed debe aguantar ≥ 15 V y ≥ 15 mA (un reed típico aguanta 100 V y 0,5 A; se confirma en la hoja o la etiqueta del DAE antes de montarlo) | [user] H-96 · P28 · [user, 2026-12-13] P42 |
 | C-HW-33 [Must] | El medidor testigo debe ser el **DAE AS200U-75P** (¾", galones US, ±1,5 %, 0,25–10 GPM), instalado en horizontal, con la esfera hacia arriba, techado y seco, entre el medidor de la empresa de agua y la válvula de llenado de la cisterna. | [user] H-96 |
 | C-HW-31 [Must] | El lazo 4–20 mA del transductor debe alimentarse a 24 V CC ± 5 % desde un elevador CC-CC alimentado por los 12 V (P21). | [derived] P21 |
 | C-HW-34 [Must] | El flotador de la cisterna debe llegar al GPIO10 por un **optoacoplador** (tipo PC817 o equivalente) alimentado con los 12 V del nodo (C-HW-20): la resistencia de ≈ 1 kΩ y ½ W va en el nodo, del lado de 12 V y antes del cable, y limita también un cable a tierra (unos 12 mA, sin fusible); el flotador cierra esos 12 V hacia el LED del opto (≈ 8 mA con 10 V, 11 mA con 12 V y 13 mA con 14,6 V, que mantienen limpio el contacto con salitre), con un diodo en antiparalelo con el LED (aguanta solo 6 V en inversa) y un TVS bidireccional de ≥ 15 V de trabajo (tipo SMBJ15CA: la LiFePO4 carga hasta 14,6 V) en la entrada; el transistor de salida va del GPIO10 a GND, con pull-up externa de 10 kΩ a 3,3 V y 100 nF a GND junto al nodo. Vale para el largo de la cisterna (6–10 m) y más: el GPIO directo solo llega a ~3 m (catálogo de largos de cable del propietario, 13-dic) | [user, 2026-12-13] P38 |
+| C-HW-35 [Must] | Todo **contacto seco que salga del gabinete más de 3 m** debe llegar a su GPIO por un **optoacoplador a 12 V** con el montaje de C-HW-34, uno por contacto: TVS bidireccional de ≥ 15 V de trabajo en la entrada, ≈ 1 kΩ y ½ W del lado de 12 V antes del cable, diodo en antiparalelo con el LED, y la salida del opto del GPIO a GND con pull-up externa de 10 kΩ a 3,3 V y 100 nF a GND junto al nodo. Contacto cerrado = opto conduce = GPIO en bajo: la misma polaridad que un contacto a GND. Hoy son el flotador (GPIO10, C-HW-34), los finales de la válvula (GPIO6 y GPIO7) y el medidor (GPIO18, C-HW-32). Quedan fuera el botón local (GPIO11) y la señal de red presente (GPIO5), que deben ir dentro del gabinete o a ≤ 3 m, y las sondas y los transductores, que no son contactos (C-HW-26…28) | [user, 2026-12-13] P42 |
 
 **Asignación de pines (P1 y P28).** Ningún pin usado está en la lista
 prohibida de clima:C-HW-07.
@@ -389,15 +401,15 @@ prohibida de clima:C-HW-07.
 | 8 / 9 | I²C SDA / SCL (3 × ADS1115) | bus |
 | 4 | Pinza de corriente (ADC1_CH3) | analógica |
 | 5 | Red presente (salida «AC OK» de la fuente u optoacoplador; nivel alto = red presente; con pull-down: sin señal = red ausente [user, 2026-11-15]) | entrada |
-| 6 | Final de carrera «abierta» (contacto a GND, pull-up; cerrado = activo) | entrada |
-| 7 | Final de carrera «cerrada» (contacto a GND, pull-up; cerrado = activo) | entrada |
+| 6 | Final de carrera «abierta», por optoacoplador a 12 V (C-HW-35, P42): salida del opto a GND con pull-up; final cerrado = opto conduce = GPIO en bajo = activo; cable cortado = inactivo [user, 2026-11-15; 2026-12-13] | entrada |
+| 7 | Final de carrera «cerrada», por optoacoplador a 12 V (C-HW-35, P42): salida del opto a GND con pull-up; final cerrado = opto conduce = GPIO en bajo = activo; cable cortado = inactivo [user, 2026-11-15; 2026-12-13] | entrada |
 | 10 | Flotador de nivel mínimo, por optoacoplador a 12 V (C-HW-34, P38): salida del opto a GND con pull-up; flotador cerrado = opto conduce = GPIO en bajo = hay agua; cable cortado = sin agua [user, 2026-11-15; 2026-12-13] | entrada |
 | 11 | Botón local (a GND, pull-up) | entrada |
 | 12 / 13 | Puente H IN1 (cerrar) / IN2 (abrir) | salida |
 | 14 | Relé de permiso de la bomba (alto = relé energizado = **permiso cortado**) | salida |
 | 15 | Zumbador (**activo en alto**: 1 = suena; arranca callado con el pin en 0 [user, 2026-12-02]) | salida |
 | 16 / 17 | LED de estado verde / rojo (externos) | salida |
-| 18 | Pulsos del medidor testigo (contacto seco a GND; pull-up interna y externa, C-HW-32) — H-96 (P28) | entrada |
+| 18 | Pulsos del medidor testigo, por optoacoplador a 12 V (C-HW-32, C-HW-35): salida del opto a GND con pull-up externa; reed cerrado = GPIO en bajo — H-96 (P28, P42) | entrada |
 
 **Canales de los ADS1115 (P1).** 0x48: sondas 1–4; 0x49: sondas 5–8; 0x4A: A0 = nivel
 4–20 mA, A1 = presión, A2 = Vbat (divisor 1:6, P5), A3 = referencia de polarización de
@@ -416,6 +428,7 @@ el 0x4A sin responder, se usa la referencia nominal de 3,3 V y se registra
 | C-HW-24 | Arranque con los 3 ADS1115 conectados | Línea `i2c: scan … ack=0x48,0x49,0x4a` (§20) | Falta alguna dirección | target |
 | C-HW-31 | Medir la tensión del lazo con el transductor conectado, a 4 y a 20 mA | 22,8–25,2 V a la salida del elevador; ≥ 12 V en bornes del transductor | < 12 V en bornes | bench + field |
 | C-HW-34 | Montaje en la obra con el cable real: flotador cerrado, flotador abierto y, al final, un hilo suelto en la bornera | Tópico `flotador` (§13.1) con `estado`=`agua` con el flotador cerrado y `sin_agua` abierto y con el hilo suelto | `agua` con el flotador abierto o con el hilo suelto | field |
+| C-HW-35 | Montaje en la obra con el cable real, en cada final de la válvula y en el medidor: contacto cerrado, contacto abierto, un hilo suelto en la bornera y el hilo de 12 V del cable a tierra 5 s | Finales: `valvula/state` = `abierta` o `cerrada` según la palanca; con un hilo suelto o a tierra, ese final inactivo (`desconocida` y `movimiento_manual`, V15) y de vuelta al reponerlo. Medidor: `pulsos` sube al pasar agua y no sube con el hilo suelto o a tierra. Sin reinicio | Un final activo con su hilo suelto o a tierra; pulsos sin agua; un reinicio | field |
 | C-HW-30 | Revisión del código + grep en la CI | Solo los pines de la tabla | Un pin fuera de la tabla o de la lista prohibida | other (CI) |
 
 ### 2.3 Arquitectura software
@@ -650,6 +663,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P40 | La validez del nivel (FR-NIV-02) cambia solo tras **3 lecturas seguidas** del 0x4A en el mismo sentido (las lecturas son cada 250 ms: unos 0,75 s, dentro del ≤ 2 s); con 1 o 2 lecturas sueltas se conserva el nivel anterior y su validez. Aplica también al 0x4A sin responder y a la vuelta a válido (regla 7.2 del propietario; hallazgo 8 de la revisión de la 0.8.23) | aceptado [user] 2026-12-13 | FR-NIV-02, A12 |
 | P41 | Ventana de mantenimiento: **primer sábado de cada mes, de 8:00 a 10:00 a. m. (hora de RD)**, en `casa.yaml` (día, hora de inicio y duración; D25), usada por HA y no por el nodo: OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula por orden de HA al abrirla (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). `ejercicio_dias` pasa a **35** de fábrica: por el reloj monótono (P35), si HA ejercita el sábado a las 8:00 a. m., a los 35 días a las 3:00 a. m. solo han pasado 34 d 19 h, así que el respaldo del nodo no se adelanta a la ventana siguiente (28 o 35 días después) y, si HA no lo mandó, cae el domingo a las 3:00 a. m. Un nodo ya configurado conserva su valor (`config/set` lo cambia). Si una casa pone otra ventana en `casa.yaml`, HA fija por `config/set` `ejercicio_dias` = el periodo más largo entre dos ventanas, en días (D25; con la de fábrica, 35). Nada de la ventana frena la protección | aceptado [user] 2026-12-13 | FR-MAN-01…03, FR-EJE-01, §19 |
 | P37 | Observable de FR-NIV-02: línea A12 de la consola en cada cambio de validez del nivel (y al fijar la primera validez tras el arranque, P40), con la corriente o `ads` si el 0x4A no respondió. No cambia la protección ni lo que se publica | aceptado [user] 2026-12-13 | FR-NIV-02, FR-OBS-A1, §20 |
+| P42 | Contactos lejanos por **optoacoplador a 12 V** (C-HW-35): todo contacto que sale del gabinete más de 3 m usa el montaje del flotador (P38), porque el GPIO directo solo llega a ~3 m (catálogo de largos de cable del propietario, 13-dic). Pasan a opto los finales de la válvula (su cable va junto al del motor, de hasta 10 m) y el medidor (hasta 10 m). **Tiempos:** el PC817 conmuta en decenas de µs y el filtro de 10 kΩ × 100 nF (τ = 1 ms) cruza el umbral del GPIO en ≈ 1,2 ms; con el margen × 3 de la regla 7.1, < 5 ms, frente al antirrebote de 50 ms (FR-IO-05, P29). FR-VAL-05: 5 ms + 50 ms + el paso de 10 ms de la tarea de protección = ≤ 65 ms, dentro de los 100 ms. FR-MED-01: hasta 5 pulsos/s con cierres de ≥ 50 ms, sin cambio. Misma polaridad que el contacto a GND: **el firmware no cambia**. **Ventajas:** un hilo a tierra o a la estructura se lee «contacto abierto», que se detecta (final: DESCONOCIDA o FALLA por tiempo; medidor: `medidor_falla`, FR-MED-08), y no «cerrado» como con el GPIO directo; los ≈ 10 mA limpian el contacto con salitre y aguantan el ruido del cable del motor. **Consumo:** ≈ 11 mA a 12 V por contacto cerrado; en reposo están cerrados un final, el flotador con agua y, según donde pare el imán, el reed: ≤ 40 mA (≈ 0,5 W) más de la batería, a sumar al dimensionado de C-HW-20 | aceptado [user] 2026-12-13 | C-HW-21, C-HW-32, C-HW-35, §2.2, §4.8 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -752,6 +766,45 @@ nivel (P40, FR-NIV-02) y la ventana de mantenimiento (P41, FR-MAN-01…03). Lo q
 | 18 | OTA interrumpida o imagen mala | Solo dentro de la ventana (FR-MAN-01), cuando el propietario sabe que se actualiza | Rollback heredado (§11) | El vigilante como §4.6 | Rollback; en persona si hace falta | El resultado OTA | FR-MAN-01, FR-OTA-A2 |
 | 19 | Degradación lenta por salitre, humedad o calor | Los 10 mA a 12 V del opto mantienen limpio el contacto; el salitre en el lazo de nivel da lecturas sueltas que ya no cambian la validez (P40) | Como el 12 | La revisión de borneras del recordatorio mensual (FR-MAN-03) | En persona, en la ventana | — | C-HW-34, FR-MAN-03, FR-NIV-02 |
 | 20 | Casa cerrada 4 días: nadie ve el fallo en persona | El flotador pegado avisa solo (FR-BOM-11); la OTA no corre sin la ventana (FR-MAN-01) | Sigue protegiendo | Al teléfono por HA (FR-VIG-06) | En la siguiente visita o ventana | El evento | FR-BOM-11, FR-VIG-06, FR-MAN-01 |
+
+### 4.8 Modos de falla — ronda 0.8.25 (finales de la válvula y medidor por optoacoplador)
+
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda: los finales de la
+válvula (GPIO6 y GPIO7) y el medidor (GPIO18) por optoacoplador a 12 V (P42, C-HW-35, C-HW-32).
+El flotador por opto ya está en §4.7. El firmware y la lógica no cambian: lo que ya cubrían §4.5–§4.7
+se cita, no se repite.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren |
+|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz total, largo | Los optos se alimentan de los 12 V del nodo, con batería (C-HW-20): finales y medidor se siguen leyendo. Con los contactos cerrados el consumo sube hasta 40 mA (P42) | Como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | C-HW-35, FR-ENE-04 |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | En ARRANQUE los finales se leen con su antirrebote (V01–V03); el retardo del opto (< 5 ms) cae dentro de esa lectura | La válvula no se mueve al arrancar (FR-VAL-06) | Como §4.5 | Como §4.5 | Como §4.5 | FR-VAL-06, FR-IO-05 |
+| 3 | Corte parcial: nodo vivo, se cae un periférico, la red o la Pi | Nuevo: si solo falta el 12 V de los optos (un borne suelto), los finales quedan inactivos y el medidor sin pulsos. Red, broker o Pi: como §4.5 | Válvula quieta: DESCONOCIDA y `movimiento_manual` (V15). Válvula en marcha: el motor sigue hasta P3 y pasa a FALLA (V07). Una fuga igual manda cerrar (V04, V20): sin final, el motor corre P3 entero. Medidor: `medidor_falla` si el nivel sube sin pulsos (FR-MED-08) | Eventos `movimiento_manual`, `falla_valvula` y `medidor_falla` a HA; LED rojo 1 Hz con la válvula en FALLA (§8.2) | Al volver el 12 V, V15 devuelve ABIERTA o CERRADA; el medidor vuelve a contar | Los eventos | V15, V07, V04, FR-MED-08 |
+| 4 | Batería o fuente baja; agotada | Con 10 V, donde corta el BMS de la LiFePO4, cada LED da unos 8 mA, de sobra para que el opto conduzca (como el flotador, §4.7 fila 4) | Agotada: como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | C-HW-35 |
+| 5 | Pérdida de Wi-Fi o de IP | No aplica: el cambio es de hardware local; como §4.5 | — | — | — | — | — |
+| 6 | Broker caído o lento | No aplica: como el 5 | — | — | — | — | — |
+| 7 | Pi o HA caído | No aplica: finales y medidor son locales y siguen; como §4.5 | — | — | — | — | — |
+| 8 | Internet caído; Telegram no disponible | No aplica: como el 7 | — | — | — | — | — |
+| 9 | Sin hora o reloj que salta | No aplica: el antirrebote y P3 van con el reloj monótono (FR-TIME-A4) | — | — | — | — | FR-TIME-A4 |
+| 10 | NVS vacía, corrupta o llena | No aplica: no hay parámetros nuevos | — | — | — | — | — |
+| 11 | Reinicio por watchdog o en bucle | Como el 2 | Como el 2 | Como el 2 | Como el 2 | Como el 2 | FR-VAL-06 |
+| 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Hilo suelto o a tierra: ese final queda inactivo y el medidor deja de contar (antes, con el GPIO directo, un hilo a tierra daba un final activo falso). Los dos hilos en corto entre sí: el final queda activo, igual que hoy. Ruido del cable del motor: los ≈ 10 mA del opto y el antirrebote de 50 ms | Final inactivo: como el 3. Final en corto con la válvula en el otro extremo: los dos activos → FALLA (V15, V03b) | `movimiento_manual`, `falla_valvula`, `medidor_falla` a HA; LED rojo 1 Hz en FALLA | Revisión en persona del cable y la bornera | Los eventos | V15, V03b, V07, FR-MED-08, TC-VAL-B1, TC-MED-B2 |
+| 13 | Actuador que no responde | Válvula que no llega a su final: FALLA a P3 (V07), sin cambio | Como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | FR-VAL-04 |
+| 14 | Contradicción entre dos fuentes | Los dos finales activos (FALLA, V15) y el nivel que sube sin pulsos (FR-MED-08), sin cambio: el opto no agrega fuentes | Como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | V15, FR-MED-08 |
+| 15 | Orden remota duplicada, vieja o fuera de ventana | No aplica: no hay órdenes nuevas | — | — | — | — | — |
+| 16 | Evento o alarma crítica que se pierde | `falla_valvula` y `movimiento_manual` van a la cola sin red, sin cambio (FR-PUB-04) | — | Salen al volver la red | — | La cola | FR-PUB-04 |
+| 17 | Dos automatizaciones que se pisan | No aplica: no hay automatizaciones nuevas | — | — | — | — | — |
+| 18 | OTA interrumpida o imagen mala | No aplica: el firmware no cambia | — | — | — | — | — |
+| 19 | Degradación lenta por salitre, humedad o calor | Los ≈ 10 mA a 12 V limpian el contacto de los finales y del reed (con el GPIO directo pasaban ≤ 0,3 mA de la pull-up); el TVS protege la entrada de los picos del cable largo | Como el 12 | La revisión de borneras del recordatorio mensual (FR-MAN-03) | En persona, en la ventana | — | C-HW-35, FR-MAN-03 |
+| 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Un final o el medidor que fallan generan su evento solos (`falla_valvula`, `movimiento_manual`, `medidor_falla`) | Sigue protegiendo: una fuga cierra por tiempo aunque falte el final (fila 3) | Eventos a HA; LED rojo en FALLA | En la siguiente visita o ventana | Los eventos | V07, V15, FR-MED-08 |
+
+**Diferencia que ya existía, no la trae el opto (a decidir, fsd_pending):** con los hilos del
+final «cerrada» en corto entre sí y la válvula abierta, la válvula queda en FALLA (los dos finales
+activos). Si entonces llega una fuga, V20 manda cerrar. El párrafo «Finales» de §5.3 dice que, al
+entrar en CERRANDO con el final esperado ya activo, el cierre se da por hecho en el acto (V06), y
+el motor no se movería. El firmware, en cambio, solo reacciona a los flancos de los finales (salvo
+en el ejercicio, V14/V27/V29): el motor corre P3 entero, la válvula cierra de verdad y queda en
+FALLA con `falla_valvula` (V07), que es el lado seguro. Esta ronda no cambia ese texto. Con el opto
+el corto es menos probable que con el GPIO directo (un hilo a tierra ya no lo produce).
 
 ---
 
@@ -1097,7 +1150,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 ### 6.7 Medidor testigo de agua (H-96)
 
 El DAE AS200U-75P (C-HW-33) mide todo lo que entra a la cisterna: lo mismo que factura
-la empresa de agua. Su salida de pulsos es un contacto seco (reed) en GPIO18 (C-HW-32). Sirve de testigo
+la empresa de agua. Su salida de pulsos es un contacto seco (reed) que llega a GPIO18 por un optoacoplador (C-HW-32, C-HW-35). Sirve de testigo
 de la factura, deja un histórico en HA y avisa de consumo con la casa cerrada. Las fugas
 después de la bomba ya las ven la corriente y la presión (§6). El medidor agrega la boya
 que no cierra (la cisterna rebosa) y las fugas de la acometida. Una fuga lenta de la casa
