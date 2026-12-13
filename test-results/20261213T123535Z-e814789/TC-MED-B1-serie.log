@@ -1,0 +1,24 @@
+I (1271092) nodo: val: CERRANDO -> FALLA (tick)
+W (1271092) nodo: eve: falla_valvula
+I (1271332) nodo: val: FALLA -> CERRANDO (ciego)
+I (1271332) nodo: est: cerrada_por=sondas bloqueo_fuga=1 intentos=0
+I (1271342) nodo: nvs: bloqueos escritos (44)
+I (1301342) nodo: val: CERRANDO -> FALLA (tick)
+W (1301342) nodo: eve: falla_valvula
+I (1301582) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+I (1301582) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (1301592) nodo: nvs: bloqueos escritos (45)
+I (1320552) nodo: ana: niv=falla p=35.8 i=1.18 vbat=5.57 red=0
+I (1320552) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (1331592) nodo: val: CERRANDO -> FALLA (tick)
+W (1331592) nodo: eve: falla_valvula
+I (1331832) nodo: val: FALLA -> CERRANDO (ciego)
+I (1331832) nodo: est: cerrada_por=sondas bloqueo_fuga=1 intentos=0
+I (1331842) nodo: nvs: bloqueos escritos (46)
+I (1361842) nodo: val: CERRANDO -> FALLA (tick)
+W (1361842) nodo: eve: falla_valvula
+I (1362082) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+I (1362082) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (1362092) nodo: nvs: bloqueos escritos (47)
+I (1380552) nodo: ana: niv=falla p=29.9 i=1.17 vbat=5.78 red=0
+I (1380552) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1

@@ -1,5 +1,37 @@
 # Estado de la sesión AGUA (para retomar)
 
+## Al 13-dic-2026, 8:45 a. m. (hora de RD) — lo vigente; lo de abajo es historial
+
+- **main:** el #101 unido (e814789) y este commit de estado. Unidos el 13-dic: #96 (autoprueba), #97 (TC-DIAG-A2
+  + IO26 `ip pn`), #98 (etiqueta ES32-A), #99 (TC-MED-B1), #100 (TC-DIAG-A2 cuenta solo el último arranque) y
+  #101 (H-101, firmware autorizado por Rafael).
+- **ES32-A (SLOT2):** fw 0.0.0-e814789-bench, NVS en blanco, en PORTAL/ESPERA (Rafael: así hasta la próxima
+  prueba que la configure). Regresión corta TC-MED-B1 + JRN-01.0 + TC-DIAG-A2 PASA (8:35 a. m.).
+- **H-101 (válvula):** con batería crítica y sondas ciegas a la vez, V22 y V24 desde FALLA se alternaban sin fin.
+  Arreglado en el #101: un reintento por causa, dos en total (Rafael: opción a, no cambia el FSD). Verificado en el
+  banco: IO23 = lo a los 91 s (evidencia `test-results/20261213T123535Z-e814789/H-101.md`). Bitácora de fallas:
+  F-006 (villa-automatizacion 0b885fa).
+- **Banco:** fork ff3fb9f de HARNESS (#12 + #13) instalado. Rutas nuevas de solo lectura: `GET /api/i2c/health`
+  (la Pi solo debe ver 0x60) y `GET /api/gpio/read?pins=23-26` (no cambia la pull). Candado libre; le avisé a
+  HARNESS con «libre». La ES32-1 (SLOT1) está parada: NACK del SHT41, lo revisa Rafael con HARNESS.
+
+### Pendientes
+1. **IO26 a `ip pn`, sin aplicar en la Pi:** el #97 lo hace al final de `protoboard_agua.py`, pero esa herramienta
+   no ha corrido desde entonces. A las 8:23 a. m. la Pi lo tenía en `ip pd` (hi). Se aplica solo en la próxima
+   corrida de `scripts/bench/protoboard.sh`; no se toca a mano.
+2. **GPIO 18 = 1:** Rafael lo mide con multímetro en la columna de la pull-up contra la línea − (≈ 3,3 V) ahora
+   que el banco está libre. Cuando dé el dato, anotarlo en la tabla de cableado y en `observed` de TC-MED-B1.
+   El cable del pin 18 es **morado** (ya en la tabla).
+3. **Columnas de las azules:** la foto `2026-12-13_protoboard-azules-columnas.jpg` deja la columna c del VDD de
+   Azul-1 en 28 o 29. Pedir solo un acercamiento del VDD de Azul-1 junto al número 30, sin tocar cables.
+   Qué cable entra en cada pin tampoco se ve; Rafael pidió no mover cables.
+4. **Dependabot de seguridad, abiertos y sin unir:** #91 (pytest 8.3.5 → 9.0.3 en tests/bench, CI verde),
+   #92 (pytest → 9.0.3 en tests/ha, falla `ha-config`, causa sin revisar) y #93 (requests 2.32.3 → 2.33.0 en
+   tests/bench, CI verde). Son dependencias de prueba; falta decidir si los uno (riesgo bajo).
+5. **TC-WDT-01 (24 h):** no hace falta por el #101 (no es un cambio grande, §4.2).
+
+## Historial
+
 Al 12-dic-2026, 9:00 p. m. (hora de RD):
 
 - main = 8244fe2. Unidos hoy: #86 (H-100, ADS1115 por bit OS + canal pedido), #87 (puesta en marcha
