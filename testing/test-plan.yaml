@@ -706,6 +706,36 @@ tests:
       dos líneas «med: pulsos=0 total_l=0.00» seguidas a 60 s. Corrió sobre la imagen e5e9372 que había
       grabado la corrida anterior (NVS en blanco): el contador partió de 0 y no se movió. No prueba que el
       nivel sea 1 (ver expect); queda por medir.
+  - id: TC-FLO-B1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-BOM-04]
+    needs: [sensores-reales, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-salidas-dut, bench-serial-monitor, dut-board]
+    expect: >
+      flotador ES7510 real en el GPIO 10 de la ES32-A (antes, con el tester: cerrado arriba, abierto abajo).
+      Flotador arriba → flotador = agua en MQTT; abajo → sin agua y el permiso de la bomba se corta en ≤ 1 s
+      (B02, RELÉ = 1); un hilo suelto → sin agua. Una vez por tipo de señal con el sensor real (§4.10).
+      Ficha: testing/fichas-piezas-en-camino.md §1
+    impl: pendiente (se escribe cuando llegue el flotador; tests/bench/)
+    status: not_run
+  - id: TC-NIV-B1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-NIV-01, FR-NIV-02]
+    needs: [bench-fuente-4-20ma, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      el DAC Gravity 4–20 mA (CR-TB-19) sobre el shunt de 150 Ω al A0 del 0x4A, con el INA226 midiendo la
+      corriente: 4 / 8 / 12 / 16 / 20 mA → nivel según FR-NIV-01 (12 mA → 62,5 % con rango 500 cm y altura útil
+      400 cm) y el INA226 ± 0,2 mA; 3,5 y 21 mA (fuera de 3,8–20,5 mA, P18) → nivel en falla.
+      Ficha: testing/fichas-piezas-en-camino.md §3
+    impl: pendiente (se escribe cuando llegue el DAC; tests/bench/)
+    status: not_run
   - id: TC-MQTT-01
     shape: atomic
     kind: standard
@@ -2808,7 +2838,8 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-12, origen: "A-34 diagnóstico guiado F1", nota: "en la próxima ronda del FSD: citar los procedimientos AGU-NIV-01…06 en los modos de falla del nivel (columna «Procedimiento A-34», fase F3) y declarar en el plan las pruebas de banco TB-DIAG-NIV-01…06 (tests/bench/diagnostico_banco.py, IMPORTANTE: CI + banco corto)"}
   - {date: 2026-12-12, origen: "H-100 (revisión independiente, I2; decisión del propietario: con equipo real según §4.10)", nota: "en la próxima ronda del FSD: agregar a la puesta en marcha (§3.5) una fila field «cada canal analógico uno por uno (8 sondas, nivel, presión, Vbat, Vref): el valor cae en su canal y no en el siguiente»; procedimiento en Manual-de-usuario §6.1 y en el modo Instalación de A-34"}
   - {date: 2026-12-13, origen: "decisión de Rafael del 12-dic (salud del hardware, punto 11 del «revisa todo»); formato acordado con HARNESS el 13-dic", nota: "requisito nuevo para la línea «autoprueba» de la consola (§18): v=1, motivo=arranque|hora, res=ok|falla, pieza=ok|falla|na[:detalle]; piezas del nodo-agua ads48/ads49/ads4a (falla tras 3 intentos fallidos seguidos), flotador (falla:incoherente = FR-BOM-10) y fin (falla:ambas); al arrancar (tope 60 s) y cada hora; sin ID de nodo, MAC, IP ni SSID. Lo verifican TC-DIAG-A1 (host) y TC-DIAG-A2 (banco)"}
-
+  - {date: 2026-12-13, origen: "fichas de las piezas en camino (testing/fichas-piezas-en-camino.md §1) y catálogo de nodos (largos, Rafael 13-dic)", nota: "el flotador (GPIO 10, GPIO directo) aguanta ~3 m según el catálogo, y la cisterna queda a 6–10 m del nodo: decidir en la próxima ronda del FSD si el flotador va por lazo supervisado (ADS1115) o por optoacoplador a 12 V; el banco no se afecta"}
+  - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración: decide Rafael si se compra la 030 o se cambia C-HW-25"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

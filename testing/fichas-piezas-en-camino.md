@@ -1,0 +1,115 @@
+# Fichas de las piezas en camino (nodo-agua)
+
+Preparadas el 13-dic-2026 para hacer el paso físico el mismo día en que llegue cada pieza. **Son solo documentación:**
+ningún paso de cable se da sin que la sesión lo confirme ese día contra la tabla de cableado del banco (repo privado,
+`09-programacion/banco-cableado-nodo-agua.md`) y una foto si hace falta (regla §4.9).
+
+Fuentes:
+- Pines: `components/es/include/es.h` (C-HW-30, placa v1).
+- Requisitos: FSD §2.2 (C-HW-25, C-HW-27, C-HW-31) y §3.1 (CR-TB-18, CR-TB-19 y CR-TB-21).
+- Largos: catálogo de nodos, «Largo máximo de cable por tipo de señal» (Rafael, 13-dic).
+- Qué piezas son: «En camino» del inventario y el registro de compras.
+
+La posición de los pines en la ES32 se cuenta desde el pin **G** del borde que termina junto al USB-C. Ese borde tiene
+serigrafía, de G hacia el otro extremo: G · 5V · 14 · 13 · 12 · 11 · 10 · 9 · 46 · 3 · 8 · 18 · 17 · 16 · 15 · 7 · 6 ·
+5 · 4 · RST · 3V3 · 3V3.
+
+---
+
+## 1. Flotador ES7510 (nivel mínimo de la cisterna)
+
+| Dato | Valor |
+|---|---|
+| Pin | **GPIO 10** de la ES32-A, **7.º desde G**. Hoy llega ahí el cable **verde**, que viene de IO26 de la Pi (simulación CR-TB-18) |
+| Cómo se lee | Contacto a GND con la pull-up interna: **cerrado = hay agua**; abierto o cable cortado = sin agua, el lado seguro (FSD §2.2, GPIO 10) |
+| Cable y largo | Señal de GPIO directo de 3,3 V: **~3 m como máximo, dentro del mismo cuarto** (catálogo). En la villa, la cisterna queda a 6–10 m del nodo (catálogo, fila 4–20 mA): **ahí no alcanza con un GPIO directo**. Ver la nota de abajo |
+| En el banco | Cable de fábrica del flotador. Un hilo a GPIO 10 y el otro a la línea − del protoboard (GND común con la ES32-A por el negro) |
+
+**Antes de conectarlo** (con el tester, sin la ES32):
+- Mide continuidad entre los dos hilos con el flotador **arriba** (flotando) y **abajo** (colgando).
+- Tiene que dar **cerrado arriba** y **abierto abajo**.
+- Si da al revés y el flotador se puede invertir (muchos cambian de NA a NC al voltear el contrapeso o el cuerpo), se invierte. Si no se puede, **no se conecta**: el firmware leería «agua» con la cisterna vacía.
+
+**Qué debe ver Rafael al conectarlo:**
+- Flotador arriba: el estado del flotador en MQTT y HA es «agua», y en la consola `flotador=ok:agua` en la autoprueba siguiente.
+- Flotador abajo o un hilo suelto: «sin agua», y en ≤ 1 s el permiso de la bomba se corta (B02, FR-BOM-04): el relé pasa a 1 (IO25 = hi).
+
+**Prueba de banco que lo valida:**
+- **TC-FLO-B1** (nueva, banco con el sensor real, §4.10): las tres posiciones (arriba, abajo y un hilo suelto) dan agua, sin agua y sin agua. La lectura sale de MQTT y de la consola; el operador mueve el flotador cuando el panel se lo pide.
+- Después, las filas que hoy simulan el flotador con IO26 (JRN-01.4 a JRN-01.8, TC-SON-A5 y TC-SEC-A2) siguen con IO26. El flotador real no las sustituye.
+
+**Nota para la villa (no bloquea el banco):** con 6–10 m hasta la cisterna, el catálogo pide un **lazo supervisado
+(ADS1115) o un optoacoplador a 12 V**, no un GPIO directo. Queda como pregunta para la próxima ronda del FSD; está en
+`fsd_pending`.
+
+---
+
+## 2. SCT-013 (pinza de corriente de la bomba)
+
+| Dato | Valor |
+|---|---|
+| Pin | **GPIO 4** de la ES32-A (ADC1_CH3), **19.º desde G** (4.º desde el 3V3 del extremo) |
+| Qué espera el firmware | **C-HW-25 [Must]:** pinza de **salida en tensión**, tipo **SCT-013-030 (30 A → 1 V RMS)**. El firmware resta la media, así que la señal entra polarizada a media escala |
+| Cable y largo | Cable de fábrica de la pinza (~1 m), dentro del tablero. La pinza va en la fase de la bomba |
+
+> **⚠ No cuadra con el firmware.** El registro de compras dice «SCT-013 **100 A**». Ese modelo (SCT-013-000) tiene
+> **salida en corriente** (100 A → 50 mA) y necesita una resistencia de carga. **Sin ella no se conecta a ningún pin:**
+> un transformador de corriente con el secundario abierto puede dar tensiones altas y dañar la entrada. Antes de dar el
+> paso: (a) leer la etiqueta de la pinza que llegue; (b) si dice SCT-013-030, sigue esta ficha; (c) si dice SCT-013-000
+> o 100 A, es para el nodo de energía (va en la misma compra que el shunt de 100 A y los INA226), y para el nodo-agua
+> hace falta la 030 o cambiar C-HW-25, que es decisión de Rafael.
+
+**Qué debe ver Rafael (con la SCT-013-030):**
+- Sin carga: `corriente_bomba` cerca de 0 A (el ruido aceptable lo fija TC-IO-A7, no esta ficha).
+- Con la carga conocida pasada N vueltas por la pinza: N·I medida con el multímetro, ± 1,5 A.
+
+**Prueba que la valida:**
+- **TC-IO-A7** (manual, ya escrita: `tests/bench/test_pinza.py`): transformador de 9 V CA, carga conocida y multímetro. CR-TB-21 está retirada: no hay simulador de pinza.
+- Después, **JRN-01.7** (corte por seco con 0,8 A de la carga conocida) y TC-CIC-A2.
+
+---
+
+## 3. DAC 4–20 mA Gravity (GP8302) + INA226 (nivel de la cisterna en el banco)
+
+| Dato | Valor |
+|---|---|
+| Para qué | **CR-TB-19** `bench-fuente-4-20ma`: inyectar 0–25 mA en la entrada de nivel. No es un simulador nuevo: la capacidad está en el FSD §3.1 desde la ronda 0.8. El INA226 mide esa corriente por su cuenta, para no fiarse solo del DAC |
+| Dónde entra en el nodo | Entrada de nivel: corriente sobre la **resistencia de 150 Ω ± 1 % (C-HW-27)** y su tensión al **A0 de la azul 0x4A**. Hoy ese A0 lo da el canal A de la roja (MCP4728) como tensión. Con el Gravity, la corriente pasa por el shunt de 150 Ω y el canal A de la roja se desconecta de A0 (dos fuentes en el mismo nodo no) |
+| Bus | Gravity e INA226 van en el **I²C de la Pi** (como la roja). El GP8302 y el INA226 tienen su dirección en su hoja; se anota al abrir la caja. **Ojo:** `/api/i2c/health` del fork hoy espera solo 0x60; hay que agregar las dos direcciones a su configuración antes de conectarlas, o saldrá falla |
+| Cable y largo | En el banco, todo en el protoboard (< 30 cm, I²C nunca sale de la caja). En la villa, el lazo real de 4–20 mA aguanta cientos de metros a 24 V (C-HW-31) |
+| Alimentación del lazo | **Por confirmar con la hoja del GP8302** al abrir la caja: qué tensión necesita el lazo para dar 20 mA sobre 150 Ω (+ el shunt del INA226). No se da el paso sin ese dato |
+
+**Qué debe ver Rafael al conectarlo:**
+- El DAC en 4, 12 y 20 mA da `nivel` 0 %, 62,5 % y 100 % (rango de ejemplo 500 cm y altura útil 400 cm, como TC-NIV-A1).
+- El INA226 lee lo mismo ± 0,2 mA.
+- Con menos de 3,8 mA o más de 20,5 mA (P18, FR-NIV-02), `nivel` pasa a falla. Se prueba con 3,5 y 21 mA.
+
+**Prueba que lo valida:**
+- **TC-NIV-B1** (nueva, banco): rampa de 4 a 20 mA en 5 pasos más 3,5 y 21 mA (los dos fuera de 3,8–20,5 mA). Compara `nivel` publicado, la corriente del INA226 y el A0 del 0x4A.
+- Después, la parte de nivel de **JRN-01.7** y **TB-DIAG-NIV-03** (A-34), que sigue BLOQUEADA hasta que `nivel` publique `ma` (fsd_pending).
+
+---
+
+## 4. MCP23017 ×5 (expansor de E/S por I²C)
+
+| Dato | Valor |
+|---|---|
+| Uso en el nodo-agua | **Ninguno hoy.** El firmware del nodo-agua no tiene driver para el MCP23017 y no le toca ningún pin. En el catálogo es para la seguridad perimetral (30+ entradas). En el banco se pensó para mover la placa de lazos (CR-TB-16, con los CD4066), que está **pausada** por la política de pruebas §4.10 |
+| Cable y largo | I²C: < 1 m, nunca sale de la caja (catálogo) |
+
+**Qué hacer cuando llegue:** guardarlo con su etiqueta. Si algún día se arma la placa de lazos, la prueba de presencia
+es un escaneo del I²C (direcciones 0x20–0x27 según A0–A2), con su dirección agregada antes a `/api/i2c/health`.
+Hasta entonces no hay ningún paso físico.
+
+**Prueba que lo valida:** ninguna en el nodo-agua. Sin fila en el plan.
+
+---
+
+## Resumen para el día que llegue
+
+| Pieza | Paso físico ese día | Bloqueo antes del paso |
+|---|---|---|
+| Flotador ES7510 | Sí: tester y luego GPIO 10 (7.º desde G) | Ninguno en el banco; en la villa, el largo (fsd_pending) |
+| SCT-013 | Solo si la etiqueta dice **030** | Si es la de 100 A, decide Rafael (C-HW-25) |
+| Gravity + INA226 | Sí, tras leer la hoja del GP8302 | Tensión del lazo y direcciones en `/api/i2c/health` |
+| MCP23017 | No (se guarda) | Placa de lazos pausada (§4.10) |
