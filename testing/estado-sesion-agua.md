@@ -1,6 +1,22 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, tarde, cierre (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, noche (hora de RD) — lo vigente; lo de abajo es historial
+
+- **FSD 0.8.25 (rama fsd-0.8.25, PR de riesgo bajo: solo FSD, plan, fichas y textos de una prueba de banco):**
+  P42 + C-HW-35 nuevo: todo contacto que sale del gabinete más de 3 m va por optoacoplador a 12 V (montaje de
+  C-HW-34, uno por contacto). Pasan a opto los finales de la válvula (GPIO 6 y 7; C-HW-21 pide finales libres
+  de potencial en cable propio) y el medidor DAE (GPIO 18, C-HW-32; plan B 2,2 kΩ si el reed no aguanta 15 mA).
+  **El firmware no cambia** (misma polaridad; opto < 5 ms frente al antirrebote de 50 ms; FR-VAL-05 ≤ 65 ms).
+  §4.8 modos de falla. Plan: TC-OPT-F1 (field) nuevo; TC-VAL-B1 y TC-MED-B2 con el opto. Ficha: 4 juegos de
+  piezas del opto (compra 2027). Revisión: SHUT (a46e7f0) → OPEN (cc33dbe),
+  `testing/revision-load-defined-2026-12-13c.md`.
+- **Nuevo en fsd_pending, decide Rafael (seguridad):** (1) el párrafo «Finales» de §5.3 dice «en el acto» y el
+  firmware solo reacciona a flancos (el firmware es el lado seguro); (2) un final perdido cuenta como palanca y
+  V22/V24 dejan de cerrar. Además: presupuesto de batería (C-HW-20) y el comentario de es.h para el próximo PR
+  de firmware.
+- Banco: no se usó (lo tiene HARNESS con la ES32-V).
+
+## Al 13-dic-2026, tarde, cierre (hora de RD)
 
 - **Decisiones de Rafael (13-dic):**
   - FR-MAN-04 queda solo en la herramienta de casa.yaml (`casa_agua.py` deriva `ejercicio_dias`), sin requisito
