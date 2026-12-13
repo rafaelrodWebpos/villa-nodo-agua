@@ -1,0 +1,31 @@
+# TC-CFG-B1 — Configuración conservada al grabar encima
+
+- imagen vieja: `0.0.0-e814789-bench`; imagen nueva: `0.0.0-7de661e-bench`
+
+- NVS en blanco en SLOT2
+- imagen: `0.0.0-e814789-bench` (variante bench, run CI None)
+- broker del banco (abierto); tópicos bajo `sitio1/zona1/agua-xxxxxx/` y `homeassistant/+/agua-xxxxxx/`
+
+- Precondiciones: grabar la imagen de la CI en SLOT2
+- Precondiciones: P-NVS-ERASE y reset; el DUT debe arrancar en PORTAL
+- El banco se une al AP abierto agua-xxxxxx (intento 1)
+- sta_join intento 1: ip del banco `192.168.4.2` (13:30:59.150-04:00 → 13:31:10.511-04:00)
+- Precondiciones: POST / con los datos de un AP desechable nuevo
+- precondición: DUT configurado contra un AP desechable nuevo (redactado); AP del banco apagado
+
+- Resetear el DUT y levantar el AP desechable (canal 1); esperar T11
+- Imagen vieja: ejercicio_dias=40 y consumo_diario_l=80 por config/set
+- Grabar encima la imagen nueva, sin borrar la NVS; esperar T11
+- Imagen nueva: nivel_flotador_pct=40 por config/set; reiniciar y esperar T11
+- log: `TC-CFG-B1-serie.log` (502 líneas)
+- log: `TC-CFG-B1-mqtt.log` (252 líneas)
+- Dejar la ES32-A como estaba: NVS en blanco y PORTAL (SLOT2)
+
+## Resultado
+
+- imagen vieja tras config/set: {'ejercicio_dias': 40, 'consumo_diario_l': 80, 'nivel_flotador_pct': None}
+- imagen nueva grabada encima: {'ejercicio_dias': 40, 'consumo_diario_l': 80, 'nivel_flotador_pct': 20} (versión nueva en el arranque: True)
+- tras nivel_flotador_pct=40: {'ejercicio_dias': 40, 'consumo_diario_l': 80, 'nivel_flotador_pct': 40}; tras reiniciar: {'ejercicio_dias': 40, 'consumo_diario_l': 80, 'nivel_flotador_pct': 40}
+
+**Resultado: FAIL** — AssertionError: la imagen nueva no llegó a OPERATIVO o no se vio su versión en el arranque
+assert (None)

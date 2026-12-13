@@ -1,6 +1,30 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, cierre del día (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, 2:00 p. m. (hora de RD) — lo vigente; lo de abajo es historial
+
+- **#114 UNIDO (7de661e, firmware autorizado por Rafael el 13-dic)**, con su condición cumplida en el banco
+  (1:13–1:47 p. m.) con la imagen de banco 0.0.0-7de661e-bench (run 49138763955):
+  - regresión corta 9/9: 8 en test-results/20261213T171355Z-78fd6d0, más TC-HA-A1 en
+    20261213T174205Z-b007834 (en la 1.ª corrida se saltó porque no había HA de prueba);
+  - TC-CFG-B1 PASA (20261213T173743Z-b007834): una imagen vieja configurada y la nueva grabada encima conserva
+    `ejercicio_dias` y los demás valores, toma `nivel_flotador_pct` = 20 y el valor puesto sobrevive al
+    reinicio. La 1.ª corrida falló solo por buscar T11 en la consola; arreglado en #118 (status MQTT).
+  - Script de un solo comando: `FW=.fw-run/m-<commit> FW_VIEJO=.fw-run scripts/bench/regresion_corta.sh` (#116).
+    Para TC-HA-A1: `python3 scripts/ha/ha_prueba.py up` antes y `down` después.
+  - La ES32-A (SLOT2) quedó con 7de661e, la NVS en blanco y en PORTAL. Banco libre; HARNESS avisado.
+- **#117 UNIDO (parte de HA, riesgo bajo, Rafael opción a):** `nodo_agua.mantenimiento` en casa.ejemplo.yaml
+  (validado; `ha_agua.py` genera `binary_sensor.agua_ventana_mantenimiento`), `ha/paquetes/mantenimiento_agua.yaml`
+  (FR-MAN-01 `script.agua_ota` solo en la ventana o de emergencia; FR-MAN-02 botón de ejercicio y aviso con
+  tiempos, rechazo o «sin respuesta» a los 12 min; FR-MAN-03 recordatorio), `flotador_pegado` en
+  avisos_nodo.yaml (FR-VIG-06). TC-VIG-A3 (tests/ha/test_mantenimiento.py). Ficha: piezas del opto se compran
+  cerca de instalar la cisterna (2027).
+- **OTA (HARNESS, seguridad #45):** propuesta de OTA con vuelta atrás para agua y seguridad. Le mandé 4
+  observaciones (confirmar sin depender de la Pi o HA, comparar la autoprueba con la de antes, tope × 3, evento
+  de rollback y ventana FR-MAN-01) y las incorporó, con un tope de 30 min. Es solo una propuesta: decide Rafael.
+  La OTA del nodo de agua sigue apagada hasta la auditoría S1–S7.
+- **Pendiente:** FR-MAN-04 (fsd_pending); TC-BOM-B3 espera el DAC 4–20 mA.
+
+## Al 13-dic-2026, cierre del día (hora de RD)
 
 - **FSD 0.8.24 unido (#113):** P38 flotador por optoacoplador a 12 V (C-HW-34); P39 FR-BOM-11 `flotador_pegado`
   + FR-VIG-06 + `nivel_flotador_pct`; P40 validez del nivel tras 3 lecturas; P41 ventana de mantenimiento

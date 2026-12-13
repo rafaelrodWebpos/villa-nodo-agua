@@ -191,10 +191,10 @@ tests:
       se graba en SLOT2 la imagen construida por la CI sobre el commit que se prueba, con los offsets de su flash_args y la NVS borrada; tras el reset aparecen la versión, NODO-BENCH-IMAGE (imagen de banco) e «Init complete»
     impl: tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       paso 0 de banco_con_la_compra (SLOT2 tras soldarle los pines): imagen
       0.0.0-3e3ffe7-bench (drivers de E/S, tarea de protección), grabada con la defensa
@@ -214,10 +214,10 @@ tests:
       arranca sin configuración: el log muestra ARRANQUE -> PORTAL y el escaneo del banco ve el SSID abierto agua-xxxxxx (xxxxxx de la MAC) en ≤ 10 s
     impl: tests/bench/test_jrn01.py::test_jrn_01_1_portal_without_config
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       repetido con FSD 0.4.0. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.2
@@ -232,10 +232,10 @@ tests:
       el banco envía por el portal su AP, el broker y sitio1/zona1 (ficticios, NFR-SEC-01); el nodo reinicia y se une al AP del banco (con: CONECTANDO_WIFI -> CONECTANDO_BROKER)
     impl: tests/bench/test_jrn01.py::test_jrn_01_2_provision
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       repetido con FSD 0.4.0. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.3
@@ -250,10 +250,10 @@ tests:
       pasa a OPERATIVO; status retained con estado = online y las configuraciones de Discovery de §14 llegan retained, sin duplicados
     impl: tests/bench/test_jrn01.py::test_jrn_01_3_broker_status_discovery
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       status y 21 configuraciones de Discovery retenidas (con estado_bateria), sin duplicados. SLOT2, imagen 0.0.0-26c3661-bench.
   - id: JRN-01.4
@@ -1009,10 +1009,10 @@ tests:
       unido al AP del DUT, GET /generate_204 y GET /hotspot-detect.html por el relé terminan en el formulario del portal (200, los 8 campos de §17) y nunca en 204. El relé sigue las redirecciones, así que el 302 en sí no se observa aquí (lo cubre TC-POR-06). Es la parte bench de la primera fila de FR-POR-02 (FSD 0.9.5); última ejecución verde también sobre 5f20820
     impl: tests/bench/test_por.py::test_tc_por_07_captive_redirects
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       en esa evidencia la nota de arranques dice «hora del banco, UTC», pero las horas ya están en hora de RD
       (-04:00); la etiqueta se corrigió en test_por.py después de la corrida y la evidencia cruda no se toca.
@@ -1296,10 +1296,10 @@ tests:
       HA de prueba nuevo (scripts/ha/ha_prueba.py) con la integración MQTT al broker del banco: 1 dispositivo «Agua sitio1 zona1» con las 23 entidades de §14 (valve 1, switch 1, binary_sensor 10, sensor 8, button 2, event 1; FSD 0.8.19: con total y caudal del medidor, sin % de batería), ninguna unavailable salvo los sensores de medida (expire_after, sin valor hasta tener E/S), tras conectar y tras cada uno de 3 reinicios del DUT, sin duplicados
     impl: tests/bench/test_ha.py::test_tc_ha_a1_home_assistant_entities
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T174205Z-b007834/
     observed: >
       HA de prueba: 1 dispositivo «Agua sitio1 zona1» con 23 entidades (sensor 8 con total y caudal del medidor) al conectar
       y tras cada uno de 3 reinicios, sin duplicados; status de T11 a 10,8–12,8 s de cada reset. Corridas rojas previas del
@@ -1573,7 +1573,10 @@ tests:
       corriente fuera de rango y con el 0x4A sin responder; 1 o 2 lecturas sueltas no cambian ni la validez ni el
       nivel; al arrancar, no válido hasta la 3.ª lectura (válido o falla conocida)
     impl: tests/host/test_proteccion.c (caso nivel_filtro; components/proteccion/proteccion.c)
-    status: implemented
+    status: successful
+    commit: 7de661e
+    date: 2026-12-13
+    ci_run: 49138236736   # ci.yml host-tests, 115/115
   - id: TC-BOM-A3
     shape: atomic
     kind: negative
@@ -1587,7 +1590,10 @@ tests:
       termina con el flotador sin agua o el nivel ≥ 20 %; ninguno con 15 %, 10,2 %, el transductor en falla o el
       flotador sustituido de FR-BOM-10; una subida a 12 % no reinicia la cuenta; el aviso no cambia el permiso
     impl: tests/host/test_proteccion.c (caso flotador_pegado)
-    status: implemented
+    status: successful
+    commit: 7de661e
+    date: 2026-12-13
+    ci_run: 49138236736   # ci.yml host-tests, 115/115
   - id: TC-NIV-A1
     shape: atomic
     kind: standard
@@ -1639,10 +1645,10 @@ tests:
       (FR-ORD-05) vuelve a 7; sin reinicio
     impl: tests/bench/test_psi.py::test_psi_presion_y_p_min
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       presion {"u":"psi","valido":false} (sin sensor en el banco); Discovery en psi; p_min_psi 7 → 10,5 → 7; 2 y 76
       rechazados; sin reinicio. Su caso lleva el nombre PSI-01 en la evidencia
@@ -2074,7 +2080,16 @@ tests:
       → config/state con 40, 80 y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
       NVS en blanco y PORTAL
     impl: tests/bench/test_conserva_config.py::test_tc_cfg_b1_conserva_config (scripts/bench/regresion_corta.sh)
-    status: not_run
+    status: successful
+    commit: 7de661e   # imagen nueva; la vieja, 0.0.0-e814789-bench
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T173743Z-b007834/
+    observed: >
+      la imagen nueva grabada encima conserva ejercicio_dias=40 y consumo_diario_l=80, toma nivel_flotador_pct=20
+      y nivel_flotador_pct=40 sobrevive al reinicio; la ES32-A queda en PORTAL. La 1.ª corrida
+      (test-results/20261213T171355Z-78fd6d0/) dio los mismos valores pero falló al buscar T11 en la consola, que
+      no alcanza el arranque durante la grabación; desde el #118, T11 se comprueba con el status MQTT
   - id: TC-CFG-A1
     shape: atomic
     kind: negative
@@ -2165,10 +2180,10 @@ tests:
       t_seco_s=15 → config/state con 15 y persiste tras reiniciar; 10 rechazos (rango, desconocido, portal) sin config/state; casa_cerrada true→false→false→true → 2 eventos (v, antes) y 3 config/state
     impl: tests/bench/test_fase2.py::test_tc_cfg_a2_config_set
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-PUB-A2
@@ -2183,10 +2198,10 @@ tests:
       5 min en OPERATIVO → 5 ± 1 de nivel, presion, corriente_bomba y medidor; broker reiniciado → reaparecen los retenidos de §13.1 (bateria solo si ya se conoce)
     impl: tests/bench/test_fase2.py::test_tc_pub_a2_retenidos_y_medidas
     status: successful
-    commit: 2daa51a   # regresión corta tras H-100 y §1.6 (horas de RD)
-    date: 2026-12-12
-    ci_run: 49043952933   # imagen de banco 0.0.0-2daa51a-bench
-    evidence: test-results/20261213T001158Z-2daa51a/
+    commit: 7de661e   # regresión corta de la 0.8.24 (#114), condición de Rafael del 13-dic
+    date: 2026-12-13
+    ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
+    evidence: test-results/20261213T171355Z-78fd6d0/
     observed: >
       pasa en SLOT2 con la imagen 0.0.0-2bbc93e-bench; pruebas de banco en 8a99b6b
   - id: TC-SEC-A1
