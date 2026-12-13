@@ -233,7 +233,8 @@ change_history:
     0.8.23 (2026-12-13) [user, 2026-12-13]: (1) P36: el vigilante externo avisa a los **3 min**
     sin latido y en **≤ 4 min** desde el último (antes 15 y ≤ 20 min), igual que el tablero
     0.26.0; el latido es el mismo (FR-VIG-T13 de HA) y el nodo publica `status` cada 60 s
-    (clima:FR-MQTT-08), así que 3 min son 3 publicaciones perdidas. Cambian FR-VIG-01 y su
+    (clima:FR-MQTT-08), así que avisa con 2 `status` seguidos perdidos; uno suelto (hueco de 120 s)
+    no avisa. Cambian FR-VIG-01 y su
     contrato, los modos de falla 1 y 3 de §4.5 y el riesgo aceptado de §21.1. (2) P37: línea de
     consola **A12** `niv: <antes> -> <ahora> i=<mA>|ads` al cambiar la validez del nivel, el
     observable del «falla en ≤ 2 s» de FR-NIV-02 (antes solo se veía en la publicación de
@@ -627,7 +628,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P34 | Con `casa_cerrada`=true, umbral **diario**: más de **50 L** en las últimas 24 h fuera de los periodos permitidos → `consumo_casa_cerrada` con `motivo`=`diario`; configurable (`consumo_diario_l`). Las fugas lentas solo se ven así: la boya rellena despacio y el medidor no cuenta bien por debajo de 0,25 GPM | aceptado [user] H-96 | FR-MED-09 |
 | P27 | RSSI mínimo de instalación **−75 dBm** | aceptado [user] H-93; el requisito va en la próxima ronda | próxima ronda (hueco P8) |
 | P35 | Ejercicio y saltos de la hora (G6): `ejercicio_dias` se cuenta con el reloj monótono desde el último movimiento completo o, si no lo hubo desde el arranque, desde el arranque; un reinicio vuelve a empezar la cuenta (el ejercicio puede retrasarse, nunca adelantarse). Un salto de la hora que se salta toda la hora `ejercicio_hora` deja el ejercicio para esa hora del día siguiente (retraso ≤ 24 h): es mantenimiento, no protección | aceptado [user] 2026-12-05 (por el PM) | FR-TIME-A5 |
-| P36 | Vigilante externo (FR-VIG-01): aviso a los **3 min** sin latido y en **≤ 4 min** desde el último latido, igual que el vigilante del tablero (FSD del tablero 0.26.0, periodo 1 min y gracia 2 min). Antes 15 y ≤ 20 min (H-93). Con `status` cada 60 s, 3 min son 3 publicaciones perdidas: un `status` suelto que no llega no avisa (regla 7.2 del propietario) | aceptado [user] 2026-12-13 | FR-VIG-01, §4.5, §21.1 |
+| P36 | Vigilante externo (FR-VIG-01): aviso a los **3 min** sin latido y en **≤ 4 min** desde el último latido, igual que el vigilante del tablero (FSD del tablero 0.26.0, periodo 1 min y gracia 2 min). Antes 15 y ≤ 20 min (H-93). Con `status` cada 60 s, avisa con 2 `status` seguidos perdidos (hueco > 180 s); uno suelto (hueco de 120 s) no avisa (regla 7.2 del propietario) | aceptado [user] 2026-12-13 | FR-VIG-01, §4.5, §21.1 |
 | P37 | Observable de FR-NIV-02: línea A12 de la consola en cada cambio de validez del nivel (y con la primera medida tras el arranque), con la corriente o `ads` si el 0x4A no respondió. No cambia la protección ni lo que se publica | aceptado [user] 2026-12-13 | FR-NIV-02, FR-OBS-A1, §20 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
@@ -683,7 +684,7 @@ no es del firmware: lo cumplen HA y un servicio externo (§25), y el nodo solo p
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren |
 |---|---|---|---|---|---|---|---|
 | 1 | Corte de luz total, largo | Como §4.5; si el AP, la Pi o el internet caen con la luz, el servicio externo deja de recibir el latido | La protección sigue con la batería (D2, §4.5) | Vigilante externo: aviso en ≤ 4 min desde el último latido (P36) | Como §4.5 | Como §4.5 | FR-VIG-01 · fila field de §25 |
-| 2 | Corte breve o parpadeo, y vuelta en bucle | Un reinicio deja de publicar `status` unos segundos; la A12 vuelve a salir con «inicio» | Como §4.5 | Un reinicio de menos de 3 min no avisa por el vigilante (no es una caída del nodo); un bucle que dura ≥ 3 min sin `status` sí | Como §4.5 | Cada reinicio con su `reset` | FR-VIG-01, FR-OBS-A1 |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | Un reinicio deja de publicar `status` unos segundos; la A12 vuelve a salir con «inicio» | Como §4.5 | No avisa por el vigilante si el hueco entre dos `status` es < 3 min (reinicio + reconexión + hasta 60 s desde el último `status`); un bucle que deja ≥ 3 min sin `status` sí | Como §4.5 | Cada reinicio con su `reset` | FR-VIG-01, FR-OBS-A1 |
 | 3 | Corte parcial: nodo vivo, cae la red, el AP, el broker o la Pi | Sin `status` en vivo: el servicio externo no recibe el latido | Como §4.5: la protección sigue sin red (FR-HER-02) | Vigilante externo a los 3 min, aviso en ≤ 4 min (P36) | Solo, al volver; el latido vuelve con el primer `status` | Como §4.5 | FR-VIG-01, FR-CAI-A1…A4 |
 | 4 | Batería o fuente baja; agotada | Como §4.5; agotada = sin `status` | Como §4.5 | Agotada: vigilante en ≤ 4 min | Como §4.5 | Como §4.5 | FR-ENE-02…04, FR-VIG-01 |
 | 5 | Pérdida de Wi-Fi o de IP | Como §4.5 | Como §4.5 | Si dura ≥ 3 min, vigilante en ≤ 4 min; las reconexiones de menos de 3 min no avisan por el vigilante y se ven en `caidas_red` | Como §4.5 | Como §4.5 | FR-VIG-01, FR-CAI-A2 |
@@ -1689,7 +1690,7 @@ el banco solo escribe por este último. La imagen de producción no cambia (C-LO
 | A9 | `eve: <tipo> <detalle>` | Cada evento generado, antes de publicarlo o encolarlo (R-05) |
 | A10 | `loc: reentrada_portal` | Al aceptar la pulsación de FR-LOC-06, antes del reinicio |
 | A11 | `est: cerrada_por=<motivo> bloqueo_fuga=<0\|1> intentos=<n>` | Al arrancar y en cada cambio de uno de los tres valores (Q-06) |
-| A12 | `niv: <inicio\|valido\|falla> -> <valido\|falla> <i=<mA, 2 decimales>\|ads>` | Con la primera medida tras el arranque y en cada cambio de validez del nivel (FR-NIV-02, P37); `ads` si el 0x4A no respondió |
+| A12 | `niv: <inicio\|valido\|falla> -> <valido\|falla> <i=<mA, 2 decimales; puede salir negativa con el lazo abierto>\|ads>` | Con la primera medida tras el arranque y en cada cambio de validez del nivel (FR-NIV-02, P37); `ads` si el 0x4A no respondió |
 
 - **FR-OBS-A1** [Must] [derived]: el nodo deberá escribir las líneas A1–A12 en los
   momentos indicados (A8, H-96).
@@ -1864,7 +1865,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-03 | HA de la casa; aprovisionar por el portal con la sonda 8 inactiva | Un aviso en el teléfono en ≤ 1 min con `inactivas`=[8] y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-02 | HA de la casa; cambiar `casa_cerrada` con la escena «Casa cerrada», con «Preparar llegada» y con un `config/set` manual desde otro cliente | Un aviso en el teléfono por cada cambio en ≤ 1 min, con el valor nuevo y la hora del evento | Un cambio sin aviso; aviso a más de 1 min | field |
-| FR-VIG-01 | Cuatro cortes, uno cada vez: switch de la Pi, la Pi, el internet de la casa (desconectar el módem) y el nodo | En cada uno, aviso en el teléfono en ≤ 4 min desde el corte; con un `status` perdido suelto (broker parado 90 s), ningún aviso | Ningún aviso; aviso que llega por la Pi | field |
+| FR-VIG-01 | Cuatro cortes, uno cada vez: switch de la Pi, la Pi, el internet de la casa (desconectar el módem) y el nodo | En cada uno, aviso en el teléfono en ≤ 4 min desde el corte; con un solo `status` descartado en el relé del latido (FR-VIG-T13 de HA; hueco de 120 s), ningún aviso | Ningún aviso; aviso que llega por la Pi | field |
 
 ---
 

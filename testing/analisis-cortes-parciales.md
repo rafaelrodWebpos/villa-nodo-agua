@@ -31,7 +31,7 @@ con el broker, SNTP y los hosts OTA (FR-SEC-A2); nunca con Telegram ni la nube (
 | N.º | Hueco | Riesgo | Decisión H-93 | En el FSD 0.7.0 |
 |---|---|---|---|---|
 | P1 | Eventos sin retain ni cola: con el broker caído se pierden | Alto | Aprobado | FR-PUB-04/05 (P23) |
-| P2 | Sin Pi, switch, internet o Telegram no sale ninguna alerta | Alto | Aprobado, T = 15 min, canal que no depende de la Pi | FR-VIG-01 (§25) |
+| P2 | Sin Pi, switch, internet o Telegram no sale ninguna alerta | Alto | Aprobado, T = 15 min (desde la 0.8.23: 3 min, aviso en ≤ 4 min, P36), canal que no depende de la Pi | FR-VIG-01 (§25) |
 | P3 | Referencia de los lazos caída: sondas ciegas, solo un log | Alto | Aprobado: `falla_vref` + LED; casa cerrada → cierre con N = 2 sondas en falla o falla de la referencia; casa ocupada → solo aviso (cambia D6) | FR-SON-04/05, V24/V25 (P22); cambios de `casa_cerrada` avisados (FR-CFG-A5, FR-VIG-02) |
 | P4 | Brownout al arrancar el motor y bucle de reinicios | Medio | Próxima ronda; k = 3 reinicios en 10 min | P26 |
 | P5 | `red` no es la red pública | Medio | Próxima ronda | — |
