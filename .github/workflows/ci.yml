@@ -102,7 +102,7 @@ jobs:
           tar xzf gl.tgz gitleaks
       - name: Scan tree and history
         run: ./gitleaks git --redact --exit-code 1 .
-      - name: IDs de nodo (agua-xxxxxx sale de la MAC) — nuevos en un PR fallan; los del árbol avisan
+      - name: IDs de nodo (agua-xxxxxx sale de la MAC) — ninguno real en el PR ni en el árbol
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |

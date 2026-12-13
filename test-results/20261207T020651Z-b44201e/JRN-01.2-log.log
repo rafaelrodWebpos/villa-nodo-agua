@@ -98,7 +98,7 @@ I (479) sleep_gpio: Configure to isolate all GPIO pins in sleep state
 I (484) sleep_gpio: Enable automatic switching of GPIO sleep configuration
 I (492) main_task: Started on CPU0
 I (492) main_task: Calling app_main()
-I (502) nodo: boot: agua-7f9af8 fw=0.0.0-b44201e-bench reset=sw part=ota_0 img=valida
+I (502) nodo: boot: agua-xxxxxx fw=0.0.0-b44201e-bench reset=sw part=ota_0 img=valida
 I (502) nodo: nodo_agua 0.0.0-b44201e-bench
 I (512) nodo: NODO-BENCH-IMAGE
 I (552) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=

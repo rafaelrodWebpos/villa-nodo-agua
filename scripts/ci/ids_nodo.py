@@ -1,11 +1,14 @@
 """Regla del propietario (§3.1, §3.3): ningún ID de nodo real en el repo público. El ID sale de los 3
 últimos bytes de la MAC (FR-ID-01: «agua-» + 6 hex), así que es un trozo de MAC.
 
-Dos modos:
+Modos:
 - `--diff BASE`: revisa solo las líneas que agrega el PR (BASE...HEAD). Un ID real nuevo pone la CI
   en rojo.
-- sin argumentos: cuenta los IDs reales del árbol actual y avisa (::warning) sin fallar. La evidencia
-  vieja de test-results/ los trae; limpiarla (y el historial) es decisión del propietario.
+- sin argumentos: revisa el árbol actual; un ID real pone la CI en rojo. Cubre también la evidencia
+  que va directo a main sin PR. El árbol se limpió el 12-dic-2026 (Rafael, opción 1); el historial
+  queda como está.
+- `--redactar ARCHIVO...`: cambia en el sitio cada ID real por `<prefijo>-xxxxxx`. Lo usan los
+  scripts del banco al traer la evidencia; benchlib usa `redactar()` al escribirla.
 
 Valen los marcadores de las pruebas y del FSD: ddeeff (de AA:BB:CC:DD:EE:FF), 000bf0, a1b2c3 y
 xxxxxx (no es hex).
@@ -15,6 +18,12 @@ import pathlib, re, subprocess, sys
 PREFIJOS = "agua|clima|sauna|piscina|jacuzzi|tablero|gas|bomba|nodo"
 ID = re.compile(rf"(?<![0-9A-Za-z])(?:{PREFIJOS})-([0-9a-fA-F]{{6}})(?![0-9A-Za-z])")
 MARCADORES = {"ddeeff", "000bf0", "a1b2c3"}
+
+
+def redactar(texto):
+    """Cada ID real pasa a «<prefijo>-xxxxxx»; los marcadores se quedan."""
+    return ID.sub(lambda m: m.group(0) if m.group(1).lower() in MARCADORES
+                  else m.group(0)[:-6] + "xxxxxx", texto)
 
 
 def ids_reales(texto):
@@ -37,13 +46,19 @@ def arbol(root):
                              check=True).stdout.decode().split("\0")
     for nombre in filter(None, nombres):
         f = root / nombre
-        if f.is_file():
-            datos = f.read_bytes()
-            if b"\0" not in datos[:8192]:
-                yield nombre, datos.decode("utf-8", errors="ignore")
+        if f.is_file():     # sin saltar «binarios»: un log serie con NUL también se revisa
+            yield nombre, f.read_bytes().decode("utf-8", errors="ignore")
 
 
 def main(argv):
+    if argv[:1] == ["--redactar"]:
+        for nombre in argv[1:]:
+            f = pathlib.Path(nombre)
+            texto = f.read_bytes().decode("utf-8", errors="surrogateescape")   # también logs serie con NUL
+            nuevo = redactar(texto)
+            if nuevo != texto:
+                f.write_bytes(nuevo.encode("utf-8", errors="surrogateescape"))
+        return 0
     base = None
     if argv[:1] == ["--diff"]:
         base, argv = argv[1], argv[2:]
@@ -59,12 +74,10 @@ def main(argv):
     if not con:
         print("IDs de nodo en el árbol: sin hallazgos")
         return 0
-    fuera = sorted(n for n in con if not n.startswith("test-results/"))
-    print(f"::warning title=IDs de nodo::{sum(con.values())} ID(s) real(es) en {len(con)} archivo(s) "
-          f"({len(con) - len(fuera)} de test-results/); limpiarlos es decisión del propietario")
-    for n in fuera[:50]:
-        print("   fuera de test-results/:", n)
-    return 0
+    print(f"IDs de nodo en el árbol: {sum(con.values())} en {len(con)} archivo(s)")
+    for n in sorted(con)[:50]:
+        print(f"   {n}: {con[n]} (cámbialo por agua-xxxxxx: python3 scripts/ci/ids_nodo.py --redactar {n})")
+    return 1
 
 
 if __name__ == "__main__":

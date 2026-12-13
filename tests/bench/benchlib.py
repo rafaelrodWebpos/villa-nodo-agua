@@ -188,10 +188,23 @@ MAC_MARCADOR = "XX:XX:XX:XX:XX:XX"
 _MAC = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{2}([:-])(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
 
 
+def _cargar_ids_nodo():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ids_nodo", REPO / "scripts" / "ci" / "ids_nodo.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_ids_nodo = _cargar_ids_nodo()
+
+
 def redactar_macs(texto):
     """Regla del propietario (2026-12-07): ninguna MAC va al repo, ni la del DUT. Toda MAC
-    (con «:» o «-») se reemplaza por el marcador en todo lo que se guarda en test-results/."""
-    return _MAC.sub(MAC_MARCADOR, texto)
+    (con «:» o «-») se reemplaza por el marcador en todo lo que se guarda en test-results/.
+    Desde el 12-dic-2026 (Rafael, opción 1) también el ID del nodo, que sale de la MAC:
+    «agua-» + 6 hex pasa a «agua-xxxxxx» (scripts/ci/ids_nodo.py)."""
+    return _ids_nodo.redactar(_MAC.sub(MAC_MARCADOR, texto))
 
 
 def credenciales_desechables():

@@ -53,6 +53,8 @@ if [ "$PRUEBA" = dae ]; then
   scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_dae.txt" "${LOCAL%.log}-flancos.txt" || echo "AVISO: no se trajo la traza"
 fi
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
+# Ningún ID de nodo en la evidencia (Rafael, 12-dic-2026): agua-xxxxxx, como la MAC
+for f in "$LOCAL" "${LOCAL%.log}-flancos.txt"; do [ -f "$f" ] && python3 scripts/ci/ids_nodo.py --redactar "$f"; done
 [ -f "$LOCAL" ] && echo "registro: $LOCAL"
 case $RC in 0) echo "PASA";; 1) echo "FALLA";; *) echo "NO SE PUDO MEDIR (código $RC)";; esac
 exit $RC

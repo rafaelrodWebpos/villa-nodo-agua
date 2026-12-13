@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "bench"))
 import estabilidad as e  # noqa: E402
 
-BASE = "sitio1/zona1/agua-7f9af8"
+BASE = "sitio1/zona1/agua-xxxxxx"
 
 
 def msg(t, uptime, reset="usb", estado="online", retain=False, topic=BASE + "/status"):
