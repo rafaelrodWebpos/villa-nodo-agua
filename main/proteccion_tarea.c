@@ -2,6 +2,7 @@
  * 10 ms y aplica sus salidas. Sin llamadas de red (§2.3): los eventos solo se registran
  * en el log hasta que exista el publicador de §13 (Fase 2). */
 #include "proteccion_tarea.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include "esp_log.h"
@@ -79,6 +80,7 @@ static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
     pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
     pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX];
     pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
+    pc->nivel_flotador_pct = (int)c->v[CFG_NIVEL_FLOTADOR_PCT];
 }
 
 /* ---- Parámetros del nodo del portal (§19) ---- */
@@ -149,10 +151,10 @@ static void cfg_leer(void)                      /* al arrancar: la de NVS si es 
     cfg_fabrica(&s_cfg);
     nvs_handle_t h; cfg_blob_t b; size_t n = sizeof b;
     if (nvs_open(CFG_ESPACIO, NVS_READONLY, &h) != ESP_OK) return;
-    if (nvs_get_blob(h, CFG_CLAVE, &b, &n) == ESP_OK && n == sizeof b && (b.ver == 1 || b.ver == CFG_VER) && b.n == CFG_N) {
-        if (b.ver == 1) cfg_migrar_v1(&b.c);           /* versión 1: p_min en bar */
-        if (cfg_valido(&b.c)) s_cfg = b.c;
-    }
+    /* Un blob de antes de un parámetro nuevo es más corto: se leen los que trae (cfg_cargar) */
+    if (nvs_get_blob(h, CFG_CLAVE, &b, &n) == ESP_OK && n >= offsetof(cfg_blob_t, c)
+        && n == offsetof(cfg_blob_t, c) + (size_t)b.n * sizeof b.c.v[0])
+        cfg_cargar(&s_cfg, b.ver, b.n, b.c.v);
     nvs_close(h);
 }
 
@@ -469,6 +471,10 @@ static void registrar(const prot_evento_t *e)
         if (e->a) { ESP_LOGW(TAG, "eve: flotador_falla"); ev_prot("flotador_falla", ""); }
         else ESP_LOGI(TAG, "bom: flotador sin falla");
         break;
+    case PEV_FLOTADOR_PEGADO:                                                            /* FR-BOM-11 */
+        if (e->a) { ESP_LOGW(TAG, "eve: flotador_pegado"); ev_prot("flotador_pegado", ""); }
+        else ESP_LOGI(TAG, "bom: flotador sin pegado");
+        break;
     case PEV_VREF: ESP_LOGW(TAG, "son: vref %s", e->a ? "nominal" : "medida"); break;
     case PEV_PORTAL: ESP_LOGW(TAG, "loc: reentrada_portal"); break;                    /* A10 */
     case PEV_ESTADO:                                                                     /* A11 */
@@ -563,7 +569,7 @@ static void tarea_proteccion(void *arg)
         prot_paso(&s_prot, &e, &s);
         if (e.hay_medidas) {                                   /* FR-NIV-02: observable del cambio */
             char nl[48];
-            if (diag_niv_cambio(&niv, s_prot.nivel_valido, e.ads_ok[2], es_nivel_ma(e.v_nivel), nl, sizeof nl)) {
+            if (s_prot.niv_conocido && diag_niv_cambio(&niv, s_prot.nivel_valido, e.ads_ok[2], es_nivel_ma(e.v_nivel), nl, sizeof nl)) {
                 if (s_prot.nivel_valido) ESP_LOGI(TAG, "%s", nl); else ESP_LOGW(TAG, "%s", nl);
             }
         }

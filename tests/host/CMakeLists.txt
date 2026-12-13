@@ -182,6 +182,9 @@ foreach(caso arranque fuga arranque_mojado restaurar ads sondas seco flotador ba
 endforeach()
 add_test(NAME TC-TIME-A8-ejercicio COMMAND test_proteccion eje_saltos)
 add_test(NAME TC-TIME-A11 COMMAND test_proteccion eje_reinicio)
+# FSD 0.8.24: TC-BOM-A3 · FR-BOM-11 (flotador pegado, P39); TC-NIV-A3 · FR-NIV-02 (3 lecturas, P40)
+add_test(NAME TC-BOM-A3 COMMAND test_proteccion flotador_pegado)
+add_test(NAME TC-NIV-A3 COMMAND test_proteccion nivel_filtro)
 
 # FSD 0.7.1 (H-93/H-95): TC-CON-A1 · FR-CON-A1/A2 (vigilancia de IP y de broker); TC-PUB-A4 · FR-PUB-04/05 (cola de eventos críticos)
 add_executable(test_vigia test_vigia.c ${COMP}/conectividad/conectividad_vigia.c)

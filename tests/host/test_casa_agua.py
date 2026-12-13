@@ -27,7 +27,7 @@ def con(**cambios):
 
 
 class TestSincronia(unittest.TestCase):
-    def test_lee_los_19_parametros_del_firmware(self):
+    def test_lee_los_parametros_del_firmware(self):
         h = (RAIZ / "components/configuracion/include/configuracion.h").read_text()
         n = len(re.findall(r"\bCFG_[A-Z_]+\b", re.search(r"typedef enum \{(.*?)\bCFG_N\b", h, re.S)[1]))
         p = ca.params_firmware()

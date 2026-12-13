@@ -52,8 +52,29 @@ int main(void)
     char b[700];
     cfg_fabrica(&c);
     OK(cfg_json(b, sizeof b, &c) > 0 && strstr(b, "{\"t_carrera_max_s\":30,") == b && strstr(b, "\"casa_cerrada\":true")
-       && strstr(b, "\"p_min_psi\":7") && strstr(b, "\"consumo_diario_l\":50}"), "config/state: %s", b);
+       && strstr(b, "\"p_min_psi\":7") && strstr(b, "\"consumo_diario_l\":50,") && strstr(b, "\"nivel_flotador_pct\":20}"), "config/state: %s", b);
     OK(cfg_json(b, 40, &c) == -1 && !b[0], "config/state que no cabe");
+    /* cfg_cargar (FSD 0.8.24): un blob de 19 valores (antes de nivel_flotador_pct) conserva los suyos */
+    {
+        cfg_t f, g; cfg_fabrica(&f);
+        OK(f.v[CFG_EJERCICIO_DIAS] == 35 && f.v[CFG_NIVEL_FLOTADOR_PCT] == 20, "fábrica: ejercicio_dias 35, nivel_flotador_pct 20");
+        double viejo[CFG_N_MIN];
+        for (int i = 0; i < CFG_N_MIN; i++) viejo[i] = f.v[i];
+        viejo[CFG_EJERCICIO_DIAS] = 30; viejo[CFG_CONSUMO_DIARIO_L] = 80;
+        OK(cfg_cargar(&g, 2, CFG_N_MIN, viejo) && g.v[CFG_EJERCICIO_DIAS] == 30 && g.v[CFG_CONSUMO_DIARIO_L] == 80
+           && g.v[CFG_NIVEL_FLOTADOR_PCT] == 20, "blob de 19: conserva sus valores y toma el nuevo de fábrica");
+        viejo[CFG_P_MIN_PSI] = 0.5;                                          /* versión 1: bar */
+        OK(cfg_cargar(&g, 1, CFG_N_MIN, viejo) && g.v[CFG_P_MIN_PSI] == 7.5, "versión 1: p_min en bar → %g psi", g.v[CFG_P_MIN_PSI]);
+        g = f;
+        OK(!cfg_cargar(&g, 2, CFG_N_MIN - 1, viejo) && g.v[CFG_EJERCICIO_DIAS] == 35, "blob demasiado corto: no sirve y no toca");
+        OK(!cfg_cargar(&g, 2, CFG_N + 1, viejo) && !cfg_cargar(&g, 3, CFG_N_MIN, viejo) && !cfg_cargar(&g, 2, CFG_N, NULL),
+           "blob más largo, versión desconocida o nulo: no sirve");
+        double malo[CFG_N]; for (int i = 0; i < CFG_N; i++) malo[i] = f.v[i];
+        malo[CFG_NIVEL_FLOTADOR_PCT] = 10;
+        OK(!cfg_cargar(&g, 2, CFG_N, malo) && g.v[CFG_NIVEL_FLOTADOR_PCT] == 20, "nivel_flotador_pct 10 fuera de rango: no sirve");
+        malo[CFG_NIVEL_FLOTADOR_PCT] = 40;
+        OK(cfg_cargar(&g, 2, CFG_N, malo) && g.v[CFG_NIVEL_FLOTADOR_PCT] == 40, "blob completo de 20");
+    }
     c.v[CFG_T_SECO_S] = 0;
     OK(!cfg_valido(&c), "NVS fuera de rango aceptada");
     printf("configuracion: %d fallos\n", fallos);

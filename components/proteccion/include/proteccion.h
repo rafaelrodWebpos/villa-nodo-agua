@@ -18,6 +18,9 @@
 #define PROT_FALLA_VREF_MS 5000u       /* FR-SON-04 (FSD 0.7.1) */
 #define PROT_CIEGO_MIN_SONDAS 2        /* FR-SON-05: N = 2 (H-93) */
 #define PROT_FLOTADOR_FALLA_S 600u     /* FR-BOM-10: 10 min */
+#define PROT_FLOTADOR_PEGADO_S 600u    /* FR-BOM-11: 10 min (P39) */
+#define PROT_FLOTADOR_MARGEN_PCT 10    /* FR-BOM-11: nivel < nivel_flotador_pct − 10 */
+#define PROT_NIVEL_LECTURAS 3          /* FR-NIV-02 (P40): lecturas seguidas para cambiar la validez */
 
 /* Valores de fábrica de §19 (la configuración por MQTT, §16, es de la Fase 2) */
 typedef struct {
@@ -25,6 +28,7 @@ typedef struct {
     uint32_t t_carrera_max_s;
     int ejercicio_dias, ejercicio_hora;
     int nivel_critico_pct, nivel_rearme_pct, intentos_max;
+    int nivel_flotador_pct;                  /* P39: nivel al que conmuta el flotador */
     uint32_t t_rearme_s;
     int rango_transductor_cm, altura_util_cm;
     float i_marcha_a, i_seco_a, p_min_psi;   /* i_seco_a ≤ 0: sin configurar */
@@ -97,6 +101,7 @@ typedef enum {
     PEV_FALLA_ADC,       /* a = índice del ADS (0…2) */
     PEV_RECHAZO,         /* a = 1 válvula (fuga_activa) / 2 bomba (sin_agua) / 3 válvula (sondas_en_falla, V25) / 4 bomba (nivel_bajo, B16) / 5 válvula (bateria_critica, V26) / 6 válvula (estado, V28) por pulsación larga */
     PEV_FLOTADOR_FALLA,  /* a = 1 declarada (FR-BOM-10), 0 terminada */
+    PEV_FLOTADOR_PEGADO, /* a = 1 declarado (FR-BOM-11), 0 terminado */
     PEV_VREF,            /* a = 1 se usa la referencia nominal, 0 vuelve la medida */
     PEV_FALLA_VREF,      /* a = 1 referencia en falla 5 s (evento falla_vref, FR-SON-04), 0 terminada */
     PEV_PORTAL,          /* FR-LOC-06 aceptada: línea A10, borrar Wi-Fi/MQTT/zona/sitio y reiniciar */
@@ -134,6 +139,10 @@ typedef struct {
     bool flotador_agua, red_presente;   /* flotador_agua: el efectivo (con FR-BOM-10) */
     bool flotador_real, flotador_falla, flot_en_curso;
     uint32_t flot_desde_s;
+    bool flotador_pegado, peg_en_curso;  /* FR-BOM-11 */
+    uint32_t peg_desde_s;
+    int niv_seguidas;                   /* FR-NIV-02 (P40): lecturas seguidas en el otro sentido */
+    bool niv_conocido, niv_cand;        /* P40: la primera validez se fija tras 3 lecturas iguales */
     bool vref_nominal;
     float vref;
     bool vref_falla;                    /* FR-SON-04: nominal durante PROT_FALLA_VREF_MS */

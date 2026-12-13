@@ -15,7 +15,7 @@ import time
 import pytest
 
 from benchlib import case
-from estimulos import corriente_nivel, corriente_nivel_medida, leer_salidas
+from estimulos import corriente_nivel, corriente_nivel_medida, flotador, leer_salidas
 from test_mqtt import _a_operativo, _guardar, _nodo, _sin_reinicio, _suscribir, _ultimo_arranque, configurado
 
 ESPERA_S = 3                  # tras cada acto: FR-PUB-01 publica en ≤ 1 s; ×3 (§7.1)
@@ -221,3 +221,50 @@ def test_tc_niv_b1_lazo_4_20(testbench, dut_slot, dut_mac, firmware, run_dir, tm
                 assert abs(p.get("pct", -1e9) - pct) <= TOL_CM / ALTURA_CM * 100 and p["pct"] <= 100, \
                     f"{ma} mA: {p.get('pct')} % (esperado {pct:.1f})"
         c.passed("4–20 mA en 5 pasos dentro de ± 2 % del rango; 3,5 y 21 mA en falla; vuelve solo a válido")
+
+
+PEGADO_MA = 4.50                         # (0,5 / 16) × 500 cm = 15,6 cm → 3,9 % de 400 cm: < 20 − 10 (P39)
+PEGADO_S, PEGADO_TOL_S = 600.0, 10.0     # FR-BOM-11: 10 min ± 10 s
+
+
+@pytest.mark.necesita("bench-fuente-4-20ma", "bench-entradas-digitales", "bench-operator-prompt")
+def test_tc_bom_b3_flotador_pegado(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
+    """TC-BOM-B3 · FR-BOM-11 (bench) — flotador «con agua» (IO26 del banco) y el lazo de nivel a 4,50 mA
+    (3,9 % con altura útil 400 cm; `nivel_flotador_pct` = 20 de fábrica) durante 10 min: la línea A9
+    `eve: flotador_pegado` a los 10 min ± 10 s y el evento MQTT `flotador_pegado`, uno solo. El relé lo
+    corta B03 (nivel < `nivel_critico_pct`), no el evento. Ficha: testing/fichas-piezas-en-camino.md §3."""
+    tb = testbench
+    nodo = _nodo(dut_mac)
+    base = f"sitio1/zona1/{nodo}"
+    with case(tb, "TC-BOM-B3", "Flotador pegado (FR-BOM-11)", run_dir) as c, \
+            configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path,
+                        portal={"rango_transductor_cm": RANGO_CM, "altura_util_cm": ALTURA_CM}) as banco:
+        banco.broker_on()
+        with _suscribir(tb, nodo) as sub:
+            c.step("El operador confirma el montaje de la ficha §3")
+            _operador(tb, "Ficha §3 (testing/fichas-piezas-en-camino.md): el lazo del DAC Gravity pasa por el INA226 "
+                          "y por la resistencia de 150 Ω de la entrada de nivel de la ES32-A; el flotador lo da el "
+                          "banco (IO26). Confirme")
+            flotador(tb, True)
+            corriente_nivel(tb, 12.0)
+            t0, reg = _a_operativo(tb, dut_slot, banco, c)
+            try:
+                c.step(f"{PEGADO_MA} mA con el flotador «con agua» durante {PEGADO_S + 60:.0f} s")
+                t = time.time()
+                corriente_nivel(tb, PEGADO_MA)
+                time.sleep(PEGADO_S + 60)
+            finally:
+                corriente_nivel(tb, 12.0)
+            msgs = sub.mensajes()
+        ent = _ultimo_arranque(reg)
+        _guardar(c, ent, msgs, t0)
+        a9 = [e for e in ent if e.get("ts", 0) >= t and "eve: flotador_pegado" in e["text"]]
+        ev = [q for _, q in _de(msgs, base, "evento", t) if q.get("tipo") == "flotador_pegado"]
+        c.note("", "## Resultado", "", f"- A9: {[round(e['ts'] - t, 1) for e in a9]} s desde el paso",
+               f"- eventos MQTT flotador_pegado: {len(ev)}")
+        _sin_reinicio(ent)
+        assert len(a9) == 1, f"líneas «eve: flotador_pegado»: {len(a9)} (esperada 1)"
+        dt = a9[0]["ts"] - t
+        assert abs(dt - PEGADO_S) <= PEGADO_TOL_S, f"flotador_pegado a {dt:.1f} s (esperado {PEGADO_S:.0f} ± {PEGADO_TOL_S:.0f})"
+        assert len(ev) == 1, f"eventos MQTT flotador_pegado: {len(ev)} (esperado 1)"
+        c.passed(f"flotador_pegado a {dt:.1f} s, uno solo, con el evento MQTT")

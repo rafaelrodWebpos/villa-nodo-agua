@@ -500,6 +500,7 @@ static void cfg_en_prot(const cfg_t *c, prot_config_t *pc)     /* el mismo repar
     pc->t_rearme_s = (uint32_t)c->v[CFG_T_REARME_MIN] * 60u; pc->intentos_max = (int)c->v[CFG_INTENTOS_MAX];
     pc->p_min_psi = (float)c->v[CFG_P_MIN_PSI]; pc->t_seco_s = (uint32_t)c->v[CFG_T_SECO_S];
     pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX]; pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
+    pc->nivel_flotador_pct = (int)c->v[CFG_NIVEL_FLOTADOR_PCT];
 }
 
 /* Aplica un mensaje como lo haría el publicador; devuelve la orden para el paso (o NINGUNA) */
@@ -602,13 +603,18 @@ static void ejercicio(void)
     static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
     x.pl.hora_valida = true; x.pl.hora_local = 2; x.pl.ahora_s = 1800000000u;
     correr(&x, 2000);
-    dormir(&x, 30 * 86400); x.pl.hora_local = 3;
+    uint32_t dias = (uint32_t)x.p.cfg.ejercicio_dias;                  /* 35 de fábrica (P41) */
+    OK(dias == 35, "ejercicio_dias de fábrica: %u", dias);
+    dormir(&x, dias * 86400 - 3600); x.pl.hora_local = 3;          /* una hora antes de cumplirse: todavía no */
+    correr(&x, x.t + 1000);
+    OK(x.p.val.estado == VAL_ABIERTA, "ejercicio antes de ejercicio_dias");
+    dormir(&x, 3600);
     correr(&x, x.t + 1000);
     OK(x.p.val.estado == VAL_CERRANDO && x.p.val.cerrada_por == VCP_EJERCICIO, "V13: %s", val_nombre_estado(x.p.val.estado));
     correr(&x, x.t + 8000);
     OK(x.p.val.estado == VAL_ABIERTA && cuantos(&x, PEV_VAL, 14) == 1 && cuantos(&x, PEV_VAL, 12) == 1, "ejercicio completo: %s", val_nombre_estado(x.p.val.estado));
-    /* otro ejercicio 30 días después, con una fuga a mitad del cierre */
-    dormir(&x, 30 * 86400);
+    /* otro ejercicio ejercicio_dias después, con una fuga a mitad del cierre */
+    dormir(&x, dias * 86400);
     correr(&x, x.t + 1500);
     x.pl.sonda[0] = MOJADA;
     correr(&x, x.t + 8000);
@@ -656,6 +662,135 @@ static void flotador_falla(void)
     y.pl.flotador_agua = false;
     correr(&y, 20 * 60 * 1000);
     OK(cuantos(&y, PEV_FLOTADOR_FALLA, -1) == 0 && y.s.rele, "flotador_falla con nivel 20 %%");
+}
+
+/* FR-BOM-11 (P39), nivel_flotador_pct = 20 de fábrica: flotador «con agua» y nivel 5 % → flotador_pegado
+ * a los 10 min, una vez, sin tocar el permiso; termina con el flotador «sin agua». Con el nivel en 15 %
+ * (entre 20 − 10 y 20: la cisterna llenándose) nunca; con el transductor en falla, nunca. */
+static void flotador_pegado(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    correr(&x, 3000);
+    x.pl.nivel_pct_real = 5;                                              /* < 10 %: B03 corta, como siempre */
+    uint32_t t0 = x.t;
+    correr(&x, t0 + 2000);
+    bool rele = x.s.rele; bom_motivo_t motivo = x.p.bom.motivo;
+    correr(&x, t0 + 595000);
+    OK(cuantos(&x, PEV_FLOTADOR_PEGADO, -1) == 0, "flotador_pegado antes de 10 min");
+    correr(&x, t0 + 605000);
+    uint32_t t = cuando(&x, PEV_FLOTADOR_PEGADO, 1, t0);
+    OK(t != UINT32_MAX && t - t0 >= 600000 && t - t0 <= 602000, "flotador_pegado a los %u ms", t - t0);
+    OK(x.s.rele == rele && x.p.bom.motivo == motivo, "el aviso no cambia el permiso (relé %d motivo %d)", x.s.rele, x.p.bom.motivo);
+    correr(&x, t0 + 1900000);
+    OK(cuantos(&x, PEV_FLOTADOR_PEGADO, 1) == 1, "un solo aviso: %d", cuantos(&x, PEV_FLOTADOR_PEGADO, 1));
+    x.pl.flotador_agua = false;
+    correr(&x, x.t + 1000);
+    OK(cuantos(&x, PEV_FLOTADOR_PEGADO, 0) == 1 && !x.p.flotador_pegado, "termina con el flotador sin agua");
+    /* nivel 15 %: entre el umbral (10) y el punto de conmutación (20), «agua» es correcto */
+    static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);
+    y.pl.nivel_pct_real = 15;
+    correr(&y, 25 * 60 * 1000);
+    OK(cuantos(&y, PEV_FLOTADOR_PEGADO, -1) == 0, "flotador_pegado con nivel 15 %%");
+    /* nivel 5 % y el transductor en falla a los 5 min: nunca */
+    static sim_t z; sim_iniciar(&z, &LIMPIO, 1.0);
+    z.pl.nivel_pct_real = 5;
+    correr(&z, 5 * 60 * 1000);
+    z.pl.transductor_ok = false;
+    correr(&z, 25 * 60 * 1000);
+    OK(cuantos(&z, PEV_FLOTADOR_PEGADO, -1) == 0, "flotador_pegado con el transductor en falla");
+    /* un episodio nuevo cuenta 10 min desde cero: se corta a los 8 min y vuelve */
+    static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0);
+    w.pl.nivel_pct_real = 5;
+    correr(&w, 8 * 60 * 1000);
+    w.pl.flotador_agua = false; correr(&w, w.t + 1000); w.pl.flotador_agua = true;
+    uint32_t t2 = w.t;
+    correr(&w, t2 + 590000);
+    OK(cuantos(&w, PEV_FLOTADOR_PEGADO, -1) == 0, "el episodio anterior no suma");
+    correr(&w, t2 + 605000);
+    OK(cuantos(&w, PEV_FLOTADOR_PEGADO, 1) == 1, "el episodio nuevo avisa a los 10 min");
+    /* termina al llegar a nivel_flotador_pct (20 %); el episodio siguiente cuenta desde cero */
+    w.pl.nivel_pct_real = 21; correr(&w, w.t + 2000);
+    OK(cuantos(&w, PEV_FLOTADOR_PEGADO, 0) == 1 && !w.p.flotador_pegado, "termina con el nivel en 21 %%");
+    w.pl.nivel_pct_real = 5; uint32_t t3 = w.t;
+    correr(&w, t3 + 590000);
+    OK(cuantos(&w, PEV_FLOTADOR_PEGADO, 1) == 1, "el episodio siguiente no avisa antes de 10 min");
+    correr(&w, t3 + 605000);
+    OK(cuantos(&w, PEV_FLOTADOR_PEGADO, 1) == 2, "el episodio siguiente avisa a los 10 min");
+    /* justo encima del umbral (10,2 %): nunca */
+    static sim_t u; sim_iniciar(&u, &LIMPIO, 1.0);
+    u.pl.nivel_pct_real = 10.2f;
+    correr(&u, 25 * 60 * 1000);
+    OK(cuantos(&u, PEV_FLOTADOR_PEGADO, -1) == 0, "flotador_pegado con nivel 10,2 %%");
+    /* una subida a 12 % (debajo de 20) a los 5 min no reinicia la cuenta */
+    static sim_t v; sim_iniciar(&v, &LIMPIO, 1.0);
+    v.pl.nivel_pct_real = 5;
+    correr(&v, 5 * 60 * 1000);
+    v.pl.nivel_pct_real = 12; correr(&v, v.t + 2000); v.pl.nivel_pct_real = 5;
+    correr(&v, 10 * 60 * 1000 + 5000);
+    OK(cuantos(&v, PEV_FLOTADOR_PEGADO, 1) == 1, "la subida a 12 %% no reinicia la cuenta");
+    /* FR-BOM-10 activa (flotador pegado abajo con 50 %) y la cisterna baja a 5 %: es el flotador
+     * sustituido, no el leído; no hay flotador_pegado */
+    static sim_t q; sim_iniciar(&q, &LIMPIO, 1.0);
+    correr(&q, 3000);
+    q.pl.flotador_agua = false;
+    correr(&q, q.t + 605000);
+    OK(q.p.flotador_falla, "FR-BOM-10 declarada");
+    q.pl.nivel_pct_real = 5;
+    correr(&q, q.t + 20 * 60 * 1000);
+    OK(cuantos(&q, PEV_FLOTADOR_PEGADO, -1) == 0, "flotador_pegado con el flotador sustituido de FR-BOM-10");
+}
+
+/* FR-NIV-02 (P40): la validez cambia tras 3 lecturas seguidas (cada 250 ms) en el otro sentido */
+static void lecturas(sim_t *x, int n) { correr(x, x->t + 250u * (uint32_t)n); }   /* x->t múltiplo de 250 */
+static void nivel_filtro(void)
+{
+    {                                                                   /* arranque: no válido hasta la 3.ª lectura */
+        /* las lecturas cuentan desde el fin del antirrebote del arranque: t1 = la 1.ª que se usa */
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+        while (x.p.niv_seguidas == 0 && x.t < 2000) paso(&x);
+        uint32_t t1 = x.t - 10;
+        correr(&x, t1 + 260);
+        OK(!x.p.nivel_valido && !x.p.niv_conocido, "válido con 2 lecturas al arrancar");
+        correr(&x, t1 + 510);
+        OK(x.p.nivel_valido && x.p.niv_conocido, "no válido a la 3.ª lectura al arrancar");
+        static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);
+        y.pl.transductor_ok = false;
+        while (y.p.niv_seguidas == 0 && y.t < 2000) paso(&y);
+        t1 = y.t - 10;
+        correr(&y, t1 + 260);
+        OK(!y.p.niv_conocido, "falla conocida con 2 lecturas al arrancar");
+        correr(&y, t1 + 510);
+        OK(!y.p.nivel_valido && y.p.niv_conocido, "arranque con el transductor en falla: falla conocida a la 3.ª");
+    }
+    for (int ads = 0; ads < 2; ads++) {                                 /* 0: corriente fuera de rango; 1: 0x4A sin responder */
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+        correr(&x, 3000);
+        OK(x.p.nivel_valido && x.p.nivel_pct > 49 && x.p.nivel_pct < 51, "[%d] válido al arrancar", ads);
+        for (int n = 1; n <= 2; n++) {
+            if (ads) x.pl.ads_ok[2] = false; else x.pl.transductor_ok = false;
+            lecturas(&x, n);
+            OK(x.p.nivel_valido && x.p.nivel_pct > 49 && x.p.nivel_pct < 51, "[%d] %d lecturas malas cambian el nivel (%.1f)", ads, n, x.p.nivel_pct);
+            x.pl.ads_ok[2] = true; x.pl.transductor_ok = true;
+            lecturas(&x, 1);
+        }
+        if (ads) x.pl.ads_ok[2] = false; else x.pl.transductor_ok = false;
+        lecturas(&x, 2);
+        OK(x.p.nivel_valido, "[%d] falla antes de la 3.ª", ads);
+        lecturas(&x, 1);
+        OK(!x.p.nivel_valido, "[%d] falla a la 3.ª lectura", ads);
+        x.pl.ads_ok[2] = true; x.pl.transductor_ok = true; x.pl.nivel_pct_real = 30;
+        for (int n = 1; n <= 2; n++) {
+            lecturas(&x, n);
+            OK(!x.p.nivel_valido, "[%d] %d lecturas buenas lo validan", ads, n);
+            if (ads) x.pl.ads_ok[2] = false; else x.pl.transductor_ok = false;
+            lecturas(&x, 1);
+            x.pl.ads_ok[2] = true; x.pl.transductor_ok = true;
+        }
+        lecturas(&x, 2);
+        OK(!x.p.nivel_valido, "[%d] válido antes de la 3.ª buena", ads);
+        lecturas(&x, 1);
+        OK(x.p.nivel_valido && x.p.nivel_pct > 29 && x.p.nivel_pct < 31, "[%d] válido a la 3.ª buena con el nivel nuevo (%.1f)", ads, x.p.nivel_pct);
+    }
 }
 
 /* Referencia de los lazos (FSD 0.6.0): con 3,0 V reales, un lazo en 0,42 es seca si se mide A3;
@@ -944,6 +1079,8 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "boton")) boton();
     else if (!strcmp(c, "ejercicio")) ejercicio();
     else if (!strcmp(c, "flotador_falla")) flotador_falla();
+    else if (!strcmp(c, "flotador_pegado")) flotador_pegado();
+    else if (!strcmp(c, "nivel_filtro")) nivel_filtro();
     else if (!strcmp(c, "vref")) vref();
     else if (!strcmp(c, "ciego")) ciego();
     else if (!strcmp(c, "falla_vref")) falla_vref();
