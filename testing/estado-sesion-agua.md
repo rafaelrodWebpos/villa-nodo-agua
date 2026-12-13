@@ -2,11 +2,11 @@
 
 ## Al 13-dic-2026, tarde (hora de RD) — lo vigente; lo de abajo es historial
 
-- **PR #107 ABIERTO, SIN UNIR (firmware, espera autorización de Rafael):** línea de consola
+- **#107 UNIDO (4676a71, autorizado por Rafael el 13-dic):** línea de consola
   `niv: <antes> -> <ahora> i=<mA>|ads` al cambiar la validez del nivel (FR-NIV-02, Rafael opción a).
   Núcleo `components/diagnostico/diag_nivel.c`, host TC-NIV-A2, TC-NIV-B1 mide con ella el ≤ 2 s.
   CI en verde (rebasado sobre 324c81f) e imagen de banco de la rama compila (run 49117101641, antes del rebase;
-  el rebase solo tocó el plan). Tras unir: anotar TC-NIV-A2 como successful con el run de la CI de main.
+  el rebase solo tocó el plan). TC-NIV-A2 successful (run 49133091759, 113/113). La ES32-A NO tiene esta imagen: se graba con TC-NIV-B1 cuando llegue el DAC (Rafael: banco ocupado, él diagnostica la ES32-1).
 - **Unidos:** #106 y #108 (fsd_pending). Para la próxima ronda del FSD, confirmado por Rafael:
   vigilante FR-VIG-01 a 3 min sin latido y ≤ 4 min (más modos de falla 1 y 3); línea `niv:` en la tabla de
   consola; ventana de mantenimiento el 1.er sábado del mes, 8:00–10:00 a. m. (qué la usa: por decidir en la ronda).
