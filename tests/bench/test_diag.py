@@ -1,7 +1,7 @@
-"""TC-DIAG-A2 — línea «autoprueba» de la ES32 del SLOT2 en el banco (decisión de Rafael del 12-dic,
+"""TC-DIAG-A2 — línea «autoprueba» de la ES32-A (SLOT2) en el banco (decisión de Rafael del 12-dic,
 punto 11; formato v=1 común con el piloto). Solo lee la consola: no mueve pines de la Pi ni el DAC.
 
-Montaje esperado: el del rearme (las 3 azules en el I²C de la ES32 del SLOT2, sin fines de carrera
+Montaje esperado: el del rearme (las 3 azules en el I²C de la ES32-A (SLOT2), sin fines de carrera
 cableados). El flotador lo da IO26 de la Pi y este test no lo toca: vale cualquier estado válido
 (ok:agua / ok:sin_agua) y se anota cuál salió.
 Se corre después de JRN-01.0 (la imagen de la CI del commit bajo prueba ya grabada):

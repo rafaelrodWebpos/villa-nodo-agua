@@ -31,11 +31,11 @@ Nivel de riesgo: **IMPORTANTE** (energía y medición) → CI + prueba corta de 
    el repo público solo trae el ejemplo genérico.
 
 ### DAE-2 · Cableado al banco (físico, una vez)
-Acondicionamiento de C-HW-32 en el protoboard, junto al **ES32 del SLOT2 (nodo-agua)**:
+Acondicionamiento de C-HW-32 en el protoboard, junto al **ES32-A (SLOT2, nodo-agua)**:
 1. Hilo 1 del reed → **GND** del protoboard.
 2. Hilo 2 del reed → resistencia de **1 kΩ** → columna libre del protoboard («línea DAE»).
 3. Línea DAE → **10 kΩ** a **3V3**; **100 nF** de la línea DAE a GND.
-4. Línea DAE → **GPIO18** del ES32 del SLOT2.
+4. Línea DAE → **GPIO18** de la ES32-A (SLOT2).
 5. Línea DAE → **BCM 6** de la placa de bornes de la Pi (solo lee; no lleva pull).
 6. Si el CD4066 del generador de pulsos (CR-TB-27) ya está en GPIO18, dejarlo: abierto no carga la línea.
 
