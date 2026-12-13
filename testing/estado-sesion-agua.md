@@ -38,3 +38,9 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
   (la Pi solo ve 0x60); niveles en reposo de IO23–IO26; /api/gpio/status no lista 23–26; IO26 en `ip pd`
   queda indefinido (pull-down de la Pi contra la pull-up del GPIO 10). Falta foto del cableado SDA/SCL/3V3/GND
   de las azules hacia la ES32.
+
+## 13-dic, mediodía
+- Unidos #96 (autoprueba), #97 (TC-DIAG-A2 + IO26 `ip pn`) y #98 (etiqueta ES32-A). Imagen de banco b2ea2e5 en `.fw-run`.
+- Pendiente: correr `scripts/bench/tc_diag_a2.sh` cuando HARNESS escriba «libre» (acordado: no tomar el candado antes de ese mensaje).
+- Rafael: después de TC-DIAG-A2 la ES32-A se queda en modo PORTAL (NVS borrada) hasta la próxima prueba que la configure.
+- Rafael: mandará una foto de las azules desde arriba (sin bloquear nada); hasta entonces no hay pasos de cable sobre las azules.
