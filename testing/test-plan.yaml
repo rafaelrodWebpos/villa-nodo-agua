@@ -7,7 +7,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.24
+fsd_version: 0.8.25
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -150,8 +150,8 @@ capabilities:
   sonda-real:              {what: "sonda de fuga real con sus 2 × 10 kΩ (C-HW-26) al final de 20 m de 22 AWG en la sonda 1 (ficha §5.1)", available: no, reason: "pendiente de pieza: la sonda real y el cable de 22 AWG (en camino)"}
   presion-real:            {what: "transductor de presión 0,5–4,5 V, 0–1 MPa (C-HW-28) con 8 m de cable apantallado en el A1 del 0x4A, manómetro y llave (ficha §5.2)", available: no, reason: "pendiente de compra: transductor y cable apantallado"}
   nivel-real:              {what: "transductor sumergible 4–20 mA (C-HW-27) a 24 V del elevador (C-HW-31) con 10 m de cable, tubo o cubeta ≥ 50 cm y cinta (ficha §5.3)", available: no, reason: "pendiente de compra: transductor; el elevador MT3608 está en casa"}
-  valvula-real:            {what: "válvula motorizada real con finales, motor por 10 m de 16 AWG desde el puente H, multímetro (ficha §5.4)", available: no, reason: "pendiente de compra: válvula y cable de 16 AWG; el puente H del nodo (DRV8871) está en casa"}
-  medidor-real:            {what: "medidor DAE AS200U-75P (C-HW-33) con su cable de pulsos en el GPIO 18 (C-HW-32), manguera y cubeta de 5 galones (ficha §5.5)", available: no, reason: "pendiente de pieza: el medidor está en camino"}
+  valvula-real:            {what: "válvula motorizada real con finales, cada final por su optoacoplador a 12 V (C-HW-35, montaje de la ficha §1b), motor por 10 m de 16 AWG desde el puente H, multímetro (ficha §5.4)", available: no, reason: "pendiente de compra: válvula, cable de 16 AWG y piezas de los optos (2027, con las del flotador); el puente H del nodo (DRV8871) está en casa"}
+  medidor-real:            {what: "medidor DAE AS200U-75P (C-HW-33) con su cable de pulsos por un optoacoplador a 12 V al GPIO 18 (C-HW-32, C-HW-35; montaje de la ficha §1b), manguera y cubeta de 5 galones (ficha §5.5)", available: no, reason: "pendiente de pieza: el medidor está en camino; las piezas del opto se compran con las del flotador (2027)"}
   rele-real:               {what: "módulo de relé de 12 V (JESSINIE SRD-12VDC) en el GPIO 14 de la ES32-A, con el tester en COM–NC (ficha §5.6)", available: no, reason: "pieza EN CASA (inventario 13-dic); falta el montaje: foto del módulo para ver su disparo (alto/bajo) y su entrada a 3,3 V"}
   flotador-opto:           {what: "flotador ES7510 por optoacoplador a 12 V con cable real ≥ 10 m al GPIO 10 de la ES32-A (C-HW-34; ficha testing/fichas-piezas-en-camino.md §1b)", available: no, reason: "piezas (PC817, SMBJ15CA, 1 kΩ ½ W, diodo, cable) se compran cerca de instalar la cisterna, 2027 (Rafael, 13-dic)"}
   flotador-real:           {what: flotador ES7510 real en el GPIO 10 de la ES32-A (ficha testing/fichas-piezas-en-camino.md §1), available: no, reason: "pendiente de pieza: el flotador está en camino (13-dic)"}
@@ -792,11 +792,11 @@ tests:
     wave: 3
     phase: S2
     tier: bench
-    verifies: [FR-VAL-04, FR-VAL-05]
+    verifies: [FR-VAL-04, FR-VAL-05, C-HW-35]   # C-HW-35 en el banco; su contrato es field (TC-OPT-F1)
     needs: [valvula-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
-      válvula real, motor por 10 m de 16 AWG y finales con el cable del montaje: cerrar → cerrada con t_cierre_ms y cerrada de verdad (operador); abrir → abierta con t_apertura_ms; tensión en la válvula con el motor andando ≥ 95 % de la fuente (catálogo: caída ≤ 5 %). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+      válvula real, motor por 10 m de 16 AWG y finales con el cable del montaje, cada uno por su optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-35): cerrar → cerrada con t_cierre_ms y cerrada de verdad (operador); abrir → abierta con t_apertura_ms; tensión en la válvula con el motor andando ≥ 95 % de la fuente (catálogo: caída ≤ 5 %). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
     impl: tests/bench/test_senales_reales.py::test_tc_val_b1_valvula_real_cable_10m (xfail por valvula-real)
     status: not_run
   - id: TC-MED-B2
@@ -805,11 +805,11 @@ tests:
     wave: 3
     phase: S2
     tier: bench
-    verifies: [FR-MED-01, FR-MED-02, C-HW-32]
+    verifies: [FR-MED-01, FR-MED-02, C-HW-32, C-HW-35]
     needs: [medidor-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
-      medidor DAE real: sin pulsos 2 min en reposo; cubeta de 5 galones → total_l + 18,93 ± 1,1 L; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+      medidor DAE real por optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-32): sin pulsos 2 min en reposo; cubeta de 5 galones → total_l + 18,93 ± 1,1 L; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
     impl: tests/bench/test_senales_reales.py::test_tc_med_b2_medidor_real (xfail por medidor-real)
     status: not_run
   - id: TC-BOM-B4
@@ -837,6 +837,22 @@ tests:
       FSD 0.8.24 (P38): en la obra, con el cable real hasta la cisterna (6–10 m) y el opto montado en el nodo:
       flotador cerrado → flotador = agua; abierto → sin_agua; al final, un hilo suelto en la bornera → sin_agua.
       Antes, TC-FLO-B2 en el banco
+    impl: null
+    status: not_run
+  - id: TC-OPT-F1
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: field
+    verifies: [C-HW-35]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.25 (P42): en la obra, con el cable real y un optoacoplador a 12 V por contacto. Finales: la palanca en
+      cada extremo (ese final activo) y, en cada uno, un hilo de ese final suelto en la bornera y aparte su hilo de 12 V
+      a tierra 5 s → desconocida y movimiento_manual; al reponerlo, de vuelta a abierta o cerrada. Medidor con agua
+      pasando: pulsos sube; con el hilo suelto o a tierra deja de subir; al reponerlo vuelve a subir. Sin reinicio.
+      Antes, TC-VAL-B1 y TC-MED-B2 en el banco
     impl: null
     status: not_run
   - id: TC-NIV-B1
@@ -3074,8 +3090,10 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-12, origen: "H-100 (revisión independiente, I2; decisión del propietario: con equipo real según §4.10)", nota: "en la próxima ronda del FSD: agregar a la puesta en marcha (§3.5) una fila field «cada canal analógico uno por uno (8 sondas, nivel, presión, Vbat, Vref): el valor cae en su canal y no en el siguiente»; procedimiento en Manual-de-usuario §6.1 y en el modo Instalación de A-34"}
   - {date: 2026-12-13, origen: "decisión de Rafael del 12-dic (salud del hardware, punto 11 del «revisa todo»); formato acordado con HARNESS el 13-dic", nota: "requisito nuevo para la línea «autoprueba» de la consola (§18): v=1, motivo=arranque|hora, res=ok|falla, pieza=ok|falla|na[:detalle]; piezas del nodo-agua ads48/ads49/ads4a (falla tras 3 intentos fallidos seguidos), flotador (falla:incoherente = FR-BOM-10) y fin (falla:ambas); al arrancar (tope 60 s) y cada hora; sin ID de nodo, MAC, IP ni SSID. Lo verifican TC-DIAG-A1 (host) y TC-DIAG-A2 (banco)"}
   - {date: 2026-12-13, origen: "fichas de las piezas en camino §2 y registro de compras («SCT-013 100 A»)", nota: "C-HW-25 pide pinza de salida en tensión SCT-013-030 (30 A → 1 V); si la pinza comprada es la SCT-013-000 de 100 A (salida en corriente), no sirve para el nodo-agua sin carga ni recalibración. RESUELTO 13-dic (Rafael, opción a): la de 100 A queda para el nodo de energía y se compra la SCT-013-030; C-HW-25 no cambia (no hace falta tocarlo en la próxima ronda)"}
-  - {date: 2026-12-13, origen: "decisión de Rafael del 13-dic (catálogo de largos de cable)", nota: "Próxima ronda del FSD: el medidor DAE (C-HW-32, GPIO 18, cable de hasta 10 m) pasa a optoacoplador a 12 V como el flotador (C-HW-34, P38). Revisar FR-MED-01 (≥ 50 ms) con el tiempo de respuesta del opto, la ficha §5.5 y TC-MED-B2"}
-  - {date: 2026-12-13, origen: "decisión de Rafael del 13-dic (catálogo de largos de cable)", nota: "Próxima ronda del FSD: los finales de carrera de la válvula (GPIO 6 y 7) pasan a optoacoplador a 12 V. Regla general: todo contacto que salga del gabinete más de 3 m usa optoacoplador a 12 V (TVS, 1 kΩ ½ W, diodo, pull-up 10 kΩ y 100 nF). Revisar la tabla de pines de §2.2 y FR-VAL-05 (≤ 100 ms) con el retardo del opto, la ficha §5.4 y TC-VAL-B1"}
+  - {date: 2026-12-13, origen: "FSD 0.8.25, §4.8 (revisión de los finales por opto)", nota: "el párrafo «Finales» de §5.3 dice que al entrar en CERRANDO o ABRIENDO con el final esperado ya activo el evento se genera en el acto (V06/V12); el firmware solo lo hace en el ejercicio (V14/V27/V29) y en lo demás reacciona a flancos. Con el final «cerrada» en corto y la válvula en FALLA, una fuga (V20) hace correr el motor P3 entero y la válvula cierra de verdad (lado seguro); con el texto del FSD no se movería. Decide el propietario (seguridad): alinear el texto con el firmware o al revés"}
+  - {date: 2026-12-13, origen: "FSD 0.8.25, revisión independiente (hallazgo 3)", nota: "un final que se pierde sin orden (hilo suelto, borne de 12 V de los optos suelto) pasa por V15 como un movimiento de palanca (valvula.c pone palanca=true): desde DESCONOCIDA, V22 (batería crítica) y V24 (sondas ciegas) ya no cierran hasta que el nodo mueva el motor; solo la fuga confirmada cierra. Ya pasaba con el GPIO directo. Decide el propietario (seguridad): dejarlo o distinguir «final perdido» de «palanca»"}
+  - {date: 2026-12-13, origen: "FSD 0.8.25, P42 (revisión independiente, hallazgo 7)", nota: "el FSD no tiene presupuesto de batería (C-HW-20): sumar el consumo del nodo, el lazo 4–20 mA y los optos (≤ 40 mA, ≈ 0,6 W con 14,6 V) y fijar la autonomía pedida"}
+  - {date: 2026-12-13, origen: "FSD 0.8.25, P42 (revisión independiente, hallazgo 4)", nota: "en el próximo PR de firmware: el comentario de ES_GPIO_MEDIDOR en components/es/include/es.h dice «reed del medidor a GND»; pasa a «salida del opto a GND (C-HW-32, C-HW-35)». Solo comentario"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
@@ -3088,6 +3106,8 @@ gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-12-13, commit: d53a8c0, note: "FSD 0.8.23; revisión independiente solo del diff desde 0.8.22; 1 alta (contrato de FR-VIG-01 al filo), 3 medias y 5 bajas, todas resueltas o en fsd_pending — testing/revision-load-defined-2026-12-13.md"}
   - {gate: 01-load-defined, verdict: SHUT, date: 2026-12-13, commit: bc79d27, note: "FSD 0.8.24; 1.ª revisión independiente del diff desde 0.8.23; 2 altas (FR-BOM-11 sin decir flotador leído contra sustituido; contrato de C-HW-34 con una línea no definida), 4 medias, 4 bajas — testing/revision-load-defined-2026-12-13b.md"}
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-12-13, commit: ac7b6f6, note: "FSD 0.8.24; 2.ª revisión independiente, solo el diff bc79d27..ac7b6f6; hallazgos 1–10 resueltos; 3 bajas nuevas resueltas o en fsd_pending — testing/revision-load-defined-2026-12-13b.md"}
+  - {gate: 01-load-defined, verdict: SHUT, date: 2026-12-13, commit: a46e7f0, note: "FSD 0.8.25; 1.ª revisión independiente del diff desde 9d0af38; 3 medias y 5 bajas — testing/revision-load-defined-2026-12-13c.md"}
+  - {gate: 01-load-defined, verdict: OPEN, date: 2026-12-13, commit: cc33dbe, note: "FSD 0.8.25; 2.ª revisión, solo el diff a46e7f0..cc33dbe; hallazgos 1–8 resueltos o en fsd_pending; 3 bajas nuevas resueltas o anotadas — testing/revision-load-defined-2026-12-13c.md"}
   - {gate: S1, verdict: SHUT, date: 2026-11-28, commit: 9ce7c5f, note: "auditoría S1 independiente; S1-01 alta (desgaste de NVS por órdenes válidas repetidas) espera decisión del propietario; S1-03/04/06/07/08/10 arreglados en el PR #29 — testing/auditoria-seguridad-fase-2.md"}
   - {gate: S1, verdict: OPEN, date: 2026-11-28, commit: 4675057, note: "re-revisión independiente sobre el diff 9ce7c5f..4675057 con el alcance de auditoria-seguridad.md (H-81); sin críticos ni altos; R-01 y R-03 arreglados en el PR #31 (f34b7dd); R-02 (baja) y el aviso de falla_nvs sin credenciales esperan decisión; R-04: TC-PER-A5 en banco antes de S2 — testing/auditoria-seguridad-fase-2.md; registrada como H-98; R-02 aceptado y R-01b resuelto (FR-LOC-07) en el FSD 0.8.14, PR #33"}
 

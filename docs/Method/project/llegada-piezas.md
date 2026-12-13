@@ -238,9 +238,11 @@ pulsos los da CR-TB-27, instalado en la Pi el 2026-12-04 (fork PR #8, build `3dd
 **desactivado** hasta el montaje. El medidor real se prueba en la
 instalación, con la cubeta de C-INS-03.
 
-1. **Cableado del medidor real** (en la casa): los dos hilos del contacto, uno a GPIO18 y otro a
-   GND del nodo. El nodo pone el pull-up. Sin polaridad: es un contacto seco. Comprobar con el
-   portal: un giro lento del dial suma 1 pulso por galón.
+1. **Cableado del medidor real** (en la casa; FSD 0.8.25, C-HW-32 y C-HW-35): los dos hilos del
+   contacto van al optoacoplador a 12 V del nodo, uno al borne «12 V al cable» y otro al LED del
+   opto (montaje de `testing/fichas-piezas-en-camino.md` §1b); la salida del opto va a GPIO18 con su
+   pull-up de 10 kΩ. Sin polaridad: es un contacto seco. Comprobar con el portal: un giro lento del
+   dial suma 1 pulso por galón.
 2. **Lo que da CR-TB-27** (hecho en el fork; la API es la propuesta, sin cambios, y está en
    `tests/bench/estimulos.py::pulsos`):
    - un contacto a GND en GPIO18 del DUT, aislado de la Pi: un canal CD4066 en el expansor 0x23,

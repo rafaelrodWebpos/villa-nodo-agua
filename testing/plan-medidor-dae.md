@@ -27,10 +27,16 @@ Nivel de riesgo: **IMPORTANTE** (energía y medición) → CI + prueba corta de 
 ### DAE-1 · Etiqueta y hoja del medidor (sin agua, sin banco)
 1. En la mesa: leer en la etiqueta o la hoja del DAE los **galones por pulso** y si la salida es
    un reed de 2 hilos. Qué debes ver: un número (p. ej. «1 gal/pulse») y el color de cada hilo.
+   Además, la tensión y la corriente máximas del reed: para el optoacoplador a 12 V de la villa
+   (FSD 0.8.25, C-HW-32) tiene que aguantar ≥ 15 V y ≥ 15 mA.
 2. Mandarme una foto de la etiqueta. El valor de la casa va en `casa.yaml` (decisión de Rafael);
    el repo público solo trae el ejemplo genérico.
 
 ### DAE-2 · Cableado al banco (físico, una vez)
+Nota (FSD 0.8.25, P42): en la villa el medidor llega al GPIO18 por un optoacoplador a 12 V
+(C-HW-32, C-HW-35). Esta caracterización del reed (DAE-2…4) usa el montaje directo con cable corto,
+que mide el mismo cierre del reed: el opto solo agrega < 5 ms. La prueba con el opto y el cable real
+es TC-MED-B2.
 Acondicionamiento de C-HW-32 en el protoboard, junto al **ES32-A (SLOT2, nodo-agua)**:
 1. Hilo 1 del reed → **GND** del protoboard.
 2. Hilo 2 del reed → resistencia de **1 kΩ** → columna libre del protoboard («línea DAE»).
