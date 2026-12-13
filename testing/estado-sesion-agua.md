@@ -1,6 +1,18 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, tarde (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, noche (hora de RD) — lo vigente; lo de abajo es historial
+
+- **FSD 0.8.23 unido (#111, 107c769):** P36 vigilante a 3 min / ≤ 4 min (FR-VIG-01, modos 1 y 3, §21.1,
+  nota del tablero); P37 línea A12 `niv:` (FR-OBS-A1 = A1–A12, fila de banco de FR-NIV-02); §4.6 modos de
+  falla. Revisión independiente: puerta 01 OPEN (`testing/revision-load-defined-2026-12-13.md`), hallazgos
+  resueltos; el 8 (filtro de 3 medidas para `nivel_valido`, firmware) quedó en fsd_pending.
+- **Esperan a Rafael:** `testing/propuestas-ronda-0.8.24.md`. Flotador a 6–10 m: recomiendo optoacoplador a
+  12 V en el GPIO 10 + FR-BOM-11 (aviso de flotador pegado con umbral propio `nivel_flotador_pct`). Ventana de
+  mantenimiento: OTA, ejercicio por HA con `ejercicio_dias` = 35 de fábrica y recordatorio de pruebas.
+  Cuando decida: ronda 0.8.24 (y el firmware de FR-BOM-11 en un PR aparte, con autorización).
+- La ES32-A sigue sin la imagen con la A12; se graba con TC-NIV-B1 (banco ocupado por la ES32-1).
+
+## Al 13-dic-2026, tarde (hora de RD)
 
 - **#107 UNIDO (4676a71, autorizado por Rafael el 13-dic):** línea de consola
   `niv: <antes> -> <ahora> i=<mA>|ads` al cambiar la validez del nivel (FR-NIV-02, Rafael opción a).
