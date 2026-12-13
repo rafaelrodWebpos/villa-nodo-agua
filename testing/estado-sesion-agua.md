@@ -28,3 +28,13 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - IDs de nodo (Rafael, opción 1): árbol limpio (agua-xxxxxx en 357 archivos); benchlib.redactar_macs,
   protoboard.sh y diagnostico.sh los quitan al guardar la evidencia; ids_nodo.py en el árbol ya bloquea.
   El historial queda igual.
+
+## 13-dic-2026 (mañana)
+
+- PR #96 ABIERTO, SIN UNIR (firmware, lo autoriza Rafael): línea «autoprueba» v=1 (formato común con el
+  piloto, acordado con HARNESS). Host en verde (49103340205); imagen de banco de la rama compila (49103503360).
+  Tras unir: escribir y correr TC-DIAG-A2 en el banco (ES32 del SLOT2).
+- Tabla de cableado al día (villa-automatizacion d52f099): las azules están en el I²C de la ES32 del SLOT2
+  (la Pi solo ve 0x60); niveles en reposo de IO23–IO26; /api/gpio/status no lista 23–26; IO26 en `ip pd`
+  queda indefinido (pull-down de la Pi contra la pull-up del GPIO 10). Falta foto del cableado SDA/SCL/3V3/GND
+  de las azules hacia la ES32.
