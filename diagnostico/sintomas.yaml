@@ -1,127 +1,150 @@
-# Base de conocimiento de síntomas del nodo-agua (A-34). Formato de HARNESS:
-#   firma → causa probable en la villa → primer paso físico → prueba que lo detecta.
-# Enfoque: cable cortado, sulfatado o en otro pin. El primer paso es físico, con multímetro, en el
-# gabinete del nodo-agua, y dice qué debe verse. Ningún paso pide abrir la caja de una azul (ADS1115)
-# ni tocar 120/240 V. Las pruebas citadas existen en testing/test-plan.yaml o en el FSD (contratos);
-# lo comprueba scripts/ci/sintomas_check.py. Una lectura suelta no es una firma (regla 7.2): cada
-# firma pide la persistencia que ya usa el firmware.
-version: 1
+# Base de conocimiento de síntomas del nodo-agua (A-34), con los campos de HARNESS
+# (villa-nodo-clima-piloto, testing/sintomas.md): código → firma que ve el nodo → causa probable en
+# la villa → primer paso físico → prueba que lo detecta.
+# - primer_paso_fisico: como en HARNESS, una foto o mirar, nada de herramientas todavía (regla P-009:
+#   ante un cable en otro pin, la foto del reverso va antes del tester y de cambiar piezas).
+# - siguiente_paso (propio de agua): la medición con el multímetro en el gabinete, con «qué debes ver».
+# Enfoque: cable cortado, sulfatado o en otro pin. Ningún paso pide abrir una azul (ADS1115) ni tocar
+# 120/240 V. Una lectura suelta no es una firma (regla 7.2). Lo valida scripts/ci/sintomas_check.py.
+version: 2
 sintomas:
-  - id: AGU-SIN-01
-    senal: nivel de la cisterna (lazo 4–20 mA, A0 del 0x4A)
-    firma: >
-      `nivel` con valido=false y la línea A12 `niv: valido -> falla i=<mA>` con i < 3,8 mA (0 mA con el
-      lazo abierto) tras 3 lecturas seguidas (FR-NIV-02, P40); el motor A-34 da AGU-NIV-01.
-    causa_probable:
-      - cable del transductor cortado en el tramo a la cisterna (zanja, roedor, tapa)
-      - borne del lazo flojo o sulfatado en la bornera del gabinete
-      - el elevador de 24 V (C-HW-31) sin salida, o su fusible abierto
-      - un hilo del lazo en el borne equivocado (después de una revisión)
-    primer_paso_fisico: >
-      En el gabinete del nodo-agua, multímetro en V CC. (1) Entre la salida + del elevador y GND: qué
-      debes ver 22,8–25,2 V; si no, el problema es el elevador, no el cable. (2) En los dos extremos de la
-      resistencia de 150 Ω: qué debes ver 0,6–3,0 V (4–20 mA); 0 V con los 24 V presentes = lazo abierto:
-      apretar y limpiar los bornes del lazo y, si sigue en 0 V, medir continuidad de cada hilo hasta la cisterna.
-    pruebas: [TC-NIV-A3, TC-NIV-B1, TC-NIV-B2, C-HW-31, AGU-NIV-01]
-
-  - id: AGU-SIN-02
-    senal: presión de salida (0,5–4,5 V, A1 del 0x4A por el divisor 2:3)
-    firma: >
-      `presion` con valido=false: tensión del sensor < 0,3 V o > 4,7 V (FR-PRE-01). Entre 0,3 y 0,5 V
-      el valor cae por debajo de 0 psi: aviso temprano de un hilo con mal contacto o sulfatado.
-    causa_probable:
-      - hilo de señal cortado o suelto (la entrada cae a 0 V, < 0,3 V)
-      - hilo de 5 V del sensor cortado (la señal cae a 0 V)
-      - GND del sensor cortado o sulfatado (la señal sube hacia los 5 V, > 4,7 V)
-      - señal y 5 V cruzados en la bornera (lectura fija alta)
-    primer_paso_fisico: >
-      En la bornera del sensor de presión, en el gabinete, multímetro en V CC. (1) Entre el + y el GND del
-      sensor: qué debes ver 4,75–5,25 V. (2) Entre la señal y GND con la bomba parada y la presión
-      descargada: qué debes ver ≈ 0,5 V; con la bomba andando debe subir. Si (1) da bien y (2) da 0 V o
-      5 V, apretar y limpiar los tres bornes y medir continuidad del hilo de señal hasta el sensor.
-    pruebas: [TC-PRE-A1, TC-PRE-B1, FR-PRE-01]
-
-  - id: AGU-SIN-03
-    senal: sonda de fuga n (lazo supervisado de 10 kΩ, ADS 0x48/0x49)
-    firma: >
-      `fuga/<n>` en `abierta` (o `indeterminada` si el contacto está sulfatado) 5 s seguidos y el
-      evento `falla_sonda` (FR-SON-02); con `casa_cerrada`=true y 2 sondas así, cierre por V24 (FR-SON-05).
-    causa_probable:
-      - cable de la sonda cortado (pisado, mordido, cortado al limpiar)
-      - la 10 kΩ de fin de línea suelta o sulfatada en la sonda (resistencia alta)
-      - hilos de la sonda en la entrada de otra sonda después de una revisión
-    primer_paso_fisico: >
-      Con `casa_cerrada`=false en HA (llegada), para que soltar la sonda no cierre el agua: en la bornera de la sonda n, en el gabinete, soltar
-      sus dos hilos y medir ohmios entre ellos con la sonda seca: qué debes ver ≈ 10 kΩ. OL (abierto) =
-      cable cortado o la 10 kΩ suelta: medir lo mismo en la sonda; si allí da 10 kΩ, el corte está en el
-      cable. Si da 10 kΩ en la bornera pero la falla sigue, mirar la etiqueta del hilo: puede estar en la
-      entrada de otra sonda.
-    pruebas: [TC-SON-A1, TC-SON-B1, FR-SON-02]
-
-  - id: AGU-SIN-04
-    senal: final de carrera de la válvula (GPIO6 «abierta» / GPIO7 «cerrada», por opto a 12 V)
-    firma: >
-      `falla_valvula` y `valvula/state` = falla a `t_carrera_max_s` de una orden (V07, FR-VAL-04), o
-      `movimiento_manual` y `desconocida` sin que nadie tocara la palanca (V15).
-    causa_probable:
-      - hilo del final cortado o suelto en la bornera o en la válvula
-      - 12 V de los optos sin llegar (borne común suelto): los dos finales caen a la vez, y el flotador también si comparte el borne
-      - borne sulfatado: el final llega a veces (intermitente)
-      - el final desajustado en la válvula (llega la válvula, no el contacto)
-    primer_paso_fisico: >
-      Primero mirar el indicador o la palanca de la válvula: si NO llegó al extremo, el problema es el
-      motor, no el final. Si llegó: en el gabinete, multímetro en V CC contra GND. (1) En el borne «12 V al
-      cable» de ese final: qué debes ver ≈ 12–14,6 V; 0 V = falta el 12 V de los optos. (2) Entre los
-      pines 1 y 2 del opto de ese final: qué debes ver ≈ 1,1 V con el final cerrado (LED encendido); 0 V
-      con 12 V presentes = hilo cortado o borne sulfatado: limpiar, apretar y medir continuidad hasta la válvula.
-    pruebas: [TC-PROT-A2, TC-VAL-B1, TC-OPT-F1, FR-VAL-04]
-
-  - id: AGU-SIN-05
-    senal: flotador de la cisterna (GPIO10, por opto a 12 V, cable de 6–10 m)
-    firma: >
-      `flotador` = sin_agua con el transductor válido y el nivel ≥ `nivel_rearme_pct` 10 min seguidos →
-      `flotador_falla` (FR-BOM-10); antes, la bomba queda CORTADA por flotador (B02, el lado seguro).
-    causa_probable:
-      - cable a la cisterna cortado o la bornera de la tapa sulfatada
-      - 12 V de los optos sin llegar (borne común suelto)
-      - el flotador pegado abajo (no es cable)
-    primer_paso_fisico: >
-      En el gabinete, multímetro en V CC. (1) Borne «12 V al cable» del flotador contra GND: qué debes ver
-      ≈ 12–14,6 V. (2) Entre los pines 1 y 2 de su opto con la cisterna llena: qué debes ver ≈ 1,1 V. Si da
-      0 V con los 12 V presentes, ir a la cisterna, soltar los hilos del flotador y medir continuidad
-      levantándolo con la mano: qué debes ver continuidad arriba y abierto abajo. Si el flotador da bien,
-      el corte o el sulfato está en el cable o en la bornera de la tapa.
-    pruebas: [TC-FLO-B2, TC-FLO-F1, FR-BOM-10]
-
-  - id: AGU-SIN-06
-    senal: medidor testigo DAE (GPIO18, por opto a 12 V, cable de hasta 10 m)
-    firma: >
-      `medidor_falla`: el nivel válido sube ≥ 10 cm sin ningún pulso (FR-MED-08); `pulsos` quieto en
-      `medidor` mientras la cisterna se llena.
-    causa_probable:
-      - cable de pulsos cortado o suelto entre el medidor y el gabinete
-      - 12 V de los optos sin llegar (borne común suelto)
-      - la conexión del reed sulfatada (cuenta de menos o nada)
-    primer_paso_fisico: >
-      Con la cisterna llenándose (agua pasando por el medidor): en el gabinete, multímetro en V CC entre
-      los pines 1 y 2 del opto del medidor mirando la aguja del dial: qué debes ver que pasa de 0 V a
-      ≈ 1,1 V y vuelve una vez por vuelta (1 pulso por galón). Siempre 0 V: medir el borne «12 V al cable»
-      (≈ 12–14,6 V); si está, el corte o el sulfato está en el cable o en los bornes del medidor.
-    pruebas: [TC-MED-A2, TC-MED-B2, TC-OPT-F1, FR-MED-08]
-
-  - id: AGU-SIN-07
-    senal: bus I²C de las azules (ADS1115 0x48, 0x49 y 0x4A; SDA = GPIO8, SCL = GPIO9)
-    firma: >
-      Línea A7 `i2c: scan … ack=` con más direcciones que 0x48,0x49,0x4a (muchas o todas) en dos
-      arranques seguidos, junto con `falla_adc` o la autoprueba con `ads48`/`ads49`/`ads4a` en falla.
-      Un ACK es SDA en bajo: con SDA pegada a GND, todas las direcciones «responden».
-    causa_probable:
-      - SDA en corto a GND: humedad o sulfato entre los hilos del bus en la regleta de las azules
-      - SDA y SCL cruzados, o un hilo del bus en otro pin, después de una revisión
-      - una azul dañada que retiene SDA en bajo
-    primer_paso_fisico: >
-      Con el nodo encendido y quieto, multímetro en V CC contra GND en la regleta del bus de las azules:
-      SDA y SCL, qué debes ver ≈ 3,3 V en las dos. SDA en ≈ 0 V: apagar el nodo, soltar el conector del bus
-      de una azul a la vez y volver a medir encendido; la azul con la que vuelven los 3,3 V es la culpable.
-      Si nada cambia, secar y limpiar la regleta y revisar que SDA vaya al GPIO8 y SCL al GPIO9.
-    pruebas: [C-HW-24, TC-IO-A6, TC-DIAG-A2]
+- codigo: AGU-SIN-01
+  senal: nivel de la cisterna (lazo 4–20 mA, A0 del 0x4A)
+  firma: '`nivel` con valido=false y la línea A12 `niv: valido -> falla i=<mA>` con i < 3,8 mA (0 mA con el lazo
+    abierto) tras 3 lecturas seguidas (FR-NIV-02, P40); el motor A-34 da AGU-NIV-01.'
+  causa_probable:
+  - cable del transductor cortado en el tramo a la cisterna (zanja, roedor, tapa)
+  - borne del lazo flojo o sulfatado en la bornera del gabinete
+  - el elevador de 24 V (C-HW-31) sin salida, o su fusible abierto
+  - un hilo del lazo en el borne equivocado (después de una revisión)
+  primer_paso_fisico: 'Foto de la bornera del lazo en el gabinete y de la salida del elevador de 24 V: qué debes
+    ver cada hilo del lazo en su borne según la etiqueta, sin verde ni blanco en el cobre y sin un hilo flojo.'
+  siguiente_paso: 'En el gabinete del nodo-agua, multímetro en V CC. (1) Entre la salida + del elevador y GND: qué
+    debes ver 22,8–25,2 V; si no, el problema es el elevador, no el cable. (2) En los dos extremos de la resistencia
+    de 150 Ω: qué debes ver 0,6–3,0 V (4–20 mA); 0 V con los 24 V presentes = lazo abierto: apretar y limpiar los
+    bornes del lazo y, si sigue en 0 V, medir continuidad de cada hilo hasta la cisterna.'
+  prueba:
+  - TC-NIV-A3
+  - TC-NIV-B1
+  - TC-NIV-B2
+  - C-HW-31
+  - AGU-NIV-01
+- codigo: AGU-SIN-02
+  senal: presión de salida (0,5–4,5 V, A1 del 0x4A por el divisor 2:3)
+  firma: '`presion` con valido=false: tensión del sensor < 0,3 V o > 4,7 V (FR-PRE-01). Entre 0,3 y 0,5 V el valor
+    cae por debajo de 0 psi: aviso temprano de un hilo con mal contacto o sulfatado.'
+  causa_probable:
+  - hilo de señal cortado o suelto (la entrada cae a 0 V, < 0,3 V)
+  - hilo de 5 V del sensor cortado (la señal cae a 0 V)
+  - GND del sensor cortado o sulfatado (la señal sube hacia los 5 V, > 4,7 V)
+  - señal y 5 V cruzados en la bornera (lectura fija alta)
+  primer_paso_fisico: 'Foto de la bornera del sensor de presión: qué debes ver los tres hilos (+5 V, GND y señal)
+    cada uno en su borne según la etiqueta, el cobre limpio y la malla del cable a tierra solo en el nodo.'
+  siguiente_paso: 'En la bornera del sensor de presión, en el gabinete, multímetro en V CC. (1) Entre el + y el
+    GND del sensor: qué debes ver 4,75–5,25 V. (2) Entre la señal y GND con la bomba parada y la presión descargada:
+    qué debes ver ≈ 0,5 V; con la bomba andando debe subir. Si (1) da bien y (2) da 0 V o 5 V, apretar y limpiar
+    los tres bornes y medir continuidad del hilo de señal hasta el sensor.'
+  prueba:
+  - TC-PRE-A1
+  - TC-PRE-B1
+  - FR-PRE-01
+- codigo: AGU-SIN-03
+  senal: sonda de fuga n (lazo supervisado de 10 kΩ, ADS 0x48/0x49)
+  firma: '`fuga/<n>` en `abierta` (o `indeterminada` si el contacto está sulfatado) 5 s seguidos y el evento `falla_sonda`
+    (FR-SON-02); con `casa_cerrada`=true y 2 sondas así, cierre por V24 (FR-SON-05).'
+  causa_probable:
+  - cable de la sonda cortado (pisado, mordido, cortado al limpiar)
+  - la 10 kΩ de fin de línea suelta o sulfatada en la sonda (resistencia alta)
+  - hilos de la sonda en la entrada de otra sonda después de una revisión
+  primer_paso_fisico: 'Foto de la bornera de la sonda n y de su etiqueta: qué debes ver los dos hilos en la entrada
+    de la sonda n (no en la de otra), apretados y sin verde ni blanco en el cobre.'
+  siguiente_paso: 'Con `casa_cerrada`=false en HA (llegada), para que soltar la sonda no cierre el agua: en la bornera
+    de la sonda n, en el gabinete, soltar sus dos hilos y medir ohmios entre ellos con la sonda seca: qué debes
+    ver ≈ 10 kΩ. OL (abierto) = cable cortado o la 10 kΩ suelta: medir lo mismo en la sonda; si allí da 10 kΩ, el
+    corte está en el cable. Si da 10 kΩ en la bornera pero la falla sigue, mirar la etiqueta del hilo: puede estar
+    en la entrada de otra sonda.'
+  prueba:
+  - TC-SON-A1
+  - TC-SON-B1
+  - FR-SON-02
+- codigo: AGU-SIN-04
+  senal: final de carrera de la válvula (GPIO6 «abierta» / GPIO7 «cerrada», por opto a 12 V)
+  firma: '`falla_valvula` y `valvula/state` = falla a `t_carrera_max_s` de una orden (V07, FR-VAL-04), o `movimiento_manual`
+    y `desconocida` sin que nadie tocara la palanca (V15).'
+  causa_probable:
+  - hilo del final cortado o suelto en la bornera o en la válvula
+  - 12 V de los optos sin llegar (borne común suelto): los dos finales caen a la vez, y el flotador también si comparte
+      el borne
+  - borne sulfatado: el final llega a veces (intermitente)
+  - el final desajustado en la válvula (llega la válvula, no el contacto)
+  primer_paso_fisico: 'Mirar el indicador o la palanca de la válvula: qué debes ver si llegó al extremo; si NO llegó,
+    el problema es el motor, no el final. Si llegó, foto de la bornera de los finales: cada hilo en el borne de
+    su final según la etiqueta, el borne común de 12 V apretado y el cobre limpio.'
+  siguiente_paso: 'Primero mirar el indicador o la palanca de la válvula: si NO llegó al extremo, el problema es
+    el motor, no el final. Si llegó: en el gabinete, multímetro en V CC contra GND. (1) En el borne «12 V al cable»
+    de ese final: qué debes ver ≈ 12–14,6 V; 0 V = falta el 12 V de los optos. (2) Entre los pines 1 y 2 del opto
+    de ese final: qué debes ver ≈ 1,1 V con el final cerrado (LED encendido); 0 V con 12 V presentes = hilo cortado
+    o borne sulfatado: limpiar, apretar y medir continuidad hasta la válvula.'
+  prueba:
+  - TC-PROT-A2
+  - TC-VAL-B1
+  - TC-OPT-F1
+  - FR-VAL-04
+- codigo: AGU-SIN-05
+  senal: flotador de la cisterna (GPIO10, por opto a 12 V, cable de 6–10 m)
+  firma: '`flotador` = sin_agua con el transductor válido y el nivel ≥ `nivel_rearme_pct` 10 min seguidos → `flotador_falla`
+    (FR-BOM-10); antes, la bomba queda CORTADA por flotador (B02, el lado seguro).'
+  causa_probable:
+  - cable a la cisterna cortado o la bornera de la tapa sulfatada
+  - 12 V de los optos sin llegar (borne común suelto)
+  - el flotador pegado abajo (no es cable)
+  primer_paso_fisico: 'Foto de la bornera del flotador en el gabinete y, si se puede, de la bornera de la tapa de
+    la cisterna: qué debes ver los dos hilos apretados, en los bornes del flotador, sin verde ni blanco en el cobre.'
+  siguiente_paso: 'En el gabinete, multímetro en V CC. (1) Borne «12 V al cable» del flotador contra GND: qué debes
+    ver ≈ 12–14,6 V. (2) Entre los pines 1 y 2 de su opto con la cisterna llena: qué debes ver ≈ 1,1 V. Si da 0
+    V con los 12 V presentes, ir a la cisterna, soltar los hilos del flotador y medir continuidad levantándolo con
+    la mano: qué debes ver continuidad arriba y abierto abajo. Si el flotador da bien, el corte o el sulfato está
+    en el cable o en la bornera de la tapa.'
+  prueba:
+  - TC-FLO-B2
+  - TC-FLO-F1
+  - FR-BOM-10
+- codigo: AGU-SIN-06
+  senal: medidor testigo DAE (GPIO18, por opto a 12 V, cable de hasta 10 m)
+  firma: '`medidor_falla`: el nivel válido sube ≥ 10 cm sin ningún pulso (FR-MED-08); `pulsos` quieto en `medidor`
+    mientras la cisterna se llena.'
+  causa_probable:
+  - cable de pulsos cortado o suelto entre el medidor y el gabinete
+  - 12 V de los optos sin llegar (borne común suelto)
+  - la conexión del reed sulfatada (cuenta de menos o nada)
+  primer_paso_fisico: 'Foto de los bornes del medidor y de su bornera en el gabinete: qué debes ver los dos hilos
+    del reed apretados, en los bornes del medidor y sin verde ni blanco en el cobre.'
+  siguiente_paso: 'Con la cisterna llenándose (agua pasando por el medidor): en el gabinete, multímetro en V CC
+    entre los pines 1 y 2 del opto del medidor mirando la aguja del dial: qué debes ver que pasa de 0 V a ≈ 1,1
+    V y vuelve una vez por vuelta (1 pulso por galón). Siempre 0 V: medir el borne «12 V al cable» (≈ 12–14,6 V);
+    si está, el corte o el sulfato está en el cable o en los bornes del medidor.'
+  prueba:
+  - TC-MED-A2
+  - TC-MED-B2
+  - TC-OPT-F1
+  - FR-MED-08
+- codigo: AGU-SIN-07
+  senal: bus I²C de las azules (ADS1115 0x48, 0x49 y 0x4A; SDA = GPIO8, SCL = GPIO9)
+  firma: 'Línea A7 `i2c: scan … ack=` con más direcciones que 0x48,0x49,0x4a (muchas o todas) en dos arranques seguidos,
+    junto con `falla_adc` o la autoprueba con `ads48`/`ads49`/`ads4a` en falla. Un ACK es SDA en bajo: con SDA pegada
+    a GND, todas las direcciones «responden».'
+  causa_probable:
+  - SDA en corto a GND: humedad o sulfato entre los hilos del bus en la regleta de las azules
+  - SDA y SCL cruzados, o un hilo del bus en otro pin, después de una revisión
+  - una azul dañada que retiene SDA en bajo
+  primer_paso_fisico: 'Regla P-009 de HARNESS: foto del reverso de la placa (serigrafía IO) y de la regleta del
+    bus de las azules, y comparar cada cable con el firmware: qué debes ver SDA en IO8 y SCL en IO9, y la regleta
+    seca, sin verde ni blanco entre los hilos. Esto va antes de medir y de cambiar piezas.'
+  siguiente_paso: 'Con el nodo encendido y quieto, multímetro en V CC contra GND en la regleta del bus de las azules:
+    SDA y SCL, qué debes ver ≈ 3,3 V en las dos. SDA en ≈ 0 V: apagar el nodo, soltar el conector del bus de una
+    azul a la vez y volver a medir encendido; la azul con la que vuelven los 3,3 V es la culpable. Si nada cambia,
+    secar y limpiar la regleta y revisar que SDA vaya al GPIO8 y SCL al GPIO9.'
+  prueba:
+  - C-HW-24
+  - TC-IO-A6
+  - TC-DIAG-A2

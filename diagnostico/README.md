@@ -7,7 +7,7 @@ ver») hasta la pieza. Por ahora vive aquí; más adelante se muda al repo del h
 | Archivo | Qué es |
 |---|---|
 | `procedimientos/AGU-NIV-01…06.yaml` | Los 6 procedimientos del nivel de la cisterna (formato 1) |
-| `sintomas.yaml` | Base de síntomas (formato de HARNESS: firma → causa probable en la villa → primer paso físico → prueba): AGU-SIN-01…07, cable cortado, sulfatado o en otro pin. La valida `../scripts/ci/sintomas_check.py` (CI) |
+| `sintomas.yaml` | Base de síntomas con los campos de HARNESS (`villa-nodo-clima-piloto` testing/sintomas.md: código, firma, causa probable, primer paso físico = foto o mirar, prueba; más `siguiente_paso` con el multímetro): AGU-SIN-01…07, cable cortado, sulfatado o en otro pin. La valida `../scripts/ci/sintomas_check.py` (CI) |
 | `esquema.py` | El formato 1 (descrito arriba del archivo) y su validador; `cargar()` lee y valida todos |
 | `motor.py` | Motor de reglas: `diagnosticar(historial, procedimientos)`, `desde_mqtt(...)` y `Guia` (paso a paso). Solo biblioteca estándar, local, sin internet |
 | `../scripts/ci/diagnostico_check.py` | CI: formato válido y cada procedimiento con su prueba de banco escrita |
