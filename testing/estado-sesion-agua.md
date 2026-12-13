@@ -1,6 +1,18 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, mediodía (hora de RD) — lo vigente; lo de abajo es historial
+## Al 13-dic-2026, tarde (hora de RD) — lo vigente; lo de abajo es historial
+
+- **PR #107 ABIERTO, SIN UNIR (firmware, espera autorización de Rafael):** línea de consola
+  `niv: <antes> -> <ahora> i=<mA>|ads` al cambiar la validez del nivel (FR-NIV-02, Rafael opción a).
+  Núcleo `components/diagnostico/diag_nivel.c`, host TC-NIV-A2, TC-NIV-B1 mide con ella el ≤ 2 s.
+  CI en verde (rebasado sobre 324c81f) e imagen de banco de la rama compila (run 49117101641, antes del rebase;
+  el rebase solo tocó el plan). Tras unir: anotar TC-NIV-A2 como successful con el run de la CI de main.
+- **Unidos:** #106 y #108 (fsd_pending). Para la próxima ronda del FSD, confirmado por Rafael:
+  vigilante FR-VIG-01 a 3 min sin latido y ≤ 4 min (más modos de falla 1 y 3); línea `niv:` en la tabla de
+  consola; ventana de mantenimiento el 1.er sábado del mes, 8:00–10:00 a. m. (qué la usa: por decidir en la ronda).
+- **SCT-013-030:** la compra la anota el PM (Rafael, opción a); ya está en sus pendientes.
+
+## Al 13-dic-2026, mediodía (hora de RD)
 
 - **#104 unido (8d359a9):** TC-FLO-B1 y TC-NIV-B1 escritas en `tests/bench/test_piezas_reales.py`, en xfail
   hasta que llegue la pieza (capacidades `flotador-real` y `bench-fuente-4-20ma` en `no`). El día que llegue:
