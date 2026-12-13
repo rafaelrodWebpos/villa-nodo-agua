@@ -1,5 +1,7 @@
 # Propuestas para la ronda 0.8.24 del FSD (13-dic-2026)
 
+> **Decidido (Rafael, 13-dic-2026):** opción (a) en los dos puntos. Entran al FSD 0.8.24 como P38–P41 (C-HW-34, FR-BOM-11, FR-MAN-01…03); el firmware de FR-BOM-11 y del filtro del nivel (P40) va en un PR aparte que espera autorización.
+
 Dos puntos que Rafael pidió proponer en la ronda 0.8.23. No entran al FSD hasta que él decida
 (la puerta 01 no admite nada «propuesto» sin decidir). Cuando decida, van juntos en la 0.8.24.
 

@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.23
+fsd_version: 0.8.24
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -241,6 +241,20 @@ change_history:
     medidas y en la A4, cada 60 s); FR-OBS-A1 pasa a A1–A12 y la fila de banco de FR-NIV-02 se
     mide con A12. El firmware ya la escribe (PR #107, autorizado por el propietario). (3) §4.6,
     modos de falla de esta ronda (regla 7 del propietario). Sin 24 h: no es un cambio grande.
+  - >-
+    0.8.24 (2026-12-13) [user, 2026-12-13]: decisiones sobre `testing/propuestas-ronda-0.8.24.md`
+    y el hallazgo 8 de la revisión de la 0.8.23. (1) P38: el flotador de la cisterna (6–10 m)
+    llega al GPIO10 por un **optoacoplador a 12 V** (C-HW-34 nuevo; fila del GPIO10 de §2.2);
+    misma lógica y mismo firmware: cerrado = agua, cable cortado = sin agua. (2) P39:
+    **FR-BOM-11**, aviso `flotador_pegado` cuando el flotador dice «agua» 10 min con el
+    transductor válido por debajo de `nivel_flotador_pct` − 10 (parámetro nuevo de §19); solo
+    avisa, no cambia el permiso. (3) P40: FR-NIV-02 cambia la validez del nivel solo tras **3
+    lecturas seguidas** (regla 7.2 del propietario); el «≤ 2 s» se mantiene. (4) P41: **ventana
+    de mantenimiento**, primer sábado del mes de 8:00 a 10:00 a. m. (hora de RD), configurada en
+    `casa.yaml` y usada por HA (FR-MAN-01…03 en §25): OTA solo dentro de ella, ejercicio de la
+    válvula por orden de HA y recordatorio de pruebas; `ejercicio_dias` pasa a 35 de fábrica. El
+    nodo no conoce la ventana: nada de ella frena la protección. (5) §4.7, modos de falla de esta
+    ronda. El firmware de P39 y P40 va en un PR aparte que espera la autorización del propietario.
 ```
 
 ## Convenciones de este documento
@@ -364,6 +378,7 @@ No se hereda clima:C-HW-04/05/06 (SHT41 y alimentación por USB). Las nuevas son
 | C-HW-30 [Must] | La asignación de pines debe ser exactamente la de la tabla siguiente (P1). | P1 |
 | C-HW-32 [Must] | La salida de pulsos del medidor testigo (C-HW-33) debe llegar a GPIO18 como contacto seco a GND, con pull-up externa de 10 kΩ a 3,3 V, resistencia serie de 1 kΩ y 100 nF a GND junto al conector del nodo (el cable mide hasta 10 m). La pull-up interna también se activa. | [user] H-96 · P28 |
 | C-HW-33 [Must] | El medidor testigo debe ser el **DAE AS200U-75P** (¾", galones US, ±1,5 %, 0,25–10 GPM), instalado en horizontal, con la esfera hacia arriba, techado y seco, entre el medidor de la empresa de agua y la válvula de llenado de la cisterna. | [user] H-96 |
+| C-HW-34 [Must] | El flotador de la cisterna debe llegar al GPIO10 por un **optoacoplador** (tipo PC817 o equivalente) alimentado con los 12 V del nodo (C-HW-20): el flotador cierra los 12 V hacia el LED del opto con su resistencia (unos 10 mA, que mantienen limpio el contacto con salitre), un TVS en la entrada y un fusible reajustable o una resistencia en serie del lado de 12 V por si el cable toca tierra; el transistor de salida va del GPIO10 a GND, con la pull-up. Vale para el largo de la cisterna (6–10 m) y más: el GPIO directo solo llega a ~3 m (catálogo de largos de cable del propietario, 13-dic) | [user, 2026-12-13] P38 |
 | C-HW-31 [Must] | El lazo 4–20 mA del transductor debe alimentarse a 24 V CC ± 5 % desde un elevador CC-CC alimentado por los 12 V (P21). | [derived] P21 |
 
 **Asignación de pines (P1 y P28).** Ningún pin usado está en la lista
@@ -376,7 +391,7 @@ prohibida de clima:C-HW-07.
 | 5 | Red presente (salida «AC OK» de la fuente u optoacoplador; nivel alto = red presente; con pull-down: sin señal = red ausente [user, 2026-11-15]) | entrada |
 | 6 | Final de carrera «abierta» (contacto a GND, pull-up; cerrado = activo) | entrada |
 | 7 | Final de carrera «cerrada» (contacto a GND, pull-up; cerrado = activo) | entrada |
-| 10 | Flotador de nivel mínimo (contacto a GND con pull-up; cerrado = hay agua; cable cortado = sin agua [user, 2026-11-15]) | entrada |
+| 10 | Flotador de nivel mínimo, por optoacoplador a 12 V (C-HW-34, P38): salida del opto a GND con pull-up; flotador cerrado = opto conduce = GPIO en bajo = hay agua; cable cortado = sin agua [user, 2026-11-15; 2026-12-13] | entrada |
 | 11 | Botón local (a GND, pull-up) | entrada |
 | 12 / 13 | Puente H IN1 (cerrar) / IN2 (abrir) | salida |
 | 14 | Relé de permiso de la bomba (alto = relé energizado = **permiso cortado**) | salida |
@@ -400,6 +415,7 @@ el 0x4A sin responder, se usa la referencia nominal de 3,3 V y se registra
 | C-HW-23 | Nodo sin alimentación | La bomba recibe tensión a través del contacto NC | Bomba sin tensión con el nodo apagado | field (puesta en marcha) |
 | C-HW-24 | Arranque con los 3 ADS1115 conectados | Línea `i2c: scan … ack=0x48,0x49,0x4a` (§20) | Falta alguna dirección | target |
 | C-HW-31 | Medir la tensión del lazo con el transductor conectado, a 4 y a 20 mA | 22,8–25,2 V a la salida del elevador; ≥ 12 V en bornes del transductor | < 12 V en bornes | bench + field |
+| C-HW-34 | Montaje en la obra con el cable real: flotador cerrado, flotador abierto y, al final, un hilo suelto en la bornera | Línea `autoprueba … flotador=ok:agua` con el flotador cerrado y `ok:sin_agua` abierto y con el hilo suelto | «agua» con el flotador abierto o con el hilo suelto | field |
 | C-HW-30 | Revisión del código + grep en la CI | Solo los pines de la tabla | Un pin fuera de la tabla o de la lista prohibida | other (CI) |
 
 ### 2.3 Arquitectura software
@@ -629,6 +645,10 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P27 | RSSI mínimo de instalación **−75 dBm** | aceptado [user] H-93; el requisito va en la próxima ronda | próxima ronda (hueco P8) |
 | P35 | Ejercicio y saltos de la hora (G6): `ejercicio_dias` se cuenta con el reloj monótono desde el último movimiento completo o, si no lo hubo desde el arranque, desde el arranque; un reinicio vuelve a empezar la cuenta (el ejercicio puede retrasarse, nunca adelantarse). Un salto de la hora que se salta toda la hora `ejercicio_hora` deja el ejercicio para esa hora del día siguiente (retraso ≤ 24 h): es mantenimiento, no protección | aceptado [user] 2026-12-05 (por el PM) | FR-TIME-A5 |
 | P36 | Vigilante externo (FR-VIG-01): aviso a los **3 min** sin latido y en **≤ 4 min** desde el último latido, igual que el vigilante del tablero (FSD del tablero 0.26.0, periodo 1 min y gracia 2 min). Antes 15 y ≤ 20 min (H-93). Con `status` cada 60 s, avisa con 2 `status` seguidos perdidos (hueco > 180 s); uno suelto (hueco de 120 s) no avisa (regla 7.2 del propietario) | aceptado [user] 2026-12-13 | FR-VIG-01, §4.5, §21.1 |
+| P38 | Flotador de la cisterna a 6–10 m: **optoacoplador a 12 V** en el GPIO10 (C-HW-34), no lazo supervisado. No cambia el firmware ni la lógica (cerrado = agua; cortado = sin agua, el lado seguro) y la corriente de 12 V aguanta mejor el salitre. El lazo supervisado pedía un cuarto ADS1115, porque los 12 canales están usados (P1). Su hueco, el cable en corto o el flotador pegado arriba (se lee «agua»), lo cubren B03 y B01 y lo avisa FR-BOM-11 (P39) | aceptado [user] 2026-12-13 | C-HW-34, §2.2, FR-BOM-04 |
+| P39 | Aviso de flotador pegado (FR-BOM-11): el flotador «con agua» 10 min seguidos con el transductor válido y el nivel < `nivel_flotador_pct` − 10 puntos. `nivel_flotador_pct` (§19, 20 de fábrica, 15–90) es el nivel al que conmuta el flotador de esa cisterna (`casa.yaml`, D25); no se usa `nivel_critico_pct` porque el flotador suele conmutar por debajo de él y entre los dos puntos «agua» es correcto. Los 10 puntos de margen cubren la histéresis del flotador y el montaje (regla 7.1). Solo avisa | aceptado [user] 2026-12-13 | FR-BOM-11, §19 |
+| P40 | La validez del nivel (FR-NIV-02) cambia solo tras **3 lecturas seguidas** del 0x4A en el mismo sentido (las lecturas son cada 250 ms: unos 0,75 s, dentro del ≤ 2 s); con 1 o 2 lecturas sueltas se conserva el nivel anterior y su validez. Aplica también al 0x4A sin responder y a la vuelta a válido (regla 7.2 del propietario; hallazgo 8 de la revisión de la 0.8.23) | aceptado [user] 2026-12-13 | FR-NIV-02, A12 |
+| P41 | Ventana de mantenimiento: **primer sábado de cada mes, de 8:00 a 10:00 a. m. (hora de RD)**, en `casa.yaml` (día, hora de inicio y duración; D25), usada por HA y no por el nodo: OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula por orden de HA al abrirla (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). `ejercicio_dias` pasa a **35** de fábrica: por el reloj monótono (P35), si HA ejercita el sábado a las 8:00 a. m., a los 35 días a las 3:00 a. m. solo han pasado 34 d 19 h, así que el respaldo del nodo no se adelanta a la ventana siguiente (28 o 35 días después) y, si HA no lo mandó, cae el domingo a las 3:00 a. m. Un nodo ya configurado conserva su valor (`config/set` lo cambia). Nada de la ventana frena la protección | aceptado [user] 2026-12-13 | FR-MAN-01…03, FR-EJE-01, §19 |
 | P37 | Observable de FR-NIV-02: línea A12 de la consola en cada cambio de validez del nivel (y con la primera medida tras el arranque), con la corriente o `ads` si el 0x4A no respondió. No cambia la protección ni lo que se publica | aceptado [user] 2026-12-13 | FR-NIV-02, FR-OBS-A1, §20 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
@@ -703,6 +723,36 @@ no es del firmware: lo cumplen HA y un servicio externo (§25), y el nodo solo p
 | 18 | OTA interrumpida o imagen mala | Un OTA que tarda ≥ 3 min sin `status` (descarga y reinicio) avisa por el vigilante | OTA heredada (§11) | Vigilante en ≤ 4 min: es el aviso correcto si el nodo no vuelve; si vuelve, HA lo ve | Rollback heredado | El resultado OTA | FR-VIG-01, FR-OTA-A1/A2 |
 | 19 | Degradación lenta por salitre, humedad o calor | Borneras del lazo de nivel con salitre: corriente que se corre o que cae fuera de 3,8–20,5 mA, con A12 cada vez | Como el 12 | Varias A12 `-> falla` y `-> valido` seguidas delatan un contacto flojo; el aviso de HA por el nivel no válido | Revisión en persona (borneras) | `nivel` con `valido` | FR-NIV-02, FR-OBS-A1 |
 | 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Un nodo que calla avisa a los 3 min, no a los 15 | Sigue protegiendo | Al teléfono en ≤ 4 min por el vigilante; el nivel en falla, por HA | Solo o en la siguiente visita | Como §4.5 | FR-VIG-01, FR-NIV-02 |
+### 4.7 Modos de falla — ronda 0.8.24 (flotador por optoacoplador, flotador pegado, filtro del nivel y ventana)
+
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda: el flotador por
+optoacoplador (P38, C-HW-34), el aviso de flotador pegado (P39, FR-BOM-11), las 3 lecturas del
+nivel (P40, FR-NIV-02) y la ventana de mantenimiento (P41, FR-MAN-01…03). Lo que ya cubrían §4.5,
+§4.6 y las rondas anteriores se cita, no se repite. La ventana es de HA: el nodo no la conoce.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren |
+|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz total, largo | El opto se alimenta de los 12 V del nodo, con batería (C-HW-20): el flotador se sigue leyendo | Como §4.5 | Como §4.6 | Como §4.5 | Como §4.5 | C-HW-34 |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | Tras un reinicio, el nivel arranca no válido y pasa a válido a la 3.ª lectura (P40); la cuenta de FR-BOM-11 vuelve a cero | Hasta la 3.ª lectura el nivel no rearma (FR-BOM-06): el lado seguro | Como §4.6 | Solo, en menos de 1 s | Como §4.5 | FR-NIV-02, FR-BOM-11 |
+| 3 | Corte parcial: nodo vivo, cae la red, el AP, el broker o la Pi | `flotador_pegado` generado sin red va a la cola (FR-PUB-04); sin HA no hay ejercicio de la ventana ni recordatorio | La protección sigue sin red; el ejercicio del nodo (FR-EJE-01) queda de respaldo | El evento sale al volver la red, con `edad_s`; el vigilante como §4.6 | Solo, al volver | El evento en la cola | FR-BOM-11, FR-PUB-04, FR-EJE-01 |
+| 4 | Batería o fuente baja; agotada | Con los 12 V bajos el LED del opto da menos corriente: con la batería en 9 V da unos 7 mA, de sobra para que el opto conduzca con la pull-up | Agotada: como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | C-HW-34 |
+| 5 | Pérdida de Wi-Fi o de IP | Como el 3 | Como el 3 | Como el 3 | Como el 3 | Como el 3 | FR-PUB-04 |
+| 6 | Broker caído o lento | Como el 3 | Como el 3 | Como el 3 | Como el 3 | Como el 3 | FR-PUB-04 |
+| 7 | Pi o HA caído | Sin HA, la ventana no hace nada: ni OTA ni ejercicio ni recordatorio | La protección no depende de la ventana; el ejercicio del nodo es el respaldo (35 días) | El vigilante como §4.6 | Al volver HA, en la ventana siguiente | — | FR-MAN-01…03, FR-EJE-01 |
+| 8 | Internet caído; Telegram no disponible | El recordatorio y los avisos de la ventana no salen | Nada cambia en el nodo | Como §4.6 | En la ventana siguiente; el propietario puede hacer las pruebas a mano | — | FR-MAN-02, FR-MAN-03 |
+| 9 | Sin hora o reloj que salta | La ventana la mide HA con la hora de la Pi (G6); sin hora en el nodo, el ejercicio propio no corre (FR-EJE-01) y FR-BOM-11 cuenta con el reloj monótono | Nada nuevo | — | Al volver la hora | — | FR-BOM-11, FR-EJE-01, P35 |
+| 10 | NVS vacía, corrupta o llena | `nivel_flotador_pct` y `ejercicio_dias` vuelven a los de fábrica (20 y 35), como los demás de §19 | Valores de fábrica | Como FR-PER-04 | `config/set` desde HA con `casa.yaml` | Como FR-PER-04 | §19, FR-PER-04 |
+| 11 | Reinicio por watchdog o en bucle | Como el 2 | Como el 2 | Como el 2 | Como el 2 | Como el 2 | FR-NIV-02 |
+| 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Nivel: 3 lecturas seguidas fuera de rango (P40), A12. Flotador: cable cortado = sin agua (el lado seguro, como hoy); en corto o pegado arriba = «agua» con el nivel bajo → FR-BOM-11 a los 10 min | Nivel en falla: como §6. Flotador pegado: B03 y B01 siguen cortando la bomba | `flotador_pegado` por HA; la A12 por el nivel | Revisión en persona; termina solo al bajar el flotador | El evento | FR-NIV-02, FR-BOM-11 |
+| 13 | Actuador que no responde | Ejercicio de la ventana que falla (finales que no llegan): FR-VAL heredado, con el propietario avisado y alguien en la casa o por llegar | Como §5 | Aviso de FR-MAN-02 con el rechazo o la falla | Como §5 | Como §5 | FR-MAN-02, FR-EJE-01…04 |
+| 14 | Contradicción entre dos fuentes | Flotador «agua» y transductor bajo (FR-BOM-11, nuevo); flotador «sin agua» y transductor alto (FR-BOM-10, sin cambios) | En los dos casos la bomba queda protegida por el transductor y el seco | `flotador_pegado` o `flotador_falla` | Termina sola al coincidir otra vez | Los eventos | FR-BOM-10, FR-BOM-11 |
+| 15 | Orden remota duplicada, vieja o fuera de ventana | Un `cmd/ota` o un `ejercicio` fuera de la ventana: HA no los manda (FR-MAN-01); el nodo aplica sus guardas de siempre (FR-OTA-A1, FR-EJE-04) | Las guardas del nodo no cambian | — | — | — | FR-MAN-01, FR-OTA-A1 |
+| 16 | Evento o alarma crítica que se pierde | `flotador_pegado` es crítico: va a la cola sin red (FR-PUB-04) | — | Sale al volver la red | — | La cola | FR-PUB-04 |
+| 17 | Dos automatizaciones que se pisan | El ejercicio de HA y el del nodo: el de HA reinicia la cuenta del nodo (movimiento completo), y con 35 días el del nodo no se adelanta a la ventana (P41) | — | — | — | — | FR-MAN-02, FR-EJE-01 |
+| 18 | OTA interrumpida o imagen mala | Solo dentro de la ventana, con alguien en la casa o por llegar (FR-MAN-01) | Rollback heredado (§11) | El vigilante como §4.6 | Rollback; en persona si hace falta | El resultado OTA | FR-MAN-01, FR-OTA-A2 |
+| 19 | Degradación lenta por salitre, humedad o calor | Los 10 mA a 12 V del opto mantienen limpio el contacto; el salitre en el lazo de nivel da lecturas sueltas que ya no cambian la validez (P40) | Como el 12 | La revisión de borneras del recordatorio mensual (FR-MAN-03) | En persona, en la ventana | — | C-HW-34, FR-MAN-03, FR-NIV-02 |
+| 20 | Casa cerrada 4 días: nadie ve el fallo en persona | El flotador pegado avisa solo (FR-BOM-11); la OTA no corre sin la ventana (FR-MAN-01) | Sigue protegiendo | Al teléfono por HA | En la siguiente visita o ventana | El evento | FR-BOM-11, FR-MAN-01 |
+
 ---
 
 # Parte A — Lógica de aplicación (L2)
@@ -970,6 +1020,13 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
   B02 otra vez. El flotador sigue con pull-up: un cable cortado se lee «sin agua». El plazo
   `t_rearme_min` de B05 (FR-BOM-05) cuenta desde la declaración de la falla: antes, el
   flotador estaba «sin agua» y el plazo no corre.
+- **FR-BOM-11** [Must] [user, 2026-12-13] (P39): con el transductor válido indicando nivel
+  < `nivel_flotador_pct` − 10 (puntos de %) y el flotador «con agua» durante 10 min seguidos,
+  el nodo deberá declarar el **flotador pegado**: publicar una vez el evento
+  `flotador_pegado` (crítico, FR-PUB-04) con la línea A9. Solo avisa: no cambia el permiso de
+  la bomba, que ya protegen el nivel crítico (B03) y el seco (B01). Termina cuando el flotador
+  pasa a «sin agua», cuando el transductor deja de ser válido o cuando el nivel llega a
+  ≥ `nivel_flotador_pct`; un episodio nuevo cuenta otra vez 10 min desde cero.
 
 ### 6.4 Contratos de verificación
 
@@ -990,6 +1047,8 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 | FR-BOM-08 | Flotador sin agua; órdenes `permitir`, `rearmar`; configuración con cualquier valor dentro de rango | Rechazo `sin_agua`; GPIO14 en alto | GPIO14 en bajo | bench |
 | FR-BOM-09 | Válvula CERRADA y ABIERTA | Permiso sin cambio | Corte por la válvula | bench |
 | FR-BOM-10 | Lógica pura con planta simulada: nivel 50 % y flotador sin agua 10 min; después transductor en falla | Secuencia: (a) B02 al empezar; `flotador_falla` a los 10 min; PERMITIDA por B05 a los 10 min + `t_rearme_min`; (b) `cortar` y luego `permitir` → PERMITIDA (B09); (c) `cortar` y luego `rearmar` → PERMITIDA (B12); (d) transductor en falla → CORTADA(flotador) otra vez | `flotador_falla` antes de 10 min o con nivel < `nivel_rearme_pct`; PERMITIDA por B05 antes de 10 min + `t_rearme_min`; rechazo `sin_agua` durante la falla; seguir permitida sin transductor | host |
+| FR-BOM-11 | Lógica pura con planta simulada, `nivel_flotador_pct` = 20: flotador «con agua» y nivel 5 % durante 10 min; luego flotador «sin agua»; luego otra vez 10 min con el nivel en 15 %; luego nivel 5 % y transductor en falla a los 5 min | `flotador_pegado` a los 10 min, una sola vez; termina con el flotador «sin agua»; ninguno con el nivel en 15 % (entre el umbral y el punto de conmutación, la cisterna llenándose); ninguno con el transductor en falla; el permiso de la bomba igual que sin FR-BOM-11 | Evento antes de 10 min o repetido; evento con el nivel en 15 % o con el transductor en falla; cambio del permiso por el evento | host |
+| FR-BOM-11 | Banco: flotador «con agua» (IO26), transductor a 4,50 mA (7,8 % con los valores de fábrica) durante 10 min | Línea A9 `eve: flotador_pegado` a los 10 min ± 10 s; en la Fase 2, además, el evento MQTT | Evento antes de 9 min 50 s; ninguno a los 10 min 10 s | bench |
 | FR-BOM-10 | Banco: flotador abierto, transductor a 12 mA durante 10 min + `t_rearme_min` (10 de fábrica) | Línea A9 `eve: flotador_falla` a los 10 min ± 10 s; relé en bajo a los 10 min + `t_rearme_min` ± 10 s; en la Fase 2, además, el evento MQTT | Relé bajo antes de 10 min + `t_rearme_min` − 10 s; relé alto después de 10 min + `t_rearme_min` + 10 s | bench |
 | B01–B16 | Tabla como prueba parametrizada | Cada fila produce su estado | Transición no listada | host |
 
@@ -999,7 +1058,10 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
   `(I − 4 mA) / 16 mA × rango_transductor_cm` y publicarse en cm y en % de
   `altura_util_cm`.
 - **FR-NIV-02** [Must] [user] D8 (P18): una corriente < 3,8 mA o > 20,5 mA deberá
-  marcar el transductor en `falla` y publicar el nivel como no válido.
+  marcar el transductor en `falla` y publicar el nivel como no válido. La validez cambia solo
+  tras 3 lecturas seguidas en el mismo sentido, también al volver a válido y con el 0x4A sin
+  responder; con 1 o 2 lecturas sueltas se conservan el nivel y la validez anteriores
+  [user, 2026-12-13, P40].
 - **FR-PRE-01** [Must] [derived] (P9): la presión deberá calcularse como
   `(V − 0,5) / 4,0 × 145,04 psi`; una tensión < 0,3 V o > 4,7 V deberá marcar el sensor
   en `falla`.
@@ -1008,6 +1070,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
 |---|---|---|---|---|
 | FR-NIV-01 | Función pura con 4, 12 y 20 mA, rango 500 cm, altura útil 400 cm | 0 cm; 250 cm / 62,5 %; 500 cm / 100 % (saturado) | Otro valor; % > 100 | host |
 | FR-NIV-01 | El banco inyecta 12,00 mA | Nivel publicado a ± 2 % del rango | Error mayor | bench |
+| FR-NIV-02 | Lógica pura: 12 mA; luego 1 y 2 lecturas a 3,5 mA entre lecturas a 12 mA; luego 3 seguidas a 3,5 mA; luego 1, 2 y 3 seguidas a 12 mA; lo mismo con el 0x4A sin responder | Con 1 o 2 lecturas, validez y nivel sin cambio; falla a la 3.ª; válido otra vez a la 3.ª lectura en rango | Cambio de validez con 1 o 2 lecturas; un nivel calculado con una lectura fuera de rango | host |
 | FR-NIV-02 | 3,5 mA y 21 mA (desde 12 mA) | Línea A12 `niv: valido -> falla` en ≤ 2 s; la siguiente publicación de `nivel` con `valido`=false y sin `v`; al volver a 12 mA, `niv: falla -> valido` | Nivel numérico válido después de 2 s; A12 ausente o tarde | bench |
 | FR-PRE-01 | Función pura con 0,5 / 2,5 / 4,5 V; banco con 2,5 V | 0 / 72,5 / 145,0 psi; ± 3 psi en banco | Otro valor | host + bench |
 
@@ -1325,7 +1388,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `flotador` | → | `{"estado":"agua"\|"sin_agua","ts":…}` | 1 | sí |
 | `red` | → | `{"estado":"presente"\|"ausente","ts":…}` | 1 | sí |
 | `bateria` | → | `{"v":12.9,"u":"V","estado":"ok"\|"baja"\|"critica","ts":…}` | 1 | sí |
-| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"falla_vref"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"l"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
+| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"flotador_pegado"\|"falla_vref"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"l"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
 | `config/set`, `config/state` | ←, → | §16 | 1 | no, sí |
 | `status`, `cmd/ota` | →, ← | heredados (clima §9.3, §12) | 1 | sí, no |
 
@@ -1341,7 +1404,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 - **FR-PUB-04** [Must] [user] H-93 (P23): un evento crítico (`fuga`, `falla_valvula`,
   `movimiento_manual`, `falla_sonda`, `falla_adc`, `falla_vref`, `bomba_seco`,
   `bomba_bloqueada`, `ciclado_anormal`, `bateria_baja`, `bateria_critica`,
-  `flotador_falla`, `consumo_casa_cerrada`, `falla_nvs`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
+  `flotador_falla`, `flotador_pegado`, `consumo_casa_cerrada`, `falla_nvs`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
   publicarse al entrar en OPERATIVO, después de los tópicos de FR-PUB-02, en el orden en
   que ocurrió, con `edad_s` (segundos del reloj monótono desde que ocurrió) y con `ts` solo
   si la hora era válida al ocurrir. La cola no sobrevive a un reinicio: tras un reinicio,
@@ -1644,13 +1707,14 @@ Parámetros de campo (interfaz `mqtt`, NVS, efecto inmediato; valores de §4.4):
 | Nombre | Tipo | Por defecto | Rango | Ref. |
 |---|---|---|---|---|
 | `t_carrera_max_s` | entero | 30 | 5–120 | P3 |
-| `ejercicio_dias` | entero | 30 | 7–90 | D12 |
+| `ejercicio_dias` | entero | 35 (antes 30; P41) | 7–90 | D12, P41 |
 | `ejercicio_hora` | entero (hora local: UTC−4 sin horario de verano, TZ POSIX `AST4`) [user, 2026-11-15] | 3 | 0–23 | D12 |
 | `casa_cerrada` | bool | true (P22) | — | FR-SON-05, H-93 |
 | `zumbador_activo` | bool | true | — | D16 |
 | `zumbador_min` | entero | 5 | 1–30 | D16 |
 | `nivel_critico_pct` | entero | 10 | 5–30 | P6 |
 | `nivel_rearme_pct` | entero | 30 | `nivel_critico_pct`+10 – 90 | P6 |
+| `nivel_flotador_pct` | entero | 20 (el de la cisterna sale de `casa.yaml`, D25) | 15–90 | P39 |
 | `t_rearme_min` | entero | 10 | 2–120 | P6 |
 | `intentos_max` | entero | 3 | 1–5 | P6 |
 | `p_min_psi` | decimal | 7 | 3–75 | P6 |
@@ -1855,12 +1919,28 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 - **FR-VIG-05** [Must] [user] (S1-01, 2026-11-28): cada evento `falla_nvs` del nodo
   (FR-PER-04) deberá producir un aviso de HA al propietario con el motivo y la hora, en
   **≤ 1 min**.
+- **FR-MAN-01** [Must] [user, 2026-12-13] (P41): HA solo deberá mandar la orden OTA
+  (`cmd/ota`, §13.1) al nodo-agua dentro de la ventana de mantenimiento de `casa.yaml` (de
+  fábrica, el primer sábado del mes de 8:00 a 10:00 a. m., hora de RD). Fuera de ella, solo la
+  OTA de emergencia que el propietario lanza a mano con una confirmación. No cambia la puerta
+  de la OTA: sigue apagada hasta la auditoría S1–S7 (§3.3, §3.4).
+- **FR-MAN-02** [Should] [user, 2026-12-13] (P41): al abrir la ventana, HA deberá mandar
+  `valvula/set` `ejercicio` (FR-EJE-04) al nodo-agua y avisar al propietario, en ≤ 1 min desde
+  la respuesta del nodo, con `t_cierre_ms` y `t_apertura_ms` o con el motivo del rechazo. El
+  ejercicio propio del nodo (FR-EJE-01) queda de respaldo (`ejercicio_dias` = 35, P41).
+- **FR-MAN-03** [Should] [user, 2026-12-13] (P41): al abrir la ventana, HA deberá mandar al
+  propietario, en ≤ 1 min, el recordatorio con la lista corta de pruebas del mes (una sonda
+  mojada con un trapo, el vigilante con el switch de la Pi apagado 5 min, el flotador y la
+  presión contra lo que se ve, y las borneras con salitre).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | C-INS-01 | Puesta en marcha: quitar la luz general | `valvula/state` y `status` siguen llegando a HA durante 30 min de apagón | HA sin datos del nodo durante el apagón | field |
 | C-INS-03 | Instalación: cubeta de 5 galones (18,93 L) por el medidor; leer `total_l` antes y después | Diferencia de 18,93 L ± 2 % tras el ajuste; valor de `galones_por_pulso` anotado en la instalación | Calibración sin anotar; error > 2 % | field |
 | C-INS-02 | Revisión de la configuración de producción (S2) y del router; luego apagar el DNS del router 10 min | `mqtt_host` es IPv4; reservas presentes; el nodo sigue en OPERATIVO | Un nombre en `mqtt_host`; salida de OPERATIVO | field |
+| FR-MAN-01 | HA de la casa con una versión nueva publicada; un martes, y luego con la ventana movida a dentro de 5 min | El martes no sale `cmd/ota`; en la ventana, sí | `cmd/ota` fuera de la ventana sin la acción manual del propietario | field |
+| FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con una sonda mojada | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la sonda mojada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |
+| FR-MAN-03 | HA de la casa con la ventana movida a dentro de 5 min | Recordatorio en el teléfono en ≤ 1 min con la lista | Sin recordatorio; recordatorio fuera de la ventana | field |
 | FR-VIG-05 | HA de la casa; publicar desde otro cliente MQTT un `evento` `falla_nvs` (`init`) con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con el motivo y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-03 | HA de la casa; aprovisionar por el portal con la sonda 8 inactiva | Un aviso en el teléfono en ≤ 1 min con `inactivas`=[8] y la hora | Sin aviso; aviso a más de 1 min | field |
@@ -1871,7 +1951,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P37, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P41, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo
