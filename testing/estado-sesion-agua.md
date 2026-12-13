@@ -19,8 +19,9 @@
   8 m apantallado), TC-NIV-B2 (nivel 4–20 mA, 10 m), TC-VAL-B1 (válvula, 10 m de 16 AWG), TC-MED-B2 (medidor DAE)
   y TC-BOM-B4 (relé). La pinza ya la cubre TC-IO-A7 (manual-pinza). El relé JESSINIE está EN CASA: falta una foto
   del módulo para dar el paso físico.
-- **Preguntas abiertas para Rafael (catálogo de largos):** el GPIO directo llega a unos 3 m. El medidor (C-HW-32, cable de
-  hasta 10 m) y los finales de carrera de la válvula (GPIO 6 y 7, a la distancia de la válvula) pueden pasarse.
+- **Decidido por Rafael (13-dic):** el medidor DAE y los finales de carrera de la válvula van por optoacoplador a 12 V.
+  Regla general: todo contacto que salga del gabinete más de 3 m usa ese tipo de entrada. Quedó en fsd_pending; se hace
+  en la próxima ronda del FSD, no antes.
 - Sigue lo de abajo (2:00 p. m.): #114 validado en el banco y ES32-A en PORTAL.
 
 ## Al 13-dic-2026, 2:00 p. m. (hora de RD)
