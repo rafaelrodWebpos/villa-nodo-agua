@@ -666,7 +666,7 @@ tests:
     verifies: []   # decisión de Rafael del 12-dic (punto 11); requisito en fsd_pending
     needs: [bench-flash, bench-serial-monitor, dut-board]
     expect: >
-      tras el reset de la ES32 del SLOT2, una sola línea «autoprueba: v=1 motivo=arranque» en ≤ 60 s
+      tras el reset de la ES32-A (SLOT2), una sola línea «autoprueba: v=1 motivo=arranque» en ≤ 60 s
       que casa con el regex común; con el protoboard del rearme (las 3 azules en el I²C de la ES32 y el
       flotador en IO26 de la Pi): ads48=ok ads49=ok ads4a=ok, flotador según IO26 y fin=ok:ninguna (sin
       fines de carrera cableados). La de motivo=hora no se espera en la regresión corta (1 h)
@@ -1280,7 +1280,7 @@ tests:
     ci_run: 47577268890   # imagen de banco 0.0.0-15965e0
     evidence: test-results/20261206T012039Z-c7c38c2/
     intento_7: >
-      2026-12-05 21:22:46 → 2026-12-06 21:22:46 (UTC−4), ES32 del SLOT2, imagen 0.0.0-15965e0-bench (G2 caídas y G6
+      2026-12-05 21:22:46 → 2026-12-06 21:22:46 (UTC−4), ES32-A (SLOT2), imagen 0.0.0-15965e0-bench (G2 caídas y G6
       hora), banco 3dded9e: PASS. 1419 status en vivo, 5 cortes recuperados (broker 3,5 s, Wi-Fi 26,1 s), 0 reinicios
       del nodo ni del banco, 0 task_wdt, ningún hueco del nodo. Un hueco del suscriptor de 239,9 s (2026-12-06 02:59:45,
       la laptop perdió la red, el nodo siguió publicando; uptime_s 20280 → 20460 → 20520): no cuenta por H-97. Confirmado por el
@@ -1290,7 +1290,7 @@ tests:
       commit 543e4f3, 2026-12-05, ci_run 45202669354 (imagen 0.0.0-d9239fa), test-results/20261204T204800Z-543e4f3/
       (antes resultado vigente)
     intento_6: >
-      2026-12-04 16:50:07 → 2026-12-05 16:50:07 (UTC−4), ES32 del SLOT2, imagen 0.0.0-d9239fa-bench, banco villa-3
+      2026-12-04 16:50:07 → 2026-12-05 16:50:07 (UTC−4), ES32-A (SLOT2), imagen 0.0.0-d9239fa-bench, banco villa-3
       3dded9e: PASS. 1422 status en vivo, 5 cortes recuperados (broker 3,4–3,5 s, Wi-Fi 26,3–26,4 s), 0 reinicios
       del nodo ni del banco, ningún hueco entre status, ningún hueco del suscriptor (H-97), 0 task_wdt. Un transitorio
       de la laptop (12:08:58, serial/output, recuperado al primer reintento). Intento previo del 2026-12-04 16:08:

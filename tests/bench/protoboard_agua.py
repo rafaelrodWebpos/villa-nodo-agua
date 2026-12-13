@@ -67,8 +67,8 @@ ADS_DEL_NODO = (0x49, 0x4A)   # quedan en el I²C del ES32 durante la fase 2: nu
 PASOS_FASE2_IDA = """\
 FASE 2: mover Azul-1 (ADS1115 0x48) al bus de la Pi. Todo con la fuente de 12 V APAGADA.
  1. Protoboard, Azul-1: saca su cable SDA y su cable SCL (van al GPIO 8 = SDA y al GPIO 9 = SCL
-    de la ES32 del SLOT2, nodo-agua).
-    Qué debes ver: Azul-2 y Azul-3 siguen unidas al GPIO 8/9 de la ES32 del SLOT2. Si su cable
+    de la ES32-A (SLOT2, nodo-agua).
+    Qué debes ver: Azul-2 y Azul-3 siguen unidas al GPIO 8/9 de la ES32-A (SLOT2). Si su cable
     pasaba por Azul-1, únelo directo a la fila del GPIO 8 (SDA) y del GPIO 9 (SCL).
  2. Azul-1: SDA al borne SDA de la Pi y SCL al borne SCL de la Pi (la misma fila que el MCP4728 rojo).
     Qué debes ver: Azul-1 queda unida solo al MCP4728 y a la Pi; ningún cable entre Azul-1 y Azul-2.
@@ -84,9 +84,9 @@ PASOS_FASE2_VUELTA = """\
 AL TERMINAR LA FASE 2: devolver Azul-1 al nodo.
  1. Apaga la fuente de 12 V.
  2. Azul-1: saca SDA y SCL de los bornes de la Pi y vuélvelos a la fila del GPIO 8 (SDA) y del
-    GPIO 9 (SCL) de la ES32 del SLOT2 (nodo-agua), junto a Azul-2 y Azul-3.
+    GPIO 9 (SCL) de la ES32-A (SLOT2, nodo-agua), junto a Azul-2 y Azul-3.
     Qué debes ver: en el bus de la Pi solo queda el MCP4728 rojo.
- 3. Reinicia la ES32 del SLOT2 desde el portal del banco.
+ 3. Reinicia la ES32-A (SLOT2) desde el portal del banco.
     Qué debes ver: la línea «i2c: scan … ack=0x48,0x49,0x4a» y sin falla_adc 0x48."""
 
 
@@ -616,7 +616,7 @@ def prueba_fase2(b):
     unidas = [d for d in ADS_DEL_NODO if b.bus.responde(d)]
     if unidas:
         return ["el bus de la Pi ve " + ", ".join(f"0x{d:02x}" for d in unidas) + ": el I²C de la Pi y "
-                "el de la ES32 del SLOT2 están unidos (dos maestros). Separar Azul-1 de Azul-2 (paso 2)"]
+                "el de la ES32-A (SLOT2) están unidos (dos maestros). Separar Azul-1 de Azul-2 (paso 2)"]
     ads = ADS(b.bus, b.a.ads_out)
     b.pines.entrada(b.a.pin_contacto, "pu")
     kw = {"con_fase2": True, "ads": ads}

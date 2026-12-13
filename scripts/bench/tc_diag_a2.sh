@@ -4,7 +4,7 @@
 # Mismas precondiciones que tc_wdt_01_24h.sh; dura unos 2–4 min y corre en primer plano.
 #   scripts/bench/tc_diag_a2.sh            # comprueba y corre
 #   scripts/bench/tc_diag_a2.sh --check    # solo comprueba, no toca el banco
-# Ojo: JRN-01.0 borra la NVS (la ES32 del SLOT2 queda en PORTAL, sin la configuración del banco).
+# Ojo: JRN-01.0 borra la NVS (la ES32-A (SLOT2) queda en PORTAL, sin la configuración del banco).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 LOCK="$HOME/villa/banco.lock"
