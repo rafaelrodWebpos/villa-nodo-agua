@@ -9,6 +9,7 @@ typedef enum {
     CFG_ZUMBADOR_MIN, CFG_NIVEL_CRITICO_PCT, CFG_NIVEL_REARME_PCT, CFG_T_REARME_MIN, CFG_INTENTOS_MAX,
     CFG_P_MIN_PSI, CFG_T_SECO_S, CFG_CICLADO_MAX, CFG_CICLADO_VENTANA_MIN, CFG_GALONES_POR_PULSO,
     CFG_CONSUMO_ALERTA_L, CFG_CONSUMO_VENTANA_MIN, CFG_CONSUMO_MARGEN_MIN, CFG_CONSUMO_DIARIO_L,
+    CFG_NIVEL_FLOTADOR_PCT,     /* FSD 0.8.24 (P39): siempre al final, ver cfg_cargar */
     CFG_N
 } cfg_id_t;
 
@@ -32,3 +33,9 @@ int cfg_json(char *buf, size_t cap, const cfg_t *c);
 bool cfg_valido(const cfg_t *c);
 /* Bloque de NVS de la versión 1 (p_min en bar) a la 2 (psi): × 14,5038, redondeado a 0,5 psi. */
 void cfg_migrar_v1(cfg_t *c);
+/* Lo guardado en NVS: `n` valores (de la versión `ver`) en el orden del enum. Una configuración
+ * de antes de un parámetro nuevo (n entre CFG_N_MIN y CFG_N) conserva sus valores y toma los de
+ * fábrica en los que faltan (P41: un nodo ya configurado conserva los suyos). false = no sirve:
+ * se queda con los de fábrica. */
+#define CFG_N_MIN 19                 /* los de la versión 0.8.23 */
+bool cfg_cargar(cfg_t *c, int ver, int n, const double *v);

@@ -742,6 +742,20 @@ tests:
       Ficha: testing/fichas-piezas-en-camino.md §3
     impl: tests/bench/test_piezas_reales.py::test_tc_niv_b1_lazo_4_20 (pendiente de pieza; xfail por bench-fuente-4-20ma)
     status: not_run
+  - id: TC-BOM-B3
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: [FR-BOM-11]
+    needs: [bench-fuente-4-20ma, bench-entradas-digitales, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      FSD 0.8.24 (P39): flotador «con agua» (IO26) y el lazo de nivel a 4,50 mA (3,9 % con altura útil 400 cm)
+      10 min → línea A9 «eve: flotador_pegado» a los 10 min ± 10 s y un solo evento MQTT flotador_pegado.
+      Ficha: testing/fichas-piezas-en-camino.md §3
+    impl: tests/bench/test_piezas_reales.py::test_tc_bom_b3_flotador_pegado (pendiente de pieza; xfail por bench-fuente-4-20ma)
+    status: not_run
   - id: TC-MQTT-01
     shape: atomic
     kind: standard
@@ -1526,6 +1540,34 @@ tests:
     observed: >
       113/113 en ctest (TC-NIV-A2 «Passed») en el merge del #107 (autorizado por Rafael el 13-dic). La parte
       de banco (≤ 2 s medido con la línea) va con TC-NIV-B1 cuando llegue el DAC.
+  - id: TC-NIV-A3
+    shape: atomic
+    kind: negative
+    wave: 1
+    phase: 1
+    tier: host
+    verifies: [FR-NIV-02]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.24 (P40): la validez del nivel cambia solo tras 3 lecturas seguidas en el otro sentido, con la
+      corriente fuera de rango y con el 0x4A sin responder; 1 o 2 lecturas sueltas no cambian ni la validez ni el
+      nivel; al arrancar, no válido hasta la 3.ª lectura (válido o falla conocida)
+    impl: tests/host/test_proteccion.c (caso nivel_filtro; components/proteccion/proteccion.c)
+    status: implemented
+  - id: TC-BOM-A3
+    shape: atomic
+    kind: negative
+    wave: 1
+    phase: 1
+    tier: host
+    verifies: [FR-BOM-11]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.24 (P39): flotador_pegado a los 10 min con el flotador leído «con agua» y el nivel < 10 %; una sola vez;
+      termina con el flotador sin agua o el nivel ≥ 20 %; ninguno con 15 %, 10,2 %, el transductor en falla o el
+      flotador sustituido de FR-BOM-10; una subida a 12 % no reinicia la cuenta; el aviso no cambia el permiso
+    impl: tests/host/test_proteccion.c (caso flotador_pegado)
+    status: implemented
   - id: TC-NIV-A1
     shape: atomic
     kind: standard
@@ -2009,7 +2051,8 @@ tests:
     expect: >
       catálogo de §19 (interfaz mqtt): t_seco_s=15 aceptado; 0, 9999 y xyz rechazados sin cambio; sonda_activa y los
       parámetros del portal rechazados; tipos (bool, entero sin decimales); nivel_rearme_pct ≥ nivel_critico_pct + 10 en
-      los dos sentidos; mínimo y máximo de cada parámetro; config/state completo; NVS fuera de rango → valores de fábrica
+      los dos sentidos; mínimo y máximo de cada parámetro; config/state completo; NVS fuera de rango → valores de fábrica;
+      FSD 0.8.24: ejercicio_dias 35 y nivel_flotador_pct 20 de fábrica; un blob de 19 valores conserva los suyos
     impl: tests/host/test_configuracion.c
     status: successful
     commit: a63cd57

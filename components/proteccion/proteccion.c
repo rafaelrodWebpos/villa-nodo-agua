@@ -5,8 +5,9 @@
 void prot_config_fabrica(prot_config_t *c)
 {
     *c = (prot_config_t){
-        .t_carrera_max_s = 30, .ejercicio_dias = 30, .ejercicio_hora = 3,
+        .t_carrera_max_s = 30, .ejercicio_dias = 35, .ejercicio_hora = 3,   /* P41 */
         .nivel_critico_pct = 10, .nivel_rearme_pct = 30, .intentos_max = 3, .t_rearme_s = 10 * 60,
+        .nivel_flotador_pct = 20,                                      /* P39 */
         .rango_transductor_cm = 500, .altura_util_cm = 200,
         .i_marcha_a = 0.5f, .i_seco_a = 0.0f, .p_min_psi = 7.0f, .t_seco_s = 10,
         .ciclado_max = 6, .ciclado_ventana_s = 60 * 60,
@@ -201,8 +202,17 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     }
     /* Nivel, presión y batería (FR-NIV-01/02, FR-PRE-01, FR-ENE-02) */
     bool ok = p->ads_ok[2];
-    p->nivel_valido = ok && bom_nivel(es_nivel_ma(e->v_nivel), p->cfg.rango_transductor_cm, p->cfg.altura_util_cm,
-                                      &p->nivel_cm, &p->nivel_pct);
+    /* FR-NIV-02 (P40): la validez cambia tras 3 lecturas seguidas en el otro sentido; con 1 o 2
+     * sueltas se conservan el nivel y la validez anteriores (regla 7.2 del propietario) */
+    float cm, pct;
+    bool v = ok && bom_nivel(es_nivel_ma(e->v_nivel), p->cfg.rango_transductor_cm, p->cfg.altura_util_cm, &cm, &pct);
+    if (!p->niv_conocido) {                                    /* arranque: no válido hasta 3 iguales */
+        if (p->niv_seguidas && v != p->niv_cand) p->niv_seguidas = 0;
+        p->niv_cand = v;
+        if (++p->niv_seguidas >= PROT_NIVEL_LECTURAS) { p->nivel_valido = v; p->niv_conocido = true; p->niv_seguidas = 0; }
+    } else if (v == p->nivel_valido) p->niv_seguidas = 0;
+    else if (++p->niv_seguidas >= PROT_NIVEL_LECTURAS) { p->nivel_valido = v; p->niv_seguidas = 0; }
+    if (v && p->nivel_valido && p->niv_seguidas == 0) { p->nivel_cm = cm; p->nivel_pct = pct; }
     p->presion_valida = ok && bom_presion(es_presion_sensor_v(e->v_presion), &p->presion_psi);
     if (ok) {
         p->vbat = es_vbat_v(e->v_bat);
@@ -224,6 +234,23 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     bool declarar = cond && !p->flotador_falla && e->t_s - p->flot_desde_s >= PROT_FLOTADOR_FALLA_S;
     if (declarar) { p->flotador_falla = true; emitir(s, PEV_FLOTADOR_FALLA, 1, 0, 0, 0); }
     p->flotador_agua = p->flotador_real || p->flotador_falla;
+    /* FR-BOM-11 (P39): flotador «con agua» 10 min con el transductor válido muy por debajo de su
+     * punto de conmutación → flotador pegado. Solo avisa: no toca el permiso.
+     * Se usa el flotador leído (flotador_real), nunca el sustituido de FR-BOM-10. La cuenta empieza
+     * por debajo de nivel_flotador_pct − 10 y sigue mientras el nivel no llegue a nivel_flotador_pct. */
+    bool sigue = p->nivel_valido && p->flotador_real && p->nivel_pct < (float)p->cfg.nivel_flotador_pct;
+    bool empieza = sigue && p->nivel_pct < (float)(p->cfg.nivel_flotador_pct - PROT_FLOTADOR_MARGEN_PCT);
+    if (p->flotador_pegado && !sigue) {
+        p->flotador_pegado = false;
+        emitir(s, PEV_FLOTADOR_PEGADO, 0, 0, 0, 0);
+    }
+    bool peg = sigue && (p->peg_en_curso || empieza);
+    if (!peg) p->peg_en_curso = false;
+    else if (!p->peg_en_curso) { p->peg_en_curso = true; p->peg_desde_s = e->t_s; }
+    if (peg && !p->flotador_pegado && e->t_s - p->peg_desde_s >= PROT_FLOTADOR_PEGADO_S) {
+        p->flotador_pegado = true;
+        emitir(s, PEV_FLOTADOR_PEGADO, 1, 0, 0, 0);
+    }
     /* el plazo de B05 cuenta desde la declaración (FR-BOM-10, Q-04): antes el flotador estaba «sin agua» */
     aplicar_bom(p, e, BEV_NIVEL, s);                           /* B03 */
     if (rea_tick(&p->rearme, e->t_s, p->nivel_valido, p->nivel_pct, p->flotador_agua,

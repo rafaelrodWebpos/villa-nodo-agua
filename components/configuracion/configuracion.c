@@ -6,7 +6,7 @@
 
 const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_T_CARRERA_MAX_S]     = { "t_carrera_max_s",     CFG_ENTERO,  30,  5,   120 },
-    [CFG_EJERCICIO_DIAS]      = { "ejercicio_dias",      CFG_ENTERO,  30,  7,   90 },
+    [CFG_EJERCICIO_DIAS]      = { "ejercicio_dias",      CFG_ENTERO,  35,  7,   90 },   /* P41 */
     [CFG_EJERCICIO_HORA]      = { "ejercicio_hora",      CFG_ENTERO,  3,   0,   23 },
     [CFG_CASA_CERRADA]        = { "casa_cerrada",        CFG_BOOL,    1,   0,   1 },
     [CFG_ZUMBADOR_ACTIVO]     = { "zumbador_activo",     CFG_BOOL,    1,   0,   1 },
@@ -24,6 +24,7 @@ const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_CONSUMO_VENTANA_MIN] = { "consumo_ventana_min", CFG_ENTERO,  60,  10,  1440 },
     [CFG_CONSUMO_MARGEN_MIN]  = { "consumo_margen_min",  CFG_ENTERO,  120, 0,   720 },
     [CFG_CONSUMO_DIARIO_L]    = { "consumo_diario_l",    CFG_ENTERO,  50,  10,  2000 },
+    [CFG_NIVEL_FLOTADOR_PCT]  = { "nivel_flotador_pct",  CFG_ENTERO,  20,  15,  90 },   /* P39 */
 };
 
 void cfg_fabrica(cfg_t *c)
@@ -97,5 +98,17 @@ void cfg_migrar_v1(cfg_t *c)
 bool cfg_valido(const cfg_t *c)
 {
     for (int i = 0; i < CFG_N; i++) if (!isfinite(c->v[i]) || !en_rango(c, i, c->v[i])) return false;
+    return true;
+}
+
+bool cfg_cargar(cfg_t *c, int ver, int n, const double *v)
+{
+    cfg_t t;
+    cfg_fabrica(&t);
+    if (!v || n < CFG_N_MIN || n > CFG_N || ver < 1 || ver > 2) return false;
+    for (int i = 0; i < n; i++) t.v[i] = v[i];
+    if (ver == 1) cfg_migrar_v1(&t);                 /* versión 1: p_min en bar */
+    if (!cfg_valido(&t)) return false;
+    *c = t;
     return true;
 }
