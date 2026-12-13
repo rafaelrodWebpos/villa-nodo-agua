@@ -1518,7 +1518,14 @@ tests:
       (100 válidos seguidos sin línea); «ads» con el 0x4A sin responder; casa con el regex del lector de
       TC-NIV-B1; un buffer corto no se desborda
     impl: tests/host/test_diag_nivel.c (components/diagnostico/diag_nivel.c)
-    status: not_run
+    status: successful
+    commit: 4676a71
+    date: 2026-12-13
+    ci_run: 49133091759
+    evidence: CI host-tests (ctest), log del run 49133091759
+    observed: >
+      113/113 en ctest (TC-NIV-A2 «Passed») en el merge del #107 (autorizado por Rafael el 13-dic). La parte
+      de banco (≤ 2 s medido con la línea) va con TC-NIV-B1 cuando llegue el DAC.
   - id: TC-NIV-A1
     shape: atomic
     kind: standard
