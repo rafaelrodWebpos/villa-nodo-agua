@@ -1507,8 +1507,8 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 |---|---|---|---|---|
 | `nivel_invalido` | HA | `nivel`, campo `valido` | dos publicaciones seguidas con `valido`=false (60 s de separación, FR-PUB-03) | FR-VIG-07 |
 | `presion_invalida` | HA | `presion`, campo `valido` | dos publicaciones seguidas con `valido`=false | FR-VIG-07 |
-| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L de **entrada** a la cisterna (§6.7) | FR-VIG-08 |
-| `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas, durante ≥ 14 días; un llenado a mitad no lo quita (la regla `deriva` salta ese tramo) | FR-VIG-08 |
+| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L de **entrada** a la cisterna (§6.7); límite en fsd_pending | FR-VIG-08 |
+| `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas de los últimos 14 días (ventana móvil); un llenado a mitad no lo quita (la regla `deriva` salta ese tramo); límite: usa la entrada, no el consumo (fsd_pending) | FR-VIG-08 |
 
 ### 13.2 Requisitos
 
