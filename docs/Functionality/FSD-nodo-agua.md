@@ -800,14 +800,11 @@ se cita, no se repite.
 | 19 | Degradación lenta por salitre, humedad o calor | Los ≈ 10 mA a 12 V limpian el contacto de los finales y del reed (menos si el medidor lleva la 2,2 kΩ de C-HW-32; con el GPIO directo pasaban ≤ 0,3 mA de la pull-up); el TVS protege la entrada de los picos del cable largo | Como el 12 | La revisión de borneras del recordatorio mensual (FR-MAN-03) | En persona, en la ventana | — | C-HW-35, FR-MAN-03 | AGU-SIN-04, AGU-SIN-05, AGU-SIN-06 |
 | 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Un final o el medidor que fallan generan su evento solos (`falla_valvula`, `movimiento_manual`, `medidor_falla`) | Una fuga confirmada sigue cerrando, por tiempo aunque falte el final (fila 3); V22 y V24 no cierran con el final perdido (fila 3, fsd_pending) | Eventos a HA; LED rojo en FALLA | En la siguiente visita o ventana | Los eventos | V07, V15, FR-MED-08 | — |
 
-**Diferencia que ya existía, no la trae el opto (a decidir, fsd_pending):** con los hilos del
-final «cerrada» en corto entre sí y la válvula abierta, la válvula queda en FALLA (los dos finales
-activos). Si entonces llega una fuga, V20 manda cerrar. El párrafo «Finales» de §5.3 dice que, al
-entrar en CERRANDO con el final esperado ya activo, el cierre se da por hecho en el acto (V06), y
-el motor no se movería. El firmware, en cambio, solo reacciona a los flancos de los finales (salvo
-en el ejercicio, V14/V27/V29): el motor corre P3 entero, la válvula cierra de verdad y queda en
-FALLA con `falla_valvula` (V07), que es el lado seguro. Esta ronda no cambia ese texto. Con el opto
-el corto es menos probable que con el GPIO directo (un hilo a tierra ya no lo produce).
+**Final «cerrada» ya activo al ordenar cerrar** [user, 2026-12-16]: con los hilos del final «cerrada»
+en corto y la válvula abierta, la válvula queda en FALLA (los dos finales activos). Si llega una
+fuga, V20 manda cerrar y el motor corre P3 entero: la válvula cierra de verdad y queda en FALLA con
+`falla_valvula` (V07), el lado seguro. El texto de «Finales» (§5.3) se corrigió para decir lo mismo
+que hace el firmware; el firmware no cambia por esto.
 
 ---
 
@@ -894,9 +891,10 @@ escrito: la casa puede quedarse sin agua hasta esa orden.
 | V29 | CERRADA | final «cerrada» confirmado | `cerrada_por`=`ejercicio` y `g_ciego` | CERRADA | `cerrada_por`=`sondas` (como V24) | — |
 | V30 | CERRADA | cada ciclo de medidas (de nivel; también tras un reinicio) | `cerrada_por`=`ejercicio` con el final «cerrada» activo; V14, V27 y V29 tienen prioridad en el flanco | CERRADA o ABRIENDO | con `g_ciego`, `cerrada_por`=`sondas`; si no, con `g_bateria`, `cerrada_por`=`bateria`; si no, con `g_seco`, ABRIENDO como V14; si no, sigue CERRADA | ≤ 1 s desde que se cumple |
 
-**Finales.** Los eventos de final son **flancos** del valor filtrado (FR-IO-05). Al entrar en
-CERRANDO o ABRIENDO con el final esperado ya activo, el evento de ese final se genera en el
-acto (V06/V12), sin esperar a P3. Filas V28 y V29 [user, 2026-11-28] (R-03, R-09): en
+**Finales.** Los eventos de final son **flancos** del valor filtrado (FR-IO-05). Si al entrar en
+CERRANDO o ABRIENDO el final esperado ya está activo, **no se genera evento** (no hay flanco): el
+motor corre hasta P3 y la válvula pasa a FALLA con `falla_valvula` (V07), el lado seguro
+[user, 2026-12-16]. Excepción: en el ejercicio, V14, V27 y V29 reaccionan al nivel del final. Filas V28 y V29 [user, 2026-11-28] (R-03, R-09): en
 DESCONOCIDA no se abre (primero `cerrar`, V05); un ejercicio que termina con `g_ciego` queda
 cerrado por sondas, como V24, y si se cumplen `g_ciego` y `g_bateria` a la vez gana V29.
 
