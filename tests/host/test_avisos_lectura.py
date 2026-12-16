@@ -209,22 +209,39 @@ class NivelDeriva(unittest.TestCase):
         self.assertIsNone(deriva(h))
         self.assertIsNone(deriva(historial(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)))   # sin las señales
 
-    def test_j_con_la_bomba_cortada_y_la_casa_abierta_avisa(self):
+    def test_bomba_cortada_con_la_casa_abierta_cuenta_como_sin_consumo(self):
         h = historial(15 * 24, caida(99), self.SIN_ENTRADA, cerrada=lambda t: False, bomba=lambda t: "cortada", paso=3600.0)
         self.assertIsNotNone(deriva(h))
 
-    def test_k_una_semana_con_la_casa_abierta_rompe_la_deriva(self):
+    def test_j_una_semana_con_la_casa_abierta_rompe_la_deriva(self):
         """La caída de la semana 2 no se cuenta (casa abierta): esa semana sale con tasa 0 y no hay aviso."""
         h = hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0,
                cerrada=lambda t: not (8 * DIA <= t))
         self.assertIsNone(deriva(h))
 
-    def test_l_un_periodo_permitido_que_cubre_una_semana_rompe_la_deriva(self):
+    def test_j2_un_periodo_permitido_que_cubre_una_semana_rompe_la_deriva(self):
         h = hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)
         self.assertIsNotNone(deriva(h))
         for d in (8, 10.5, 13):                       # periodos seguidos (cada uno alarga el anterior)
             h.append(al.muestra_consumo_permitido(d * DIA, 3600))
         self.assertIsNone(deriva(h))
+
+    def test_k_el_minimo_de_24_h_sin_consumo_por_semana(self):
+        """(k) La semana 2 con ~12 h sin consumo y caída real no prueba nada; con ~30 h sí."""
+        def con_horas(horas):
+            # casa cerrada toda la semana 1 y solo las últimas `horas` h de la semana 2
+            return hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0,
+                      cerrada=lambda t: t < 8 * DIA or t >= 15 * DIA - horas * H)
+        self.assertIsNone(deriva(con_horas(12)))
+        self.assertIsNotNone(deriva(con_horas(30)))
+
+    def test_evaluacion_de_14_dias_con_muestras_cada_minuto_es_rapida(self):
+        """Las señales se arman una vez: con casa_cerrada y bomba cada minuto la evaluación no se vuelve cuadrática."""
+        import time
+        h = hc(15 * 24, caida(99), self.SIN_ENTRADA, bomba=lambda t: "cortada", paso=60.0)
+        t0 = time.monotonic()
+        self.assertIsNotNone(deriva(h))
+        self.assertLess(time.monotonic() - t0, 20.0)
 
     def test_el_consumo_de_la_casa_se_salta_igual_que_siempre(self):
         """Cada hora de consumo no cuenta; la regla sigue siendo la del motor."""

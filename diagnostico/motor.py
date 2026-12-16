@@ -18,6 +18,7 @@ Clasifica:
   tipo     falta | sobra | fuera_rango | atascada   (lo dice el procedimiento)
   patron   fija | intermitente | deriva             (lo calcula el motor con el historial)
 """
+import bisect
 import math
 
 H = 3600.0
@@ -43,12 +44,8 @@ def serie(historial, senal):
 
 def valor_en(s, t):
     """Valor de la serie `s` vigente en t (la última muestra con t_i ≤ t), o None."""
-    v = None
-    for ti, vi in s:
-        if ti > t:
-            break
-        v = vi
-    return v
+    i = bisect.bisect_right(s, t, key=lambda x: x[0])      # la serie viene ordenada por t
+    return s[i - 1][1] if i else None
 
 
 def tramos(s, cond, ahora):
@@ -163,37 +160,46 @@ def _es_numero(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def _en_periodo_permitido(historial, t):
-    """True si en t hay un periodo permitido de consumo (riego o relleno de la piscina, `medidor/set`, más el
-    margen `consumo_margen_min` de P32, 120 min de fábrica). La señal `consumo_permitido_hasta` es el fin del periodo en segundos, en el mismo
-    reloj que `t`: una muestra por cada evento `consumo_permitido` (fin = hora del evento + hasta_min × 60, que
-    ya incluye el margen). Un periodo solo se alarga, así que vale el mayor fin entre los eventos ya ocurridos."""
-    fines = [v for ti, v in serie(historial, "consumo_permitido_hasta") if ti <= t and _es_numero(v)]
-    return bool(fines) and t < max(fines)
+def _series_consumo(historial):
+    """Las tres series del filtro de tramos, armadas UNA vez (con muestras cada minuto, armarlas en cada
+    corte haría la evaluación cuadrática): casa_cerrada, bomba_permiso y, de `consumo_permitido_hasta`
+    (fin en segundos del periodo permitido de riego o relleno, con el margen de P32: una muestra por evento
+    `consumo_permitido`, fin = hora del evento + hasta_min × 60, que ya incluye el margen), el mayor fin visto
+    hasta cada evento (un periodo solo se alarga)."""
+    mayor, pp = None, []
+    for ti, v in serie(historial, "consumo_permitido_hasta"):
+        if _es_numero(v):
+            mayor = v if mayor is None else max(mayor, v)
+            pp.append((ti, mayor))
+    return {"cc": serie(historial, "casa_cerrada"), "bp": serie(historial, "bomba_permiso"), "pp": pp}
 
 
-def _sin_consumo(historial, t):
+def _sin_consumo_en(ss, t):
     """True si en t la casa no pudo estar gastando agua de la cisterna: `casa_cerrada` en true o el permiso de
     la bomba en `cortada` (decisión del propietario, 16-dic-2026), y fuera de un periodo permitido de consumo
     (riego o relleno de la piscina: la boya rellena la cisterna durante y después, y el nivel queda quieto sin
     falla; A-07). Una señal que falta cuenta como que no."""
-    cc = valor_en(serie(historial, "casa_cerrada"), t)
-    bp = valor_en(serie(historial, "bomba_permiso"), t)
+    cc = valor_en(ss["cc"], t)
+    bp = valor_en(ss["bp"], t)
     if isinstance(cc, str):                          # HA lo da como texto: «true», «on»
         cc = cc.strip().lower() in ("true", "on")
-    return (cc is True or bp == "cortada") and not _en_periodo_permitido(historial, t)
+    fin = valor_en(ss["pp"], t)
+    return (cc is True or bp == "cortada") and not (fin is not None and t < fin)
+
+
+def _sin_consumo(historial, t):
+    return _sin_consumo_en(_series_consumo(historial), t)
 
 
 def _tramos_sin_consumo(historial, ini, fin):
     """[(a, b)] dentro de [ini, fin] donde `_sin_consumo` se cumple, cortando en cada cambio de las dos señales, en cada evento
     `consumo_permitido` y en cada fin de periodo."""
-    fines = [v for _, v in serie(historial, "consumo_permitido_hasta") if _es_numero(v)]
-    cortes = sorted({ini, fin} | {t for sen in ("casa_cerrada", "bomba_permiso", "consumo_permitido_hasta")
-                                  for t, _ in serie(historial, sen) if ini < t < fin}
-                    | {v for v in fines if ini < v < fin})
+    ss = _series_consumo(historial)
+    cortes = sorted({ini, fin} | {t for sen in ("cc", "bp", "pp") for t, _ in ss[sen] if ini < t < fin}
+                    | {v for _, v in ss["pp"] if ini < v < fin})
     out = []
     for a, b in zip(cortes, cortes[1:]):
-        if _sin_consumo(historial, a):
+        if _sin_consumo_en(ss, a):
             if out and out[-1][1] == a:
                 out[-1] = (out[-1][0], b)
             else:
