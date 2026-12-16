@@ -8,6 +8,8 @@
 # - `tiempo_solucion_min`: ESTIMADO del autor (rango mínimo y máximo, con la pieza a mano), no medido.
 #   Se corrige con los tiempos reales de la bitácora de mantenimiento.
 # - `ve_el_propietario`: lo que se nota en casa o en el aviso, sin tecnicismos.
+# - `eventos` e `indicios` (los usa diagnostico/revisiones.py, host): `eventos` son los avisos del nodo que pueden
+#   venir de esta falla; `indicios` son lecturas {lectura, op, valor} que la confirman (suman) o la descartan (restan).
 # - `lado_seguro`: qué hace el nodo solo mientras la falla dura (el agua no depende de la reparación).
 version: 1
 nodo: nodo-agua
@@ -22,6 +24,8 @@ fallas:
   lado_seguro: la bomba sigue protegida por el flotador; sin nivel válido no se rearma el permiso por nivel
   procedimiento: AGU-NIV-01
   pruebas_plan: [TC-NIV-A3, TC-NIV-B1, TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
+  eventos: [nivel_invalido]
+  indicios: [{lectura: nivel_ma, op: '<', valor: 3.8}, {lectura: nivel_intermitente, op: '==', valor: false}, {lectura: adc_0x4a, op: '==', valor: ok}]
 - codigo: AGU-NIV-02
   modo_de_falla: nivel que va y viene entre válido e inválido (lazo intermitente)
   senal: nivel
@@ -32,6 +36,8 @@ fallas:
   lado_seguro: igual que AGU-SIN-01 en cada corte
   procedimiento: AGU-NIV-02
   pruebas_plan: [TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
+  eventos: [nivel_invalido]
+  indicios: [{lectura: nivel_intermitente, op: '==', valor: true}, {lectura: adc_0x4a, op: '==', valor: ok}]
 - codigo: AGU-NIV-03
   modo_de_falla: nivel fuera de rango por exceso de corriente (más de 20,5 mA)
   senal: nivel
@@ -42,6 +48,8 @@ fallas:
   lado_seguro: igual que AGU-SIN-01
   procedimiento: AGU-NIV-03
   pruebas_plan: [TC-NIV-B1, TC-DIAG-A3, TC-DIAG-B1]
+  eventos: [nivel_invalido]
+  indicios: [{lectura: nivel_ma, op: '>', valor: 20.5}, {lectura: adc_0x4a, op: '==', valor: ok}]
 - codigo: AGU-NIV-04
   modo_de_falla: el convertidor del nivel (ADS1115 0x4A) no responde
   senal: nivel
@@ -52,6 +60,8 @@ fallas:
   lado_seguro: con convertidor caído la válvula se cierra por falla de lectura (V24), no se queda abierta a ciegas
   procedimiento: AGU-NIV-04
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1, TC-VAL-B2]
+  eventos: [falla_adc, nivel_invalido]
+  indicios: [{lectura: adc_0x4a, op: '==', valor: falla}, {lectura: i2c_direcciones_de_mas, op: '==', valor: false}]
 - codigo: AGU-NIV-05
   modo_de_falla: nivel atascado mientras el medidor cuenta consumo
   senal: nivel
@@ -62,6 +72,8 @@ fallas:
   lado_seguro: la protección usa el flotador además del nivel
   procedimiento: AGU-NIV-05
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
+  eventos: [nivel_atascado]
+  indicios: [{lectura: nivel_cambio_cm_24h, op: '<=', valor: 2}, {lectura: medidor_l_24h, op: '>=', valor: 200}]
 - codigo: AGU-NIV-06
   modo_de_falla: nivel que baja poco a poco sin consumo (deriva)
   senal: nivel
@@ -72,6 +84,8 @@ fallas:
   lado_seguro: es un aviso de mantenimiento, no corta nada
   procedimiento: AGU-NIV-06
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
+  eventos: [nivel_deriva]
+  indicios: [{lectura: deriva_cm_dia, op: '>=', valor: 0.5}, {lectura: medidor_l_24h, op: '<', valor: 200}]
 - codigo: AGU-SIN-02
   modo_de_falla: presión de salida sin lectura válida (sensor 0,5–4,5 V fuera de rango)
   senal: presion
@@ -82,6 +96,8 @@ fallas:
   lado_seguro: sin presión válida no se usa la presión para decidir; la bomba sigue protegida por nivel y flotador
   procedimiento: null
   pruebas_plan: [TC-PRE-A1, TC-PRE-B1]
+  eventos: [presion_invalida]
+  indicios: [{lectura: presion_v, op: 'fuera', valor: [0.3, 4.7]}]
 - codigo: AGU-SIN-03
   modo_de_falla: sonda de fuga abierta o indeterminada (lazo supervisado de 10 kΩ)
   senal: fuga
@@ -92,6 +108,8 @@ fallas:
   lado_seguro: una sonda en falla cuenta como sonda ciega; con dos ciegas y casa cerrada la válvula cierra (FR-SON-05)
   procedimiento: null
   pruebas_plan: [TC-SON-A1, TC-SON-B1, TC-VAL-B2]
+  eventos: [falla_sonda]
+  indicios: [{lectura: sondas_en_falla, op: '>=', valor: 1}]
 - codigo: AGU-SIN-04
   modo_de_falla: finales de carrera de la válvula sin señal (falla de la válvula o movimiento manual sin tocarla)
   senal: valvula
@@ -102,6 +120,8 @@ fallas:
   lado_seguro: con la válvula en desconocida y una causa de cierre, el nodo cierra pasados 90 s y reintenta una vez (V22/V24)
   procedimiento: null
   pruebas_plan: [TC-PROT-A2, TC-VAL-B1, TC-VAL-B2, TC-OPT-F1]
+  eventos: [falla_valvula, movimiento_manual]
+  indicios: [{lectura: valvula_estado, op: 'en', valor: [desconocida, falla]}, {lectura: finales_con_senal, op: '==', valor: false}]
 - codigo: AGU-SIN-05
   modo_de_falla: flotador de la cisterna sin señal (cable o 12 V de los optos)
   senal: flotador
@@ -112,6 +132,8 @@ fallas:
   lado_seguro: la bomba queda cortada (el lado seguro)
   procedimiento: null
   pruebas_plan: [TC-FLO-B2, TC-FLO-F1]
+  eventos: [flotador_falla, flotador_pegado]
+  indicios: [{lectura: flotador_estado, op: 'en', valor: [falla, pegado]}]
 - codigo: AGU-SIN-06
   modo_de_falla: medidor testigo sin pulsos mientras la cisterna se llena
   senal: medidor
@@ -122,6 +144,8 @@ fallas:
   lado_seguro: es un aviso de mantenimiento; la protección no depende del medidor
   procedimiento: null
   pruebas_plan: [TC-MED-A2, TC-MED-B2, TC-OPT-F1]
+  eventos: [medidor_falla]
+  indicios: [{lectura: medidor_pulsos_10min, op: '==', valor: 0}, {lectura: nivel_sube_cm, op: '>=', valor: 10}]
 - codigo: AGU-SIN-07
   modo_de_falla: bus I²C de las placas azules (ADS1115) en corto o con direcciones de más
   senal: bus_i2c
@@ -132,3 +156,5 @@ fallas:
   lado_seguro: sin lecturas válidas la válvula cierra por V24 y la bomba queda cortada
   procedimiento: null
   pruebas_plan: [TC-IO-A6, TC-DIAG-A2]
+  eventos: [falla_adc]
+  indicios: [{lectura: i2c_direcciones_de_mas, op: '==', valor: true}, {lectura: adc_0x4a, op: '==', valor: falla}]

@@ -25,6 +25,10 @@ for f in h.get("fallas", []):
         if x not in plan: err.append(f"{i}: la prueba {x} no está en el plan")
     for x in f.get("causa_probable") or []:
         if not isinstance(x, str) or not x.strip(): err.append(f"{i}: causa vacía")
+sys.path.insert(0, str(R / "diagnostico"))
+import revisiones  # A-34: `eventos` e `indicios` de cada falla (los usa el motor de revisiones)
+eventos_fsd = yaml.safe_load(open(R / "ha/avisos_texto.yaml", encoding="utf-8"))["eventos"]
+err += revisiones.validar_hoja(h.get("fallas", []), eventos_fsd)
 dup = sorted({x for x in ids if ids.count(x) > 1})
 if dup: err.append(f"códigos repetidos: {dup}")
 citados = set(ids) | {f.get("procedimiento") for f in h.get("fallas", [])}
