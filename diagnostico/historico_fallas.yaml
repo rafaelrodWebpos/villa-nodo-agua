@@ -9,10 +9,15 @@
 #   Se corrige con los tiempos reales de la bitácora de mantenimiento.
 # - `ve_el_propietario`: lo que se nota en casa o en el aviso, sin tecnicismos.
 # - `lado_seguro`: qué hace el nodo solo mientras la falla dura (el agua no depende de la reparación).
-version: 1
+# - `modo_falla` (decisión del propietario, 16-dic-2026): código NOD-MF-nn del modo de falla del FSD. El
+#   número nn es el de la fila de la tabla de modos de falla de FSD-nodo-agua §4.5 (las filas 1–20 de la
+#   plantilla; §4.6–§4.8 repiten los mismos números). Varias fallas pueden compartir un modo (p. ej. las
+#   de sensor, fila 12). `procedimiento` es la columna «Procedimiento A-34» de esa tabla.
+version: 2
 nodo: nodo-agua
 fallas:
 - codigo: AGU-SIN-01
+  modo_falla: AGU-MF-12
   modo_de_falla: nivel de la cisterna sin lectura (lazo 4–20 mA abierto, 0 mA)
   senal: nivel
   ve_el_propietario: el panel no muestra el nivel de la cisterna; llega el aviso «nivel inválido»
@@ -23,6 +28,7 @@ fallas:
   procedimiento: AGU-NIV-01
   pruebas_plan: [TC-NIV-A3, TC-NIV-B1, TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
 - codigo: AGU-NIV-02
+  modo_falla: AGU-MF-12
   modo_de_falla: nivel que va y viene entre válido e inválido (lazo intermitente)
   senal: nivel
   ve_el_propietario: el nivel aparece y desaparece; varios avisos de «nivel inválido» en el día
@@ -33,6 +39,7 @@ fallas:
   procedimiento: AGU-NIV-02
   pruebas_plan: [TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
 - codigo: AGU-NIV-03
+  modo_falla: AGU-MF-12
   modo_de_falla: nivel fuera de rango por exceso de corriente (más de 20,5 mA)
   senal: nivel
   ve_el_propietario: nivel inválido con un valor fijo alto
@@ -43,6 +50,7 @@ fallas:
   procedimiento: AGU-NIV-03
   pruebas_plan: [TC-NIV-B1, TC-DIAG-A3, TC-DIAG-B1]
 - codigo: AGU-NIV-04
+  modo_falla: AGU-MF-12
   modo_de_falla: el convertidor del nivel (ADS1115 0x4A) no responde
   senal: nivel
   ve_el_propietario: nivel, presión y batería dejan de verse a la vez; aviso de falla del convertidor
@@ -53,6 +61,7 @@ fallas:
   procedimiento: AGU-NIV-04
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1, TC-VAL-B2]
 - codigo: AGU-NIV-05
+  modo_falla: AGU-MF-14
   modo_de_falla: nivel atascado mientras el medidor cuenta consumo
   senal: nivel
   ve_el_propietario: el nivel no baja aunque se gasta agua; aviso de nivel atascado
@@ -63,6 +72,7 @@ fallas:
   procedimiento: AGU-NIV-05
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
 - codigo: AGU-NIV-06
+  modo_falla: AGU-MF-19
   modo_de_falla: nivel que baja poco a poco sin consumo (deriva)
   senal: nivel
   ve_el_propietario: aviso de deriva del nivel tras varias semanas; la cisterna parece perder agua
@@ -73,6 +83,7 @@ fallas:
   procedimiento: AGU-NIV-06
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
 - codigo: AGU-SIN-02
+  modo_falla: AGU-MF-12
   modo_de_falla: presión de salida sin lectura válida (sensor 0,5–4,5 V fuera de rango)
   senal: presion
   ve_el_propietario: el panel no muestra la presión; aviso de presión inválida
@@ -83,6 +94,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-PRE-A1, TC-PRE-B1]
 - codigo: AGU-SIN-03
+  modo_falla: AGU-MF-12
   modo_de_falla: sonda de fuga abierta o indeterminada (lazo supervisado de 10 kΩ)
   senal: fuga
   ve_el_propietario: aviso de falla de una sonda; con la casa cerrada y dos sondas así, la válvula cierra el agua
@@ -93,6 +105,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-SON-A1, TC-SON-B1, TC-VAL-B2]
 - codigo: AGU-SIN-04
+  modo_falla: AGU-MF-13
   modo_de_falla: finales de carrera de la válvula sin señal (falla de la válvula o movimiento manual sin tocarla)
   senal: valvula
   ve_el_propietario: aviso «falla de la válvula» o «movimiento manual»; el panel dice desconocida o falla
@@ -103,6 +116,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-PROT-A2, TC-VAL-B1, TC-VAL-B2, TC-OPT-F1]
 - codigo: AGU-SIN-05
+  modo_falla: AGU-MF-12
   modo_de_falla: flotador de la cisterna sin señal (cable o 12 V de los optos)
   senal: flotador
   ve_el_propietario: aviso de falla del flotador; la bomba queda cortada por el flotador
@@ -113,6 +127,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-FLO-B2, TC-FLO-F1]
 - codigo: AGU-SIN-06
+  modo_falla: AGU-MF-14
   modo_de_falla: medidor testigo sin pulsos mientras la cisterna se llena
   senal: medidor
   ve_el_propietario: aviso «medidor sin pulsos»; el consumo del panel no sube
@@ -123,6 +138,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-MED-A2, TC-MED-B2, TC-OPT-F1]
 - codigo: AGU-SIN-07
+  modo_falla: AGU-MF-12
   modo_de_falla: bus I²C de las placas azules (ADS1115) en corto o con direcciones de más
   senal: bus_i2c
   ve_el_propietario: nivel, presión, sondas y batería dejan de verse a la vez; aviso de falla del convertidor
