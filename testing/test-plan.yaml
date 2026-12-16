@@ -711,6 +711,7 @@ tests:
     date: 2026-12-16
     ci_run: 49803880324   # ci.yml en main
   - id: TC-DIAG-B1
+  - id: TC-VAL-B2
     shape: atomic
     kind: standard
     wave: 1
@@ -725,6 +726,20 @@ tests:
     impl: "scripts/bench/diagnostico.sh todo (tests/bench/diagnostico_banco.py + scripts/diagnostico/verificar_banco.py)"
     status: not_run
     xfail: {strict: true, reason: "sin banco hoy (16-dic): se corre con Rafael en casa; escrita y sin correr (A-34 F1)"}
+    verifies: [FR-VAL-10, FR-ENE-04, FR-SON-05]   # V22/V24 con el final perdido (2-1 del propietario, 16-dic; PR #128)
+    needs: [bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board, nodo-io-montaje]
+    expect: >
+      un final perdido no es palanca. Con la ES32-A (SLOT2) y la válvula en ABIERTA, el operador quita el 12 V de los
+      optoacopladores de los finales (ningún final activo): V15, estado desconocida y evento movimiento_manual, sin
+      movimiento del motor (IN1 = IN2 = 0). (a) A los 10 s, batería crítica sin red (11,9 V; V22) y, aparte en otra
+      corrida, dos sondas en falla con la casa cerrada (V24), sin ningún otro evento: antes de los 90 s (3 × P3, 30 s de
+      fábrica) el motor sigue parado; a los 90 s ± 0,5 s de la pérdida IN1 = 1 (A1: V22 o V24 desde DESCONOCIDA), sin
+      IN1 e IN2 a la vez; a P3 (30 s) falla_valvula (V07), un solo reintento y queda en FALLA sin bucle. (b) Control: con
+      un final activo (el operador mueve la palanca de verdad hasta un extremo), V22 y V24 no cierran, por mucho que
+      pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
+    impl: null    # se escribe con Rafael en casa (17-dic), con el 12 V de los optos quitado a mano
+    status: not_run
+    xfail: {strict: true, reason: "prueba de banco con Rafael en casa (17-dic-2026): hay que quitar a mano el 12 V de los optos; la lógica ya está en la CI (TC-PROT-A1-final_perdido)"}
   - id: TC-MED-B1
     shape: atomic
     kind: standard
