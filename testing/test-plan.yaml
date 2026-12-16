@@ -748,6 +748,22 @@ tests:
     commit: 9aa23aa
     date: 2026-12-16
     ci_run: 49803880324   # ci.yml en main
+  - id: TC-BANCO-OP1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    nivel: importante
+    verifies: []   # herramienta de banco: deja la ES32-A (SLOT2) lista para TC-DIAG-B1 y TC-VAL-B2, no prueba el nodo
+    needs: [bench-wifi-ap, bench-mqtt-broker, bench-portal-driver, bench-serial-monitor, dut-board]
+    expect: >
+      la ES32-A (SLOT2) aprovisionada por el portal contra un AP desechable llega a OPERATIVO (T11) en ≤ 90 s
+      del reset, su status online queda retenido en el broker del banco, y el AP y el broker quedan encendidos;
+      si falla algo, se apaga lo que se encendió. La lógica corre en la CI con un banco falso
+    impl: "scripts/bench/dejar_operativo.sh (tests/bench/test_operativo.py + tests/bench/operativo.py; host: tests/host/test_operativo.py)"
+    status: not_run
+    xfail: {strict: true, reason: "sin banco hoy (16-dic): se corre mañana con Rafael en casa; la lógica ya pasa en la CI con banco falso"}
   - id: TC-DIAG-B1
     shape: atomic
     kind: standard

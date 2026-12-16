@@ -22,9 +22,13 @@ Placa del nodo: **ES32-A** (SLOT2). Los comandos están copiados de los scripts 
 3. HA de prueba abajo: `python3 scripts/ha/ha_prueba.py down`.
 4. Termina con la **ES32-A** en modo **PORTAL** y la NVS en blanco (es lo normal: TC-CFG-B1 la borra).
 
-## 3. Dejar la ES32-A operativa (hueco: falta el script)
-TC-DIAG-B1 y TC-VAL-B2 necesitan la **ES32-A** en OPERATIVO, publicando al broker de la Pi, con el AP y el broker del banco encendidos. Las pruebas de la regresión los apagan al terminar y no hay un script que la deje así.
-Se resuelve juntos mañana: escribo `scripts/bench/dejar_operativo.sh` (JRN-01.0 a 01.3 con el AP y el broker dejados encendidos) y lo corremos. Debe ver: `status` retenido `online` en el broker y `con: … -> OPERATIVO` en la consola de la **ES32-A**.
+## 3. Dejar la ES32-A operativa (laptop; ~3 min)
+TC-DIAG-B1 y TC-VAL-B2 arrancan de OPERATIVO. Las pruebas de la regresión apagan el AP y el broker y dejan la **ES32-A** en PORTAL, así que hay que dejarla lista:
+1. `scripts/bench/dejar_operativo.sh --check`. Debe ver: `precondiciones: OK`.
+2. `scripts/bench/dejar_operativo.sh` (con `--grabar` si la **ES32-A** no tiene todavía la imagen `c6aa677`). Debe ver al final: `1 passed` y «ES32-A en OPERATIVO; el AP y el broker del banco quedan ENCENDIDOS».
+3. En la consola de la **ES32-A**: `con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)`.
+4. Si falla algo, el script apaga el AP y el broker solo y lo dice. Si tras un fallo de hardware pasan 15 min sin arreglo: aparcar (regla 4.11).
+Con el AP y el broker encendidos, las otras pruebas del banco no arrancan (sus precondiciones los quieren apagados): al terminar el día, `scripts/bench/dejar_operativo.sh --apagar`.
 
 ## 4. TC-DIAG-B1 (laptop; los casos cargan el MCP4728 de la Pi y graban por MQTT)
 Cada caso: `scripts/bench/diagnostico.sh TB-DIAG-NIV-0N`. Pide la clave de la Pi (Rafael) y al final imprime el código del motor.
