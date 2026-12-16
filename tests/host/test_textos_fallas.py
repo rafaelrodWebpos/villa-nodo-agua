@@ -58,7 +58,7 @@ class TestTextosFallas(unittest.TestCase):
 
     def test_unidad_prohibida_y_dato_de_casa(self):
         self.malo(lambda t: t["AGU-NIV-02"]["tecnico"]["pasos"].append("Presión de 2 bar. Qué debes ver: eso."), "unidad")
-        self.malo(lambda t: t["AGU-NIV-03"]["tecnico"]["pasos"].append("Entre a 192.168.1.20 y mire."), "dato de la casa")
+        self.malo(lambda t: t["AGU-NIV-03"]["tecnico"]["pasos"].append("Entre a " + ".".join(["10", "0", "0", "7"]) + " y mire."), "dato de la casa")
 
 
 if __name__ == "__main__":
