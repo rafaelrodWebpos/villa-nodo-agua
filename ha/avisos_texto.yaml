@@ -128,11 +128,11 @@ avisos_lectura:
     mantenimiento: "Llame en la próxima visita."
   nivel_atascado:
     urgencia: visita
-    texto: "El nivel de la cisterna no se mueve aunque se está gastando agua ({hora})."
+    texto: "El nivel de la cisterna no se mueve aunque está entrando agua ({hora})."
     que_hacer: "Mire el nivel de la cisterna a ojo y compárelo con el panel. No hace falta correr: la bomba sigue protegida por el flotador."
     mantenimiento: "Llame en la próxima visita; el sensor de nivel puede estar fallando."
   nivel_deriva:
     urgencia: visita
-    texto: "El nivel de la cisterna baja poco a poco sin que se use agua ({hora})."
+    texto: "El nivel de la cisterna baja poco a poco sin que entre agua ({hora})."
     que_hacer: "Revise las paredes y la tubería de la cisterna por humedad. Es un aviso de mantenimiento: no corta nada."
     mantenimiento: "Llame si ve humedad o si el aviso se repite; puede ser una fuga lenta."
