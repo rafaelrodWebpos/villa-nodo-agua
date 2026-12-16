@@ -6,13 +6,25 @@ R = pathlib.Path(__file__).resolve().parents[2]
 fsd = (R / "docs/Functionality/FSD-nodo-agua.md").read_text(encoding="utf-8")
 fila = next((l for l in fsd.splitlines() if l.startswith("| `evento` |")), "")
 del_fsd = set(re.findall(r'"([a-z_]+)"', fila.split('"tipo":', 1)[1].split("…", 1)[0])) if '"tipo":' in fila else set()
-t = yaml.safe_load(open(R / "ha/avisos_texto.yaml", encoding="utf-8"))["eventos"]
+doc = yaml.safe_load(open(R / "ha/avisos_texto.yaml", encoding="utf-8"))
+t = doc["eventos"]
+# Avisos de lectura (A-03): la tabla «Avisos de lectura» de §13.1, filas que empiezan con «| `aviso` | HA|hub …»
+sec = fsd.split("**Avisos de lectura (A-03).**", 1)[1].split("### 13.2", 1)[0] if "**Avisos de lectura (A-03).**" in fsd else ""
+lectura_fsd = set(re.findall(r"^\| `([a-z_]+)` \|", sec, re.M))
+tl = doc.get("avisos_lectura") or {}
 MARCAS = {"hora", "v", "inactivas", "hasta", "motivo", "l", "ventana_min"}
 err = []
 if len(del_fsd) < 15: err.append(f"no pude leer la lista de eventos del FSD §13.1 ({len(del_fsd)} encontrados)")
 for e in sorted(del_fsd - set(t)): err.append(f"el evento {e} del FSD no tiene texto en ha/avisos_texto.yaml")
 for e in sorted(set(t) - del_fsd): err.append(f"{e} tiene texto pero no es un evento del FSD §13.1")
-for e, d in t.items():
+if len(lectura_fsd) < 4: err.append(f"no pude leer la tabla de avisos de lectura de §13.1 ({len(lectura_fsd)} encontrados)")
+for e in sorted(lectura_fsd - set(tl)): err.append(f"el aviso de lectura {e} del FSD no tiene texto en avisos_lectura")
+for e in sorted(set(tl) - lectura_fsd): err.append(f"{e} tiene texto en avisos_lectura pero no está en la tabla de §13.1")
+for e in sorted(lectura_fsd & del_fsd): err.append(f"{e} es aviso de lectura y también un `tipo` del evento del nodo")
+sys.path.insert(0, str(R / "diagnostico"))
+import revisiones
+if lectura_fsd != revisiones.AVISOS_DE_LECTURA: err.append(f"AVISOS_DE_LECTURA de diagnostico/revisiones.py {sorted(revisiones.AVISOS_DE_LECTURA)} no es la tabla del FSD {sorted(lectura_fsd)}")
+for e, d in list(t.items()) + list(tl.items()):
     for k in ("urgencia", "texto", "que_hacer", "mantenimiento"):
         if not (d or {}).get(k): err.append(f"{e}: falta {k}")
     if (d or {}).get("urgencia") not in ("hoy", "visita", "info"): err.append(f"{e}: urgencia debe ser hoy, visita o info")
@@ -22,6 +34,6 @@ for e, d in t.items():
     if "{hora}" not in (d or {}).get("texto", ""): err.append(f"{e}: el texto no lleva la {{hora}} (hora de RD)")
     if re.search(r"\bbares?\b|\bkpa\b|\bmpa\b|°F|\butc\b", cuerpo, re.I): err.append(f"{e}: unidad o zona prohibida (°C y psi; hora de RD)")
     if re.search(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}|\d+\.\d+\.\d+\.\d+", cuerpo, re.I): err.append(f"{e}: dato de la casa en un repo público")
-print(f"{len(t)} textos; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
+print(f"{len(t)} textos + {len(tl)} de lectura; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
 for x in err: print("::error title=avisos_texto::" + x)
 sys.exit(1 if err else 0)

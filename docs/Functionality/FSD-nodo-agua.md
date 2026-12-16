@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.25
+fsd_version: 0.8.26
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-13
+last_updated: 2026-12-16
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -267,6 +267,17 @@ change_history:
     pedir la pull-up interna del GPIO18 (el firmware nunca la activó; basta la externa). (4) C-HW-21
     pide finales libres de potencial, en un cable propio; C-HW-35 dice cómo va un común. (5) §4.8,
     modos de falla de esta ronda. Sin 24 h: no es un cambio grande.
+  - >-
+    0.8.26 (2026-12-16) [user, 2026-12-16]: cola de trabajo A-03 (diagnóstico guiado A-34). (1) §13.1
+    agrega la tabla **«Avisos de lectura»**: `nivel_invalido`, `presion_invalida`, `nivel_atascado` y
+    `nivel_deriva`, los avisos que la hoja de fallas (`diagnostico/historico_fallas.yaml`) ya
+    nombraba. **No son eventos del nodo**: no entran en la lista de `tipo` del tópico `evento`, y el
+    firmware, FR-PUB-04 y la cola de eventos no cambian. Los dos primeros los calcula HA con el campo
+    `valido` de `nivel` y `presion`; los otros dos, el hub con `diagnostico/motor.py`, con `nivel` y
+    `medidor`. (2) FR-VIG-07 (validez, 60 s seguidos) y FR-VIG-08 (atascado y deriva), con su
+    contrato. (3) Textos en `ha/avisos_texto.yaml` (`avisos_lectura`) y en la guía del propietario.
+    (4) §4.9, modos de falla de esta ronda. Ninguno de los avisos cambia el permiso de la bomba ni la
+    válvula. Sin 24 h: no cambia el firmware.
 ```
 
 ## Convenciones de este documento
@@ -816,6 +827,35 @@ Firmware: PR aparte, con autorización del propietario.
 ---
 
 # Parte A — Lógica de aplicación (L2)
+
+### 4.9 Modos de falla — ronda 0.8.26 (avisos de lectura)
+
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda: cuatro avisos nuevos
+al propietario (§13.1, FR-VIG-07 y FR-VIG-08) que salen de lo que el nodo ya publica. El nodo, su
+firmware y sus protecciones no cambian: lo que ya cubrían §4.5–§4.8 se cita, no se repite.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz total, largo | Sin luz el nodo sigue con batería (C-HW-20); HA y el hub dependen de la Pi, que puede apagarse (como el 7) | Como §4.5 | Como §4.5 | Como §4.5 | Como §4.5 | FR-VIG-01 | — |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | Tras un reinicio, el nivel arranca no válido y pasa a válido a la 3.ª lectura (P40): son menos de 60 s y no avisa (FR-VIG-07) | Como §4.6 fila 2 | Ningún aviso falso por un reinicio | Solo | Como §4.5 | FR-VIG-07, FR-NIV-02 | — |
+| 3 | Corte parcial: se cae un periférico, la red o la Pi | Si cae el convertidor (0x4A), `nivel` y `presion` quedan `valido`=false y HA da `nivel_invalido` y `presion_invalida` a los 60 s, además del evento `falla_adc` (FR-PUB-04), que es el aviso importante | La válvula cierra por V24 y la bomba queda cortada, sin cambio | `falla_adc` («hoy») y, además, los dos avisos de lectura; el texto de cada aviso de lectura dice que mire también el aviso del convertidor | Como §4.5 | Como §4.5 | FR-VIG-07, FR-IO-06 | AGU-SIN-01, AGU-NIV-04, AGU-SIN-07 |
+| 4 | Batería o fuente baja; agotada | No aplica: los avisos no consumen nada del nodo | — | — | — | — | — | — |
+| 5 | Pérdida de Wi-Fi o de IP | Sin Wi-Fi no llegan `nivel` ni `presion`: HA no puede calcular ni avisa. Eso lo cubre el vigilante (FR-VIG-01), no estos avisos | Como §4.5 | Vigilante de 3 min (FR-VIG-01) | Al volver la red llegan los retenidos y se evalúa de nuevo | Como §4.5 | FR-VIG-01 | — |
+| 6 | Broker caído o lento | Como el 5: un retenido viejo no cuenta como segunda publicación seguida; HA mira la hora de llegada, no solo el valor | Como §4.5 | Como §4.5 | Se reconecta solo | Como §4.5 | FR-VIG-07 | — |
+| 7 | Pi o HA caído | El aviso depende de HA y del hub; el nodo protege solo. Al volver, HA reevalúa el último valor retenido | Lo local sigue (como §4.5) | El vigilante avisa que la Pi no responde (FR-VIG-01); los avisos de lectura se retrasan, no se pierden | Al arrancar HA y el hub evalúan con el historial que haya; el hub, sin historial que cubra la ventana de 24 h o de 14 días, no avisa (FR-VIG-08) | Como §4.5 | FR-VIG-01, FR-VIG-08 | — |
+| 8 | Internet caído; Telegram no disponible | No aplica: el aviso sale por el mismo canal que FR-VIG-06; como §4.5 | — | — | — | — | — | — |
+| 9 | Sin hora o reloj que salta | La hora del aviso es la de llegada si el mensaje no trae `ts` (como FR-VIG-02). El 24 h y el 14 días del hub cuentan con la hora del hub (NTP) | — | La hora de RD del aviso | — | — | FR-VIG-07, FR-VIG-08 | — |
+| 10 | NVS vacía, corrupta o llena | No aplica: no hay parámetros nuevos en el nodo | — | — | — | — | — | — |
+| 11 | Reinicio por watchdog o en bucle | Un reinicio en bucle mantiene el nivel en no válido menos de 60 s cada vez y no avisa por nivel; el vigilante y `status` sí lo notan | Como §4.5 | Como el 2 | Como §4.5 | Como §4.5 | FR-VIG-07 | — |
+| 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Es el modo que estos avisos cubren: lazo abierto o en corto, presión fuera de 0,3–4,7 V, nivel atascado (FR-VIG-08) o con deriva lenta. La corriente exacta no se publica todavía (`ma`, fsd_pending): el aviso dice solo que no es válido | El nivel no válido no rearma la bomba (FR-BOM-06); la protección sigue en el flotador | `nivel_invalido`, `presion_invalida`, `nivel_atascado`, `nivel_deriva` al propietario; el procedimiento A-34 dice qué mirar | Revisión en persona | La A12 en la consola | FR-VIG-07, FR-VIG-08 · TC-VIG-A4 | AGU-NIV-01…06, AGU-SIN-01, AGU-SIN-02 |
+| 13 | Actuador que no responde | No aplica: los avisos no mandan órdenes | — | — | — | — | — | — |
+| 14 | Contradicción entre dos fuentes | `nivel_atascado` nace justo de una: el nivel quieto mientras el medidor cuenta. Si el medidor falla (`medidor_falla`), el hub no tiene consumo y no avisa atascado; avisa lo del medidor | Como §4.5 | `medidor_falla` y `nivel_atascado` no se dan a la vez por la misma causa | Revisión en persona | Como §4.5 | FR-VIG-08, FR-MED-08 | AGU-NIV-05, AGU-SIN-06 |
+| 15 | Orden remota duplicada, vieja o fuera de ventana | No aplica: no hay órdenes nuevas | — | — | — | — | — | — |
+| 16 | Evento o alarma crítica que se pierde | Los avisos de lectura no son críticos ni van por la cola del nodo: si HA no está, se evalúan al volver (fila 7). Las alarmas críticas siguen por FR-PUB-04 | — | Los críticos, sin cambio | — | — | FR-PUB-04 | — |
+| 17 | Dos automatizaciones que se pisan | Un episodio da un solo aviso y se reinicia cuando `valido` vuelve a true o el hub ya no ve la condición; dos avisos de causas distintas (por ejemplo, fila 3) son mensajes distintos y se pueden ver juntos | — | Un aviso por episodio | — | — | FR-VIG-07, FR-VIG-08 | — |
+| 18 | OTA interrumpida o imagen mala | No aplica: el firmware no cambia | — | — | — | — | — | — |
+| 19 | Degradación lenta por salitre, humedad o calor | Es lo que `nivel_deriva` y `nivel_invalido` repetido delatan: borneras con salitre, transductor que se corre (AGU-NIV-06) | Como §4.5 | `nivel_deriva` como aviso de mantenimiento | Revisión en persona | Como §4.5 | FR-VIG-07, FR-VIG-08 | AGU-NIV-02, AGU-NIV-06 |
+| 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Los avisos llegan al teléfono por HA aunque nadie esté; si HA o la Pi están caídos, el vigilante avisa de eso (FR-VIG-01) | Sigue protegiendo | Al teléfono por HA, urgencia «visita» | En la siguiente visita | Como §4.5 | FR-VIG-01, FR-VIG-07, FR-VIG-08 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1458,6 +1498,18 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 
 `ts` como en el piloto (época Unix, o ausente si la hora no es válida).
 
+**Avisos de lectura (A-03).** Son avisos al propietario que salen de lo que el nodo ya publica; **no los
+publica el nodo ni están en la lista de `tipo` del tópico `evento`**. Los nombres son los de
+`diagnostico/historico_fallas.yaml` (campo `eventos`) y los de `ha/avisos_texto.yaml` (`avisos_lectura`).
+Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
+
+| Aviso | Lo calcula | Se calcula con (§13.1) | Condición | Requisito |
+|---|---|---|---|---|
+| `nivel_invalido` | HA | `nivel`, campo `valido` | `valido`=false en 60 s seguidos (la publicación de medidas es cada 60 s: al menos dos seguidas) | FR-VIG-07 |
+| `presion_invalida` | HA | `presion`, campo `valido` | `valido`=false en 60 s seguidos | FR-VIG-07 |
+| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L | FR-VIG-08 |
+| `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel baja ≥ 0,5 cm por cada 24 h sin consumo, todas las semanas, durante ≥ 14 días | FR-VIG-08 |
+
 ### 13.2 Requisitos
 
 - **FR-PUB-01** [Must] [user] (P8): cada cambio de estado de válvula, bomba, sondas,
@@ -1985,6 +2037,18 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   **≤ 1 min**.
 - **FR-VIG-06** [Must] [user, 2026-12-13] (P39): cada evento `flotador_pegado` del nodo
   (FR-BOM-11) deberá producir un aviso de HA al propietario con la hora, en **≤ 1 min**.
+- **FR-VIG-07** [Should] [derived, 2026-12-16] (A-03; FR-NIV-02, FR-PRE-01, P40): cuando `nivel`
+  (o `presion`) llegue con `valido`=false y siga así durante **60 s seguidos** (dos publicaciones
+  de medidas seguidas, FR-PUB-03), HA deberá avisar al propietario `nivel_invalido` (o
+  `presion_invalida`) con la hora de RD, en **≤ 1 min** desde la segunda publicación, y un solo
+  aviso por episodio. Una publicación suelta con `valido`=false no avisa (regla 7.2: un fallo suelto
+  no es una falla). El aviso no cambia ningún permiso.
+- **FR-VIG-08** [Should] [derived, 2026-12-16] (A-03; FR-NIV-02, FR-MED-01): el hub deberá avisar al
+  propietario `nivel_atascado` cuando el nivel válido cambie ≤ 2 cm en 24 h mientras `medidor`
+  cuenta ≥ 200 L, y `nivel_deriva` cuando el nivel baje ≥ 0,5 cm por cada 24 h sin consumo en todas
+  las semanas de un periodo de ≥ 14 días, con la hora de RD, en **≤ 1 h** desde que se cumpla la
+  condición (el hub evalúa cada hora o menos), y un solo aviso por episodio. Con menos historial que
+  la ventana, el hub no avisa. El aviso no cambia ningún permiso.
 - **FR-MAN-01** [Must] [user, 2026-12-13] (P41): HA solo deberá mandar la orden OTA
   (`cmd/ota`, §13.1) al nodo-agua dentro de la ventana de mantenimiento de `casa.yaml` (de
   fábrica, el primer sábado del mes de 8:00 a 10:00 a. m., hora de RD). Fuera de ella, solo la
@@ -2007,6 +2071,8 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-MAN-01 | HA de la casa con una versión nueva publicada; un martes, y luego con la ventana movida a dentro de 5 min | El martes no sale `cmd/ota`; en la ventana, sí | `cmd/ota` fuera de la ventana sin la acción manual del propietario | field |
 | FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con la válvula cerrada antes por `valvula/set` `cerrar` (V13 pide ABIERTA), y al final `abrir` | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la válvula cerrada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |
 | FR-MAN-03 | HA de la casa con la ventana movida a dentro de 5 min | Recordatorio en el teléfono en ≤ 1 min con la lista | Sin recordatorio; recordatorio fuera de la ventana | field |
+| FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con el nivel quieto (≤ 2 cm) y 250 L de consumo; (b) lo mismo con 150 L; (c) 15 días de caída de 0,8 cm por día sin consumo; (d) 10 días de la misma caída; (e) 15 días con un llenado a mitad | (a) `nivel_atascado` en ≤ 1 h con la hora; (c) `nivel_deriva` en ≤ 1 h con la hora; un solo aviso por episodio | Aviso en (b), (d) o (e); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
+| FR-VIG-07 | HA de la casa; publicar desde otro cliente MQTT `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; lo mismo con `presion` | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido | Aviso con una sola publicación; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-05 | HA de la casa; publicar desde otro cliente MQTT un `evento` `falla_nvs` (`init`) con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con el motivo y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |

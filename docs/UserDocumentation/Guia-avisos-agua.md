@@ -2,6 +2,8 @@
 
 Cada aviso del nodo de agua llega a su teléfono por Telegram, desde Home Assistant. El nodo **no** manda Telegram solo: si no llega nada, también puede ser que la casa esté sin internet. Esta guía dice qué significa cada aviso, qué hacer y cuándo llamar a mantenimiento. El texto exacto del aviso puede variar un poco; el nombre de la columna «Aviso» es la palabra clave.
 
+Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y «nivel con deriva» no los manda el nodo: los calcula Home Assistant o el servidor de la casa con lo que el nodo publica.
+
 **Lo más importante:** el nodo protege solo. Si algo falla, prefiere **cerrar el agua o cortar la bomba** antes que arriesgar. Un aviso de falla casi nunca significa que haya que correr: significa que hay que revisar en la próxima visita, salvo los marcados con 🔴.
 
 ## Avisos que piden acción (🔴 = hoy mismo)
@@ -20,6 +22,10 @@ Cada aviso del nodo de agua llega a su teléfono por Telegram, desde Home Assist
 | **falla del convertidor (falla_adc) / falla de referencia** | El nodo no puede leer nivel, presión o sondas a la vez. | Es una falla del cableado o de la placa. No toque nada en el gabinete. | Sí. El nodo cierra el agua y corta la bomba mientras dure. |
 | **falla del flotador** | El flotador de la cisterna no responde, o responde distinto al nivel. | La bomba queda cortada por seguridad. Mire el flotador en la próxima visita. | Sí, en la próxima visita. |
 | **flotador pegado** | El flotador dice «hay agua» con el nivel bajo desde hace 10 minutos. | Mire si el flotador está trabado en la cisterna. | Sí, en la próxima visita. |
+| **nivel inválido** | El nodo no puede leer el nivel de la cisterna desde hace más de un minuto. | Mire si llegó también el aviso del convertidor. Si solo es el nivel, revise el cable y los bornes del sensor. La bomba sigue protegida por el flotador. | Sí, en la próxima visita; si sale y se quita varias veces en el día, antes. |
+| **presión inválida** | El nodo no puede leer la presión del agua desde hace más de un minuto. | Mire si llegó también el aviso del convertidor. Si solo es la presión, revise el cable del sensor. | Sí, en la próxima visita. |
+| **nivel atascado** | El nivel de la cisterna no se mueve aunque se gastan 200 litros o más en un día. | Mire el nivel a ojo y compárelo con el panel. No hace falta correr. | Sí, en la próxima visita; el sensor de nivel puede estar fallando. |
+| **nivel con deriva** | El nivel baja poco a poco, semana tras semana, sin que se use agua. Es un aviso de mantenimiento: no corta nada. | Revise las paredes y la tubería de la cisterna por humedad. | Sí, si ve humedad o el aviso se repite (puede ser una fuga lenta). |
 | **medidor sin pulsos** | La cisterna se llena pero el medidor no cuenta. | Revise el cable del medidor. No afecta la protección. | Sí, en la próxima visita. |
 | **falla de la memoria (NVS)** | La memoria del nodo dio error al guardar la configuración. | Anote la hora. El nodo sigue protegiendo. | Sí, en la próxima visita (si se repite, antes). |
 | **orden rechazada** | El nodo no hizo lo que se pidió (por ejemplo, abrir con la batería crítica o la bomba bloqueada). | Lea el motivo en el aviso. Es una protección, no una falla. | No. |
