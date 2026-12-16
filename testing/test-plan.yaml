@@ -182,7 +182,6 @@ capabilities:
   # --- equipo y pares del proyecto (unproven hasta verlos funcionar aquí) ---
   dut-board:          {what: la Waveshare del DUT identificada como la unidad del FSD, available: yes, observed: "2026-11-14 /commission: chip, flash y MAC (dut.identity) y ruta CI → flash → arranque (commissioning.forward_path)"}
   nodo-io-montaje:    {what: 3 ADS1115 (0x48/0x49/0x4A), puente H, relé, LED, zumbador y botón cableados según FSD §2.2, available: unproven}
-  valvula-real:       {what: válvula de bola de 12 V con finales (C-HW-21) en el banco, available: unproven}
   sensores-reales:    {what: transductor 4–20 mA con lazo a 24 V, sensor de presión, pinza, flotador y sondas de fuga reales, available: unproven}
   home-assistant-test: {what: HA de prueba en el Docker de la laptop (scripts/ha/ha_prueba.py, heredado del piloto) con MQTT hacia el broker del banco, available: yes, observed: "2026-11-15 TC-HA-A1: instancia nueva, integración MQTT añadida, el nodo descubierto (agenda fila 6)"}
   github-test-releases: {what: pre-releases ota-test-* de este repo, available: unproven}
