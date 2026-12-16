@@ -1111,10 +1111,10 @@ tests:
       parte de host de los contratos de FR-VIG-07 y FR-VIG-08 (A-03). FR-VIG-07: con nivel (o presion)
       valido=false una sola vez, ningún aviso; con dos publicaciones seguidas a 60 s, un aviso
       nivel_invalido (presion_invalida) con la hora de RD y uno solo por episodio, que termina con dos
-      publicaciones válidas; un mensaje retenido que llega al reconectar no cuenta; texto de
+      publicaciones válidas; un mensaje retenido (marca retain) que llega al reconectar no cuenta; texto de
       ha/avisos_texto.yaml. FR-VIG-08: con historiales simulados, nivel_atascado con 250 L de entrada y nivel
       quieto 24 h (y no con 150 L); nivel_deriva con 15 días de caída 0,8 cm/día, también con un llenado a
-      mitad (y no con 10 días ni con una semana sin caída); sin historial que cubra la ventana, ningún aviso;
+      mitad, y un episodio nuevo tras 7 días sin caída (y no con 10 días ni con una semana sin caída); sin historial que cubra la ventana, ningún aviso;
       un aviso por episodio y uno nuevo solo en el episodio siguiente. Ninguno manda orden a la válvula ni
       a la bomba. El aviso en el teléfono en el tiempo pedido queda para la puesta en marcha (field, §3.5)
     impl: tests/ha/test_avisos_lectura.py   # CI job ha-config (por escribir con la implementación en HA y el hub)
@@ -3347,7 +3347,7 @@ tier_checks:
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
 
 fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
-  - {date: 2026-12-16, origen: "FSD 0.8.26, revisión independiente (hallazgo 2)", nota: "nivel_atascado (FR-VIG-08) usa la entrada del medidor (§6.7): con el flotador rellenando a la par del gasto el nivel queda quieto con ≥ 200 L de entrada y puede dar falso positivo en un día normal. Decidir con el propietario una condición extra (por ejemplo, que el nivel esté por debajo del corte del flotador de llenado) antes de implementar el aviso en el hub; el procedimiento AGU-NIV-05 tiene el mismo límite"}
+  - {date: 2026-12-16, origen: "FSD 0.8.26, revisión independiente (hallazgo 2)", nota: "nivel_atascado y nivel_deriva (FR-VIG-08) usan la entrada del medidor (§6.7): con el flotador rellenando a la par del gasto el nivel queda quieto con ≥ 200 L de entrada y puede dar falso positivo en un día normal; la deriva igual, si la casa gasta agua con la banda muerta del flotador de llenado o con un corte del acueducto (revisión 2, N1). Decidir con el propietario una condición extra (por ejemplo, contar solo tramos con casa_cerrada=true o con la bomba apagada, o que el nivel esté por debajo del corte del flotador de llenado) antes de implementar el aviso en el hub; el procedimiento AGU-NIV-05 tiene el mismo límite"}
   - {date: 2026-12-05, origen: "FSD 0.8.20 (G2/G6); clima 0.9.14 y seguridad 0.7.6 ya tienen el mismo diseño", nota: "decidir si FR-CAI-A1…A4 y FR-TIME-A1/A2 pasan a heredarse de clima (clima:FR-MQTT-10/11, clima:FR-TIME-07/08, subiendo la herencia desde 0.9.9) o se quedan como requisitos propios; hoy son propios porque agua tiene FR-CON-A2 en vez de T27/FR-CON-09 y `eventos_perdidos` en el status"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, modos de falla 9, 19 y 20", nota: "DECIDIDO por el propietario el 2026-12-05 — sin aviso por Telegram de falta de hora ni de caídas por ahora; solo se ven en HA (hora_valida, caidas_red, caidas_broker, ultima_caida)"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, FR-POR-A1", nota: "en la ronda del firmware, scripts/ci/c_cfg_01.py tiene que incluir sntp_host (o SNTP) en su lista de campos de cadena (hoy cubre los 7 de clima §17); cambio de CI, va por su PR"}
