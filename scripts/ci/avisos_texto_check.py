@@ -32,7 +32,7 @@ for e, d in list(t.items()) + list(tl.items()):
     for m in re.findall(r"\{([^}]*)\}", cuerpo):
         if m not in MARCAS: err.append(f"{e}: marcador {{{m}}} no es un campo del evento")
     if "{hora}" not in (d or {}).get("texto", ""): err.append(f"{e}: el texto no lleva la {{hora}} (hora de RD)")
-    if re.search(r"\bbares?\b|\bkpa\b|\bmpa\b|°F|\butc\b", cuerpo, re.I): err.append(f"{e}: unidad o zona prohibida (°C y psi; hora de RD)")
+    if re.search(r"\bbar(es)?\b|\bkpa\b|\bmpa\b|°F|\butc\b", cuerpo, re.I): err.append(f"{e}: unidad o zona prohibida (°C y psi; hora de RD)")
     if re.search(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}|\d+\.\d+\.\d+\.\d+", cuerpo, re.I): err.append(f"{e}: dato de la casa en un repo público")
 print(f"{len(t)} textos + {len(tl)} de lectura; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
 for x in err: print("::error title=avisos_texto::" + x)

@@ -77,7 +77,9 @@ jobs:
           python3 scripts/ci/textos_fallas_check.py
           python3 tests/host/test_textos_fallas.py
       - name: Textos de los avisos — un texto por evento del FSD
-        run: python3 scripts/ci/avisos_texto_check.py
+        run: |
+          python3 scripts/ci/avisos_texto_check.py
+          python3 tests/host/test_avisos_texto.py
 
   ha-config:            # ha/: vistas Agua y Tiempo y paquete de la estación, sin HA real
     runs-on: ubuntu-latest
