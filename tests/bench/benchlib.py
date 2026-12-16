@@ -11,6 +11,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+import sys as _sys
+_sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from nivel import nivel_del_plan  # noqa: E402  (nivel de riesgo de la prueba, para la guardia del banco)
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PASSED = set()          # pasos del recorrido que han pasado en esta sesión
 
@@ -25,10 +29,17 @@ class Case:
         self.tb, self.tid, self.name, self.run_dir = tb, tid, name, run_dir
         self.lines = [f"# {tid} — {name}", ""]
         self.result, self.detail = "FAIL", ""
+        self.nivel = nivel_del_plan(tid)   # del plan; sin él la guardia del banco rechaza el paso (regla 4.12)
+        self.causa = None                  # «hardware» en una falla del banco de juguete (regla 4.11)
         self.secretos = []        # [(valor, marca)]: se redactan en todo lo que se guarda
 
     def step(self, text):
-        self.tb.test_step(self.tid, self.name, text)   # antes de la acción, nunca después
+        # Directo a la API (no test_step): el TestbenchDriver del devcontainer es el del upstream y no
+        # trae el argumento nivel. Es el mismo POST que hace test_step, con el nivel de la prueba.
+        actual = {"id": self.tid, "name": self.name, "step": text, "manual": False}
+        if self.nivel is not None:
+            actual["nivel"] = self.nivel
+        self.tb._api_post("/api/test/update", {"current": actual})   # antes de la acción, nunca después
         self.lines += [f"- {text}"]
 
     def note(self, *text):
@@ -69,7 +80,10 @@ def case(tb, tid, name, run_dir, requires=None, spec="JRN-01 villa-nodo-agua"):
         # La evidencia primero: si el banco no responde (p. ej. el host perdió la LAN,
         # TC-WDT-01 intento_2), el .md queda escrito igual.
         (run_dir / f"{tid}.md").write_text(c._r("\n".join(c.lines)))
-        tb.test_result(tid, name, c.result, c.detail[:200])
+        res = {"id": tid, "name": name, "result": c.result, "details": c.detail[:200]}
+        if c.causa:
+            res["causa"] = c.causa
+        tb._api_post("/api/test/update", {"result": res})
         tb.test_end()
 
 
