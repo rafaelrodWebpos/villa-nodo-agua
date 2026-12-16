@@ -1,0 +1,113 @@
+# Textos de los avisos del nodo de agua (Telegram y Home Assistant), uno por evento del FSD §13.1.
+# Coherentes con docs/UserDocumentation/Guia-avisos-agua.md. Lo lee HA (por ejemplo con `!include`
+# o un script que arma el mensaje) y lo comprueba scripts/ci/avisos_texto_check.py: cada evento del
+# FSD tiene texto, y no hay un texto de un evento que el FSD no tenga.
+# Campos:
+#   urgencia:   hoy | visita | info   (hoy = ir o llamar hoy; visita = revisar en la próxima visita; info = no pide acción)
+#   texto:      qué pasó (1 línea). Marcadores entre llaves, todos de los campos del evento (FSD §13.1):
+#               {hora} (hora de RD ya formateada por HA), {v}, {inactivas}, {hasta}, {motivo}, {l}, {ventana_min}
+#   que_hacer:  lo que hace el propietario
+#   mantenimiento: cuándo llamar
+# Unidades: °C y psi, nunca bar. Sin datos de ninguna casa.
+version: 1
+eventos:
+  fuga:
+    urgencia: hoy
+    texto: "Fuga: una sonda se mojó y el agua se cerró ({hora})."
+    que_hacer: "Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel."
+    mantenimiento: "Llame si ve agua saliendo de una tubería o no sabe de dónde viene."
+  falla_valvula:
+    urgencia: hoy
+    texto: "La válvula del agua no llegó al extremo cuando se le ordenó ({hora})."
+    que_hacer: "Mire si la válvula quedó abierta o cerrada. No la fuerce; el nodo reintenta una vez solo."
+    mantenimiento: "Llame si sigue en falla."
+  movimiento_manual:
+    urgencia: hoy
+    texto: "La válvula se movió sin orden del nodo ({hora})."
+    que_hacer: "Pregunte si alguien tocó la palanca. Si nadie, es un contacto con falla."
+    mantenimiento: "Llame si nadie la movió."
+  falla_sonda:
+    urgencia: visita
+    texto: "Una sonda de fuga dejó de dar lectura ({hora})."
+    que_hacer: "Revise el cable y la bornera de esa sonda. Con la casa cerrada, dos sondas en falla cierran el agua."
+    mantenimiento: "Llame en la próxima visita; si son dos o más, hoy."
+  falla_adc:
+    urgencia: hoy
+    texto: "El nodo no puede leer nivel, presión o sondas ({hora}). El agua se cierra y la bomba se corta mientras dure."
+    que_hacer: "No toque el gabinete."
+    mantenimiento: "Llame: es una falla de cableado o de placa."
+  falla_vref:
+    urgencia: hoy
+    texto: "La referencia de medición del nodo falló ({hora}). Las lecturas no son confiables."
+    que_hacer: "No toque el gabinete. Con la casa cerrada, el nodo cierra el agua por seguridad."
+    mantenimiento: "Llame: es una falla de placa."
+  bomba_seco:
+    urgencia: visita
+    texto: "La bomba trabajó sin agua y se cortó ({hora})."
+    que_hacer: "Mire el nivel de la cisterna; si hay poca agua, llénela. La bomba se rearma sola."
+    mantenimiento: "Llame si se repite varias veces en el día."
+  bomba_bloqueada:
+    urgencia: hoy
+    texto: "La bomba quedó bloqueada por cortes repetidos por seco ({hora})."
+    que_hacer: "Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo, y con agua."
+    mantenimiento: "Llame si no se resuelve con agua en la cisterna."
+  ciclado_anormal:
+    urgencia: visita
+    texto: "La bomba arranca y para demasiadas veces ({hora})."
+    que_hacer: "Busque una llave goteando o un tanque de presión sin aire. El nodo no corta nada por esto."
+    mantenimiento: "Llame si se repite: gasta la bomba."
+  bateria_baja:
+    urgencia: visita
+    texto: "La batería de respaldo está baja ({hora})."
+    que_hacer: "Con luz de la red, espere a que cargue."
+    mantenimiento: "Llame si pasa con luz de la red: la carga está fallando."
+  bateria_critica:
+    urgencia: hoy
+    texto: "Batería crítica ({hora}). Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas."
+    que_hacer: "Ahorre agua; se abre sola cuando vuelva la corriente."
+    mantenimiento: "Llame si pasa con luz de la red."
+  orden_rechazada:
+    urgencia: info
+    texto: "El nodo no hizo lo pedido ({hora}). Es una protección, no una falla."
+    que_hacer: "Lea el motivo del aviso (por ejemplo, batería crítica o bomba bloqueada)."
+    mantenimiento: "No hace falta."
+  flotador_falla:
+    urgencia: visita
+    texto: "El flotador de la cisterna no responde como el nivel ({hora}). La bomba queda cortada por seguridad."
+    que_hacer: "Mire el flotador en la próxima visita."
+    mantenimiento: "Llame en la próxima visita."
+  flotador_pegado:
+    urgencia: visita
+    texto: "El flotador marca agua con el nivel bajo desde hace 10 min: puede estar pegado ({hora})."
+    que_hacer: "Mire si está trabado en la cisterna."
+    mantenimiento: "Llame en la próxima visita."
+  medidor_falla:
+    urgencia: visita
+    texto: "La cisterna se llena pero el medidor no cuenta ({hora})."
+    que_hacer: "Revise el cable del medidor. No afecta la protección."
+    mantenimiento: "Llame en la próxima visita."
+  falla_nvs:
+    urgencia: visita
+    texto: "Falla de la memoria del nodo, motivo {motivo} ({hora}). El nodo sigue protegiendo."
+    que_hacer: "Anote la hora."
+    mantenimiento: "Llame en la próxima visita; si se repite, antes."
+  casa_cerrada:
+    urgencia: info
+    texto: "Modo «casa cerrada» ahora {v} ({hora})."
+    que_hacer: "Con la casa cerrada el nodo es más estricto con las fugas. Si no fue usted, revise quién lo cambió."
+    mantenimiento: "No hace falta."
+  consumo_casa_cerrada:
+    urgencia: hoy
+    texto: "Sale agua con la casa cerrada: {l} L en {ventana_min} min, motivo {motivo} ({hora})."
+    que_hacer: "Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel."
+    mantenimiento: "Llame si sigue o se repite: puede ser una fuga lenta."
+  sondas_config:
+    urgencia: info
+    texto: "Sondas de fuga inactivas: {inactivas} ({hora})."
+    que_hacer: "Acuérdese de reactivarlas al terminar la obra o la prueba."
+    mantenimiento: "No hace falta."
+  consumo_permitido:
+    urgencia: info
+    texto: "Consumo permitido con la casa cerrada hasta las {hasta} ({hora})."
+    que_hacer: "Nada; pasada la hora, vuelve la vigilancia estricta."
+    mantenimiento: "No hace falta."
