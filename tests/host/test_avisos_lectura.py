@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""A-05 · pruebas de host de los avisos de lectura del hub (diagnostico/avisos_lectura.py, FR-VIG-08): los casos
+(a)–(h) del contrato del FSD, el filtro de tramos sin consumo de `nivel_atascado` (decisión del 16-dic), la
+ventana móvil de 14 días de `nivel_deriva`, un solo aviso por episodio y que el módulo solo devuelve avisos."""
+import os
+import sys
+import unittest
+
+RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.path.join(RAIZ, "diagnostico"))
+
+import avisos_lectura as al  # noqa: E402
+import motor  # noqa: E402
+from esquema import cargar  # noqa: E402
+
+H, DIA = 3600.0, 86400.0
+
+
+def historial(horas, nivel, entrada_l_h, cerrada=None, bomba=None, paso=600.0):
+    """Muestras cada `paso` s hasta `horas`: nivel(t) en cm, el medidor acumula entrada_l_h(t) L/h; `cerrada(t)` y
+    `bomba(t)` (None = esa señal no existe en el historial)."""
+    h, t, total = [], 0.0, 0.0
+    while t <= horas * H:
+        h.append({"t": t, "senal": "nivel_cm", "valor": nivel(t)})
+        h.append({"t": t, "senal": "medidor_l", "valor": total})
+        if cerrada:
+            h.append({"t": t, "senal": "casa_cerrada", "valor": cerrada(t)})
+        if bomba:
+            h.append({"t": t, "senal": "bomba_permiso", "valor": bomba(t)})
+        total += entrada_l_h(t) * paso / H
+        t += paso
+    return h
+
+
+def atascado(h, ahora=None):
+    ahora = ahora if ahora is not None else max(m["t"] for m in h)
+    return al.condicion(h, ahora)["nivel_atascado"]
+
+
+class NivelAtascado(unittest.TestCase):
+    QUIETO = staticmethod(lambda t: 150.0 + (0.3 if int(t / 600) % 2 else 0.0))
+
+    def test_a_casa_cerrada_todo_el_dia_con_250_l_avisa(self):
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        ev = atascado(h)
+        self.assertIsNotNone(ev)
+        self.assertGreaterEqual(ev["entrada_l"], 200)
+        self.assertLessEqual(ev["cambio_cm"], 2)
+
+    def test_a_bomba_cortada_todo_el_dia_tambien_avisa(self):
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, bomba=lambda t: "cortada")
+        self.assertIsNotNone(atascado(h))
+
+    def test_casa_abierta_y_bomba_permitida_no_avisa_aunque_entren_250_l(self):
+        """El falso positivo que se quiso quitar: el flotador rellena a la par del gasto."""
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: False, bomba=lambda t: "permitida")
+        self.assertIsNone(atascado(h))
+
+    def test_sin_las_senales_de_casa_ni_bomba_no_avisa(self):
+        self.assertIsNone(atascado(historial(25, self.QUIETO, lambda t: 250 / 24)))
+
+    def test_solo_cuentan_los_tramos_sin_consumo(self):
+        """Casa cerrada solo la mitad del día: los litros de la otra mitad no suman."""
+        cerrada = lambda t: t < 12 * H
+        h = historial(25, self.QUIETO, lambda t: 300 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
+        self.assertIsNone(atascado(h))                  # ~150 L dentro de los tramos
+        h = historial(25, self.QUIETO, lambda t: 500 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
+        ev = atascado(h)                                # ~250 L dentro de los tramos
+        self.assertIsNotNone(ev)
+        self.assertLess(ev["horas_sin_consumo"], 24)
+
+    def test_b_150_l_no_avisa(self):
+        h = historial(25, self.QUIETO, lambda t: 150 / 24, cerrada=lambda t: True)
+        self.assertIsNone(atascado(h))
+
+    def test_el_nivel_que_se_mueve_en_un_tramo_sin_consumo_no_es_atascado(self):
+        h = historial(25, lambda t: 150.0 + 6 * t / (24 * H), lambda t: 250 / 24, cerrada=lambda t: True)
+        self.assertIsNone(atascado(h))
+
+    def test_historial_corto_no_decide(self):
+        h = historial(10, self.QUIETO, lambda t: 1000 / 10, cerrada=lambda t: True)
+        self.assertIsNone(atascado(h))
+
+    def test_la_guia_de_diagnostico_sigue_igual(self):
+        """AGU-NIV-05 sin la marca del hub se evalúa como siempre (cuenta todo el día, con o sin casa cerrada)."""
+        h = historial(25, self.QUIETO, lambda t: 250 / 24)
+        procs = [p for p in cargar()[0] if p["codigo"] == "AGU-NIV-05"]
+        self.assertEqual([d["codigo"] for d in motor.diagnosticar(h, procs)], ["AGU-NIV-05"])
+
+
+def caida(dias_con_caida, cm_dia=0.8, llenado_dia=None, planas=()):
+    """nivel(t) que baja cm_dia por día, salvo en los días de `planas` (rangos [a, b) donde queda quieto)."""
+    def f(t):
+        d = t / DIA
+        bajado = 0.0
+        for k in range(int(d) + 1):
+            tramo = min(1.0, d - k)
+            if not any(a <= k < b for a, b in planas) and k < dias_con_caida:
+                bajado += cm_dia * tramo
+        sube = 30.0 if llenado_dia is not None and d >= llenado_dia else 0.0
+        return 250.0 - bajado + sube
+    return f
+
+
+def deriva(h, ahora=None):
+    ahora = ahora if ahora is not None else max(m["t"] for m in h)
+    return al.condicion(h, ahora)["nivel_deriva"]
+
+
+class NivelDeriva(unittest.TestCase):
+    SIN_ENTRADA = staticmethod(lambda t: 0.0)
+
+    def test_c_15_dias_de_caida_avisa(self):
+        ev = deriva(historial(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0))
+        self.assertIsNotNone(ev)
+        self.assertTrue(all(x >= 0.5 for x in ev["cm_dia_por_semana"]))
+        self.assertEqual(ev["dias"], 14.0)
+
+    def test_d_10_dias_no_avisa(self):
+        self.assertIsNone(deriva(historial(10 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)))
+
+    def test_e_un_llenado_a_mitad_no_quita_la_deriva(self):
+        self.assertIsNotNone(deriva(historial(15 * 24, caida(99, llenado_dia=7.5), self.SIN_ENTRADA, paso=3600.0)))
+
+    def test_f_una_semana_sin_caida_no_avisa(self):
+        h = historial(15 * 24, caida(99, planas=[(8, 15)]), self.SIN_ENTRADA, paso=3600.0)
+        self.assertIsNone(deriva(h))
+
+    def test_ventana_movil_olvida_lo_de_antes_de_14_dias(self):
+        """Tres semanas planas y 14 días de caída: la ventana móvil solo mira los últimos 14."""
+        h = historial(35 * 24, caida(99, planas=[(0, 21)]), self.SIN_ENTRADA, paso=3600.0)
+        self.assertIsNotNone(deriva(h))
+        viejo = [m for m in h if True]
+        # el motor sin ventana móvil contaría desde la primera muestra y no vería deriva (las semanas planas bajan la mínima)
+        proc = next(p for p in cargar()[0] if p["codigo"] == "AGU-NIV-06")
+        self.assertIsNone(motor._REGLAS["deriva"](viejo, proc["deteccion"], max(m["t"] for m in h)))
+
+    def test_el_consumo_de_la_casa_se_salta_igual_que_siempre(self):
+        """Cada hora de consumo no cuenta; la regla sigue siendo la del motor."""
+        h = historial(15 * 24, caida(99), lambda t: 0.0 if int(t / H) % 24 else 50.0, paso=3600.0)
+        self.assertIsNotNone(deriva(h))
+
+
+class Episodios(unittest.TestCase):
+    def correr(self, h, desde_h, hasta_h, paso_h=1):
+        estado, avisos = {}, []
+        for k in range(int(desde_h), int(hasta_h) + 1, paso_h):
+            ahora = k * H
+            av, estado = al.evaluar([m for m in h if m["t"] <= ahora], ahora, estado)
+            avisos += av
+        return avisos, estado
+
+    def test_h_dos_episodios_de_deriva_dan_dos_avisos(self):
+        """14 días de caída, 7 sin caída y otra vez 14 de caída; el hub evalúa cada hora."""
+        h = historial(35 * 24, caida(99, planas=[(14, 21)]), lambda t: 0.0, paso=3600.0)
+        avisos, estado = self.correr(h, 14 * 24, 35 * 24)
+        self.assertEqual([a["aviso"] for a in avisos], ["nivel_deriva", "nivel_deriva"])
+        self.assertLess(avisos[0]["t"], 15 * DIA)
+        self.assertGreater(avisos[1]["t"], 28 * DIA)
+        self.assertTrue(estado["nivel_deriva"]["activo"])
+
+    def test_un_solo_aviso_por_episodio_aunque_se_evalue_cada_hora(self):
+        h = historial(20 * 24, caida(99), lambda t: 0.0, paso=3600.0)
+        avisos, _ = self.correr(h, 14 * 24, 20 * 24)
+        self.assertEqual(len(avisos), 1)
+
+    def test_g_atascado_vuelve_a_avisar_solo_en_un_episodio_nuevo(self):
+        """Quieto con 250 L, un día en que el nivel se mueve más de 2 cm, y otra vez quieto con 250 L."""
+        def nivel(t):
+            d = t / DIA
+            if 2 <= d < 3.1:
+                return 150.0 + 10 * (d - 2)
+            return 150.0 + (0.3 if int(t / 600) % 2 else 0.0) + (11 if d >= 3.1 else 0)
+        h = historial(6 * 24, nivel, lambda t: 260 / 24, cerrada=lambda t: True)
+        avisos, estado = self.correr(h, 24, 6 * 24)
+        self.assertEqual([a["aviso"] for a in avisos], ["nivel_atascado", "nivel_atascado"])
+        self.assertLess(avisos[0]["t"], 2.1 * DIA)
+        self.assertGreater(avisos[1]["t"], 3.1 * DIA)   # después de que el nivel se movió
+
+    def test_el_estado_solo_trae_datos_simples_y_no_se_modifica_el_que_llega(self):
+        h = historial(25, TestQuieto.nivel, lambda t: 250 / 24, cerrada=lambda t: True)
+        previo = {"nivel_atascado": {"activo": False, "libre_desde": None}}
+        av, nuevo = al.evaluar(h, max(m["t"] for m in h), previo)
+        self.assertEqual(previo["nivel_atascado"]["activo"], False)
+        self.assertTrue(nuevo["nivel_atascado"]["activo"])
+        self.assertEqual(set(av[0]), {"aviso", "t", "evidencia"})      # solo un aviso: ninguna orden a la válvula ni a la bomba
+
+    def test_sin_historial_no_hay_avisos_ni_se_cae(self):
+        self.assertEqual(al.evaluar([], 0.0)[0], [])
+        self.assertEqual(al.evaluar([{"t": 0.0, "senal": "otra", "valor": 1}], 100.0)[0], [])
+
+
+class TestQuieto:
+    nivel = staticmethod(lambda t: 150.0 + (0.3 if int(t / 600) % 2 else 0.0))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

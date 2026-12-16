@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.26
+fsd_version: 0.8.27
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -278,6 +278,15 @@ change_history:
     contrato. (3) Textos en `ha/avisos_texto.yaml` (`avisos_lectura`) y en la guía del propietario.
     (4) §4.9, modos de falla de esta ronda. Ninguno de los avisos cambia el permiso de la bomba ni la
     válvula. Sin 24 h: no cambia el firmware.
+  - >-
+    0.8.27 (2026-12-16) [user, 2026-12-16]: decisión del propietario sobre `nivel_atascado` (cola A-05;
+    1.ª pregunta de la 0.8.26). (1) FR-VIG-08: `nivel_atascado` cuenta **solo los tramos sin consumo de la
+    casa**: con `casa_cerrada`=true o con el permiso de la bomba en `cortada`. Con la casa abierta y la
+    bomba permitida el flotador rellena a la par del gasto y el nivel queda quieto sin falla (el falso
+    positivo de la revisión). Una señal que falta cuenta como que no hay tramo. (2) FR-VIG-08 pide la
+    ventana móvil de 14 días de `nivel_deriva` (ya estaba dicha; ahora la implementa el hub). (3) Contrato,
+    §13.1 y §4.9 fila 14. `nivel_deriva` sigue sin el filtro: queda en fsd_pending. El nodo y su firmware no
+    cambian. Sin 24 h.
 ```
 
 ## Convenciones de este documento
@@ -849,7 +858,7 @@ firmware y sus protecciones no cambian: lo que ya cubrían §4.5–§4.8 se cita
 | 11 | Reinicio por watchdog o en bucle | Un reinicio en bucle mantiene el nivel en no válido menos de dos publicaciones seguidas cada vez y no avisa por nivel; el vigilante y `status` sí lo notan | Como §4.5 | Como el 2 | Como §4.5 | Como §4.5 | FR-VIG-07 | — |
 | 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Es el modo que estos avisos cubren: lazo abierto o en corto, presión fuera de 0,3–4,7 V, nivel atascado (FR-VIG-08) o con deriva lenta. La corriente exacta no se publica todavía (`ma`, fsd_pending): el aviso dice solo que no es válido | El nivel no válido no rearma la bomba (FR-BOM-06); la protección sigue en el flotador | `nivel_invalido`, `presion_invalida`, `nivel_atascado`, `nivel_deriva` al propietario; el procedimiento A-34 dice qué mirar | Revisión en persona | La A12 en la consola | FR-VIG-07, FR-VIG-08 · TC-VIG-A4 | AGU-NIV-01…06, AGU-SIN-01, AGU-SIN-02 |
 | 13 | Actuador que no responde | No aplica: los avisos no mandan órdenes | — | — | — | — | — | — |
-| 14 | Contradicción entre dos fuentes | `nivel_atascado` nace justo de una: el nivel quieto mientras el medidor cuenta. El medidor cuenta lo que **entra** a la cisterna (§6.7): con el flotador rellenando a la par del gasto, el nivel queda quieto y entran ≥ 200 L en un día normal, y el aviso puede ser un falso positivo (anotado en fsd_pending). Si el medidor falla (`medidor_falla`), el hub no tiene entrada y no avisa atascado; avisa lo del medidor | Como §4.5 | `medidor_falla` y `nivel_atascado` no se dan a la vez por la misma causa; el aviso es de urgencia «visita», igual que `nivel_deriva` | Revisión en persona | Como §4.5 | FR-VIG-08, FR-MED-08 | AGU-NIV-05, AGU-SIN-06 |
+| 14 | Contradicción entre dos fuentes | `nivel_atascado` nace justo de una: el nivel quieto mientras el medidor cuenta. El medidor cuenta lo que **entra** a la cisterna (§6.7): con la casa abierta y la bomba permitida el flotador rellena a la par del gasto y el nivel queda quieto sin falla; por eso el hub solo cuenta los tramos con `casa_cerrada`=true o con la bomba cortada (FR-VIG-08). Si falta una de esas dos señales, no hay tramo y no avisa. Si el medidor falla (`medidor_falla`), el hub no tiene entrada y no avisa atascado; avisa lo del medidor | Como §4.5 | `medidor_falla` y `nivel_atascado` no se dan a la vez por la misma causa; el aviso es de urgencia «visita», igual que `nivel_deriva` | Revisión en persona | Como §4.5 | FR-VIG-08, FR-MED-08 | AGU-NIV-05, AGU-SIN-06 |
 | 15 | Orden remota duplicada, vieja o fuera de ventana | No aplica: no hay órdenes nuevas | — | — | — | — | — | — |
 | 16 | Evento o alarma crítica que se pierde | Los avisos de lectura no son críticos ni van por la cola del nodo: si HA no está, se evalúan al volver (fila 7). Las alarmas críticas siguen por FR-PUB-04 | — | Los críticos, sin cambio | — | — | FR-PUB-04 | — |
 | 17 | Dos automatizaciones que se pisan | Un episodio da un solo aviso y termina con la regla de fin de FR-VIG-07 y FR-VIG-08 (dos publicaciones válidas; una ventana completa sin la condición), sin avisar de nuevo por el vaivén de la ventana móvil. Dos avisos de causas distintas (por ejemplo, fila 3) son mensajes distintos | — | Un aviso por episodio | — | — | FR-VIG-07, FR-VIG-08 | — |
@@ -1507,7 +1516,7 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 |---|---|---|---|---|
 | `nivel_invalido` | HA | `nivel`, campo `valido` | dos publicaciones seguidas con `valido`=false (60 s de separación, FR-PUB-03) | FR-VIG-07 |
 | `presion_invalida` | HA | `presion`, campo `valido` | dos publicaciones seguidas con `valido`=false | FR-VIG-07 |
-| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L de **entrada** a la cisterna (§6.7); límite en fsd_pending | FR-VIG-08 |
+| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L de **entrada** a la cisterna (§6.7), contando solo los tramos con `casa_cerrada`=true o con el permiso de la bomba `cortada` (campo `permiso` de `bomba/state`) | FR-VIG-08 |
 | `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas de los últimos 14 días (ventana móvil); un llenado a mitad no lo quita (la regla `deriva` salta ese tramo); límite: usa la entrada, no el consumo (fsd_pending) | FR-VIG-08 |
 
 ### 13.2 Requisitos
@@ -2048,16 +2057,18 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   cambia ningún permiso.
 - **FR-VIG-08** [Should] [derived, 2026-12-16] (A-03; FR-NIV-02, FR-MED-01, §6.7): el hub deberá
   avisar al propietario `nivel_atascado` cuando el nivel válido cambie ≤ 2 cm en 24 h mientras
-  `medidor` cuenta ≥ 200 L de entrada a la cisterna, y `nivel_deriva` cuando el nivel baje ≥ 0,5 cm
+  `medidor` cuenta ≥ 200 L de entrada a la cisterna, **contando solo los tramos sin consumo de la casa** (con
+  `casa_cerrada`=true o con el permiso de la bomba en `cortada`; una señal que falta no cuenta como tramo),
+  y `nivel_deriva` cuando el nivel baje ≥ 0,5 cm
   por cada 24 h sin entrada en el medidor en todas las semanas de los **últimos 14 días** (ventana móvil), con la
   hora de RD, en **≤ 1 h** desde que se cumpla la condición (el hub evalúa cada hora o menos), y un
   solo aviso por episodio. Los umbrales son los de fábrica de los procedimientos AGU-NIV-05 y
   AGU-NIV-06 (`diagnostico/procedimientos/`); el ajuste por casa (D25) lo lleva la configuración del
   hub, no el nodo. El episodio termina cuando la condición deja de cumplirse durante una ventana
   completa (24 h para `nivel_atascado`, 7 días para `nivel_deriva`), y un episodio nuevo da un aviso nuevo. Con
-  menos historial que la ventana, el hub no avisa. Limitación conocida (fsd_pending): «sin entrada»
-  no es «sin consumo»; si la casa gasta agua y el flotador de llenado no rellena (su banda muerta o un
-  corte del acueducto), esa bajada puede dar `nivel_deriva` sin fuga. El aviso no cambia ningún permiso.
+  menos historial que la ventana, el hub no avisa. Limitación conocida de `nivel_deriva`
+  (fsd_pending): «sin entrada» no es «sin consumo»; si la casa gasta agua y el flotador de llenado no
+  rellena (su banda muerta o un corte del acueducto), esa bajada puede dar `nivel_deriva` sin fuga. El aviso no cambia ningún permiso.
 - **FR-MAN-01** [Must] [user, 2026-12-13] (P41): HA solo deberá mandar la orden OTA
   (`cmd/ota`, §13.1) al nodo-agua dentro de la ventana de mantenimiento de `casa.yaml` (de
   fábrica, el primer sábado del mes de 8:00 a 10:00 a. m., hora de RD). Fuera de ella, solo la
@@ -2080,7 +2091,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-MAN-01 | HA de la casa con una versión nueva publicada; un martes, y luego con la ventana movida a dentro de 5 min | El martes no sale `cmd/ota`; en la ventana, sí | `cmd/ota` fuera de la ventana sin la acción manual del propietario | field |
 | FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con la válvula cerrada antes por `valvula/set` `cerrar` (V13 pide ABIERTA), y al final `abrir` | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la válvula cerrada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |
 | FR-MAN-03 | HA de la casa con la ventana movida a dentro de 5 min | Recordatorio en el teléfono en ≤ 1 min con la lista | Sin recordatorio; recordatorio fuera de la ventana | field |
-| FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con el nivel quieto (≤ 2 cm) y 250 L de entrada; (b) lo mismo con 150 L; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 250 L; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída | (a) `nivel_atascado` en ≤ 1 h con la hora; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (b), (d) o (f); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
+| FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con la casa cerrada (o la bomba cortada), el nivel quieto (≤ 2 cm) y 250 L de entrada; (a2) lo mismo con la casa abierta y la bomba permitida; (a3) lo mismo sin las señales `casa_cerrada` ni `bomba/state`; (b) como (a) con 150 L; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 250 L; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída | (a) `nivel_atascado` en ≤ 1 h con la hora; (a2) y (a3) ningún aviso; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (a2), (a3), (b), (d) o (f); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
 | FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false que HA recibe al reconectar | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-05 | HA de la casa; publicar desde otro cliente MQTT un `evento` `falla_nvs` (`init`) con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con el motivo y la hora | Sin aviso; aviso a más de 1 min | field |

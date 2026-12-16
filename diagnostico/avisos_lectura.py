@@ -1,0 +1,71 @@
+"""A-05 · avisos de lectura del hub: `nivel_atascado` y `nivel_deriva` (FSD §13.1, FR-VIG-08).
+
+Solo host y biblioteca estándar: sin red ni hardware; todavía no está conectado a la Pi. Se llama cada hora (o
+menos) con el historial de señales y devuelve los avisos nuevos y el estado de los episodios, que el que llama
+guarda tal cual (un dict con solo números, textos y booleanos) y devuelve en la vuelta siguiente.
+
+Historial: lista de muestras {"t": segundos, "senal": nombre, "valor": ...} como en motor.py:
+  nivel_cm, medidor_l          lo que publica el nodo (`nivel` con valido=true, `medidor.total_l`)
+  casa_cerrada                 bool (evento `casa_cerrada`)
+  bomba_permiso                "cortada" | "permitida" (`bomba/state`, campo `permiso`)
+
+Reglas (umbrales de fábrica de diagnostico/procedimientos/AGU-NIV-05 y AGU-NIV-06; el ajuste por casa es de la
+configuración del hub, no del nodo):
+  nivel_atascado  el nivel cambia ≤ 2 cm en 24 h mientras entran ≥ 200 L, contando SOLO los tramos con
+                  casa_cerrada=true o con el permiso de la bomba en `cortada` (decisión del propietario, 16-dic-2026:
+                  con la casa abierta y la bomba permitida el flotador rellena a la par del gasto y el nivel
+                  queda quieto sin falla). Termina cuando la condición falta 24 h seguidas.
+  nivel_deriva    el nivel baja ≥ 0,5 cm por cada 24 h sin entrada, todas las semanas de los ÚLTIMOS 14 días
+                  (ventana móvil). Termina cuando la condición falta 7 días seguidos; un episodio nuevo avisa
+                  de nuevo. Un solo aviso por episodio.
+Con menos historial que la ventana no avisa.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import motor  # noqa: E402
+from esquema import cargar  # noqa: E402
+
+H, DIA = motor.H, motor.DIA
+# aviso → (procedimiento de donde salen los umbrales, parámetros del hub, fin del episodio en segundos)
+AVISOS = {
+    "nivel_atascado": ("AGU-NIV-05", {"solo_sin_consumo": True}, 24 * H),
+    "nivel_deriva": ("AGU-NIV-06", {"ventana_dias": 14}, 7 * DIA),
+}
+
+
+def _detecciones(procedimientos=None):
+    procs = procedimientos if procedimientos is not None else cargar()[0]
+    por_codigo = {p["codigo"]: p for p in procs}
+    return {aviso: {**por_codigo[cod]["deteccion"], **extra} for aviso, (cod, extra, _) in AVISOS.items()}
+
+
+def condicion(historial, ahora, procedimientos=None):
+    """{aviso: evidencia o None}: si la condición de cada aviso se cumple AHORA (sin episodios)."""
+    out = {}
+    for aviso, det in _detecciones(procedimientos).items():
+        r = motor._REGLAS[det["regla"]](historial, det, ahora)
+        out[aviso] = r["evidencia"] if r else None
+    return out
+
+
+def evaluar(historial, ahora, estado=None, procedimientos=None):
+    """(avisos, estado_nuevo). Un aviso {aviso, t, evidencia} sale solo al empezar un episodio."""
+    estado = {k: dict(v) for k, v in (estado or {}).items()}
+    avisos = []
+    for aviso, ev in condicion(historial, ahora, procedimientos).items():
+        ep = estado.setdefault(aviso, {"activo": False, "libre_desde": None})
+        fin = AVISOS[aviso][2]
+        if ev is not None:
+            ep["libre_desde"] = None
+            if not ep["activo"]:
+                ep["activo"] = True
+                avisos.append({"aviso": aviso, "t": ahora, "evidencia": ev})
+        elif ep["activo"]:
+            if ep["libre_desde"] is None:
+                ep["libre_desde"] = ahora
+            if ahora - ep["libre_desde"] >= fin:
+                ep["activo"], ep["libre_desde"] = False, None
+    return avisos, estado

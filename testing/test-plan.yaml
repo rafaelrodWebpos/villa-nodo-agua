@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.26
+fsd_version: 0.8.27
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1105,21 +1105,37 @@ tests:
     phase: 2
     tier: host
     nivel: confort
-    verifies: [FR-VIG-07, FR-VIG-08]
+    verifies: [FR-VIG-07]
     needs: [hosted-ci]
     expect: >
-      parte de host de los contratos de FR-VIG-07 y FR-VIG-08 (A-03). FR-VIG-07: con nivel (o presion)
-      valido=false una sola vez, ningún aviso; con dos publicaciones seguidas a 60 s, un aviso
-      nivel_invalido (presion_invalida) con la hora de RD y uno solo por episodio, que termina con dos
-      publicaciones válidas; un mensaje retenido (marca retain) que llega al reconectar no cuenta; texto de
-      ha/avisos_texto.yaml. FR-VIG-08: con historiales simulados, nivel_atascado con 250 L de entrada y nivel
-      quieto 24 h (y no con 150 L); nivel_deriva con 15 días de caída 0,8 cm/día, también con un llenado a
-      mitad, y un episodio nuevo tras 7 días sin caída (y no con 10 días ni con una semana sin caída); sin historial que cubra la ventana, ningún aviso;
-      un aviso por episodio y uno nuevo solo en el episodio siguiente. Ninguno manda orden a la válvula ni
-      a la bomba. El aviso en el teléfono en el tiempo pedido queda para la puesta en marcha (field, §3.5)
-    impl: tests/ha/test_avisos_lectura.py   # CI job ha-config (por escribir con la implementación en HA y el hub)
+      parte de host del contrato de FR-VIG-07 (A-03). Con nivel (o presion) valido=false una sola vez, ningún
+      aviso; con dos publicaciones seguidas a 60 s, un aviso nivel_invalido (presion_invalida) con la hora de
+      RD y uno solo por episodio, que termina con dos publicaciones válidas; un mensaje retenido (marca
+      retain) que llega al reconectar no cuenta; texto de ha/avisos_texto.yaml. Ninguno manda orden a la
+      válvula ni a la bomba. El aviso en el teléfono en ≤ 1 min queda para la puesta en marcha (field, §3.5)
+    impl: tests/ha/test_avisos_lectura.py   # CI job ha-config (por escribir con la implementación en HA)
     status: not_run
-    xfail: {strict: true, reason: "A-03: el aviso en HA y en el hub todavía no está implementado; el FSD lo pide en 0.8.26"}
+    xfail: {strict: true, reason: "A-03: el aviso de validez en HA todavía no está implementado; el FSD lo pide en 0.8.26"}
+  - id: TC-VIG-A5
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: confort
+    verifies: [FR-VIG-08]
+    needs: [hosted-ci]
+    expect: >
+      parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 250 L de
+      entrada y el nivel quieto 24 h solo si es con casa_cerrada=true o con el permiso de la bomba cortada,
+      contando solo esos tramos (no con la casa abierta y la bomba permitida, ni sin esas señales, ni con 150 L,
+      ni con el nivel moviéndose más de 2 cm); nivel_deriva con 15 días de caída de 0,8 cm/día, también con un
+      llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días;
+      un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
+      7 días); sin historial que cubra la ventana, ningún aviso; solo devuelve avisos, ninguna orden a la
+      válvula ni a la bomba. El aviso en el teléfono queda para la puesta en marcha (field, §3.5)
+    impl: tests/host/test_avisos_lectura.py   # CI job host-tests; el hub todavía no lo llama (sin conectar)
+    status: implemented
   - id: TC-VIG-A3
     shape: atomic
     kind: standard
@@ -3347,8 +3363,7 @@ tier_checks:
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
 
 fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
-  - {date: 2026-12-16, origen: "FSD 0.8.26, 3.ª revisión independiente (observación)", nota: "al implementar el aviso nivel_deriva en el hub: la regla deriva de diagnostico/motor.py (_regla_deriva) cuenta las semanas desde la primera muestra del historial; FR-VIG-08 pide los últimos 14 días (ventana móvil) y un episodio nuevo con aviso nuevo. Pasarle la ventana o recortar el historial a 14 días; el caso (h) del contrato lo prueba"}
-  - {date: 2026-12-16, origen: "FSD 0.8.26, revisión independiente (hallazgo 2)", nota: "nivel_atascado y nivel_deriva (FR-VIG-08) usan la entrada del medidor (§6.7): con el flotador rellenando a la par del gasto el nivel queda quieto con ≥ 200 L de entrada y puede dar falso positivo en un día normal; la deriva igual, si la casa gasta agua con la banda muerta del flotador de llenado o con un corte del acueducto (revisión 2, N1). Decidir con el propietario una condición extra (por ejemplo, contar solo tramos con casa_cerrada=true o con la bomba apagada, o que el nivel esté por debajo del corte del flotador de llenado) antes de implementar el aviso en el hub; el procedimiento AGU-NIV-05 tiene el mismo límite"}
+  - {date: 2026-12-16, origen: "FSD 0.8.26, revisión independiente (hallazgo 2 y N1); atascado RESUELTO en 0.8.27", nota: "nivel_atascado quedó resuelto por decisión del propietario (solo tramos con casa_cerrada=true o bomba cortada, FR-VIG-08 0.8.27). Sigue abierto nivel_deriva: usa la entrada del medidor y no el consumo de la casa, así que con uso normal y la banda muerta del flotador de llenado (o un corte del acueducto) puede avisar sin fuga. Decidir con el propietario si cuenta solo tramos con casa_cerrada=true o con la bomba cortada, como el atascado, antes de conectar el aviso al hub real"}
   - {date: 2026-12-05, origen: "FSD 0.8.20 (G2/G6); clima 0.9.14 y seguridad 0.7.6 ya tienen el mismo diseño", nota: "decidir si FR-CAI-A1…A4 y FR-TIME-A1/A2 pasan a heredarse de clima (clima:FR-MQTT-10/11, clima:FR-TIME-07/08, subiendo la herencia desde 0.9.9) o se quedan como requisitos propios; hoy son propios porque agua tiene FR-CON-A2 en vez de T27/FR-CON-09 y `eventos_perdidos` en el status"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, modos de falla 9, 19 y 20", nota: "DECIDIDO por el propietario el 2026-12-05 — sin aviso por Telegram de falta de hora ni de caídas por ahora; solo se ven en HA (hora_valida, caidas_red, caidas_broker, ultima_caida)"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, FR-POR-A1", nota: "en la ronda del firmware, scripts/ci/c_cfg_01.py tiene que incluir sntp_host (o SNTP) en su lista de campos de cadena (hoy cubre los 7 de clima §17); cambio de CI, va por su PR"}

@@ -157,7 +157,61 @@ def _regla_estado(historial, det, ahora):
     return {"patron": patron, "desde": eps[0][0] if eps else None, "evidencia": ev}
 
 
+def _sin_consumo(historial, t):
+    """True si en t la casa no pudo estar gastando agua de la cisterna: `casa_cerrada` en true o el permiso de
+    la bomba en `cortada` (decisión del propietario, 16-dic-2026). Una señal que falta cuenta como que no."""
+    cc = valor_en(serie(historial, "casa_cerrada"), t)
+    bp = valor_en(serie(historial, "bomba_permiso"), t)
+    return cc is True or bp == "cortada"
+
+
+def _tramos_sin_consumo(historial, ini, fin):
+    """[(a, b)] dentro de [ini, fin] donde `_sin_consumo` se cumple, cortando en cada cambio de las dos señales."""
+    cortes = sorted({ini, fin} | {t for sen in ("casa_cerrada", "bomba_permiso")
+                                  for t, _ in serie(historial, sen) if ini < t < fin})
+    out = []
+    for a, b in zip(cortes, cortes[1:]):
+        if _sin_consumo(historial, a):
+            if out and out[-1][1] == a:
+                out[-1] = (out[-1][0], b)
+            else:
+                out.append((a, b))
+    return out
+
+
+def _regla_atascada_sin_consumo(historial, det, ahora):
+    """Como `atascada`, pero solo cuenta los tramos sin consumo de la casa (casa_cerrada o bomba cortada): ahí,
+    si entran litros y el nivel no se mueve, el sensor está atascado. Con la casa abierta y la bomba permitida el
+    nivel puede quedar quieto porque entra lo mismo que se gasta (el flotador rellena a la par). La entrada y el
+    movimiento del nivel se suman tramo por tramo; el movimiento de un tramo es su máximo menos su mínimo."""
+    ini = ahora - float(det["ventana_h"]) * H
+    niv = serie(historial, det["senal"])
+    med = serie(historial, det["contra"])
+    if not niv or not med or niv[0][0] > ini or med[0][0] > ini:
+        return None                                  # sin historial que cubra la ventana
+    cambio = consumo = 0.0
+    horas = 0.0
+    for a, b in _tramos_sin_consumo(historial, ini, ahora):
+        vals = [v for t, v in niv if a <= t <= b and isinstance(v, (int, float))]
+        v0 = valor_en(niv, a)
+        if isinstance(v0, (int, float)):
+            vals.append(v0)
+        m0, m1 = valor_en(med, a), valor_en(med, b)
+        if not vals or m0 is None or m1 is None:
+            continue                                 # tramo sin datos: no cuenta
+        cambio += max(vals) - min(vals)
+        consumo += m1 - m0
+        horas += (b - a) / H
+    if horas and cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_l"]:
+        return {"patron": "fija", "desde": ini,
+                "evidencia": {"cambio_cm": round(cambio, 2), "entrada_l": round(consumo, 1),
+                              "horas_sin_consumo": round(horas, 1), "ventana_h": det["ventana_h"]}}
+    return None
+
+
 def _regla_atascada(historial, det, ahora):
+    if det.get("solo_sin_consumo"):
+        return _regla_atascada_sin_consumo(historial, det, ahora)
     ini = ahora - float(det["ventana_h"]) * H
     niv = serie(historial, det["senal"])
     med = serie(historial, det["contra"])
@@ -192,11 +246,18 @@ def _regla_deriva(historial, det, ahora):
     dias = (ahora - t_ini) / DIA
     if dias < det["dias_min"]:
         return None
+    if det.get("ventana_dias"):          # ventana móvil (hub, FR-VIG-08): solo los últimos N días, contados hacia atrás
+        if dias < float(det["ventana_dias"]):
+            return None                  # sin historial que cubra la ventana
+        t_ini = ahora - float(det["ventana_dias"]) * DIA
+        dias = float(det["ventana_dias"])
     tol = float(det["consumo_max_l"])
     subida = float(det.get("subida_max_cm", 1.0))
     semana = float(det.get("semana_dias", 7)) * DIA          # el banco la acorta (ajustes)
     semanas = {}
     for a, b in zip(niv, niv[1:]):
+        if b[0] < t_ini:
+            continue                     # antes de la ventana móvil (si no hay ventana, t_ini es la primera muestra)
         ma, mb = valor_en(med, a[0]), valor_en(med, b[0])
         if ma is None or mb is None or mb - ma > tol or b[1] - a[1] > subida:
             continue
