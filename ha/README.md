@@ -5,16 +5,17 @@
 | `vistas/agua.yaml` | Vista «Agua» del panel BETA 0.3: cisterna en % (umbral del 25 %, rojo por debajo), presión, consumo del día en galones y litros, válvula general y sensores de fuga |
 | `vistas/tiempo.yaml` | Vista «Tiempo»: estación exterior WS69 por el SDR |
 | `paquetes/agua.yaml` | Consumo del día desde el medidor del nodo: litros (`utility_meter` diario) y galones |
+| `paquetes/avisos_lectura.yaml` | Avisos de lectura no válida (FR-VIG-07): `nivel_invalido` y `presion_invalida` con dos publicaciones seguidas de `valido`=false; un solo aviso por episodio; usa ayudantes `input_number` e `input_boolean` y `script.agua_aviso` |
 | `paquetes/avisos_nodo.yaml` | Avisos al propietario por los eventos del nodo de agua (FR-VIG-02 a FR-VIG-06, con `flotador_pegado`) |
 | `paquetes/mantenimiento_agua.yaml` | Ventana de mantenimiento (P41): OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula con su resultado (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). Necesita `binary_sensor.agua_ventana_mantenimiento`, que sale del archivo de la casa con `scripts/casa/ha_agua.py` |
 | `paquetes/estacion_tiempo.yaml` | Sensores de la estación desde rtl_433 por MQTT, lluvia hoy/24 h/7 días, «lluvia próxima» y aviso de pila baja |
 
-Pruebas: `tests/ha/test_vistas.py` y `tests/ha/test_mantenimiento.py` (CI, job `ha-config`), sin HA real.
+Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha/test_avisos_lectura.py` (CI, job `ha-config`), sin HA real.
 
 ## Instalación (nada de esto va al repositorio)
 
 1. Paquete: en `configuration.yaml`, `homeassistant: packages: !include_dir_named packages`, y copiar
-   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/mantenimiento_agua.yaml` y
+   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/avisos_lectura.yaml`, `paquetes/mantenimiento_agua.yaml` y
    `paquetes/estacion_tiempo.yaml` a `packages/`, más el paquete de la casa que genera
    `python3 scripts/casa/ha_agua.py <casa.yaml> packages/agua_casa.yaml` (sondas y ventana).
 2. Vistas: en un panel en modo YAML, `views: [!include vistas/agua.yaml, !include vistas/tiempo.yaml]`;

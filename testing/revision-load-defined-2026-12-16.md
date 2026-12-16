@@ -56,3 +56,15 @@ Revisor independiente por cada diff (HEAD~1..HEAD), sin la conclusión del autor
 | 0.8.29 (`nivel_deriva` con el mismo filtro, ≥ 24 h por semana) | media: `_tramos_sin_consumo` cuadrático (3–5 min con muestras cada minuto); baja: nombres de pruebas y caso (k) del mínimo de 24 h; info: filtro `subida_max_cm` inclina hacia la caída con ruido (ya existía) | series armadas una vez y `valor_en` con bisect (prueba de tiempo); caso (k) en contrato y prueba; el ruido y la semana abierta a fsd_pending |
 
 Las bajas se cerraron con los arreglos que indicó el revisor, sin otra pasada; el siguiente «revisa» del PM las audita.
+
+## FSD 0.8.30 (A-09, parte de HA de FR-VIG-07): SHUT, SHUT, OPEN (3 rondas)
+
+El disparador MQTT de HA no expone `retain`, así que FR-VIG-07 pasó de «marca retain» a «frescura» (FSD 0.8.30).
+
+| Ronda | Veredicto | Hallazgo principal | Resolución |
+|---|---|---|---|
+| 1.ª | SHUT | Un retenido duplicado (reconexión < 60 s, mismo `ts` reciente) contaba como la segunda publicación; las `variables` de HA corren antes de las `conditions`; el reloj desfasado > 150 s silenciaba el aviso; script después de marcar el episodio | `ts` posterior al último contado, continuidad de 120 s, `p` blindado, ventana de 150 s fuera, script primero; pruebas nuevas |
+| 2.ª | SHUT | La excepción «`ts` retrocede > 600 s cuenta» dejaba contar un retenido viejo de la base del broker, y el FSD no la decía | Un retroceso > 10 min no cuenta, fija el punto de partida y reinicia los contadores; FSD y prueba |
+| 3.ª | OPEN | Detalle opcional: el FSD no dice que el `ts` del retroceso pasa a ser el punto de partida | Anotado aquí; solo está en el comentario del paquete |
+
+Anotado sin acción (info del revisor): los ayudantes son únicos para todos los nodos `agua-*` (con dos nodos de agua se mezclarían); el simulador de la prueba no pasa las variables por `literal_eval` como HA (el revisor comprobó las plantillas a mano).
