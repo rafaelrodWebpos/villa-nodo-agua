@@ -11,6 +11,7 @@ ver») hasta la pieza. Por ahora vive aquí; más adelante se muda al repo del h
 | `esquema.py` | El formato 1 (descrito arriba del archivo) y su validador; `cargar()` lee y valida todos |
 | `motor.py` | Motor de reglas: `diagnosticar(historial, procedimientos)`, `desde_mqtt(...)` y `Guia` (paso a paso). Solo biblioteca estándar, local, sin internet |
 | `revisiones.py` | Motor de revisiones sugeridas: `sugerir(aviso, lecturas)` da las fallas probables de `historico_fallas.yaml` ordenadas, o «no sé». Solo host, sin conectar a nada; pruebas en `../tests/host/test_revisiones.py` |
+| `textos_fallas.yaml` | Para cada una de las 12 fallas: texto del propietario (2 líneas, sin jerga) y del técnico (pasos, herramienta, tiempo). Exigido por `../scripts/ci/textos_fallas_check.py` (CI) |
 | `../scripts/ci/diagnostico_check.py` | CI: formato válido y cada procedimiento con su prueba de banco escrita |
 | `../tests/host/test_diagnostico.py` | Pruebas de host con historiales simulados para cada código |
 | `../tests/bench/diagnostico_banco.py` | Prueba de banco que provoca cada falla con el protoboard (escrita, sin correr) |

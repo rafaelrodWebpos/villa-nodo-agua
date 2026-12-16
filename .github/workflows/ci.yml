@@ -69,6 +69,10 @@ jobs:
         run: python3 scripts/ci/historico_check.py
       - name: A-34 motor de revisiones sugeridas — un caso por falla y el «no sé» (host)
         run: python3 tests/host/test_revisiones.py
+      - name: A-34 textos de las fallas — propietario (2 líneas) y técnico por cada falla de la hoja
+        run: |
+          python3 scripts/ci/textos_fallas_check.py
+          python3 tests/host/test_textos_fallas.py
       - name: Textos de los avisos — un texto por evento del FSD
         run: python3 scripts/ci/avisos_texto_check.py
 
