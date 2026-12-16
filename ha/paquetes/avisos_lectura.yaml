@@ -90,23 +90,25 @@ automation:
       #     callado, o la primera vez) el mensaje que llega pudo ser un retenido: no cuenta y los contadores
       #     vuelven a 0 (el estado del episodio activo no cambia);
       #   - con `ts`: debe ser POSTERIOR al último `ts` ya contado (el retenido de una reconexión corta es el
-      #     mismo mensaje y trae el mismo `ts`; si el reloj del nodo retrocede más de 10 min se acepta);
+      #     mismo mensaje y trae el mismo `ts`); si el reloj del nodo retrocede más de 10 min, el mensaje no cuenta
+      #     pero se toma su `ts` como punto de partida y los contadores vuelven a 0;
       #   - sin `ts` (sin hora, FR-TIME-A3): solo si pasaron ≥ 45 s desde el anterior. Límite: un retenido sin
       #     `ts` que llegue ≥ 45 s después del anterior puede contar.
       gap: "{{ ahora_s | float(0) - states('input_number.agua_nivel_t_ultimo') | float(0) }}"
       continuo: "{{ gap | float(0) <= 120 }}"
-      ts_nuevo: >-
-        {{ p.get('ts') is number and (p.ts > states('input_number.agua_nivel_ts_contado') | float(0)
-             or p.ts < states('input_number.agua_nivel_ts_contado') | float(0) - 600) }}
+      ts_nuevo: "{{ p.get('ts') is number and p.ts > states('input_number.agua_nivel_ts_contado') | float(0) }}"
+      # reloj del nodo que retrocede más de 10 min: ese mensaje no cuenta (pudo ser un retenido viejo de la base
+      # del broker), pero se toma su `ts` como nuevo punto de partida y los contadores vuelven a 0
+      ts_retrocede: "{{ p.get('ts') is number and p.ts < states('input_number.agua_nivel_ts_contado') | float(0) - 600 }}"
       fresca: >-
         {{ continuo | bool and ((ts_nuevo | bool) if p.get('ts') is number else (gap | float(0) >= 45)) }}
       invalido: "{{ not p.valido }}"
       n_inv: >-
         {{ (states('input_number.agua_nivel_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
-            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_nivel_invalidas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool or ts_retrocede | bool) else (states('input_number.agua_nivel_invalidas') | int(0)) }}
       n_val: >-
         {{ (states('input_number.agua_nivel_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
-            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_nivel_validas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool or ts_retrocede | bool) else (states('input_number.agua_nivel_validas') | int(0)) }}
       activo: "{{ is_state('input_boolean.agua_nivel_aviso_activo', 'on') }}"
       emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
       terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
@@ -121,7 +123,7 @@ automation:
         data: {value: "{{ [n_val | int, 100] | min }}"}
       - if:
           - condition: template
-            value_template: "{{ ts_nuevo | bool }}"
+            value_template: "{{ ts_nuevo | bool or ts_retrocede | bool }}"
         then:
           - action: input_number.set_value
             target: {entity_id: input_number.agua_nivel_ts_contado}
@@ -168,23 +170,25 @@ automation:
       #     callado, o la primera vez) el mensaje que llega pudo ser un retenido: no cuenta y los contadores
       #     vuelven a 0 (el estado del episodio activo no cambia);
       #   - con `ts`: debe ser POSTERIOR al último `ts` ya contado (el retenido de una reconexión corta es el
-      #     mismo mensaje y trae el mismo `ts`; si el reloj del nodo retrocede más de 10 min se acepta);
+      #     mismo mensaje y trae el mismo `ts`); si el reloj del nodo retrocede más de 10 min, el mensaje no cuenta
+      #     pero se toma su `ts` como punto de partida y los contadores vuelven a 0;
       #   - sin `ts` (sin hora, FR-TIME-A3): solo si pasaron ≥ 45 s desde el anterior. Límite: un retenido sin
       #     `ts` que llegue ≥ 45 s después del anterior puede contar.
       gap: "{{ ahora_s | float(0) - states('input_number.agua_presion_t_ultimo') | float(0) }}"
       continuo: "{{ gap | float(0) <= 120 }}"
-      ts_nuevo: >-
-        {{ p.get('ts') is number and (p.ts > states('input_number.agua_presion_ts_contado') | float(0)
-             or p.ts < states('input_number.agua_presion_ts_contado') | float(0) - 600) }}
+      ts_nuevo: "{{ p.get('ts') is number and p.ts > states('input_number.agua_presion_ts_contado') | float(0) }}"
+      # reloj del nodo que retrocede más de 10 min: ese mensaje no cuenta (pudo ser un retenido viejo de la base
+      # del broker), pero se toma su `ts` como nuevo punto de partida y los contadores vuelven a 0
+      ts_retrocede: "{{ p.get('ts') is number and p.ts < states('input_number.agua_presion_ts_contado') | float(0) - 600 }}"
       fresca: >-
         {{ continuo | bool and ((ts_nuevo | bool) if p.get('ts') is number else (gap | float(0) >= 45)) }}
       invalido: "{{ not p.valido }}"
       n_inv: >-
         {{ (states('input_number.agua_presion_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
-            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_presion_invalidas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool or ts_retrocede | bool) else (states('input_number.agua_presion_invalidas') | int(0)) }}
       n_val: >-
         {{ (states('input_number.agua_presion_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
-            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_presion_validas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool or ts_retrocede | bool) else (states('input_number.agua_presion_validas') | int(0)) }}
       activo: "{{ is_state('input_boolean.agua_presion_aviso_activo', 'on') }}"
       emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
       terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
@@ -199,7 +203,7 @@ automation:
         data: {value: "{{ [n_val | int, 100] | min }}"}
       - if:
           - condition: template
-            value_template: "{{ ts_nuevo | bool }}"
+            value_template: "{{ ts_nuevo | bool or ts_retrocede | bool }}"
         then:
           - action: input_number.set_value
             target: {entity_id: input_number.agua_presion_ts_contado}

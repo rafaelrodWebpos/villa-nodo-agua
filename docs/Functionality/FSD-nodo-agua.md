@@ -308,7 +308,7 @@ change_history:
     (1) continuidad: si el mensaje anterior llegó hace más de 120 s (HA o el broker caídos, el nodo callado, o la
     primera vez), el mensaje que llega pudo ser un retenido: no cuenta y los contadores vuelven a 0; (2) con `ts`,
     solo cuenta si su `ts` es posterior al último ya contado (el retenido de una reconexión corta es el mismo
-    mensaje y trae el mismo `ts`); (3) sin `ts` (FR-TIME-A3), solo si pasaron ≥ 45 s desde el anterior. Límite
+    mensaje y trae el mismo `ts`; si el `ts` retrocede más de 10 min, ese mensaje no cuenta y los contadores vuelven a 0); (3) sin `ts` (FR-TIME-A3), solo si pasaron ≥ 45 s desde el anterior. Límite
     conocido: sin `ts`, un retenido que llegue ≥ 45 s después del anterior puede contar. Costo: tras un hueco el
     aviso tarda una publicación más. Salió de la revisión independiente (un duplicado de una reconexión corta daba
     un aviso con una sola publicación). §4.9 filas 5–6 y contrato. El nodo y su firmware no cambian. Sin 24 h.
@@ -2080,7 +2080,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   marca `retain`, así que HA reconoce lo retenido por su frescura: (1) si el mensaje anterior llegó hace más
   de 120 s (hueco de HA, del broker o del nodo, o la primera vez), el que llega no cuenta y los contadores
   vuelven a 0; (2) con `ts`, solo cuenta si su `ts` es posterior al último ya contado (el retenido de una
-  reconexión corta es el mismo mensaje, con el mismo `ts`); (3) sin `ts` (sin hora, FR-TIME-A3), solo si
+  reconexión corta es el mismo mensaje, con el mismo `ts`; si el `ts` retrocede más de 10 min —reloj del nodo o retenido viejo de la base del broker—, ese mensaje no cuenta y los contadores vuelven a 0); (3) sin `ts` (sin hora, FR-TIME-A3), solo si
   pasaron ≥ 45 s desde el anterior. Solo cuentan las publicaciones nuevas del nodo (límite: sin `ts`, un
   retenido ≥ 45 s después del anterior puede contar). El episodio termina con dos publicaciones seguidas con `valido`=true. El aviso no
   cambia ningún permiso.

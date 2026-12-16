@@ -177,11 +177,23 @@ def test_con_el_reloj_de_ha_desfasado_el_aviso_sale_igual():
     assert len(ha.avisos) == 1
 
 
-def test_el_reloj_del_nodo_que_retrocede_mucho_no_silencia_el_aviso():
+def test_el_reloj_del_nodo_que_retrocede_mucho_no_silencia_el_aviso_pero_tarda_una_publicacion():
     ha = Ha()
     ha.llega("nivel", muestra(True, ts=T0 + 100_000), avanza=0)
-    for k in range(2):                                      # el nodo vuelve a una hora 28 h atrasada
+    for k in range(3):                                      # el nodo vuelve a una hora 28 h atrasada
         ha.llega("nivel", muestra(False, ts=T0 + k * 60), avanza=60)
+    assert len(ha.avisos) == 1                              # la 1.ª (el salto) no cuenta; las otras dos sí
+
+
+def test_un_retenido_viejo_de_la_base_del_broker_no_cuenta():
+    """El broker se reinicia solo y devuelve un `nivel` inválido de hace 25 min: no puede dar aviso con una real."""
+    ha = Ha()
+    for _ in range(3):
+        ha.llega("nivel", fresca(ha, True))
+    ha.llega("nivel", muestra(False, ts=int(ha.ahora) - 1500), avanza=30)      # el retenido de la base guardada
+    ha.llega("nivel", fresca(ha, False))                                         # una sola publicación real
+    assert ha.avisos == []
+    ha.llega("nivel", fresca(ha, False))
     assert len(ha.avisos) == 1
 
 
