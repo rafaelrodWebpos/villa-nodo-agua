@@ -1,0 +1,150 @@
+# Textos de apoyo del artefacto de mantenimiento (A-34), uno por cada falla de historico_fallas.yaml.
+# - propietario: EXACTAMENTE 2 líneas, lo que ve el propietario, sin jerga (sin mA, I²C, opto, GPIO…).
+#   Estilo de docs/UserDocumentation/Guia-avisos-agua.md: qué pasa y qué hacer; el nodo protege solo.
+# - tecnico: pasos (con «qué debes ver»), herramienta y tiempo estimado [mín, máx] en minutos. El tiempo
+#   es el de la hoja de fallas (la misma fuente); lo comprueba scripts/ci/textos_fallas_check.py.
+# Ningún paso pide abrir una placa azul ni tocar 120/240 V. Unidades: psi y °C, nunca bar. Sin datos de casa.
+version: 1
+textos:
+  AGU-SIN-01:
+    propietario:
+    - "El panel no muestra el nivel de la cisterna. El nodo sigue cuidando la bomba con el flotador."
+    - "Avise a mantenimiento en la próxima visita; no hace falta correr."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, destornillador plano pequeño]
+      tiempo_min: [15, 60]
+      pasos:
+      - "Foto de la bornera del lazo en el gabinete y de la salida del elevador de 24 V. Qué debes ver: cada hilo en su borne según la etiqueta, sin verde ni blanco en el cobre y ninguno flojo."
+      - "Multímetro en V CC entre la salida + del elevador y GND. Qué debes ver: 22,8–25,2 V. Si no, el problema es el elevador, no el cable."
+      - "Mida en los dos extremos de la resistencia de 150 Ω. Qué debes ver: 0,6–3,0 V. Con 0 V y los 24 V presentes, el lazo está abierto."
+      - "Limpie y apriete los bornes del lazo. Si sigue en 0 V, mida continuidad de cada hilo hasta la cisterna."
+  AGU-NIV-02:
+    propietario:
+    - "El nivel aparece y desaparece en el panel, con varios avisos de «nivel inválido» en el día."
+    - "Es un cable o un borne con mal contacto. Avise a mantenimiento; el nodo sigue protegiendo solo."
+    tecnico:
+      herramienta: [multímetro, destornillador plano pequeño, limpiador de contactos, termocontráctil con adhesivo]
+      tiempo_min: [30, 120]
+      pasos:
+      - "Abra el gabinete y mire los bornes del lazo de nivel. Qué debes ver: cobre limpio y sin hilos flojos."
+      - "Mida la tensión en la resistencia de 150 Ω y mueva con la mano el cable a la entrada de los bornes. Qué debes ver: la lectura fija; si salta o cae a 0 V, el contacto está flojo."
+      - "Repita moviendo el cable en el pasamuro y en la canaleta. Si la lectura salta en un punto, ahí está el daño."
+      - "Mire dentro del gabinete y el empalme del transductor en la cisterna. Qué debes ver: sin humedad; si hay, séquelo y selle con termocontráctil."
+  AGU-NIV-03:
+    propietario:
+    - "El panel muestra un nivel inválido con un valor fijo muy alto."
+    - "Puede haber agua en un conector del sensor. Avise a mantenimiento en la próxima visita."
+    tecnico:
+      herramienta: [multímetro, resistencia de 150 Ω ± 1 %, termocontráctil con adhesivo]
+      tiempo_min: [20, 90]
+      pasos:
+      - "En la cisterna, abra el empalme o conector del cable del transductor. Qué debes ver: seco; si hay agua, séquelo y selle de nuevo."
+      - "Apague el nodo, suelte el par de hilos y mida la resistencia entre ellos. Qué debes ver: no un corto (cerca de 0 Ω)."
+      - "Con el nodo apagado, mida la resistencia del lazo en el gabinete. Qué debes ver: 150 Ω."
+      - "En el panel, abra la configuración de la casa y compare el valor de resistencia con la real. Si no coincide, corríjalo."
+      - "Si nada de lo anterior explica la lectura, cambie el transductor."
+  AGU-NIV-04:
+    propietario:
+    - "El panel deja de mostrar a la vez el nivel, la presión y la batería, y llega el aviso de falla del convertidor."
+    - "El nodo cierra el agua y corta la bomba mientras dure. Avise a mantenimiento; no toque el gabinete."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, placa convertidora de repuesto]
+      tiempo_min: [15, 60]
+      pasos:
+      - "Abra el gabinete y mire los cuatro cables de la placa azul del nivel. Qué debes ver: todos firmes y cada uno donde dice la etiqueta."
+      - "Con el nodo encendido, mida entre VDD y GND de esa placa. Qué debes ver: 3,3 V."
+      - "Mire el puente de dirección de la placa. Qué debes ver: en la posición de la etiqueta; si se movió, devuélvalo."
+      - "Apague el nodo, cambie la placa por la de repuesto, con el puente igual, y enciéndalo. Qué debes ver: el nivel vuelve al panel."
+  AGU-NIV-05:
+    propietario:
+    - "El nivel de la cisterna no baja aunque se está gastando agua."
+    - "Puede ser el sensor de nivel. Avise a mantenimiento en la próxima visita; la bomba sigue protegida por el flotador."
+    tecnico:
+      herramienta: [tapón de venteo con filtro, transductor de repuesto]
+      tiempo_min: [20, 90]
+      pasos:
+      - "En la cisterna, mire la punta seca del cable del transductor, donde sale el tubito de venteo. Qué debes ver: tubito libre y seco; si está tapado o mojado, cambie el tapón de venteo."
+      - "Suba el transductor 20 cm sin sacarlo del agua. Qué debes ver: el nivel del panel baja unos 20 cm; si no se mueve, el transductor está dañado."
+      - "Vuelva a bajarlo, cierre todas las llaves de la casa y mire el total del medidor en el panel 5 minutos. Qué debes ver: el total quieto; si sube, hay consumo real o pulsos falsos."
+  AGU-NIV-06:
+    propietario:
+    - "El nivel de la cisterna baja poco a poco desde hace semanas aunque no se usa agua."
+    - "Puede haber una fuga lenta. Avise a mantenimiento; no corta nada, es un aviso."
+    tecnico:
+      herramienta: [cinta métrica o vara marcada, marcador o cinta adhesiva]
+      tiempo_min: [30, 180]
+      pasos:
+      - "Cierre la entrada de llenado, no use agua y marque en la pared de la cisterna dónde está el agua. Vuelva en 24 h."
+      - "Mida con la vara o la cinta la altura del agua desde el fondo y compárela con el nivel en cm del panel. Qué debes ver: la misma cifra; si el panel difiere, el cero del transductor se corrió."
+      - "Si la marca bajó de verdad, revise paredes y tubería de la cisterna en busca de humedad."
+  AGU-SIN-02:
+    propietario:
+    - "El panel no muestra la presión del agua y llega el aviso de presión inválida."
+    - "El nodo no usa la presión para decidir y la bomba sigue protegida. Avise a mantenimiento en la próxima visita."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, destornillador plano pequeño]
+      tiempo_min: [15, 60]
+      pasos:
+      - "Foto de la bornera del sensor de presión. Qué debes ver: tres hilos (5 V, GND y señal), cada uno en su borne, con el cobre limpio."
+      - "Multímetro en V CC entre el + y el GND del sensor. Qué debes ver: 4,75–5,25 V."
+      - "Entre la señal y GND, con la bomba parada y sin presión. Qué debes ver: cerca de 0,5 V; con la bomba andando debe subir."
+      - "Si el paso 2 está bien y el 3 da 0 V o 5 V, limpie y apriete los tres bornes y mida continuidad del hilo de señal hasta el sensor."
+  AGU-SIN-03:
+    propietario:
+    - "Una sonda de fuga dejó de dar lectura (cable cortado o sucio)."
+    - "Con la casa cerrada, si fallan dos sondas el nodo cierra el agua. Revise en la próxima visita; si son dos, hoy."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro en ohmios, destornillador plano pequeño]
+      tiempo_min: [15, 60]
+      pasos:
+      - "Foto de la bornera de la sonda y de su etiqueta. Qué debes ver: sus dos hilos en la entrada de esa sonda, apretados y sin verde ni blanco."
+      - "Desactive «casa cerrada» en HA (así soltar la sonda no cierra el agua). Suelte los dos hilos de la sonda en la bornera y mida ohmios entre ellos con la sonda seca. Qué debes ver: cerca de 10 kΩ."
+      - "Si da OL (abierto), mida lo mismo en la sonda. Si allí da 10 kΩ, el corte está en el cable; si no, la resistencia está suelta."
+      - "Si da 10 kΩ y la falla sigue, mire la etiqueta del hilo: puede estar en la entrada de otra sonda. Al terminar, active «casa cerrada» de nuevo si corresponde."
+  AGU-SIN-04:
+    propietario:
+    - "Llega el aviso de falla de la válvula o de movimiento manual, y el panel dice «desconocida» o «falla»."
+    - "No fuerce la válvula. Pregunte si alguien la tocó; si nadie, avise a mantenimiento."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, destornillador plano pequeño]
+      tiempo_min: [20, 90]
+      pasos:
+      - "Mire el indicador o la palanca de la válvula. Si NO llegó al extremo, el problema es el motor, no el final de carrera."
+      - "Si llegó, foto de la bornera de los finales. Qué debes ver: cada hilo en el borne de su final, el común de 12 V apretado y el cobre limpio."
+      - "Multímetro en V CC contra GND en el borne «12 V al cable» de ese final. Qué debes ver: 12–14,6 V; 0 V quiere decir que falta el 12 V de los optos."
+      - "Entre los pines 1 y 2 del opto de ese final, con el final cerrado. Qué debes ver: cerca de 1,1 V. Con 0 V y 12 V presentes, hay hilo cortado o borne sulfatado: limpie, apriete y mida continuidad hasta la válvula."
+  AGU-SIN-05:
+    propietario:
+    - "Llega el aviso de falla del flotador de la cisterna."
+    - "La bomba queda cortada por seguridad. Avise a mantenimiento en la próxima visita."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, destornillador plano pequeño]
+      tiempo_min: [20, 90]
+      pasos:
+      - "Foto de la bornera del flotador en el gabinete y de la bornera de la tapa de la cisterna. Qué debes ver: dos hilos apretados y sin verde ni blanco en el cobre."
+      - "Multímetro en V CC entre el borne «12 V al cable» del flotador y GND. Qué debes ver: 12–14,6 V."
+      - "Entre los pines 1 y 2 de su opto, con la cisterna llena. Qué debes ver: cerca de 1,1 V."
+      - "Si da 0 V con los 12 V presentes, vaya a la cisterna, suelte los hilos del flotador y mida continuidad subiéndolo con la mano. Qué debes ver: continuidad arriba y abierto abajo; si el flotador está bien, el corte está en el cable o la bornera de la tapa."
+  AGU-SIN-06:
+    propietario:
+    - "Llega el aviso «medidor sin pulsos»: el consumo del panel no sube aunque la cisterna se llena."
+    - "No afecta la protección. Avise a mantenimiento en la próxima visita."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro, destornillador plano pequeño]
+      tiempo_min: [15, 60]
+      pasos:
+      - "Foto de los bornes del medidor y de su bornera en el gabinete. Qué debes ver: los dos hilos del contacto apretados y sin verde ni blanco."
+      - "Con la cisterna llenándose, multímetro en V CC entre los pines 1 y 2 del opto del medidor, mirando la aguja del dial. Qué debes ver: pasa de 0 V a cerca de 1,1 V y vuelve, una vez por vuelta."
+      - "Si siempre da 0 V, mida el borne «12 V al cable» (12–14,6 V). Si está bien, el corte o el sulfato está en el cable o en los bornes del medidor."
+  AGU-SIN-07:
+    propietario:
+    - "El panel deja de mostrar a la vez nivel, presión, sondas y batería, y llega el aviso de falla del convertidor."
+    - "El nodo cierra el agua y corta la bomba mientras dure. Avise a mantenimiento; no toque el gabinete."
+    tecnico:
+      herramienta: [teléfono para fotos, multímetro]
+      tiempo_min: [20, 90]
+      pasos:
+      - "Foto del reverso de la placa y de la regleta del bus de las placas azules. Qué debes ver: cada cable donde dice el firmware (SDA al IO 8, SCL al IO 9) y la regleta seca, sin verde ni blanco entre hilos. Esto va antes de medir o cambiar piezas."
+      - "Con el nodo encendido y quieto, multímetro en V CC contra GND en la regleta del bus. Qué debes ver: cerca de 3,3 V en SDA y en SCL."
+      - "Si SDA está cerca de 0 V, apague el nodo, suelte el conector del bus de una placa azul a la vez y mida de nuevo encendido. La placa con la que vuelven los 3,3 V es la dañada."
+      - "Si nada cambia, seque y limpie la regleta y confirme el cableado SDA e SCL."
