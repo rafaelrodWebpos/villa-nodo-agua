@@ -162,6 +162,8 @@ def _sin_consumo(historial, t):
     la bomba en `cortada` (decisión del propietario, 16-dic-2026). Una señal que falta cuenta como que no."""
     cc = valor_en(serie(historial, "casa_cerrada"), t)
     bp = valor_en(serie(historial, "bomba_permiso"), t)
+    if isinstance(cc, str):                          # HA lo da como texto: «true», «on»
+        cc = cc.strip().lower() in ("true", "on")
     return cc is True or bp == "cortada"
 
 
@@ -193,11 +195,13 @@ def _regla_atascada_sin_consumo(historial, det, ahora):
     horas = 0.0
     for a, b in _tramos_sin_consumo(historial, ini, ahora):
         vals = [v for t, v in niv if a <= t <= b and isinstance(v, (int, float))]
+        if len(vals) < max(1, int((b - a) // H)):
+            continue                                 # sin lecturas válidas del nivel en el tramo (≥ 1 por hora): no cuenta
         v0 = valor_en(niv, a)
         if isinstance(v0, (int, float)):
             vals.append(v0)
         m0, m1 = valor_en(med, a), valor_en(med, b)
-        if not vals or m0 is None or m1 is None:
+        if m0 is None or m1 is None:
             continue                                 # tramo sin datos: no cuenta
         cambio += max(vals) - min(vals)
         consumo += m1 - m0
@@ -256,8 +260,8 @@ def _regla_deriva(historial, det, ahora):
     semana = float(det.get("semana_dias", 7)) * DIA          # el banco la acorta (ajustes)
     semanas = {}
     for a, b in zip(niv, niv[1:]):
-        if b[0] < t_ini:
-            continue                     # antes de la ventana móvil (si no hay ventana, t_ini es la primera muestra)
+        if a[0] < t_ini:
+            continue                     # el par que cruza el inicio de la ventana móvil no cuenta (con hueco largo mezclaría días de antes)
         ma, mb = valor_en(med, a[0]), valor_en(med, b[0])
         if ma is None or mb is None or mb - ma > tol or b[1] - a[1] > subida:
             continue

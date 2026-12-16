@@ -81,6 +81,18 @@ class NivelAtascado(unittest.TestCase):
         h = historial(10, self.QUIETO, lambda t: 1000 / 10, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
 
+    def test_nivel_sin_lecturas_validas_con_el_medidor_contando_no_es_atascado(self):
+        """Dato viejo: el nivel dejó de llegar (o es no válido) y el medidor sigue contando; no es un nivel quieto."""
+        h = [m for m in historial(25, self.QUIETO, lambda t: 288 / 24, cerrada=lambda t: True)
+             if not (m["senal"] == "nivel_cm" and m["t"] > 0)]
+        self.assertIsNone(atascado(h, 25 * H))
+
+    def test_casa_cerrada_como_texto_de_ha(self):
+        for v, esperado in (("true", True), ("on", True), ("ON", True), ("false", False), ("off", False), ("quizas", False)):
+            with self.subTest(v):
+                h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t, v=v: v)
+                self.assertEqual(atascado(h) is not None, esperado)
+
     def test_la_guia_de_diagnostico_sigue_igual(self):
         """AGU-NIV-05 sin la marca del hub se evalúa como siempre (cuenta todo el día, con o sin casa cerrada)."""
         h = historial(25, self.QUIETO, lambda t: 250 / 24)
@@ -130,10 +142,9 @@ class NivelDeriva(unittest.TestCase):
         """Tres semanas planas y 14 días de caída: la ventana móvil solo mira los últimos 14."""
         h = historial(35 * 24, caida(99, planas=[(0, 21)]), self.SIN_ENTRADA, paso=3600.0)
         self.assertIsNotNone(deriva(h))
-        viejo = [m for m in h if True]
         # el motor sin ventana móvil contaría desde la primera muestra y no vería deriva (las semanas planas bajan la mínima)
         proc = next(p for p in cargar()[0] if p["codigo"] == "AGU-NIV-06")
-        self.assertIsNone(motor._REGLAS["deriva"](viejo, proc["deteccion"], max(m["t"] for m in h)))
+        self.assertIsNone(motor._REGLAS["deriva"](h, proc["deteccion"], max(m["t"] for m in h)))
 
     def test_el_consumo_de_la_casa_se_salta_igual_que_siempre(self):
         """Cada hora de consumo no cuenta; la regla sigue siendo la del motor."""
