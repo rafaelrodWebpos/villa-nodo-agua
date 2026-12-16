@@ -20,7 +20,9 @@ configuración del hub, no del nodo):
                   piscina, `medidor/set`, con el margen `consumo_margen_min` de P32; A-07). Termina cuando la condición
                   falta 24 h seguidas.
   nivel_deriva    el nivel baja ≥ 0,5 cm por cada 24 h sin entrada, todas las semanas de los ÚLTIMOS 14 días
-                  (ventana móvil). Termina cuando la condición falta 7 días seguidos; un episodio nuevo avisa
+                  (ventana móvil), contando solo los tramos sin consumo de la casa (como nivel_atascado: casa
+                  cerrada o bomba cortada, fuera de un periodo permitido; A-08) y con al menos 24 h así por
+                  semana (una semana con menos no prueba nada). Termina cuando la condición falta 7 días seguidos; un episodio nuevo avisa
                   de nuevo. Un solo aviso por episodio.
 Con menos historial que la ventana no avisa.
 """
@@ -37,7 +39,7 @@ H, DIA = motor.H, motor.DIA
 # aviso → (procedimiento de donde salen los umbrales, parámetros del hub, fin del episodio en segundos)
 AVISOS = {
     "nivel_atascado": ("AGU-NIV-05", {"solo_sin_consumo": True}, 24 * H),
-    "nivel_deriva": ("AGU-NIV-06", {"ventana_dias": 14}, 7 * DIA),
+    "nivel_deriva": ("AGU-NIV-06", {"ventana_dias": 14, "solo_sin_consumo": True, "horas_min_semana": 24}, 7 * DIA),
 }
 
 

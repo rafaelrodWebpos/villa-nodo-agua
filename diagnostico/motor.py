@@ -18,6 +18,7 @@ Clasifica:
   tipo     falta | sobra | fuera_rango | atascada   (lo dice el procedimiento)
   patron   fija | intermitente | deriva             (lo calcula el motor con el historial)
 """
+import bisect
 import math
 
 H = 3600.0
@@ -43,12 +44,8 @@ def serie(historial, senal):
 
 def valor_en(s, t):
     """Valor de la serie `s` vigente en t (la última muestra con t_i ≤ t), o None."""
-    v = None
-    for ti, vi in s:
-        if ti > t:
-            break
-        v = vi
-    return v
+    i = bisect.bisect_right(s, t, key=lambda x: x[0])      # la serie viene ordenada por t
+    return s[i - 1][1] if i else None
 
 
 def tramos(s, cond, ahora):
@@ -163,37 +160,46 @@ def _es_numero(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def _en_periodo_permitido(historial, t):
-    """True si en t hay un periodo permitido de consumo (riego o relleno de la piscina, `medidor/set`, más el
-    margen `consumo_margen_min` de P32, 120 min de fábrica). La señal `consumo_permitido_hasta` es el fin del periodo en segundos, en el mismo
-    reloj que `t`: una muestra por cada evento `consumo_permitido` (fin = hora del evento + hasta_min × 60, que
-    ya incluye el margen). Un periodo solo se alarga, así que vale el mayor fin entre los eventos ya ocurridos."""
-    fines = [v for ti, v in serie(historial, "consumo_permitido_hasta") if ti <= t and _es_numero(v)]
-    return bool(fines) and t < max(fines)
+def _series_consumo(historial):
+    """Las tres series del filtro de tramos, armadas UNA vez (con muestras cada minuto, armarlas en cada
+    corte haría la evaluación cuadrática): casa_cerrada, bomba_permiso y, de `consumo_permitido_hasta`
+    (fin en segundos del periodo permitido de riego o relleno, con el margen de P32: una muestra por evento
+    `consumo_permitido`, fin = hora del evento + hasta_min × 60, que ya incluye el margen), el mayor fin visto
+    hasta cada evento (un periodo solo se alarga)."""
+    mayor, pp = None, []
+    for ti, v in serie(historial, "consumo_permitido_hasta"):
+        if _es_numero(v):
+            mayor = v if mayor is None else max(mayor, v)
+            pp.append((ti, mayor))
+    return {"cc": serie(historial, "casa_cerrada"), "bp": serie(historial, "bomba_permiso"), "pp": pp}
 
 
-def _sin_consumo(historial, t):
+def _sin_consumo_en(ss, t):
     """True si en t la casa no pudo estar gastando agua de la cisterna: `casa_cerrada` en true o el permiso de
     la bomba en `cortada` (decisión del propietario, 16-dic-2026), y fuera de un periodo permitido de consumo
     (riego o relleno de la piscina: la boya rellena la cisterna durante y después, y el nivel queda quieto sin
     falla; A-07). Una señal que falta cuenta como que no."""
-    cc = valor_en(serie(historial, "casa_cerrada"), t)
-    bp = valor_en(serie(historial, "bomba_permiso"), t)
+    cc = valor_en(ss["cc"], t)
+    bp = valor_en(ss["bp"], t)
     if isinstance(cc, str):                          # HA lo da como texto: «true», «on»
         cc = cc.strip().lower() in ("true", "on")
-    return (cc is True or bp == "cortada") and not _en_periodo_permitido(historial, t)
+    fin = valor_en(ss["pp"], t)
+    return (cc is True or bp == "cortada") and not (fin is not None and t < fin)
+
+
+def _sin_consumo(historial, t):
+    return _sin_consumo_en(_series_consumo(historial), t)
 
 
 def _tramos_sin_consumo(historial, ini, fin):
     """[(a, b)] dentro de [ini, fin] donde `_sin_consumo` se cumple, cortando en cada cambio de las dos señales, en cada evento
     `consumo_permitido` y en cada fin de periodo."""
-    fines = [v for _, v in serie(historial, "consumo_permitido_hasta") if _es_numero(v)]
-    cortes = sorted({ini, fin} | {t for sen in ("casa_cerrada", "bomba_permiso", "consumo_permitido_hasta")
-                                  for t, _ in serie(historial, sen) if ini < t < fin}
-                    | {v for v in fines if ini < v < fin})
+    ss = _series_consumo(historial)
+    cortes = sorted({ini, fin} | {t for sen in ("cc", "bp", "pp") for t, _ in ss[sen] if ini < t < fin}
+                    | {v for _, v in ss["pp"] if ini < v < fin})
     out = []
     for a, b in zip(cortes, cortes[1:]):
-        if _sin_consumo(historial, a):
+        if _sin_consumo_en(ss, a):
             if out and out[-1][1] == a:
                 out[-1] = (out[-1][0], b)
             else:
@@ -261,7 +267,10 @@ def _regla_deriva(historial, det, ahora):
     que el medidor no avanzó más de consumo_max_l y el nivel no subió más de subida_max_cm (un
     llenado) aporta su diferencia con signo a la semana de la segunda muestra: dentro de un tramo la
     suma se telescopa y el ruido de la sonda se cancela. La tasa es en cm por cada 24 h sin consumo.
-    Hay deriva si TODAS las semanas completas (semana_dias, 7 de fábrica) pasan caida_min_cm_dia."""
+    Hay deriva si TODAS las semanas completas (semana_dias, 7 de fábrica) pasan caida_min_cm_dia.
+    Con `solo_sin_consumo` (hub, A-08) solo cuentan los pares dentro de un tramo sin consumo de la casa
+    (`_tramos_sin_consumo`): casa cerrada o bomba cortada, y fuera de un periodo permitido; y cada semana
+    necesita al menos `horas_min_semana` horas así (una hora suelta, llevada a 24 h, amplificaría el ruido)."""
     niv = [(t, v) for t, v in serie(historial, det["senal"]) if isinstance(v, (int, float))]
     med = serie(historial, det["contra"])
     if len(niv) < 2 or not med:
@@ -279,7 +288,10 @@ def _regla_deriva(historial, det, ahora):
     subida = float(det.get("subida_max_cm", 1.0))
     semana = float(det.get("semana_dias", 7)) * DIA          # el banco la acorta (ajustes)
     semanas = {}
+    tramos = _tramos_sin_consumo(historial, t_ini, ahora) if det.get("solo_sin_consumo") else None
     for a, b in zip(niv, niv[1:]):
+        if tramos is not None and not any(ta <= a[0] and b[0] <= tb for ta, tb in tramos):
+            continue                     # el par no cae entero en un tramo sin consumo de la casa (A-08): no cuenta
         if a[0] < t_ini:
             continue                     # el par que cruza el inicio de la ventana móvil no cuenta (con hueco largo mezclaría días de antes)
         ma, mb = valor_en(med, a[0]), valor_en(med, b[0])
@@ -294,7 +306,8 @@ def _regla_deriva(historial, det, ahora):
     tasas = []
     for k in completas:
         c, h = semanas.get(k, (0.0, 0.0))
-        tasas.append(c / h * 24 if h else 0.0)
+        # con `horas_min_semana` (hub, A-08) una semana con menos horas sin consumo no prueba nada: cuenta como sin caída
+        tasas.append(c / h * 24 if h and h >= float(det.get("horas_min_semana", 0)) else 0.0)
     if min(tasas) >= det["caida_min_cm_dia"]:
         return {"patron": "deriva", "desde": t_ini,
                 "evidencia": {"cm_dia_por_semana": [round(x, 2) for x in tasas], "dias": round(dias, 1)}}

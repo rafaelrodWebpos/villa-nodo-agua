@@ -45,3 +45,14 @@ sin la conclusión del autor. Mecánicas de la puerta y 8 pruebas de host en ver
 
 Las bajas y la media 2 se cerraron con los arreglos que el propio revisor indicó, sin otra pasada (diff chico,
 solo esas líneas); el siguiente «revisa» del PM los audita.
+
+## FSD 0.8.28 (A-07) y 0.8.29 (A-08): OPEN las dos
+
+Revisor independiente por cada diff (HEAD~1..HEAD), sin la conclusión del autor. Mecánicas de la puerta 01 en verde.
+
+| Versión | Hallazgos | Resolución |
+|---|---|---|
+| 0.8.28 (`nivel_atascado` sin periodo permitido) | baja: evento `consumo_permitido` perdido sin documentar; baja: NaN/inf/bool en el fin del periodo; 2 detalles de redacción | FSD fila 14 y FR-VIG-08 lo dicen; el código filtra valores no finitos y `muestra_consumo_permitido` rechaza los raros; docstrings |
+| 0.8.29 (`nivel_deriva` con el mismo filtro, ≥ 24 h por semana) | media: `_tramos_sin_consumo` cuadrático (3–5 min con muestras cada minuto); baja: nombres de pruebas y caso (k) del mínimo de 24 h; info: filtro `subida_max_cm` inclina hacia la caída con ruido (ya existía) | series armadas una vez y `valor_en` con bisect (prueba de tiempo); caso (k) en contrato y prueba; el ruido y la semana abierta a fsd_pending |
+
+Las bajas se cerraron con los arreglos que indicó el revisor, sin otra pasada; el siguiente «revisa» del PM las audita.
