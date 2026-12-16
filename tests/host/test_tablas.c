@@ -174,6 +174,38 @@ static void val(void)
         OK(val_evento(&v, &e).fila == 15 && v.estado == VAL_DESCONOCIDA, "palanca a medio camino: V15");
         e = (val_entrada_t){ VEV_CIEGO, 0, true, 100, true, false };
         OK(val_evento(&v, &e).fila == 0, "palanca en DESCONOCIDA: V24 no actúa");
+        /* 2-1 (propietario, 16-dic): un final perdido no es palanca. Pasada la gracia (3 × P3 = 90 s) con
+         * DESCONOCIDA y ningún final, V24 vuelve a cerrar; antes, la palanca a medio camino se respeta */
+        e = (val_entrada_t){ VEV_CIEGO, 0, true, 89999, true, false };
+        OK(val_evento(&v, &e).fila == 0 && v.estado == VAL_DESCONOCIDA, "final perdido: dentro de la gracia V24 no actúa");
+        e = (val_entrada_t){ VEV_CIEGO, 0, true, 90000, true, false };
+        a = val_evento(&v, &e);
+        OK(a.fila == 24 && a.motor == VMOT_CERRAR && v.estado == VAL_CERRANDO && v.cerrada_por == VCP_SONDAS,
+           "final perdido: pasada la gracia V24 cierra (desde ABIERTA)");
+        val_iniciar(&v, false, VCP_NINGUNO, T_MAX_S); v.estado = VAL_ABIERTA;
+        e = (val_entrada_t){ VEV_FINALES, 0, true, 5000, false, true };
+        OK(val_evento(&v, &e).fila == 15 && v.estado == VAL_DESCONOCIDA, "final perdido con batería crítica: V15");
+        e = (val_entrada_t){ VEV_BATERIA_CIERRE, 0, true, 94999, false, true };
+        OK(val_evento(&v, &e).fila == 0, "final perdido: V22 dentro de la gracia no actúa");
+        e.t_ms = 95000; a = val_evento(&v, &e);
+        OK(a.fila == 22 && a.motor == VMOT_CERRAR && v.cerrada_por == VCP_BATERIA, "final perdido: pasada la gracia V22 cierra");
+        /* desde CERRADA, el final «cerrada» se pierde: no hay nada que cerrar, pero sigue DESCONOCIDA y V24 cierra */
+        val_iniciar(&v, false, VCP_NINGUNO, T_MAX_S); v.estado = VAL_CERRADA;
+        e = (val_entrada_t){ VEV_FINALES, 0, true, 1000, true, false };
+        OK(val_evento(&v, &e).fila == 15 && v.estado == VAL_DESCONOCIDA, "CERRADA: final perdido, V15");
+        e = (val_entrada_t){ VEV_CIEGO, 0, true, 91000, true, false };
+        OK(val_evento(&v, &e).fila == 24, "CERRADA con final perdido: V24 pasada la gracia");
+        /* con un final activo la palanca sigue valiendo, por mucho que pase el tiempo (U-02, U-03) */
+        val_iniciar(&v, false, VCP_SONDAS, T_MAX_S); v.estado = VAL_CERRADA;
+        e = (val_entrada_t){ VEV_FINALES, VFIN_ABIERTA, true, 1000, true, false };
+        OK(val_evento(&v, &e).fila == 15 && v.estado == VAL_ABIERTA, "palanca a ABIERTA");
+        e = (val_entrada_t){ VEV_CIEGO, VFIN_ABIERTA, true, 3600000, true, false };
+        OK(val_evento(&v, &e).fila == 0, "palanca en ABIERTA, horas después: V24 no actúa");
+        /* el final reaparece durante la gracia: vuelve a contar como palanca (nuevo V15) */
+        val_iniciar(&v, false, VCP_NINGUNO, T_MAX_S); v.estado = VAL_ABIERTA;
+        e = (val_entrada_t){ VEV_FINALES, 0, true, 0, true, false }; val_evento(&v, &e);
+        e = (val_entrada_t){ VEV_FINALES, VFIN_CERRADA, true, 80000, true, false };
+        OK(val_evento(&v, &e).fila == 15 && v.estado == VAL_CERRADA, "palanca llega a CERRADA dentro de la gracia");
         /* después de que el nodo mueva el motor, V24 vuelve a valer */
         val_iniciar(&v, false, VCP_SONDAS, T_MAX_S); v.estado = VAL_ABIERTA; v.palanca = true;
         e = (val_entrada_t){ VEV_CERRAR, VFIN_ABIERTA, true, 0, true, false }; val_evento(&v, &e);

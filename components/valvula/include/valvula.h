@@ -64,6 +64,7 @@ typedef struct {
     uint32_t t_carrera_max_ms;     /* P3: t_carrera_max_s × 1000 */
     bool palanca;                  /* la posición la puso la palanca (V15) y el motor no se ha movido
                                     * desde entonces: V22 y V24 no actúan (FR-VAL-10, P12; U-02). En RAM */
+    uint32_t t_manual_ms;          /* cuándo fue el último V15 (para la gracia de un final perdido, 2-1 del 16-dic) */
     bool epi_bat, epi_ciego;       /* V22/V24 ya reintentaron desde FALLA en este episodio (Q-08, S-05) */
 } val_t;
 

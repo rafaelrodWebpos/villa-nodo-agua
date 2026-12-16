@@ -38,14 +38,26 @@ static val_estado_t segun_finales(uint8_t f)
 
 /* V15: un final cambia sin orden. Al llegar a CERRADA, cerrada_por = ninguno (S-01): ni V23 ni
  * V30 reabren y solo una orden abre; un final tardío tras V07 cuenta igual (U-03) */
-static val_accion_t manual(val_t *v, uint8_t f)
+static val_accion_t manual(val_t *v, const val_entrada_t *e, uint8_t f)
 {
+    v->t_manual_ms = e->t_ms;
     v->estado = segun_finales(f);
     v->palanca = true;
     v->epi_bat = v->epi_ciego = false;
     if (v->estado == VAL_CERRADA) v->cerrada_por = VCP_NINGUNO;
     return (val_accion_t){ .fila = 15,
                            .evento = v->estado == VAL_FALLA ? VPUB_FALLA_VALVULA : VPUB_MOVIMIENTO_MANUAL };
+}
+
+/* Final perdido (decisión del propietario, 2-1, 16-dic): la palanca solo frena a V22/V24 mientras es
+ * creíble. Si tras V15 la válvula sigue en DESCONOCIDA (ningún final activo: un borne de 12 V suelto,
+ * un hilo cortado) pasado 3 × P3 (regla 7.1: la palanca a medio camino no se queda así), ya no es
+ * palanca: V22/V24 vuelven a cerrar. Con un final activo (ABIERTA, CERRADA, FALLA) sigue valiendo. */
+static bool palanca_vigente(const val_t *v, const val_entrada_t *e)
+{
+    if (!v->palanca) return false;
+    if (v->estado != VAL_DESCONOCIDA) return true;
+    return (uint32_t)(e->t_ms - v->t_manual_ms) < 3u * v->t_carrera_max_ms;
 }
 
 void val_episodios(val_t *v, bool g_bateria, bool g_ciego)
@@ -90,11 +102,11 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             return mover(v, e, 4, VAL_CERRANDO);
         }
         if (e->evento == VEV_CERRAR) { v->cerrada_por = VCP_ORDEN; return mover(v, e, 5, VAL_CERRANDO); }
-        if (e->evento == VEV_BATERIA_CIERRE && !v->palanca) { v->cerrada_por = VCP_BATERIA; return mover(v, e, 22, VAL_CERRANDO); }
-        if (e->evento == VEV_CIEGO && !v->palanca) { v->cerrada_por = VCP_SONDAS; return mover(v, e, 24, VAL_CERRANDO); }
+        if (e->evento == VEV_BATERIA_CIERRE && !palanca_vigente(v, e)) { v->cerrada_por = VCP_BATERIA; return mover(v, e, 22, VAL_CERRANDO); }
+        if (e->evento == VEV_CIEGO && !palanca_vigente(v, e)) { v->cerrada_por = VCP_SONDAS; return mover(v, e, 24, VAL_CERRANDO); }
         if (e->evento == VEV_ABRIR || e->evento == VEV_PULSACION_LARGA)     /* V28 */
             return rechazar(28, VRECH_ESTADO, e->evento == VEV_PULSACION_LARGA);
-        if (e->evento == VEV_FINALES && f != 0) return manual(v, f);        /* V15 */
+        if (e->evento == VEV_FINALES && f != 0) return manual(v, e, f);        /* V15 */
         return ignorar;
 
     case VAL_ABIERTA:
@@ -119,7 +131,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             return mover(v, e, 24, VAL_CERRANDO);
         case VEV_FINALES:
             if (f == VFIN_ABIERTA) return ignorar;                      /* sin cambio */
-            return manual(v, f);
+            return manual(v, e, f);
         default:
             return ignorar;
         }
@@ -146,7 +158,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
                 v->cerrada_por = VCP_NINGUNO;                           /* V14: sale abierta */
                 return mover(v, e, 14, VAL_ABRIENDO);
             }
-            return manual(v, f);
+            return manual(v, e, f);
         case VEV_CICLO:                                                 /* V30, de nivel (Q-12) */
             if (v->cerrada_por != VCP_EJERCICIO || f != VFIN_CERRADA) return ignorar;
             if (e->g_ciego) { v->cerrada_por = VCP_SONDAS; return (val_accion_t){ .fila = 30 }; }
@@ -216,7 +228,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
               v->epi_ciego = true; v->epi_bat = otra; return a; }
         case VEV_FINALES:                                               /* V15 desde FALLA (U-03) */
             if (f == (VFIN_ABIERTA | VFIN_CERRADA)) return ignorar;
-            return manual(v, f);
+            return manual(v, e, f);
         default:
             return ignorar;
         }

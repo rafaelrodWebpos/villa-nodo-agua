@@ -25,6 +25,7 @@ typedef struct {
     float vref_real, v_a3;      /* referencia real de los lazos y lo que lee A3 */
     bool transductor_ok;
     bool flotador_agua, red, boton;
+    bool sin_finales;           /* final perdido: borne de 12 V de los optos suelto, ningún final llega */
     bool nvs_falla;             /* FR-LOC-07 */
     bool hora_valida; int hora_local; uint32_t ahora_s;
 } planta_t;
@@ -65,7 +66,7 @@ static void paso(sim_t *x)
     uint64_t mono = x->base_ms + x->t;
     int k = g_saltos ? (int)((x->t / 1700) % 3) : 0, dh = k == 1 ? 1 : k == 2 ? -1 : 0;
     prot_entrada_t e = { .t_ms = (uint32_t)mono, .t_s = (uint32_t)(mono / 1000),
-                         .fin_abierta = pl->pos >= 1.0, .fin_cerrada = pl->pos <= 0.0,
+                         .fin_abierta = !pl->sin_finales && pl->pos >= 1.0, .fin_cerrada = !pl->sin_finales && pl->pos <= 0.0,
                          .flotador_agua = pl->flotador_agua, .red_presente = pl->red, .boton = pl->boton,
                          .conectado = true, .hora_valida = pl->hora_valida, .hora_local = (pl->hora_local + dh + 24) % 24,
                          .ahora_s = pl->ahora_s + (uint32_t)(dh * 3600),
@@ -372,6 +373,44 @@ static void bateria(void)
     correr(&x, t0 + 6 * 60 * 1000);
     OK(x.p.val.estado == VAL_ABIERTA && x.p.val.cerrada_por == VCP_NINGUNO, "reapertura tras 5 min: %s", val_nombre_estado(x.p.val.estado));
 }
+
+/* 2-1 (propietario, 16-dic): con los finales perdidos (V15 → DESCONOCIDA), la batería crítica sin red
+ * (o, aparte, las sondas ciegas) llega a los 10 s y NINGÚN otro evento ocurre: a los 90 s (3 × P3) de
+ * la pérdida el nodo manda cerrar (V22/V24) aunque ningún final llegue, y no antes. La válvula cierra
+ * de verdad (la planta sigue al motor) y, sin final, pasa a FALLA a P3 (V07), el lado seguro. */
+static void caso_final_perdido(int causa)    /* 0 = batería crítica, 1 = sondas ciegas */
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    x.p.cfg.t_carrera_max_s = 30;
+    correr(&x, 3000);
+    x.pl.sin_finales = true;                                    /* se pierden los finales (la válvula sigue abierta) */
+    const uint32_t t0 = x.t;
+    correr(&x, x.t + 300);                                      /* antirrebote de los finales, 50 ms */
+    OK(x.p.val.estado == VAL_DESCONOCIDA && cuantos(&x, PEV_MOVIMIENTO_MANUAL, -1) + cuantos(&x, PEV_VAL, 15) >= 1,
+       "causa %d: V15 al perder los finales (%s)", causa, val_nombre_estado(x.p.val.estado));
+    correr(&x, t0 + 10000);
+    if (causa == 0) { x.pl.vbat = 11.9f; x.pl.red = false; }    /* a los 10 s: crítica sin red */
+    else { x.pl.sonda[1] = ABIERTA; x.pl.sonda[6] = ABIERTA; }  /* a los 10 s: dos sondas en falla */
+    correr(&x, t0 + 89000);
+    OK(!x.motor_movido_ms && x.p.val.estado == VAL_DESCONOCIDA,
+       "causa %d: antes de los 90 s la palanca se respeta (motor %u, %s)", causa, x.motor_movido_ms, val_nombre_estado(x.p.val.estado));
+    correr(&x, t0 + 91000);
+    OK(x.motor_movido_ms >= t0 + 90000 && x.motor_movido_ms <= t0 + 90500 && x.p.val.estado == VAL_CERRANDO,
+       "causa %d: a los 90 s manda cerrar (motor a %u ms de la pérdida, %s)", causa, x.motor_movido_ms - t0,
+       val_nombre_estado(x.p.val.estado));
+    OK(x.p.val.cerrada_por == (causa == 0 ? VCP_BATERIA : VCP_SONDAS), "causa %d: cerrada_por %d", causa, x.p.val.cerrada_por);
+    correr(&x, t0 + 96000);
+    OK(x.pl.pos <= 0.0 && !x.ambos, "causa %d: la válvula cierra de verdad (pos %.2f, IN1+IN2 %d)", causa, x.pl.pos, x.ambos);
+    correr(&x, t0 + 125000);                                    /* V07 a P3 y un único reintento por episodio (H-101) */
+    OK(cuantos(&x, PEV_FALLA_VALVULA, -1) == 1 && x.p.val.estado == VAL_CERRANDO,
+       "causa %d: sin final, V07 a P3 y reintento (%d avisos, %s)", causa, cuantos(&x, PEV_FALLA_VALVULA, -1),
+       val_nombre_estado(x.p.val.estado));
+    correr(&x, t0 + 250000);
+    OK(cuantos(&x, PEV_FALLA_VALVULA, -1) == 2 && x.p.val.estado == VAL_FALLA && x.pl.pos <= 0.0,
+       "causa %d: tras el reintento queda en FALLA, sin bucle (%d avisos, %s)", causa, cuantos(&x, PEV_FALLA_VALVULA, -1),
+       val_nombre_estado(x.p.val.estado));
+}
+static void final_perdido(void) { caso_final_perdido(0); caso_final_perdido(1); }
 
 /* FR-LOC-03 + V10: válvula cerrada por fuga ya seca; pulsación larga de 3,5 s abre, una de 2,5 s no */
 static void boton(void)
@@ -1077,6 +1116,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "flotador")) flotador();
     else if (!strcmp(c, "bateria")) bateria();
     else if (!strcmp(c, "boton")) boton();
+    else if (!strcmp(c, "final_perdido")) final_perdido();
     else if (!strcmp(c, "ejercicio")) ejercicio();
     else if (!strcmp(c, "flotador_falla")) flotador_falla();
     else if (!strcmp(c, "flotador_pegado")) flotador_pegado();
