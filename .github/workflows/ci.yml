@@ -67,6 +67,8 @@ jobs:
         run: python3 scripts/ci/sintomas_check.py
       - name: A-34 hoja de fallas de agua — códigos, pruebas del plan y tiempos
         run: python3 scripts/ci/historico_check.py
+      - name: Textos de los avisos — un texto por evento del FSD
+        run: python3 scripts/ci/avisos_texto_check.py
 
   ha-config:            # ha/: vistas Agua y Tiempo y paquete de la estación, sin HA real
     runs-on: ubuntu-latest
