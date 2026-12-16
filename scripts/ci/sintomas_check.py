@@ -23,6 +23,13 @@ for e in s.get("sintomas", []):
             err.append(f"{i}: la prueba {t} no existe en el plan, el FSD ni los procedimientos")
 dup = sorted({x for x in ids if ids.count(x) > 1})
 if dup: err.append(f"ids repetidos: {dup}")
+# F3: la columna «Procedimiento A-34» de §4.5–§4.8 solo cita síntomas que existen y cita los 7.
+sec = fsd[fsd.index("### 4.5 Modos de falla"):fsd.index("## ", fsd.index("### 4.8 Modos de falla"))] if "### 4.8 Modos de falla" in fsd else ""
+cit = set(re.findall(r"AGU-SIN-\d\d", sec))
+for rango in re.findall(r"AGU-SIN-(\d\d)…(\d\d)", sec):
+    cit |= {f"AGU-SIN-{n:02d}" for n in range(int(rango[0]), int(rango[1]) + 1)}
+for c in sorted(cit - set(ids)): err.append(f"el FSD cita {c} y no está en sintomas.yaml")
+for c in sorted(set(ids) - cit): err.append(f"{c} no está en la columna «Procedimiento A-34» de los modos de falla")
 print(f"{len(ids)} síntomas; {len(err)} errores")
 for x in err: print("::error title=sintomas::" + x)
 sys.exit(1 if err else 0)
