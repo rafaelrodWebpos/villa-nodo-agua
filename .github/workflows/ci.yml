@@ -77,6 +77,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: C-CFG-01 sin valores iniciales ni prefijos de tópico literales
         run: python3 scripts/ci/c_cfg_01.py
+      - name: Escáner de datos de la casa (MAC, IP privada, ID de nodo) — autoprueba con negativos (12-dic)
+        run: python3 scripts/ci/datos_casa.py autoprueba
       - name: S1-G-01 ninguna IP fuera del banco en testing/ ni test-results/
         run: python3 scripts/ci/ips_evidencia.py
       - name: Ninguna MAC real en el repo (regla del propietario, 2026-12-07)
@@ -110,6 +112,11 @@ jobs:
         run: |
           if [ -n "$BASE_SHA" ]; then python3 scripts/ci/ids_nodo.py --diff "$BASE_SHA"; fi
           python3 scripts/ci/ids_nodo.py
+      - name: Datos de la casa en las líneas y mensajes que agrega el PR (MAC, IP privada, ID de nodo)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then python3 scripts/ci/datos_casa.py "$BASE_SHA..HEAD"; fi
       - name: Scan for installation-identifying patterns
         # Lista de patrones (SSID, IP, zona reales…) guardada como secreto del
         # repo, nunca en el árbol. Sin el secreto el paso no puede decidir y lo
