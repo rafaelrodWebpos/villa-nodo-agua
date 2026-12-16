@@ -693,6 +693,38 @@ tests:
       marca 0,0 s porque recibe las dos líneas en el mismo lote), y el escaneo dice ack=0x48,0x49,0x4a. La
       primera corrida (test-results/20261213T120803Z-e5e9372/) falló por la prueba: contaba también el
       arranque de JRN-01.0. Se corrigió en el #100, y el firmware ya daba una sola línea por arranque.
+  - id: TC-DIAG-A3
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    verifies: []   # A-34 F1 (diagnóstico guiado del nivel); requisito en fsd_pending
+    needs: [hosted-ci]
+    expect: >
+      el motor de diagnóstico (diagnostico/motor.py) con historiales simulados da el código AGU-NIV-01…06
+      de cada procedimiento y su primera causa (fija, intermitente, deriva, atascada); un fallo suelto no
+      es una falla (regla 7.2); AGU-NIV-04 prevalece sobre 01–03; la guía paso a paso lleva a la pieza
+    impl: "tests/host/test_diagnostico.py (CI, job host-tests) + scripts/ci/diagnostico_check.py"
+    status: successful
+    commit: 9aa23aa
+    date: 2026-12-16
+    ci_run: 49803880324   # ci.yml en main
+  - id: TC-DIAG-B1
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: bench
+    verifies: []   # A-34 F1; requisito en fsd_pending
+    needs: [bench-fuente-4-20ma, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
+    expect: >
+      falla provocada en el banco (lazo con el DAC sobre el shunt de 150 Ω; SDA del 0x4A suelto y 5 gal por
+      el DAE los pone el operador): cada caso TB-DIAG-NIV-01…06 grabado por MQTT y pasado por el motor da
+      el código y la primera causa de su procedimiento
+    impl: "scripts/bench/diagnostico.sh todo (tests/bench/diagnostico_banco.py + scripts/diagnostico/verificar_banco.py)"
+    status: not_run
+    xfail: {strict: true, reason: "sin banco hoy (16-dic): se corre con Rafael en casa; escrita y sin correr (A-34 F1)"}
   - id: TC-MED-B1
     shape: atomic
     kind: standard
