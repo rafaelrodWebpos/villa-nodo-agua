@@ -18,6 +18,7 @@ Clasifica:
   tipo     falta | sobra | fuera_rango | atascada   (lo dice el procedimiento)
   patron   fija | intermitente | deriva             (lo calcula el motor con el historial)
 """
+import math
 
 H = 3600.0
 DIA = 86400.0
@@ -157,13 +158,17 @@ def _regla_estado(historial, det, ahora):
     return {"patron": patron, "desde": eps[0][0] if eps else None, "evidencia": ev}
 
 
+def _es_numero(v):
+    """Número finito (no bool, ni NaN ni inf: el json de Python acepta NaN)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
 def _en_periodo_permitido(historial, t):
     """True si en t hay un periodo permitido de consumo (riego o relleno de la piscina, `medidor/set`, más el
-    margen de 120 min de P32). La señal `consumo_permitido_hasta` es el fin del periodo en segundos, en el mismo
+    margen `consumo_margen_min` de P32, 120 min de fábrica). La señal `consumo_permitido_hasta` es el fin del periodo en segundos, en el mismo
     reloj que `t`: una muestra por cada evento `consumo_permitido` (fin = hora del evento + hasta_min × 60, que
     ya incluye el margen). Un periodo solo se alarga, así que vale el mayor fin entre los eventos ya ocurridos."""
-    fines = [v for ti, v in serie(historial, "consumo_permitido_hasta")
-             if ti <= t and isinstance(v, (int, float))]
+    fines = [v for ti, v in serie(historial, "consumo_permitido_hasta") if ti <= t and _es_numero(v)]
     return bool(fines) and t < max(fines)
 
 
@@ -180,8 +185,9 @@ def _sin_consumo(historial, t):
 
 
 def _tramos_sin_consumo(historial, ini, fin):
-    """[(a, b)] dentro de [ini, fin] donde `_sin_consumo` se cumple, cortando en cada cambio de las dos señales."""
-    fines = [v for _, v in serie(historial, "consumo_permitido_hasta") if isinstance(v, (int, float))]
+    """[(a, b)] dentro de [ini, fin] donde `_sin_consumo` se cumple, cortando en cada cambio de las dos señales, en cada evento
+    `consumo_permitido` y en cada fin de periodo."""
+    fines = [v for _, v in serie(historial, "consumo_permitido_hasta") if _es_numero(v)]
     cortes = sorted({ini, fin} | {t for sen in ("casa_cerrada", "bomba_permiso", "consumo_permitido_hasta")
                                   for t, _ in serie(historial, sen) if ini < t < fin}
                     | {v for v in fines if ini < v < fin})

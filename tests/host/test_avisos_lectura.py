@@ -108,6 +108,18 @@ class NivelAtascado(unittest.TestCase):
         h.append({"t": 30 * H, "senal": "consumo_permitido_hasta", "valor": 40 * H})   # evento posterior a la ventana
         self.assertIsNotNone(atascado(h, 25 * H))
 
+    def test_a9_valores_raros_del_periodo_no_anulan_ni_suprimen_el_aviso(self):
+        nan, inf = float("nan"), float("inf")
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": nan})
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": inf})
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": True})
+        self.assertIsNotNone(atascado(h))                                    # ni NaN ni inf ni bool valen
+        h.append(al.muestra_consumo_permitido(0.0, 25 * 60))                 # un periodo real sigue valiendo
+        self.assertIsNone(atascado(h))
+        for malo in (None, nan, inf, "30", -5, 50000, True):
+            self.assertIsNone(al.muestra_consumo_permitido(0.0, malo), malo)
+
     def test_b_150_l_no_avisa(self):
         h = historial(25, self.QUIETO, lambda t: 150 / 24, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
