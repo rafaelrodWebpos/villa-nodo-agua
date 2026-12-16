@@ -1,0 +1,178 @@
+# Paquete de Home Assistant: avisos de lectura no válida del nodo de agua (FSD §13.1 «Avisos de lectura»,
+# FR-VIG-07, cola A-09): `nivel_invalido` y `presion_invalida`. No son eventos del nodo: HA los calcula de las
+# medidas `nivel` y `presion` (cada 60 s, FR-PUB-03), campo `valido`.
+#   - Dos publicaciones seguidas con `valido`=false dan UN aviso con la hora de RD; una suelta no (regla 7.2).
+#   - El episodio termina con dos publicaciones seguidas con `valido`=true; uno nuevo avisa de nuevo.
+#   - Un mensaje retenido que llega al reconectar no cuenta (ver `fresca` abajo).
+#   - No manda ninguna orden a la válvula ni a la bomba: solo avisa por script.agua_aviso (paquete
+#     mantenimiento_agua.yaml: Telegram o, si falta, notificación de HA).
+# Los textos son los de ha/avisos_texto.yaml (sección avisos_lectura). El estado (contadores y «aviso activo»)
+# vive en ayudantes de HA, que sobreviven a un reinicio de HA. El plazo de ≤ 1 min y el aviso en el teléfono
+# se prueban en la casa (field); la CI (tests/ha/test_avisos_lectura.py) simula la secuencia sin HA real.
+
+input_number:
+  agua_nivel_invalidas:
+    name: Agua nivel invalidas
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+  agua_nivel_validas:
+    name: Agua nivel validas
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+  agua_nivel_t_ultimo:
+    name: Agua nivel t_ultimo
+    min: 0
+    max: 9999999999
+    step: 1
+    mode: box
+  agua_presion_invalidas:
+    name: Agua presion invalidas
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+  agua_presion_validas:
+    name: Agua presion validas
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+  agua_presion_t_ultimo:
+    name: Agua presion t_ultimo
+    min: 0
+    max: 9999999999
+    step: 1
+    mode: box
+
+input_boolean:
+  agua_nivel_aviso_activo:
+    name: Agua nivel aviso activo
+  agua_presion_aviso_activo:
+    name: Agua presion aviso activo
+
+automation:
+  - id: agua_nivel_validez
+    alias: Nodo de agua — aviso de nivel no válido (dos publicaciones seguidas)
+    mode: queued                       # un mensaje a la vez: los contadores no se pisan
+    max: 10
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/nivel"
+        qos: 0                         # como lo publica el nodo (§13.1)
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('valido') is boolean }}
+    variables:
+      p: "{{ trigger.payload_json }}"
+      ahora_s: "{{ now().timestamp() }}"
+      # Fresca: con `ts`, no más vieja que 150 s (un retenido que llega al reconectar trae un `ts` viejo);
+      # sin `ts` (sin hora, FR-TIME-A3), solo si pasaron ≥ 45 s desde el mensaje anterior (un retenido llega
+      # pegado a la reconexión). El disparador MQTT de HA no expone la marca `retain`.
+      fresca: >-
+        {%- if p.get('ts') is number -%}{{ (ahora_s | float(0) - p.ts) | abs <= 150 }}
+        {%- else -%}{{ ahora_s | float(0) - states('input_number.agua_nivel_t_ultimo') | float(0) >= 45 }}{%- endif -%}
+      invalido: "{{ not p.valido }}"
+      n_inv: >-
+        {{ (states('input_number.agua_nivel_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
+            else 0 if (fresca | bool) else (states('input_number.agua_nivel_invalidas') | int(0)) }}
+      n_val: >-
+        {{ (states('input_number.agua_nivel_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
+            else 0 if (fresca | bool) else (states('input_number.agua_nivel_validas') | int(0)) }}
+      activo: "{{ is_state('input_boolean.agua_nivel_aviso_activo', 'on') }}"
+      emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
+      terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
+      hora: "{{ (p.ts if p.get('ts') is number else ahora_s) | timestamp_custom('%d/%m %H:%M') }}"
+      mensaje: "Agua: el nodo no puede leer el nivel de la cisterna ({{ hora }}). Mire también si llegó el aviso del convertidor. Si solo es el nivel, revise el cable y los bornes del sensor en la próxima visita. La bomba sigue protegida por el flotador."
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_nivel_invalidas}
+        data: {value: "{{ [n_inv | int, 100] | min }}"}
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_nivel_validas}
+        data: {value: "{{ [n_val | int, 100] | min }}"}
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_nivel_t_ultimo}
+        data: {value: "{{ ahora_s | int }}"}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ emitir | bool }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.agua_nivel_aviso_activo}
+              - action: script.agua_aviso
+                data: {mensaje: "{{ mensaje }}"}
+          - conditions:
+              - condition: template
+                value_template: "{{ terminar | bool }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.agua_nivel_aviso_activo}
+
+  - id: agua_presion_validez
+    alias: Nodo de agua — aviso de presión no válido (dos publicaciones seguidas)
+    mode: queued                       # un mensaje a la vez: los contadores no se pisan
+    max: 10
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/presion"
+        qos: 0                         # como lo publica el nodo (§13.1)
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('valido') is boolean }}
+    variables:
+      p: "{{ trigger.payload_json }}"
+      ahora_s: "{{ now().timestamp() }}"
+      # Fresca: con `ts`, no más vieja que 150 s (un retenido que llega al reconectar trae un `ts` viejo);
+      # sin `ts` (sin hora, FR-TIME-A3), solo si pasaron ≥ 45 s desde el mensaje anterior (un retenido llega
+      # pegado a la reconexión). El disparador MQTT de HA no expone la marca `retain`.
+      fresca: >-
+        {%- if p.get('ts') is number -%}{{ (ahora_s | float(0) - p.ts) | abs <= 150 }}
+        {%- else -%}{{ ahora_s | float(0) - states('input_number.agua_presion_t_ultimo') | float(0) >= 45 }}{%- endif -%}
+      invalido: "{{ not p.valido }}"
+      n_inv: >-
+        {{ (states('input_number.agua_presion_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
+            else 0 if (fresca | bool) else (states('input_number.agua_presion_invalidas') | int(0)) }}
+      n_val: >-
+        {{ (states('input_number.agua_presion_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
+            else 0 if (fresca | bool) else (states('input_number.agua_presion_validas') | int(0)) }}
+      activo: "{{ is_state('input_boolean.agua_presion_aviso_activo', 'on') }}"
+      emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
+      terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
+      hora: "{{ (p.ts if p.get('ts') is number else ahora_s) | timestamp_custom('%d/%m %H:%M') }}"
+      mensaje: "Agua: el nodo no puede leer la presión del agua ({{ hora }}). Mire también si llegó el aviso del convertidor. Si solo es la presión, revise el cable del sensor en la próxima visita. El agua y la bomba siguen protegidas por el nivel y el flotador."
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_presion_invalidas}
+        data: {value: "{{ [n_inv | int, 100] | min }}"}
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_presion_validas}
+        data: {value: "{{ [n_val | int, 100] | min }}"}
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_presion_t_ultimo}
+        data: {value: "{{ ahora_s | int }}"}
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ emitir | bool }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.agua_presion_aviso_activo}
+              - action: script.agua_aviso
+                data: {mensaje: "{{ mensaje }}"}
+          - conditions:
+              - condition: template
+                value_template: "{{ terminar | bool }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.agua_presion_aviso_activo}

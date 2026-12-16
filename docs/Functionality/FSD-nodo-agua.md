@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.29
+fsd_version: 0.8.30
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -301,6 +301,14 @@ change_history:
     cortada, y fuera de un periodo permitido de consumo), y cada semana necesita al menos 24 h así; una semana
     con menos no prueba nada y cuenta como sin caída. Quita el falso positivo de «sin entrada no es sin consumo».
     Contrato (i), (j) y §13.1. El nodo y su firmware no cambian. Sin 24 h.
+  - >-
+    0.8.30 (2026-12-16) [derived, 2026-12-16]: cola A-09 (parte de HA de FR-VIG-07). El disparador MQTT de Home
+    Assistant no expone la marca `retain` del mensaje (solo `topic`, `payload`, `payload_json` y `qos`), así que
+    FR-VIG-07 no se podía cumplir como estaba escrito. Ahora HA reconoce el mensaje retenido por su frescura: con
+    `ts`, una publicación cuenta si el `ts` está a ≤ 150 s de la hora de HA (un retenido trae un `ts` viejo); sin
+    `ts` (sin hora, FR-TIME-A3), cuenta si pasaron ≥ 45 s desde el mensaje anterior. Límite conocido: sin `ts`, un
+    retenido que llega tras una pausa larga puede contar como una publicación. §4.9 filas 5–6 y contrato. El nodo
+    y su firmware no cambian. Sin 24 h.
 ```
 
 ## Convenciones de este documento
@@ -2065,9 +2073,11 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   separación), HA deberá avisar al propietario `nivel_invalido` (o `presion_invalida`) con la hora de
   RD, en **≤ 1 min** desde la segunda, y un solo aviso por episodio. Una publicación suelta con
   `valido`=false no avisa (regla 7.2: un fallo suelto no es una falla). Un mensaje retenido que llega
-  al reconectar HA o el broker no cuenta como segunda publicación: HA lo reconoce por la marca
-  `retain` del mensaje MQTT (no por `ts`, que puede faltar sin hora, FR-TIME-A3) y solo cuentan las
-  publicaciones nuevas del nodo. El episodio termina con dos publicaciones seguidas con `valido`=true. El aviso no
+  al reconectar HA o el broker no cuenta como segunda publicación. El disparador MQTT de HA no expone la
+  marca `retain`, así que HA reconoce lo retenido por su frescura: con `ts`, una publicación cuenta solo si
+  su `ts` está a ≤ 150 s de la hora de HA; sin `ts` (sin hora, FR-TIME-A3), solo si pasaron ≥ 45 s desde el
+  mensaje anterior. Solo cuentan las publicaciones nuevas del nodo (límite: sin `ts`, un retenido tras una
+  pausa larga puede contar como una). El episodio termina con dos publicaciones seguidas con `valido`=true. El aviso no
   cambia ningún permiso.
 - **FR-VIG-08** [Should] [derived, 2026-12-16] (A-03; FR-NIV-02, FR-MED-01, §6.7): el hub deberá
   avisar al propietario `nivel_atascado` cuando el nivel válido cambie ≤ 2 cm en 24 h mientras
@@ -2110,7 +2120,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con la válvula cerrada antes por `valvula/set` `cerrar` (V13 pide ABIERTA), y al final `abrir` | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la válvula cerrada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |
 | FR-MAN-03 | HA de la casa con la ventana movida a dentro de 5 min | Recordatorio en el teléfono en ≤ 1 min con la lista | Sin recordatorio; recordatorio fuera de la ventana | field |
 | FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con la casa cerrada (o la bomba cortada), el nivel quieto (≤ 2 cm) y 250 L de entrada; (a2) lo mismo con la casa abierta y la bomba permitida; (a3) lo mismo sin las señales `casa_cerrada` ni `bomba/state`; (a4) como (a) pero con un periodo permitido (`consumo_permitido`) que cubre todo el día; (b) como (a) con 150 L; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 250 L; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída; (i) como (c) pero con la casa abierta y la bomba permitida; (j) como (c) pero con una semana de las dos cubierta por periodos permitidos (o con la casa abierta); (k) como (c) pero con una semana de las dos con solo 12 h sin consumo, y la misma con 30 h | (a) `nivel_atascado` en ≤ 1 h con la hora; (a2), (a3) y (a4) ningún aviso; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (i), (j) y (k, con 12 h) ningún aviso, y (k, con 30 h) `nivel_deriva`; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (a2), (a3), (a4), (b), (d), (f), (i), (j) o (k con 12 h); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
-| FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false que HA recibe al reconectar | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
+| FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false (su `ts` de más de 150 s) que HA recibe al reconectar | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-05 | HA de la casa; publicar desde otro cliente MQTT un `evento` `falla_nvs` (`init`) con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con el motivo y la hora | Sin aviso; aviso a más de 1 min | field |
 | FR-VIG-04 | HA de la casa; `permitir_consumo` de 60 min desde otro cliente MQTT | Un aviso en el teléfono en ≤ 1 min con la hora de fin y la hora del evento | Sin aviso; aviso a más de 1 min | field |
