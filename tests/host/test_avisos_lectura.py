@@ -69,6 +69,57 @@ class NivelAtascado(unittest.TestCase):
         self.assertIsNotNone(ev)
         self.assertLess(ev["horas_sin_consumo"], 24)
 
+    def _con_periodo(self, h, t_evento_h, hasta_min):
+        return h + [al.muestra_consumo_permitido(t_evento_h * H, hasta_min)]
+
+    def test_a4_un_periodo_permitido_de_riego_que_cubre_el_dia_no_avisa(self):
+        """Casa cerrada y 250 L, pero todo dentro de un riego (con los 120 min de margen): la boya rellena."""
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        self.assertIsNotNone(atascado(h))
+        self.assertIsNone(atascado(self._con_periodo(h, 0.5, 25 * 60)))
+
+    def test_a5_solo_cuentan_las_horas_fuera_del_periodo(self):
+        """Periodo permitido las primeras 12 h: los litros de esas horas no suman."""
+        h = historial(25, self.QUIETO, lambda t: 300 / 24, cerrada=lambda t: True)
+        self.assertIsNotNone(atascado(h))                                   # 300 L en el día
+        con = atascado(self._con_periodo(h, 0.0, 12 * 60))
+        self.assertIsNone(con)                                              # ~150 L fuera del periodo
+        h = historial(25, self.QUIETO, lambda t: 500 / 24, cerrada=lambda t: True)
+        ev = atascado(self._con_periodo(h, 0.0, 12 * 60))
+        self.assertIsNotNone(ev)
+        self.assertLess(ev["horas_sin_consumo"], 14)
+
+    def test_a6_el_margen_de_120_min_ya_viene_en_hasta_min(self):
+        """El periodo acabó hace 3 h (más allá de su margen): vuelve a contar; un periodo que acaba justo ahora no."""
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        self.assertIsNone(atascado(self._con_periodo(h, 0.0, 22 * 60)))       # fin a las 22 h: quedan 3 h (~31 L)
+        self.assertIsNotNone(atascado(self._con_periodo(h, 0.0, 60)))         # periodo de 1 h: casi todo el día cuenta
+        self.assertIsNone(atascado(self._con_periodo(h, 0.0, 25 * 60)))       # fin a las 25 h
+        self.assertEqual(al.muestra_consumo_permitido(100, 90)["valor"], 100 + 90 * 60)
+
+    def test_a7_un_periodo_que_se_alarga_vale_el_mayor_fin(self):
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h += [al.muestra_consumo_permitido(0.0, 25 * 60), al.muestra_consumo_permitido(1 * H, 10)]
+        self.assertIsNone(atascado(h))
+
+    def test_a8_un_periodo_futuro_o_con_valor_raro_no_cuenta(self):
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": "mucho"})
+        h.append({"t": 30 * H, "senal": "consumo_permitido_hasta", "valor": 40 * H})   # evento posterior a la ventana
+        self.assertIsNotNone(atascado(h, 25 * H))
+
+    def test_a9_valores_raros_del_periodo_no_anulan_ni_suprimen_el_aviso(self):
+        nan, inf = float("nan"), float("inf")
+        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": nan})
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": inf})
+        h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": True})
+        self.assertIsNotNone(atascado(h))                                    # ni NaN ni inf ni bool valen
+        h.append(al.muestra_consumo_permitido(0.0, 25 * 60))                 # un periodo real sigue valiendo
+        self.assertIsNone(atascado(h))
+        for malo in (None, nan, inf, "30", -5, 50000, True):
+            self.assertIsNone(al.muestra_consumo_permitido(0.0, malo), malo)
+
     def test_b_150_l_no_avisa(self):
         h = historial(25, self.QUIETO, lambda t: 150 / 24, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
