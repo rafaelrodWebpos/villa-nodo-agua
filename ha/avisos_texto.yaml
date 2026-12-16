@@ -111,3 +111,28 @@ eventos:
     texto: "Consumo permitido con la casa cerrada hasta las {hasta} ({hora})."
     que_hacer: "Nada; pasada la hora, vuelve la vigilancia estricta."
     mantenimiento: "No hace falta."
+
+# Avisos de lectura (FSD §13.1, A-03): no son eventos del nodo; los calcula HA (nivel_invalido, presion_invalida)
+# o el hub (nivel_atascado, nivel_deriva). Mismos campos que los eventos. Los dos primeros dicen que se mire
+# también el aviso del convertidor (falla_adc), que es el importante cuando fallan a la vez.
+avisos_lectura:
+  nivel_invalido:
+    urgencia: visita
+    texto: "El nodo no puede leer el nivel de la cisterna ({hora})."
+    que_hacer: "Mire también si llegó el aviso del convertidor. Si solo es el nivel, revise el cable y los bornes del sensor en la próxima visita. La bomba sigue protegida por el flotador."
+    mantenimiento: "Llame en la próxima visita; si el aviso sale y se quita varias veces en el día, antes."
+  presion_invalida:
+    urgencia: visita
+    texto: "El nodo no puede leer la presión del agua ({hora})."
+    que_hacer: "Mire también si llegó el aviso del convertidor. Si solo es la presión, revise el cable del sensor en la próxima visita. El agua y la bomba siguen protegidas por el nivel y el flotador."
+    mantenimiento: "Llame en la próxima visita."
+  nivel_atascado:
+    urgencia: visita
+    texto: "El nivel de la cisterna no se mueve aunque está entrando agua ({hora})."
+    que_hacer: "Mire el nivel de la cisterna a ojo y compárelo con el panel. No hace falta correr: la bomba sigue protegida por el flotador."
+    mantenimiento: "Llame en la próxima visita; el sensor de nivel puede estar fallando."
+  nivel_deriva:
+    urgencia: visita
+    texto: "El nivel de la cisterna baja poco a poco sin que entre agua ({hora})."
+    que_hacer: "Revise las paredes y la tubería de la cisterna por humedad. Es un aviso de mantenimiento: no corta nada."
+    mantenimiento: "Llame si ve humedad o si el aviso se repite; puede ser una fuga lenta."
