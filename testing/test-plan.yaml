@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.28
+fsd_version: 0.8.29
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1129,7 +1129,7 @@ tests:
       parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 250 L de
       entrada y el nivel quieto 24 h solo si es con casa_cerrada=true o con el permiso de la bomba cortada,
       contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 150 L,
-      ni con el nivel moviéndose más de 2 cm); nivel_deriva con 15 días de caída de 0,8 cm/día, también con un
+      ni con el nivel moviéndose más de 2 cm); nivel_deriva (mismo filtro de tramos; ni con la casa abierta y la bomba permitida, ni con una semana con menos de 24 h sin consumo) con 15 días de caída de 0,8 cm/día, también con un
       llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días;
       un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
       7 días); sin historial que cubra la ventana, ningún aviso; solo devuelve avisos, ninguna orden a la
@@ -3363,7 +3363,6 @@ tier_checks:
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
 
 fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
-  - {date: 2026-12-16, origen: "FSD 0.8.26, revisión independiente (hallazgo 2 y N1); atascado RESUELTO en 0.8.27", nota: "nivel_atascado quedó resuelto por decisión del propietario (solo tramos con casa_cerrada=true o bomba cortada, FR-VIG-08 0.8.27). Sigue abierto nivel_deriva: usa la entrada del medidor y no el consumo de la casa, así que con uso normal y la banda muerta del flotador de llenado (o un corte del acueducto) puede avisar sin fuga. Decidir con el propietario si cuenta solo tramos con casa_cerrada=true o con la bomba cortada, como el atascado, antes de conectar el aviso al hub real"}
   - {date: 2026-12-05, origen: "FSD 0.8.20 (G2/G6); clima 0.9.14 y seguridad 0.7.6 ya tienen el mismo diseño", nota: "decidir si FR-CAI-A1…A4 y FR-TIME-A1/A2 pasan a heredarse de clima (clima:FR-MQTT-10/11, clima:FR-TIME-07/08, subiendo la herencia desde 0.9.9) o se quedan como requisitos propios; hoy son propios porque agua tiene FR-CON-A2 en vez de T27/FR-CON-09 y `eventos_perdidos` en el status"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, modos de falla 9, 19 y 20", nota: "DECIDIDO por el propietario el 2026-12-05 — sin aviso por Telegram de falta de hora ni de caídas por ahora; solo se ven en HA (hora_valida, caidas_red, caidas_broker, ultima_caida)"}
   - {date: 2026-12-05, origen: "FSD 0.8.20, FR-POR-A1", nota: "en la ronda del firmware, scripts/ci/c_cfg_01.py tiene que incluir sntp_host (o SNTP) en su lista de campos de cadena (hoy cubre los 7 de clima §17); cambio de CI, va por su PR"}

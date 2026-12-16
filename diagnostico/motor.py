@@ -261,7 +261,10 @@ def _regla_deriva(historial, det, ahora):
     que el medidor no avanzó más de consumo_max_l y el nivel no subió más de subida_max_cm (un
     llenado) aporta su diferencia con signo a la semana de la segunda muestra: dentro de un tramo la
     suma se telescopa y el ruido de la sonda se cancela. La tasa es en cm por cada 24 h sin consumo.
-    Hay deriva si TODAS las semanas completas (semana_dias, 7 de fábrica) pasan caida_min_cm_dia."""
+    Hay deriva si TODAS las semanas completas (semana_dias, 7 de fábrica) pasan caida_min_cm_dia.
+    Con `solo_sin_consumo` (hub, A-08) solo cuentan los pares dentro de un tramo sin consumo de la casa
+    (`_tramos_sin_consumo`): casa cerrada o bomba cortada, y fuera de un periodo permitido; y cada semana
+    necesita al menos `horas_min_semana` horas así (una hora suelta, llevada a 24 h, amplificaría el ruido)."""
     niv = [(t, v) for t, v in serie(historial, det["senal"]) if isinstance(v, (int, float))]
     med = serie(historial, det["contra"])
     if len(niv) < 2 or not med:
@@ -279,7 +282,10 @@ def _regla_deriva(historial, det, ahora):
     subida = float(det.get("subida_max_cm", 1.0))
     semana = float(det.get("semana_dias", 7)) * DIA          # el banco la acorta (ajustes)
     semanas = {}
+    tramos = _tramos_sin_consumo(historial, t_ini, ahora) if det.get("solo_sin_consumo") else None
     for a, b in zip(niv, niv[1:]):
+        if tramos is not None and not any(ta <= a[0] and b[0] <= tb for ta, tb in tramos):
+            continue                     # el par no cae entero en un tramo sin consumo de la casa (A-08): no cuenta
         if a[0] < t_ini:
             continue                     # el par que cruza el inicio de la ventana móvil no cuenta (con hueco largo mezclaría días de antes)
         ma, mb = valor_en(med, a[0]), valor_en(med, b[0])
@@ -294,7 +300,8 @@ def _regla_deriva(historial, det, ahora):
     tasas = []
     for k in completas:
         c, h = semanas.get(k, (0.0, 0.0))
-        tasas.append(c / h * 24 if h else 0.0)
+        # con `horas_min_semana` (hub, A-08) una semana con menos horas sin consumo no prueba nada: cuenta como sin caída
+        tasas.append(c / h * 24 if h and h >= float(det.get("horas_min_semana", 0)) else 0.0)
     if min(tasas) >= det["caida_min_cm_dia"]:
         return {"patron": "deriva", "desde": t_ini,
                 "evidencia": {"cm_dia_por_semana": [round(x, 2) for x in tasas], "dias": round(dias, 1)}}

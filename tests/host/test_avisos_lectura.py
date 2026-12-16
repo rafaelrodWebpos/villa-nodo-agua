@@ -32,6 +32,12 @@ def historial(horas, nivel, entrada_l_h, cerrada=None, bomba=None, paso=600.0):
     return h
 
 
+def hc(horas, nivel, entrada_l_h, **k):
+    """Como `historial`, con la casa cerrada todo el tiempo (la deriva solo cuenta tramos sin consumo, A-08)."""
+    k.setdefault("cerrada", lambda t: True)
+    return historial(horas, nivel, entrada_l_h, **k)
+
+
 def atascado(h, ahora=None):
     ahora = ahora if ahora is not None else max(m["t"] for m in h)
     return al.condicion(h, ahora)["nivel_atascado"]
@@ -174,32 +180,55 @@ class NivelDeriva(unittest.TestCase):
     SIN_ENTRADA = staticmethod(lambda t: 0.0)
 
     def test_c_15_dias_de_caida_avisa(self):
-        ev = deriva(historial(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0))
+        ev = deriva(hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0))
         self.assertIsNotNone(ev)
         self.assertTrue(all(x >= 0.5 for x in ev["cm_dia_por_semana"]))
         self.assertEqual(ev["dias"], 14.0)
 
     def test_d_10_dias_no_avisa(self):
-        self.assertIsNone(deriva(historial(10 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)))
+        self.assertIsNone(deriva(hc(10 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)))
 
     def test_e_un_llenado_a_mitad_no_quita_la_deriva(self):
-        self.assertIsNotNone(deriva(historial(15 * 24, caida(99, llenado_dia=7.5), self.SIN_ENTRADA, paso=3600.0)))
+        self.assertIsNotNone(deriva(hc(15 * 24, caida(99, llenado_dia=7.5), self.SIN_ENTRADA, paso=3600.0)))
 
     def test_f_una_semana_sin_caida_no_avisa(self):
-        h = historial(15 * 24, caida(99, planas=[(8, 15)]), self.SIN_ENTRADA, paso=3600.0)
+        h = hc(15 * 24, caida(99, planas=[(8, 15)]), self.SIN_ENTRADA, paso=3600.0)
         self.assertIsNone(deriva(h))
 
     def test_ventana_movil_olvida_lo_de_antes_de_14_dias(self):
         """Tres semanas planas y 14 días de caída: la ventana móvil solo mira los últimos 14."""
-        h = historial(35 * 24, caida(99, planas=[(0, 21)]), self.SIN_ENTRADA, paso=3600.0)
+        h = hc(35 * 24, caida(99, planas=[(0, 21)]), self.SIN_ENTRADA, paso=3600.0)
         self.assertIsNotNone(deriva(h))
         # el motor sin ventana móvil contaría desde la primera muestra y no vería deriva (las semanas planas bajan la mínima)
         proc = next(p for p in cargar()[0] if p["codigo"] == "AGU-NIV-06")
         self.assertIsNone(motor._REGLAS["deriva"](h, proc["deteccion"], max(m["t"] for m in h)))
 
+    def test_i_casa_abierta_y_bomba_permitida_no_avisa(self):
+        """A-08: sin consumo del medidor pero con la casa gastando (flotador sin rellenar): no es fuga."""
+        h = historial(15 * 24, caida(99), self.SIN_ENTRADA, cerrada=lambda t: False, bomba=lambda t: "permitida", paso=3600.0)
+        self.assertIsNone(deriva(h))
+        self.assertIsNone(deriva(historial(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)))   # sin las señales
+
+    def test_j_con_la_bomba_cortada_y_la_casa_abierta_avisa(self):
+        h = historial(15 * 24, caida(99), self.SIN_ENTRADA, cerrada=lambda t: False, bomba=lambda t: "cortada", paso=3600.0)
+        self.assertIsNotNone(deriva(h))
+
+    def test_k_una_semana_con_la_casa_abierta_rompe_la_deriva(self):
+        """La caída de la semana 2 no se cuenta (casa abierta): esa semana sale con tasa 0 y no hay aviso."""
+        h = hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0,
+               cerrada=lambda t: not (8 * DIA <= t))
+        self.assertIsNone(deriva(h))
+
+    def test_l_un_periodo_permitido_que_cubre_una_semana_rompe_la_deriva(self):
+        h = hc(15 * 24, caida(99), self.SIN_ENTRADA, paso=3600.0)
+        self.assertIsNotNone(deriva(h))
+        for d in (8, 10.5, 13):                       # periodos seguidos (cada uno alarga el anterior)
+            h.append(al.muestra_consumo_permitido(d * DIA, 3600))
+        self.assertIsNone(deriva(h))
+
     def test_el_consumo_de_la_casa_se_salta_igual_que_siempre(self):
         """Cada hora de consumo no cuenta; la regla sigue siendo la del motor."""
-        h = historial(15 * 24, caida(99), lambda t: 0.0 if int(t / H) % 24 else 50.0, paso=3600.0)
+        h = hc(15 * 24, caida(99), lambda t: 0.0 if int(t / H) % 24 else 50.0, paso=3600.0)
         self.assertIsNotNone(deriva(h))
 
 
@@ -214,7 +243,7 @@ class Episodios(unittest.TestCase):
 
     def test_h_dos_episodios_de_deriva_dan_dos_avisos(self):
         """14 días de caída, 7 sin caída y otra vez 14 de caída; el hub evalúa cada hora."""
-        h = historial(35 * 24, caida(99, planas=[(14, 21)]), lambda t: 0.0, paso=3600.0)
+        h = hc(35 * 24, caida(99, planas=[(14, 21)]), lambda t: 0.0, paso=3600.0)
         avisos, estado = self.correr(h, 14 * 24, 35 * 24)
         self.assertEqual([a["aviso"] for a in avisos], ["nivel_deriva", "nivel_deriva"])
         self.assertLess(avisos[0]["t"], 15 * DIA)
@@ -222,7 +251,7 @@ class Episodios(unittest.TestCase):
         self.assertTrue(estado["nivel_deriva"]["activo"])
 
     def test_un_solo_aviso_por_episodio_aunque_se_evalue_cada_hora(self):
-        h = historial(20 * 24, caida(99), lambda t: 0.0, paso=3600.0)
+        h = hc(20 * 24, caida(99), lambda t: 0.0, paso=3600.0)
         avisos, _ = self.correr(h, 14 * 24, 20 * 24)
         self.assertEqual(len(avisos), 1)
 
