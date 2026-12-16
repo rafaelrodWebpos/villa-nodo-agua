@@ -21,10 +21,10 @@ CASOS = {
     "AGU-NIV-04": ("falla_adc", {"adc_0x4a": "falla", "i2c_direcciones_de_mas": False}),
     "AGU-NIV-05": ("nivel_atascado", {"nivel_cambio_cm_24h": 0.4, "medidor_l_24h": 350}),
     "AGU-NIV-06": ("nivel_deriva", {"deriva_cm_dia": 0.8, "medidor_l_24h": 12}),
-    "AGU-SIN-02": ("presion_invalida", {"presion_v": 0.1}),
+    "AGU-SIN-02": ("presion_invalida", {"presion_valida": False}),
     "AGU-SIN-03": ("falla_sonda", {"sondas_en_falla": 1}),
     "AGU-SIN-04": ("falla_valvula", {"valvula_estado": "falla", "finales_con_senal": False}),
-    "AGU-SIN-05": ("flotador_falla", {"flotador_estado": "falla"}),
+    "AGU-SIN-05": ("flotador_falla", {"flotador_estado": "sin_agua"}),
     "AGU-SIN-06": ("medidor_falla", {"medidor_pulsos_10min": 0, "nivel_sube_cm": 14}),
     "AGU-SIN-07": ("falla_adc", {"adc_0x4a": "falla", "i2c_direcciones_de_mas": True}),
 }
@@ -81,9 +81,15 @@ class TestRevisiones(unittest.TestCase):
         r = rv.sugerir("falla_sonda", {"sondas_en_falla": "mucho"})
         self.assertEqual(r["sugerencias"][0]["puntos"], 0)
 
-    def test_presion_en_el_borde_no_es_falla_pero_alta_si(self):
-        self.assertEqual(rv.sugerir("presion_invalida", {"presion_v": 2.5})["sugerencias"][0]["puntos"], -1)
-        self.assertEqual(rv.sugerir("presion_invalida", {"presion_v": 4.9})["sugerencias"][0]["puntos"], 1)
+    def test_presion_valida_descarta_y_presion_invalida_confirma(self):
+        self.assertEqual(rv.sugerir("presion_invalida", {"presion_valida": True})["sugerencias"][0]["puntos"], -1)
+        self.assertEqual(rv.sugerir("presion_invalida", {"presion_valida": False})["sugerencias"][0]["puntos"], 1)
+
+    def test_operador_fuera_y_en(self):
+        self.assertTrue(rv._cumple(4.9, "fuera", [0.3, 4.7]))
+        self.assertFalse(rv._cumple(2.5, "fuera", [0.3, 4.7]))
+        self.assertTrue(rv._cumple("falla", "en", ["falla", "pegado"]))
+        self.assertFalse(rv._cumple("ok", "en", ["falla"]))
 
     def test_no_se_cuando_el_aviso_no_coincide_con_nada(self):
         for evento in ("aviso_inventado", "", "fuga", "bateria_baja", None):

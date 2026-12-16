@@ -108,7 +108,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-PRE-A1, TC-PRE-B1]
   eventos: [presion_invalida]
-  indicios: [{lectura: presion_v, op: 'fuera', valor: [0.3, 4.7]}]
+  indicios: [{lectura: presion_valida, op: '==', valor: false}]
 - codigo: AGU-SIN-03
   modo_falla: AGU-MF-12
   modo_de_falla: sonda de fuga abierta o indeterminada (lazo supervisado de 10 kΩ)
@@ -147,7 +147,7 @@ fallas:
   procedimiento: null
   pruebas_plan: [TC-FLO-B2, TC-FLO-F1]
   eventos: [flotador_falla, flotador_pegado]
-  indicios: [{lectura: flotador_estado, op: 'en', valor: [falla, pegado]}]
+  indicios: [{lectura: flotador_estado, op: '==', valor: sin_agua}]
 - codigo: AGU-SIN-06
   modo_falla: AGU-MF-14
   modo_de_falla: medidor testigo sin pulsos mientras la cisterna se llena
