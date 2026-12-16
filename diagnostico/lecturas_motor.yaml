@@ -1,0 +1,63 @@
+# A-02 · de dónde sale cada lectura que usan los `indicios` de historico_fallas.yaml (motor revisiones.py).
+# Fuente de verdad de lo que PUBLICA el nodo: FSD-nodo-agua §13.1 (tópicos). El motor corre en el hub, así que
+# cada lectura es una de tres cosas (`estado`):
+#   publicada  el nodo la publica tal cual: `de` = tópico y campo de §13.1.
+#   derivada   el hub la calcula con lo publicado: `de` = tópicos de §13.1 que usa y `como` = la cuenta.
+#   pendiente  el nodo todavía no la publica (hoy solo sale en la consola o no existe): `nota` dice qué falta;
+#              sin ella el motor no descarta ni confirma por esa lectura (una lectura que falta no cuenta).
+# Lo comprueba tests/host/test_lecturas_motor.py: toda lectura de la hoja está aquí, ningún tópico citado
+# inventa nombres que §13.1 no tenga, y toda `pendiente` explica qué falta. Unidades: cm, litros, psi.
+version: 1
+lecturas:
+  nivel_ma:
+    estado: pendiente
+    nota: "el tópico `nivel` no trae la corriente; falta el campo `ma` (ya anotado en fsd_pending de testing/test-plan.yaml, 2026-12-12). Hoy sale solo en la línea A12 de la consola."
+  nivel_intermitente:
+    estado: derivada
+    de: [nivel]
+    como: "campo `valido` de `nivel`: más de 3 cambios válido↔inválido en una hora o al menos 2 episodios en 24 h (diagnostico/motor.py, patron_de)"
+  adc_0x4a:
+    estado: pendiente
+    nota: "el evento `falla_adc` no dice cuál convertidor falló (0x48, 0x49 o 0x4A); hoy solo lo dice la línea A12/A9 de la consola. Falta un campo `ads` en el evento."
+  i2c_direcciones_de_mas:
+    estado: pendiente
+    nota: "solo sale en la línea A7 `i2c: scan … ack=` de la consola; no hay tópico ni campo en §13.1."
+  nivel_cambio_cm_24h:
+    estado: derivada
+    de: [nivel]
+    como: "máximo menos mínimo del campo `v` (cm) de `nivel` válido en las últimas 24 h"
+  medidor_l_24h:
+    estado: derivada
+    de: [medidor]
+    como: "`total_l` ahora menos `total_l` de hace 24 h (litros)"
+  deriva_cm_dia:
+    estado: derivada
+    de: [nivel, medidor]
+    como: "caída del `v` de `nivel` por cada 24 h sin consumo en `medidor.total_l` (la regla `deriva` de diagnostico/motor.py)"
+  presion_valida:
+    estado: publicada
+    de: [presion]
+    campo: valido
+  sondas_en_falla:
+    estado: derivada
+    de: [fuga/<n>]
+    como: "cuántos tópicos `fuga/<n>` están en `estado` = `abierta` o `indeterminada` (una sonda `inactiva` no cuenta)"
+  valvula_estado:
+    estado: publicada
+    de: [valvula/state]
+    campo: estado
+  finales_con_senal:
+    estado: pendiente
+    nota: "el estado de los dos finales de carrera no está en `valvula/state`; solo `estado` (desconocida o falla cuando ninguno o ambos están activos)."
+  flotador_estado:
+    estado: publicada
+    de: [flotador]
+    campo: estado
+  medidor_pulsos_10min:
+    estado: derivada
+    de: [medidor]
+    como: "`pulsos` ahora menos `pulsos` de hace 10 minutos"
+  nivel_sube_cm:
+    estado: derivada
+    de: [nivel]
+    como: "subida del campo `v` (cm) de `nivel` válido en la ventana del aviso (FR-MED-08: 10 cm sin pulsos)"

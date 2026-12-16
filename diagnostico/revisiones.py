@@ -13,7 +13,8 @@ Cómo ordena:
      el orden de la hoja. Una lectura suelta no descarta nada: solo baja la falla en la lista.
 
 Operadores: < <= > >= == != en (valor está en la lista) fuera (valor fuera del rango [bajo, alto]).
-Lecturas: los nombres que usan los `indicios` de la hoja (nivel_ma, adc_0x4a, presion_v, …).
+Lecturas: los nombres de los `indicios` de la hoja; de dónde sale cada una (tópico del FSD §13.1, cuenta del hub
+o «pendiente») está en diagnostico/lecturas_motor.yaml.
 """
 import pathlib
 
