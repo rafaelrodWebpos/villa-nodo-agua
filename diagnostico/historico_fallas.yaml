@@ -1,0 +1,134 @@
+# Hoja de datos del histórico de fallas del nodo-agua (IBM: falla → causa probable → revisión recomendada).
+# Contenido del agua para el artefacto de mantenimiento; el esquema general de eventos es de HARNESS y
+# esta tabla debe poder encajar después (por eso cada fila trae `codigo`, `senal`, `causa_probable` y
+# `prueba`, los mismos campos que diagnostico/sintomas.yaml). Sin datos de ninguna casa.
+# - Fuente única: los síntomas AGU-SIN-01…07 (sintomas.yaml) y los procedimientos AGU-NIV-01…06
+#   (procedimientos/). Esta hoja los resume; si cambian, cambia esta hoja (lo comprueba
+#   scripts/ci/historico_check.py: códigos, causas y pruebas existen).
+# - `tiempo_solucion_min`: ESTIMADO del autor (rango mínimo y máximo, con la pieza a mano), no medido.
+#   Se corrige con los tiempos reales de la bitácora de mantenimiento.
+# - `ve_el_propietario`: lo que se nota en casa o en el aviso, sin tecnicismos.
+# - `lado_seguro`: qué hace el nodo solo mientras la falla dura (el agua no depende de la reparación).
+version: 1
+nodo: nodo-agua
+fallas:
+- codigo: AGU-SIN-01
+  modo_de_falla: nivel de la cisterna sin lectura (lazo 4–20 mA abierto, 0 mA)
+  senal: nivel
+  ve_el_propietario: el panel no muestra el nivel de la cisterna; llega el aviso «nivel inválido»
+  causa_probable: [cable del transductor cortado, borne del lazo flojo o sulfatado, elevador de 24 V sin salida, hilo en el borne equivocado]
+  primera_revision: foto de la bornera del lazo y de la salida del elevador de 24 V (sin herramientas)
+  tiempo_solucion_min: [15, 60]
+  lado_seguro: la bomba sigue protegida por el flotador; sin nivel válido no se rearma el permiso por nivel
+  procedimiento: AGU-NIV-01
+  pruebas_plan: [TC-NIV-A3, TC-NIV-B1, TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
+- codigo: AGU-NIV-02
+  modo_de_falla: nivel que va y viene entre válido e inválido (lazo intermitente)
+  senal: nivel
+  ve_el_propietario: el nivel aparece y desaparece; varios avisos de «nivel inválido» en el día
+  causa_probable: [borne flojo o sulfatado, cable dañado por roce en el pasamuro o la canaleta, humedad en la caja o en el empalme del transductor]
+  primera_revision: foto de los bornes del lazo y mover suavemente el cable mirando el panel
+  tiempo_solucion_min: [30, 120]
+  lado_seguro: igual que AGU-SIN-01 en cada corte
+  procedimiento: AGU-NIV-02
+  pruebas_plan: [TC-NIV-B2, TC-DIAG-A3, TC-DIAG-B1]
+- codigo: AGU-NIV-03
+  modo_de_falla: nivel fuera de rango por exceso de corriente (más de 20,5 mA)
+  senal: nivel
+  ve_el_propietario: nivel inválido con un valor fijo alto
+  causa_probable: [agua en el conector o empalme, cable en corto, resistencia del lazo distinta de 150 Ω en la configuración, transductor dañado]
+  primera_revision: foto del conector del transductor y del empalme; mirar si hay agua
+  tiempo_solucion_min: [20, 90]
+  lado_seguro: igual que AGU-SIN-01
+  procedimiento: AGU-NIV-03
+  pruebas_plan: [TC-NIV-B1, TC-DIAG-A3, TC-DIAG-B1]
+- codigo: AGU-NIV-04
+  modo_de_falla: el convertidor del nivel (ADS1115 0x4A) no responde
+  senal: nivel
+  ve_el_propietario: nivel, presión y batería dejan de verse a la vez; aviso de falla del convertidor
+  causa_probable: [cable del bus I²C suelto, falta 3,3 V en la placa, puente de dirección movido, placa dañada, placa del nodo]
+  primera_revision: foto del cableado de la placa del convertidor y comparar con la etiqueta
+  tiempo_solucion_min: [15, 60]
+  lado_seguro: con convertidor caído la válvula se cierra por falla de lectura (V24), no se queda abierta a ciegas
+  procedimiento: AGU-NIV-04
+  pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1, TC-VAL-B2]
+- codigo: AGU-NIV-05
+  modo_de_falla: nivel atascado mientras el medidor cuenta consumo
+  senal: nivel
+  ve_el_propietario: el nivel no baja aunque se gasta agua; aviso de nivel atascado
+  causa_probable: [venteo del transductor tapado o mojado, transductor dañado, pulsos falsos del medidor, no hay falla (se llenaba a la vez)]
+  primera_revision: mirar el tubito de venteo del cable del transductor y comparar con el medidor
+  tiempo_solucion_min: [20, 90]
+  lado_seguro: la protección usa el flotador además del nivel
+  procedimiento: AGU-NIV-05
+  pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
+- codigo: AGU-NIV-06
+  modo_de_falla: nivel que baja poco a poco sin consumo (deriva)
+  senal: nivel
+  ve_el_propietario: aviso de deriva del nivel tras varias semanas; la cisterna parece perder agua
+  causa_probable: [fuga en la cisterna, cero del transductor corrido, evaporación normal con umbral muy bajo]
+  primera_revision: comparar el nivel de la cisterna a ojo con el panel y revisar paredes y tubería
+  tiempo_solucion_min: [30, 180]
+  lado_seguro: es un aviso de mantenimiento, no corta nada
+  procedimiento: AGU-NIV-06
+  pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
+- codigo: AGU-SIN-02
+  modo_de_falla: presión de salida sin lectura válida (sensor 0,5–4,5 V fuera de rango)
+  senal: presion
+  ve_el_propietario: el panel no muestra la presión; aviso de presión inválida
+  causa_probable: [hilo de señal cortado o suelto, hilo de 5 V cortado, GND del sensor cortado o sulfatado, señal y 5 V cruzados]
+  primera_revision: foto de la bornera del sensor de presión (3 hilos, cobre limpio)
+  tiempo_solucion_min: [15, 60]
+  lado_seguro: sin presión válida no se usa la presión para decidir; la bomba sigue protegida por nivel y flotador
+  procedimiento: null
+  pruebas_plan: [TC-PRE-A1, TC-PRE-B1]
+- codigo: AGU-SIN-03
+  modo_de_falla: sonda de fuga abierta o indeterminada (lazo supervisado de 10 kΩ)
+  senal: fuga
+  ve_el_propietario: aviso de falla de una sonda; con la casa cerrada y dos sondas así, la válvula cierra el agua
+  causa_probable: [cable de la sonda cortado, resistencia de 10 kΩ suelta o sulfatada, hilos en la entrada de otra sonda]
+  primera_revision: foto de la bornera de la sonda y de su etiqueta; confirmar que está en su entrada
+  tiempo_solucion_min: [15, 60]
+  lado_seguro: una sonda en falla cuenta como sonda ciega; con dos ciegas y casa cerrada la válvula cierra (FR-SON-05)
+  procedimiento: null
+  pruebas_plan: [TC-SON-A1, TC-SON-B1, TC-VAL-B2]
+- codigo: AGU-SIN-04
+  modo_de_falla: finales de carrera de la válvula sin señal (falla de la válvula o movimiento manual sin tocarla)
+  senal: valvula
+  ve_el_propietario: aviso «falla de la válvula» o «movimiento manual»; el panel dice desconocida o falla
+  causa_probable: [hilo del final cortado o suelto, falta el 12 V de los optos, borne sulfatado, final desajustado]
+  primera_revision: mirar el indicador o la palanca de la válvula; si llegó al extremo, foto de la bornera de los finales
+  tiempo_solucion_min: [20, 90]
+  lado_seguro: con la válvula en desconocida y una causa de cierre, el nodo cierra pasados 90 s y reintenta una vez (V22/V24)
+  procedimiento: null
+  pruebas_plan: [TC-PROT-A2, TC-VAL-B1, TC-VAL-B2, TC-OPT-F1]
+- codigo: AGU-SIN-05
+  modo_de_falla: flotador de la cisterna sin señal (cable o 12 V de los optos)
+  senal: flotador
+  ve_el_propietario: aviso de falla del flotador; la bomba queda cortada por el flotador
+  causa_probable: [cable a la cisterna cortado o bornera de la tapa sulfatada, falta el 12 V de los optos, flotador pegado abajo]
+  primera_revision: foto de la bornera del flotador en el gabinete y de la tapa de la cisterna
+  tiempo_solucion_min: [20, 90]
+  lado_seguro: la bomba queda cortada (el lado seguro)
+  procedimiento: null
+  pruebas_plan: [TC-FLO-B2, TC-FLO-F1]
+- codigo: AGU-SIN-06
+  modo_de_falla: medidor testigo sin pulsos mientras la cisterna se llena
+  senal: medidor
+  ve_el_propietario: aviso «medidor sin pulsos»; el consumo del panel no sube
+  causa_probable: [cable de pulsos cortado o suelto, falta el 12 V de los optos, conexión del reed sulfatada]
+  primera_revision: foto de los bornes del medidor y de su bornera en el gabinete
+  tiempo_solucion_min: [15, 60]
+  lado_seguro: es un aviso de mantenimiento; la protección no depende del medidor
+  procedimiento: null
+  pruebas_plan: [TC-MED-A2, TC-MED-B2, TC-OPT-F1]
+- codigo: AGU-SIN-07
+  modo_de_falla: bus I²C de las placas azules (ADS1115) en corto o con direcciones de más
+  senal: bus_i2c
+  ve_el_propietario: nivel, presión, sondas y batería dejan de verse a la vez; aviso de falla del convertidor
+  causa_probable: [SDA en corto a GND por humedad o sulfato, SDA y SCL cruzados, una placa dañada que retiene SDA]
+  primera_revision: foto del reverso de la placa y de la regleta del bus; comparar con el firmware (SDA al GPIO 8, SCL al GPIO 9)
+  tiempo_solucion_min: [20, 90]
+  lado_seguro: sin lecturas válidas la válvula cierra por V24 y la bomba queda cortada
+  procedimiento: null
+  pruebas_plan: [TC-IO-A6, TC-DIAG-A2]
