@@ -67,6 +67,8 @@ jobs:
         run: python3 scripts/ci/sintomas_check.py
       - name: A-34 hoja de fallas de agua — códigos, pruebas del plan y tiempos
         run: python3 scripts/ci/historico_check.py
+      - name: A-34 motor de revisiones sugeridas — un caso por falla y el «no sé» (host)
+        run: python3 tests/host/test_revisiones.py
       - name: Textos de los avisos — un texto por evento del FSD
         run: python3 scripts/ci/avisos_texto_check.py
 
