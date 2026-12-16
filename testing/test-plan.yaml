@@ -1110,8 +1110,9 @@ tests:
     expect: >
       parte de host del contrato de FR-VIG-07 (A-03). Con nivel (o presion) valido=false una sola vez, ningún
       aviso; con dos publicaciones seguidas a 60 s, un aviso nivel_invalido (presion_invalida) con la hora de
-      RD y uno solo por episodio, que termina con dos publicaciones válidas; un mensaje retenido (su ts
-      de más de 150 s; sin ts, a menos de 45 s del anterior) que llega al reconectar no cuenta; texto de ha/avisos_texto.yaml. Ninguno manda orden a la
+      RD y uno solo por episodio, que termina con dos publicaciones válidas; un mensaje retenido (el mismo
+      ts de uno ya contado, o el primer mensaje tras un hueco de más de 120 s; sin ts, a menos de 45 s del
+      anterior) que llega al reconectar no cuenta; texto de ha/avisos_texto.yaml. Ninguno manda orden a la
       válvula ni a la bomba. El aviso en el teléfono en ≤ 1 min queda para la puesta en marcha (field, §3.5)
     impl: tests/ha/test_avisos_lectura.py   # CI job ha-config; simula ha/paquetes/avisos_lectura.yaml sin HA real
     status: implemented

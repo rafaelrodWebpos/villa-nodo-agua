@@ -35,7 +35,8 @@ class Ha:
     """Estados de los ayudantes + avisos enviados; `llega(...)` entrega un mensaje MQTT a las automatizaciones."""
 
     def __init__(self):
-        self.estado = {}
+        # el nodo ya venía publicando: el mensaje anterior llegó justo antes (si no, el primero no cuenta)
+        self.estado = {f"input_number.agua_{m}_t_ultimo": T0 for m in ("nivel", "presion")}
         self.avisos = []
         self.llamadas = []                       # todas las acciones ejecutadas (para ver que no hay órdenes)
         self.ahora = float(T0)
@@ -52,14 +53,16 @@ class Ha:
         auto = AUTO[f"agua_{magnitud}_validez"]
         tema = tema or f"{BASE}/{magnitud}"
         ahora = type("Ahora", (), {"timestamp": lambda s, a=self.ahora: a})()
-        pj = payload if isinstance(payload, dict) else None
-        trig = type("T", (), {"topic": tema, "payload_json": pj})()
+        trig = type("T", (), {"topic": tema})()          # sin payload_json si no es JSON (undefined en HA)
+        if isinstance(payload, dict):
+            trig.payload_json = payload
         ctx = {"trigger": trig, "now": lambda: ahora, "states": self.states,
                "is_state": lambda e, v: self.states(e) == v}
+        # como HA: PRIMERO las variables (cualquier error de plantilla es un fallo de la prueba), DESPUÉS las condiciones
+        for k, v in auto["variables"].items():
+            ctx[k] = (payload if isinstance(payload, dict) else {}) if k == "p" else self._r(v, ctx)
         if not all(self._r(c["value_template"], ctx) == "True" for c in auto["conditions"]):
             return
-        for k, v in auto["variables"].items():
-            ctx[k] = payload if k == "p" else self._r(v, ctx)
         self._acciones(auto["actions"], ctx)
 
     def _acciones(self, acciones, ctx):
@@ -69,6 +72,10 @@ class Ha:
                     if all(self._r(c["value_template"], ctx) == "True" for c in rama["conditions"]):
                         self._acciones(rama["sequence"], ctx)
                         break
+                continue
+            if "if" in a:
+                if all(self._r(c["value_template"], ctx) == "True" for c in a["if"]):
+                    self._acciones(a["then"], ctx)
                 continue
             nombre = a["action"]
             self.llamadas.append(nombre)
@@ -152,17 +159,54 @@ def test_nivel_y_presion_son_independientes():
 
 # --- retenidos ------------------------------------------------------------------------------------------
 
-def test_un_retenido_con_ts_viejo_no_cuenta():
+def test_el_mismo_mensaje_otra_vez_no_cuenta_aunque_sea_reciente():
+    """Reconectar HA o el broker < 60 s después de una publicación `valido`=false: el retenido es el mismo mensaje."""
     ha = Ha()
-    viejo = muestra(False, ts=int(ha.ahora) - 3600)
-    ha.llega("nivel", viejo, avanza=0)
-    ha.llega("nivel", fresca(ha, False), avanza=1)          # el nodo manda su primera publicación nueva
-    assert ha.avisos == []                                  # el retenido (1 h) no es la primera: solo hay una fresca
+    m = fresca(ha, False)
+    ha.llega("nivel", m, avanza=0)
+    ha.llega("nivel", dict(m), avanza=40)                   # el retenido de la reconexión, mismo `ts`
+    assert ha.avisos == []
+    ha.llega("nivel", fresca(ha, False), avanza=20)         # la siguiente publicación nueva del nodo
+    assert len(ha.avisos) == 1
+
+
+def test_con_el_reloj_de_ha_desfasado_el_aviso_sale_igual():
+    ha = Ha()
+    for _ in range(2):
+        ha.llega("nivel", muestra(False, ts=int(ha.ahora) - 4000 + 60 * _ + 60))        # nodo 1 h atrasado
+    assert len(ha.avisos) == 1
+
+
+def test_el_reloj_del_nodo_que_retrocede_mucho_no_silencia_el_aviso():
+    ha = Ha()
+    ha.llega("nivel", muestra(True, ts=T0 + 100_000), avanza=0)
+    for k in range(2):                                      # el nodo vuelve a una hora 28 h atrasada
+        ha.llega("nivel", muestra(False, ts=T0 + k * 60), avanza=60)
+    assert len(ha.avisos) == 1
+
+
+def test_el_primer_mensaje_tras_un_hueco_no_cuenta_y_reinicia_los_contadores():
+    ha = Ha()
+    ha.llega("nivel", fresca(ha, False))                    # 1 inválida
+    ha.llega("nivel", fresca(ha, True), avanza=3 * 3600)    # hueco de 3 h: no cuenta, contadores a 0
+    ha.llega("nivel", fresca(ha, False))
+    assert ha.avisos == []                                   # una sola desde el hueco
     ha.llega("nivel", fresca(ha, False))
     assert len(ha.avisos) == 1
 
 
-def test_dos_retenidos_no_avisan():
+def test_un_retenido_invalido_tras_una_caida_de_ha_no_adelanta_el_aviso():
+    ha = Ha()
+    ha.llega("nivel", fresca(ha, True))
+    viejo = muestra(False, ts=int(ha.ahora) - 30)            # retenido: es el último del nodo antes de la caída
+    ha.llega("nivel", viejo, avanza=7200)                    # HA vuelve 2 h después
+    ha.llega("nivel", fresca(ha, False), avanza=30)
+    assert ha.avisos == []                                   # el retenido no cuenta; hay una sola nueva
+    ha.llega("nivel", fresca(ha, False))
+    assert len(ha.avisos) == 1
+
+
+def test_dos_retenidos_viejos_no_avisan():
     ha = Ha()
     ha.llega("nivel", muestra(False, ts=int(ha.ahora) - 7200), avanza=0)
     ha.llega("nivel", muestra(False, ts=int(ha.ahora) - 7200), avanza=0)

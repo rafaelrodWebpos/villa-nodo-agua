@@ -3,7 +3,7 @@
 # medidas `nivel` y `presion` (cada 60 s, FR-PUB-03), campo `valido`.
 #   - Dos publicaciones seguidas con `valido`=false dan UN aviso con la hora de RD; una suelta no (regla 7.2).
 #   - El episodio termina con dos publicaciones seguidas con `valido`=true; uno nuevo avisa de nuevo.
-#   - Un mensaje retenido que llega al reconectar no cuenta (ver `fresca` abajo).
+#   - Un mensaje retenido que llega al reconectar (el mismo `ts`) no cuenta (ver `fresca` abajo).
 #   - No manda ninguna orden a la válvula ni a la bomba: solo avisa por script.agua_aviso (paquete
 #     mantenimiento_agua.yaml: Telegram o, si falta, notificación de HA).
 # Los textos son los de ha/avisos_texto.yaml (sección avisos_lectura). El estado (contadores y «aviso activo»)
@@ -23,6 +23,12 @@ input_number:
     max: 100
     step: 1
     mode: box
+  agua_nivel_ts_contado:
+    name: Agua nivel ts contado
+    min: 0
+    max: 9999999999
+    step: 1
+    mode: box
   agua_nivel_t_ultimo:
     name: Agua nivel t_ultimo
     min: 0
@@ -39,6 +45,12 @@ input_number:
     name: Agua presion validas
     min: 0
     max: 100
+    step: 1
+    mode: box
+  agua_presion_ts_contado:
+    name: Agua presion ts contado
+    min: 0
+    max: 9999999999
     step: 1
     mode: box
   agua_presion_t_ultimo:
@@ -70,21 +82,31 @@ automation:
              and trigger.payload_json is defined and trigger.payload_json is mapping
              and trigger.payload_json.get('valido') is boolean }}
     variables:
-      p: "{{ trigger.payload_json }}"
+      # HA calcula las variables ANTES de las condiciones: con un payload que no es JSON, `p` queda vacío.
+      p: "{{ trigger.payload_json if trigger.payload_json is defined and trigger.payload_json is mapping else {} }}"
       ahora_s: "{{ now().timestamp() }}"
-      # Fresca: con `ts`, no más vieja que 150 s (un retenido que llega al reconectar trae un `ts` viejo);
-      # sin `ts` (sin hora, FR-TIME-A3), solo si pasaron ≥ 45 s desde el mensaje anterior (un retenido llega
-      # pegado a la reconexión). El disparador MQTT de HA no expone la marca `retain`.
+      # Un mensaje cuenta solo si es «fresco» (el disparador MQTT de HA no expone la marca `retain`):
+      #   - continuidad: el mensaje anterior llegó hace ≤ 120 s; tras un hueco (HA o el broker caídos, el nodo
+      #     callado, o la primera vez) el mensaje que llega pudo ser un retenido: no cuenta y los contadores
+      #     vuelven a 0 (el estado del episodio activo no cambia);
+      #   - con `ts`: debe ser POSTERIOR al último `ts` ya contado (el retenido de una reconexión corta es el
+      #     mismo mensaje y trae el mismo `ts`; si el reloj del nodo retrocede más de 10 min se acepta);
+      #   - sin `ts` (sin hora, FR-TIME-A3): solo si pasaron ≥ 45 s desde el anterior. Límite: un retenido sin
+      #     `ts` que llegue ≥ 45 s después del anterior puede contar.
+      gap: "{{ ahora_s | float(0) - states('input_number.agua_nivel_t_ultimo') | float(0) }}"
+      continuo: "{{ gap | float(0) <= 120 }}"
+      ts_nuevo: >-
+        {{ p.get('ts') is number and (p.ts > states('input_number.agua_nivel_ts_contado') | float(0)
+             or p.ts < states('input_number.agua_nivel_ts_contado') | float(0) - 600) }}
       fresca: >-
-        {%- if p.get('ts') is number -%}{{ (ahora_s | float(0) - p.ts) | abs <= 150 }}
-        {%- else -%}{{ ahora_s | float(0) - states('input_number.agua_nivel_t_ultimo') | float(0) >= 45 }}{%- endif -%}
+        {{ continuo | bool and ((ts_nuevo | bool) if p.get('ts') is number else (gap | float(0) >= 45)) }}
       invalido: "{{ not p.valido }}"
       n_inv: >-
         {{ (states('input_number.agua_nivel_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
-            else 0 if (fresca | bool) else (states('input_number.agua_nivel_invalidas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_nivel_invalidas') | int(0)) }}
       n_val: >-
         {{ (states('input_number.agua_nivel_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
-            else 0 if (fresca | bool) else (states('input_number.agua_nivel_validas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_nivel_validas') | int(0)) }}
       activo: "{{ is_state('input_boolean.agua_nivel_aviso_activo', 'on') }}"
       emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
       terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
@@ -97,6 +119,13 @@ automation:
       - action: input_number.set_value
         target: {entity_id: input_number.agua_nivel_validas}
         data: {value: "{{ [n_val | int, 100] | min }}"}
+      - if:
+          - condition: template
+            value_template: "{{ ts_nuevo | bool }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_nivel_ts_contado}
+            data: {value: "{{ p.ts | int }}"}
       - action: input_number.set_value
         target: {entity_id: input_number.agua_nivel_t_ultimo}
         data: {value: "{{ ahora_s | int }}"}
@@ -105,10 +134,10 @@ automation:
               - condition: template
                 value_template: "{{ emitir | bool }}"
             sequence:
+              - action: script.agua_aviso                # primero el aviso: si falla, no queda marcado el episodio
+                data: {mensaje: "{{ mensaje }}"}
               - action: input_boolean.turn_on
                 target: {entity_id: input_boolean.agua_nivel_aviso_activo}
-              - action: script.agua_aviso
-                data: {mensaje: "{{ mensaje }}"}
           - conditions:
               - condition: template
                 value_template: "{{ terminar | bool }}"
@@ -131,21 +160,31 @@ automation:
              and trigger.payload_json is defined and trigger.payload_json is mapping
              and trigger.payload_json.get('valido') is boolean }}
     variables:
-      p: "{{ trigger.payload_json }}"
+      # HA calcula las variables ANTES de las condiciones: con un payload que no es JSON, `p` queda vacío.
+      p: "{{ trigger.payload_json if trigger.payload_json is defined and trigger.payload_json is mapping else {} }}"
       ahora_s: "{{ now().timestamp() }}"
-      # Fresca: con `ts`, no más vieja que 150 s (un retenido que llega al reconectar trae un `ts` viejo);
-      # sin `ts` (sin hora, FR-TIME-A3), solo si pasaron ≥ 45 s desde el mensaje anterior (un retenido llega
-      # pegado a la reconexión). El disparador MQTT de HA no expone la marca `retain`.
+      # Un mensaje cuenta solo si es «fresco» (el disparador MQTT de HA no expone la marca `retain`):
+      #   - continuidad: el mensaje anterior llegó hace ≤ 120 s; tras un hueco (HA o el broker caídos, el nodo
+      #     callado, o la primera vez) el mensaje que llega pudo ser un retenido: no cuenta y los contadores
+      #     vuelven a 0 (el estado del episodio activo no cambia);
+      #   - con `ts`: debe ser POSTERIOR al último `ts` ya contado (el retenido de una reconexión corta es el
+      #     mismo mensaje y trae el mismo `ts`; si el reloj del nodo retrocede más de 10 min se acepta);
+      #   - sin `ts` (sin hora, FR-TIME-A3): solo si pasaron ≥ 45 s desde el anterior. Límite: un retenido sin
+      #     `ts` que llegue ≥ 45 s después del anterior puede contar.
+      gap: "{{ ahora_s | float(0) - states('input_number.agua_presion_t_ultimo') | float(0) }}"
+      continuo: "{{ gap | float(0) <= 120 }}"
+      ts_nuevo: >-
+        {{ p.get('ts') is number and (p.ts > states('input_number.agua_presion_ts_contado') | float(0)
+             or p.ts < states('input_number.agua_presion_ts_contado') | float(0) - 600) }}
       fresca: >-
-        {%- if p.get('ts') is number -%}{{ (ahora_s | float(0) - p.ts) | abs <= 150 }}
-        {%- else -%}{{ ahora_s | float(0) - states('input_number.agua_presion_t_ultimo') | float(0) >= 45 }}{%- endif -%}
+        {{ continuo | bool and ((ts_nuevo | bool) if p.get('ts') is number else (gap | float(0) >= 45)) }}
       invalido: "{{ not p.valido }}"
       n_inv: >-
         {{ (states('input_number.agua_presion_invalidas') | int(0) + 1) if (fresca | bool and invalido | bool)
-            else 0 if (fresca | bool) else (states('input_number.agua_presion_invalidas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_presion_invalidas') | int(0)) }}
       n_val: >-
         {{ (states('input_number.agua_presion_validas') | int(0) + 1) if (fresca | bool and not invalido | bool)
-            else 0 if (fresca | bool) else (states('input_number.agua_presion_validas') | int(0)) }}
+            else 0 if (fresca | bool or not continuo | bool) else (states('input_number.agua_presion_validas') | int(0)) }}
       activo: "{{ is_state('input_boolean.agua_presion_aviso_activo', 'on') }}"
       emitir: "{{ fresca | bool and n_inv | int >= 2 and not activo | bool }}"
       terminar: "{{ fresca | bool and n_val | int >= 2 and activo | bool }}"
@@ -158,6 +197,13 @@ automation:
       - action: input_number.set_value
         target: {entity_id: input_number.agua_presion_validas}
         data: {value: "{{ [n_val | int, 100] | min }}"}
+      - if:
+          - condition: template
+            value_template: "{{ ts_nuevo | bool }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_presion_ts_contado}
+            data: {value: "{{ p.ts | int }}"}
       - action: input_number.set_value
         target: {entity_id: input_number.agua_presion_t_ultimo}
         data: {value: "{{ ahora_s | int }}"}
@@ -166,10 +212,10 @@ automation:
               - condition: template
                 value_template: "{{ emitir | bool }}"
             sequence:
+              - action: script.agua_aviso                # primero el aviso: si falla, no queda marcado el episodio
+                data: {mensaje: "{{ mensaje }}"}
               - action: input_boolean.turn_on
                 target: {entity_id: input_boolean.agua_presion_aviso_activo}
-              - action: script.agua_aviso
-                data: {mensaje: "{{ mensaje }}"}
           - conditions:
               - condition: template
                 value_template: "{{ terminar | bool }}"
