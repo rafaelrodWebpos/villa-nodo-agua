@@ -219,3 +219,13 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - 8:14 a. m.: TC-MED-B1 y TC-DIAG-A2 PASAN (evidencia 20261213T121159Z-99ccd82). La primera corrida falló por la prueba (contaba dos arranques); se arregló en el #100. La ES32-A queda en PORTAL con la imagen e5e9372. Banco entregado a HARNESS para instalar el fork #12.
 - Pendiente de Rafael: medir que el GPIO 18 está en 1 (multímetro), el color del cable del pin 18 y la foto de las azules (columna 28 o 29 y qué cable entra en cada pin).
 - 8:26 a. m.: con la API nueva del fork (`/api/gpio/read`, de HARNESS), IO23 (IN1) está siempre en hi. Causa: los reintentos V22 y V24 desde FALLA se alternan sin fin cuando hay batería crítica y sondas ciegas a la vez. Arreglo en el PR #101 (firmware, SIN UNIR, espera a Rafael), con CI en verde y la prueba negativa en test_tablas. Número de hallazgo: H-?? (pendiente).
+
+## 16-dic-2026 (sin banco; Rafael vuelve el 17)
+
+- Unidos: #126 (A-34 F3, columna «Procedimiento A-34» en §4.5–§4.8), #127 (§5.3 «Finales» dice lo del firmware, 1-1),
+  #129 (TC-DIAG-A3 en la CI y TC-DIAG-B1 en xfail), #128 (firmware, autorizado por Rafael: un final perdido no es
+  palanca; V22/V24 cierran a 3 × P3 en DESCONOCIDA; prueba de host `final_perdido`, TC-VAL-B2 en xfail).
+- Mañana con Rafael en casa: TC-VAL-B2 (quitar el 12 V de los optos) y `scripts/bench/diagnostico.sh todo` (TC-DIAG-B1),
+  y la regresión del #114. Falta cargar la llave ssh (`~/.ssh/agent.sock`, `ssh-add -t 8h`).
+- Worktrees quitados: villa-nodo-agua-integ y villa-nodo-agua-idf603 (ramas unidas). Quedan agua-banco y agua-tareas (unidas, sin borrar).
+- En la laptop: pytest y cmake solo en un venv del scratchpad (no instalados en el sistema).
