@@ -110,3 +110,15 @@ Pasos de la B (cada paso: dispositivo y «debe ver»):
 - La **ES32-A** queda con la imagen `0.0.0-c6aa677-bench` (el firmware no ha cambiado desde entonces: `git log c6aa677..main -- main components` vacío el 16-dic); PORTAL o operativa según el último paso (se anota).
 - TC-DIAG-B1 queda en **xfail** (sin NIV-05: medidor DAE en camino) y TC-VAL-B2 pasa a PASSED solo si el script de la variante B corre; si no, queda xfail con la nota del día.
 - Después del banco, sin pedir nada físico: A-11 (validar el catálogo de avisos y consolidar el histórico).
+
+## Estado al 17-dic, 6:40 a. m. (RD): TC-VAL-B2 se hace en la tarde
+
+**Listo:** script `scripts/bench/protoboard.sh final_perdido --vbat-dac B`; columnas: B del MCP4728 = **22**, A2 de la Azul-3 = **60**, VDD de la Azul-2 = **40**; PR #157 y #158 unidos. El banco quedó apagado y libre (`dejar_operativo.sh --apagar`, candado libre, sin procesos ni contenedores). **No se tocó ningún cable.** HARNESS avisado.
+
+**Falta (empezar de nuevo desde el paso 1):**
+1. Cargar la llave ssh (la de 8 h vence): `! SSH_AUTH_SOCK=~/.ssh/agent.sock ssh-add -t 8h ~/.ssh/id_ed25519_banco`.
+2. Avisar a HARNESS al tomar el banco y esperar su «lo lancé» si lo usa; `scripts/bench/dejar_operativo.sh` (levanta AP y broker).
+3. Paso 1 físico: un extremo del dupont en la columna 22 del MCP4728 (debajo del pin B). Esperar el «hecho paso 1» de Rafael.
+4. Paso 2 físico: el otro extremo en la columna 60 de la Azul-3 (debajo del pin A2); ver `bateria` «ok» en la consola de la ES32-A.
+5. Correr el comando; durante la prueba, el puente G→IO6 de la ES32-A y, al pedirlo el script, sacar el cable de la columna 40 (VDD de la Azul-2).
+6. Al final: `dejar_operativo.sh --apagar`, canal B en 0 V (lo hace el script), cable de la 40 devuelto, dupont de B a A2 retirado, aviso a HARNESS.
