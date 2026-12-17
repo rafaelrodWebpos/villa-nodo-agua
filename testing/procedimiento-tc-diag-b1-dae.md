@@ -1,0 +1,57 @@
+# Procedimiento de TC-DIAG-B1 con el medidor DAE (caso TB-DIAG-NIV-05) — A-04
+
+**Estado: ESCRITO, NO CORRIDO.** El medidor DAE AS200U-75P todavía no está en el banco. Este texto se puede escribir y revisar sin él; se corre cuando llegue y Rafael diga «banco libre».
+**Nivel de riesgo:** IMPORTANTE (diagnóstico, no corta nada) · **Regla que lo permite:** 4.1 (CI + prueba corta de banco; sin 24 h).
+Relacionado: `testing/runbook-banco-2026-12-17.md` §4 (los otros cinco casos), `testing/plan-medidor-dae.md` (DAE-1…4), `tests/bench/diagnostico_banco.py` (`caso_05`), `diagnostico/procedimientos/AGU-NIV-05.yaml` (`prueba_banco`).
+
+## 1. Qué prueba
+Nivel de cisterna **fijo** (el lazo 4–20 mA se deja en 12 mA con el MCP4728 de la Pi) mientras el medidor **real** cuenta consumo. El motor de diagnóstico, pasado por el historial grabado en MQTT, debe dar **AGU-NIV-05** («nivel atascado con consumo») y su **primera causa**: `venteo_tapado`.
+Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 200 L a 15 L (`ajustes` de `prueba_banco`). Los 5 gal son ≈ 18,9 L: margen de ≈ 3,9 L (26 %) sobre el umbral.
+
+## 2. Antes de empezar (todo debe cumplirse; si no, no se lanza)
+| # | Condición | Cómo se comprueba |
+|---|---|---|
+| 1 | El medidor DAE está montado según `plan-medidor-dae.md` DAE-2 (horizontal, esfera arriba; reed → 1 kΩ → línea DAE con 10 kΩ a 3V3 y 100 nF a GND → GPIO 18 de la **ES32-A**) | DAE-1 y DAE-2 pasados; con el reed en reposo la línea DAE marca ≈ 3,3 V |
+| 2 | `galones_por_pulso` de la **ES32-A** = el de la etiqueta del medidor (DAE-1) | si no, el total sale mal y el caso falla por una causa falsa |
+| 3 | La **ES32-A** (SLOT2) en OPERATIVO, con el AP y el broker del banco encendidos | `scripts/bench/dejar_operativo.sh`; en su consola: `con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)` |
+| 4 | Laptop con la llave ssh cargada por Rafael (`ssh-add -t 8h`); HARNESS avisado de que se toma el banco | `ssh-add -l` lista la llave; HARNESS responde «recibido» |
+| 5 | Cubeta con la marca de **5 galones** y una manguera del medidor a la cubeta, llave cerrada | a la vista, antes de lanzar |
+
+Si falta 1 o 2, **NIV-05 no se corre** y TC-DIAG-B1 queda en xfail con ese motivo.
+
+## 3. Pasos (cada uno dice el dispositivo y qué debes ver)
+Los pasos de cable de DAE-2 llevan su ubicación física (placa, fila, posición, color); si no se conoce, **se pide una foto antes de dar el paso** (regla 4.9). Aquí solo se opera el agua.
+
+| # | Dispositivo | Qué haces | Qué debes ver |
+|---|---|---|---|
+| 1 | Laptop | `scripts/bench/diagnostico.sh TB-DIAG-NIV-05` | El script copia los archivos a la Pi, deja el lazo en 12 mA y escribe «lazo 12.00 mA (1.800 V en el shunt)» |
+| 2 | Laptop, ~30 s después | Espera el aviso «OPERADOR: Abre la llave y pasa la cubeta de 5 gal…». **No pulses Enter todavía** | Ese aviso; el nodo ya publicó nivel válido |
+| 3 | Llave del medidor DAE | Abre la llave a tope **y** pulsa Enter en la laptop a la vez | La esfera del medidor gira y el agua cae en la cubeta |
+| 4 | Cubeta | Al llegar el agua a la marca de **5 gal**, cierra la llave (en menos de 10 min) | El agua llega a la marca; la esfera se detiene. Si lo medido se aparta de 5 gal en más de ±0,5 gal, anótalo: cuenta en el margen de §4 |
+| 5 | Laptop | Espera. El script graba 10 min en total desde el Enter y no pide nada más hasta el cierre | Notas con la hora; ningún error de MQTT |
+| 6 | Laptop, al final | Cuando pida «Cierra la llave del medidor DAE», comprueba que está cerrada y pulsa Enter | Llave cerrada, sin goteo; el lazo vuelve a 12 mA |
+| 7 | Laptop | Lee la última línea del script (`verificar_banco.py`) | **PASA:** `TB-DIAG-NIV-05: AGU-NIV-05 atascada/fija, primera causa {'id': 'venteo_tapado', …}` |
+
+Nota: el banco no tiene panel de HA, así que el «total del medidor sube unos 19 L en el panel» que dice el aviso del script no se ve en vivo. Lo que se ve en el momento es la esfera girando y la cubeta; el total se comprueba después en el historial grabado (§4).
+
+## 4. Qué cuenta como pasado
+1. `verificar_banco.py` dice PASA con **AGU-NIV-05** y la primera causa `venteo_tapado`.
+2. En el JSON grabado (`test-results/diagnostico/<hora>-TB-DIAG-NIV-05-<commit>.json`), el último mensaje `medidor` menos el primero da `total_l` ≈ 18,9 L (≥ 15 L, que es el umbral; ± 10 % de la marca de la cubeta) y `pulsos` = galones ÷ `galones_por_pulso`.
+3. El nivel casi no cambia en la ventana (≤ 2 cm; el lazo estuvo fijo).
+4. La **ES32-A** no se reinició y no hubo `task_wdt` durante el caso.
+
+## 5. Si algo falla
+| Síntoma | Qué significa | Qué hacer |
+|---|---|---|
+| El script dice «NO SE PUEDE MEDIR: el MCP4728 no responde» | Falla del banco, no del nodo | Un solo intento de hasta 15 min (reasentar el cable o la pieza); si no, aparcar con la regla 4.11 |
+| El motor da otro código o ninguno | O el consumo no llegó a 15 L, o el medidor no contó | Mira `total_l`: si < 15 L, repite con 5 gal completos y la llave abierta a tope; si el medidor no cuenta, es DAE-3 (`protoboard.sh dae`), no este caso |
+| `total_l` ≠ lo esperado por `galones_por_pulso` | Valor de fábrica distinto del de la etiqueta | Corrige el valor (decide Rafael) y repite |
+| Cierres del reed < 50 ms | Cambio de P29/FR-MED-01 | **Parar**; lo decide Rafael (como DAE-3) |
+| Rafael abre la llave pero no pulsa Enter, o al revés | Se pierde la ventana | Repetir el caso: dura ≈ 11 min |
+
+Evidencia: el JSON de arriba va directo a `main` (regla 3.1) tras `scripts/ci/ids_nodo.py --redactar` (lo hace el script).
+
+## 6. Después
+- Marcar TC-DIAG-B1 como pasado **solo si corren los seis casos** (NIV-01…06); mientras NIV-05 no corra, sigue en xfail con el motivo «medidor DAE no montado».
+- `scripts/bench/dejar_operativo.sh --apagar` al terminar el día; avisar a HARNESS «lo solté».
+- Hallazgo menor a pasar al plan: el aviso del script habla de «panel»; en el banco debería decir «la esfera del medidor» y dejar el total para la verificación posterior (cambio de `tests/bench/diagnostico_banco.py`, otro PR; no se toca aquí).
