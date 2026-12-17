@@ -798,9 +798,9 @@ tests:
       IN1 e IN2 a la vez; a P3 (30 s) falla_valvula (V07), un solo reintento y queda en FALLA sin bucle. (b) Control: con
       un final activo (el operador mueve la palanca de verdad hasta un extremo), V22 y V24 no cierran, por mucho que
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
-    impl: null    # se escribe con Rafael en casa (17-dic), con el 12 V de los optos quitado a mano
+    impl: "scripts/bench/protoboard.sh final_perdido (tests/bench/protoboard_agua.py::prueba_final_perdido; host: tests/host/test_protoboard_agua.py)"   # variante B (puente G→GPIO 6 de la ES32-A), causa (a): VDD de la Azul-2 cortado
     status: not_run
-    xfail: {strict: true, reason: "prueba de banco con Rafael en casa (17-dic-2026): hay que quitar a mano el 12 V de los optos; la lógica ya está en la CI (TC-PROT-A1-final_perdido)"}
+    xfail: {strict: true, reason: "escrita y probada en host (16-dic), sin correr en el banco: pide a Rafael el puente G→GPIO 6 y cortar el VDD de la Azul-2, y que A2 de la Azul-3 no dé «batería crítica sin red» (hoy flota: el nodo cierra por batería); la lógica ya está en la CI (TC-PROT-A1-final_perdido). Falta el control (b) de la palanca real"}
   - id: TC-MED-B1
     shape: atomic
     kind: standard

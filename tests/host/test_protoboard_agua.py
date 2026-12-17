@@ -428,6 +428,134 @@ finally:
     pa.time = _viejo_t
 
 
+# ------------------------------------------- TC-VAL-B2 (final perdido, causa a): veredicto y corrida con un nodo falso
+def _escenario(t_cierre=90.0, cp="sondas", extra_fv=False, motor_antes=None, ambos=False):
+    """Muestras/eventos/estados de un nodo que pierde el final en t=100 s (reloj de la Pi)."""
+    P = 100.0
+    mu = []
+    t = P
+    while t < P + 260:
+        rel = t - P
+        in1 = (t_cierre <= rel < t_cierre + 30) or (t_cierre + 31 <= rel < t_cierre + 61) or (ambos and 200 <= rel < 201)
+        if motor_antes is not None and motor_antes <= rel < motor_antes + 1:
+            in1 = True
+        mu.append({"t": t, "in1": int(in1), "in2": int(ambos and rel > 200 and rel < 201)})
+        t += 0.1
+    ev = [(P, "movimiento_manual"), (P + 12, "falla_adc"), (P + t_cierre + 30, "falla_valvula"), (P + t_cierre + 61, "falla_valvula")]
+    if extra_fv:
+        ev.append((P + t_cierre + 92, "falla_valvula"))
+    es = [(P + 0.1, "desconocida", "ninguno"), (P + t_cierre, "cerrando", cp), (P + t_cierre + 30, "falla", cp)]
+    return mu, ev, es, P, P + 12
+
+
+_mu, _ev, _es, _P, _C = _escenario()
+check(pa.veredicto_final_perdido(_mu, _ev, _es, _P, _C) == [], f"final perdido bueno: {pa.veredicto_final_perdido(_mu, _ev, _es, _P, _C)}")
+_n = lambda **kw: pa.veredicto_final_perdido(*_escenario(**kw)[:3], _P, _C)
+check(any("90 s" in x or "subió a los" in x for x in _n(t_cierre=70.0)), "cierre a los 70 s no se detectó")
+check(any("subió a los" in x for x in _n(t_cierre=120.0)), "cierre a los 120 s no se detectó")
+check(any("subió a los" in x for x in _n(t_cierre=91.5)), "cierre a 91,5 s (fuera de ±1 s) no se detectó")
+check(_n(t_cierre=90.8) == [], "cierre a 90,8 s (dentro del margen) debía pasar")
+check(any("cerrada_por" in x for x in _n(cp="bateria")), "cerrada_por bateria no se detectó")
+check(any("bucle" in x for x in _n(extra_fv=True)), "tercer falla_valvula (bucle) no se detectó")
+check(any("se movió" in x for x in _n(motor_antes=30.0)), "motor movido antes de los 90 s no se detectó")
+check(any("a la vez" in x for x in _n(ambos=True)), "IN1 e IN2 a la vez no se detectó")
+check(any("no cerró" in x for x in pa.veredicto_final_perdido(
+    [dict(m, in1=0) for m in _mu], _ev, _es, _P, _C)), "válvula que nunca cierra no se detectó")
+
+
+class _PinesFP:
+    def __init__(self, reloj, fp):
+        self.reloj, self.fp = reloj, fp
+
+    def entrada(self, p, pull):
+        pass
+
+    def leer(self, pines):
+        rel = self.reloj.ahora - self.fp.t_perdida if self.fp.t_perdida else -1
+        in1 = 1 if (self.fp.cierre <= rel < self.fp.cierre + 30 or self.fp.cierre + 31 <= rel < self.fp.cierre + 61) else 0
+        return {pa.PIN_IN1: in1, pa.PIN_IN2: 0, pa.PIN_RELE: 0}
+
+
+class _MqttFP:
+    """Nodo falso detrás del broker: publica según el reloj; las órdenes config/set se confirman."""
+
+    def __init__(self, reloj, base="b/z/n", cierre=90.0, bateria="ok", con_causa=True, con_perdida=True):
+        self.reloj, self.base, self.cierre, self.bateria = reloj, base, cierre, bateria
+        self.msgs, self.t_perdida, self.hechos = [], None, set()
+        self.con_causa, self.con_perdida = con_causa, con_perdida
+        self.config = {"casa_cerrada": False}
+        self._pub("config/state", dict(self.config), True)
+        self.msgs[0]["t"] = 0.0
+
+    def _pub(self, sub, obj, retain=False):
+        self.msgs.append({"t": self.reloj.ahora, "topic": f"{self.base}/{sub}",
+                          "payload": json.dumps(obj) if not isinstance(obj, str) else obj, "retain": retain})
+
+    def bombear(self, espera=0.0):
+        self.reloj.sleep(espera)
+        r = self.reloj.ahora
+        if "ini" not in self.hechos and r >= 1002:
+            self.hechos.add("ini")
+            self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
+            self._pub("bateria", {"v": 12.6, "estado": self.bateria} if self.bateria == "ok" else {"v": 6.1, "estado": self.bateria}, True)
+            self._pub("red", "ausente" if self.bateria == "critica" else "presente", True)
+        if self.con_perdida and "per" not in self.hechos and r >= 1020:
+            self.hechos.add("per")
+            self.t_perdida = r
+            self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
+            self._pub("valvula/state", {"estado": "desconocida", "cerrada_por": "ninguno"}, True)
+        if self.t_perdida:
+            rel = r - self.t_perdida
+            for clave, dt, sub, obj in (("causa", 12, "evento", {"tipo": "falla_adc", "ads": "0x49", "edad_s": 0}),
+                                        ("cierra", self.cierre, "valvula/state", {"estado": "cerrando", "cerrada_por": "sondas"}),
+                                        ("fv1", self.cierre + 30, "evento", {"tipo": "falla_valvula", "edad_s": 0}),
+                                        ("fv1e", self.cierre + 30.1, "valvula/state", {"estado": "falla", "cerrada_por": "sondas"}),
+                                        ("fv2", self.cierre + 61, "evento", {"tipo": "falla_valvula", "edad_s": 0})):
+                if clave == "causa" and not self.con_causa:
+                    continue
+                if clave not in self.hechos and rel >= dt:
+                    self.hechos.add(clave)
+                    self._pub(sub, obj, sub != "evento")
+
+    def publicar(self, topic, payload):
+        d = json.loads(payload)
+        if topic.endswith("config/set"):
+            self.config[d["param"]] = bool(d["v"])
+            self._pub("config/state", dict(self.config), True)
+
+    def ultimo(self, topic, desde=0.0):
+        m = [x for x in self.msgs if x["topic"] == topic and x["t"] >= desde]
+        return json.loads(m[-1]["payload"]) if m else None
+
+
+def _correr_fp(**kw):
+    rel = Reloj()
+    rel.ahora = 1000.0
+    viejo = pa.time
+    pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
+    try:
+        mq = _MqttFP(rel, **kw)
+        pines = _PinesFP(rel, mq)
+        mq_args = types.SimpleNamespace(base=mq.base, pin_contacto=16)
+        b = pa.Banco(mq_args, pines, None, mq)
+        mq.cierre = kw.get("cierre", 90.0)
+        pines.fp = mq
+        return pa.prueba_final_perdido(b), mq
+    finally:
+        pa.time = viejo
+
+
+(_r, _f), _m = _correr_fp()
+check(_r is True and _f == [], f"corrida de final perdido buena: {_r} {_f}")
+check(_m.config["casa_cerrada"] is False, "no devolvió casa_cerrada a 0 al terminar")
+(_r, _f), _ = _correr_fp(cierre=60.0)
+check(_r is True and any("subió a los" in x for x in _f), f"corrida con cierre a 60 s no falló: {_f}")
+(_r, _f), _ = _correr_fp(bateria="critica")
+check(_r is None and "no queda aislada" in _f[0], f"batería crítica sin red debía ser «no se pudo medir»: {_f}")
+(_r, _f), _ = _correr_fp(con_causa=False)
+check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"sin la causa a tiempo debía ser «no se pudo medir»: {_f}")
+
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:
