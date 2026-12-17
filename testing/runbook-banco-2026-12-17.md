@@ -1,8 +1,23 @@
 # Runbook del banco — jueves 17-dic-2026 (TC-VAL-B2, TC-DIAG-B1 y regresión corta)
 
+> **Estado (16-dic, noche): preparado, NO se corre todavía.** HARNESS usa el banco primero. Hasta que Rafael diga **«banco libre»**, AGUA no toca el banco ni la Pi (solo lee lo que ya está en el repo). Con «banco libre» el orden es: **1)** regresión corta · **2)** `dejar_operativo.sh` · **3)** TC-DIAG-B1 (queda en xfail: falta el medidor DAE) · **4)** TC-VAL-B2 variante B · **5)** `dejar_operativo.sh --apagar`. Después, A-11.
+
 Con Rafael en casa. Cada paso dice **dónde** se hace (laptop / Pi del banco / ES32-A) y **qué debe ver** si está bien.
 Placa del nodo: **ES32-A** (SLOT2). Los comandos están copiados de los scripts del repo, no de memoria.
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2, cierre de válvula) e IMPORTANTE (TC-DIAG-B1, regresión) · **Regla:** 4.1, y 4.11 si falla una pieza del banco (un intento de 15 min y se aparca).
+
+## Lo físico de un vistazo (lo que necesita a Rafael)
+| # | Cuándo | Dispositivo | Qué hace Rafael | Qué debe ver |
+|---|---|---|---|---|
+| F1 | §1, al empezar | laptop | `ssh-add -t 8h ~/.ssh/id_ed25519_banco` y escribir la frase | `ssh-add -l` lista la llave |
+| F2 | §4, antes de TB-DIAG-NIV-04 | tablero de pruebas (azules) | mandar una foto de las azules desde arriba, con la ES32-A y su cable blanco a la vista | yo te contesto en qué columna (55 o 56) está el SDA de la **Azul-3**; sin foto se salta el caso 04 |
+| F3 | §4, caso NIV-04 | **Azul-3** (0x4A) | soltar solo su SDA y, al terminar el caso, volver a ponerlo | en la consola de la **ES32-A**: `eve: falla_adc 0x4a` en ≤ 2 s; al volver a ponerlo, el escaneo I²C vuelve a ver 0x4a |
+| F4 | §5, paso 1 | **ES32-A** (borde del USB-C) | foto del borde donde está la serigrafía «6» (GPIO 6) | yo escribo aquí la posición exacta del puente |
+| F5 | §5, paso 1 | **ES32-A** | **yo te pido el cable dupont** cuando toque (no lo busques antes): un extremo en **G** y el otro en **GPIO 6** | la autoprueba de la **ES32-A** dice `fin=ok:abierta` |
+| F6 | §5, paso 3 | azules / fuente de la causa | (a) bajar la **Azul-2** entera cortando su alimentación, o (b) 11,9 V en A2 de la **Azul-3** (decido con la foto de F2) | yo te digo cuál y dónde, con la posición |
+| F7 | §5, paso 4 | **ES32-A** | quitar el cable puente de GPIO 6 | `movimiento_manual` (V15) y estado DESCONOCIDA, motor parado |
+| F8 | §5, paso 6 | **ES32-A** | poner el puente en GPIO 6 otra vez y, después, quitar todo | V15; V22 y V24 **no** cierran; la **ES32-A** queda sin puentes |
+La **ES32-A** tiene un solo USB-C: **no hay que desconectar ni mover ningún cable USB** en todo el runbook; los reinicios los hace la laptop.
 
 ## 0. Hecho hoy, sin banco
 - Imagen de banco de `main` (incluye el #128, «final perdido no es palanca»): `gh workflow run build.yml --ref main -f version=0.0.0-c6aa677 -f variant=bench` (run 49809875496).
@@ -58,14 +73,17 @@ Qué cierra la prueba: con el final «abierta» perdido y la causa llegando a lo
 | Recomendada | | **Sí, la B** |
 
 Pasos de la B (cada paso: dispositivo y «debe ver»):
-1. **ES32-A**: con la **ES32-A** apagada o en reset, poner el puente de **G** (1.º desde el USB-C, borde «… 5V · G») a **GPIO 6**. *La posición exacta de GPIO 6 en el borde de la ES32-A está por confirmar: Rafael manda una foto del borde donde está la serigrafía «6» y escribo aquí el paso con la posición.* Debe ver: la autoprueba dice `fin=ok:abierta`.
-2. **Laptop**: arranque con el puente puesto. Debe ver: la válvula ABIERTA (V01) y el estado `abierta` en el broker.
+1. **ES32-A** (F4 y F5): **yo te pido el cable cuando llegue este paso**. Con la foto del borde de la **ES32-A** donde está la serigrafía «6», te escribo aquí la posición exacta de GPIO 6 (*pendiente de la foto: sin ella no se da el paso*). Pones un extremo del cable en **G** (1.º desde el USB-C, borde «… 5V · G») y el otro en **GPIO 6**. Luego la laptop reinicia la **ES32-A** (sin tocar ningún cable USB). Debe ver: la autoprueba dice `fin=ok:abierta`.
+2. **Laptop**: con el puente puesto desde el arranque. Debe ver: la válvula ABIERTA (V01) y el estado `abierta` en el broker.
 3. **Causa a los 10 s** (se decide mañana, porque cambia el montaje): (a) sondas ciegas con la casa cerrada: bajar una azul entera (la Azul-2, 4 sondas) cortando su alimentación; o (b) batería crítica sin red: tensión de batería a 11,9 V en A2 de la Azul-3, que hoy no tiene fuente (el MCP4728 solo alimenta el canal A del nivel). *Pasos físicos de la azul por confirmar con la foto del punto 4.*
 4. **ES32-A**: quitar el puente de GPIO 6 (= 12 V quitado). Debe ver: `movimiento_manual` (V15) y estado DESCONOCIDA, motor parado.
 5. **Laptop**: esperar. Debe ver: antes de 90 s IN1 = 0; a los 90 s ± 0,5 s IN1 = 1 y `cerrada_por` batería o sondas; a los 30 s más `falla_valvula`; un solo reintento; FALLA estable. **Eso cierra la prueba.**
 6. Control (parte b del plan, la palanca real): con la causa activa y sin puente (DESCONOCIDA), poner el puente en **GPIO 6** (la palanca llega al extremo «abierta»). Debe ver: `movimiento_manual` (V15) y, por mucho que pase, V22 y V24 **no** cierran (U-02). Después quitar todo y dejar la **ES32-A** sin puentes.
 - El script de la prueba (`tests/bench/…`) lo escribimos juntos mañana, adaptado a la variante B; el plan tiene TC-VAL-B2 en xfail con `impl: null` hasta entonces.
 
-## 6. Al final
+## 6. Al final (siempre, aunque algo falle)
+- Laptop: `scripts/bench/dejar_operativo.sh --apagar`. Debe ver: el AP y el broker del banco apagados.
 - Laptop: `git status`, evidencia a `test-results/`, nota en `testing/estado-sesion-agua.md`. Candado del banco suelto y AP y broker del banco apagados.
-- La **ES32-A** queda con la imagen `0.0.0-c6aa677-bench`; PORTAL o operativa según el último paso (se anota).
+- La **ES32-A** queda con la imagen `0.0.0-c6aa677-bench` (el firmware no ha cambiado desde entonces: `git log c6aa677..main -- main components` vacío el 16-dic); PORTAL o operativa según el último paso (se anota).
+- TC-DIAG-B1 queda en **xfail** (sin NIV-05: medidor DAE en camino) y TC-VAL-B2 pasa a PASSED solo si el script de la variante B corre; si no, queda xfail con la nota del día.
+- Después del banco, sin pedir nada físico: A-11 (validar el catálogo de avisos y consolidar el histórico).
