@@ -1,0 +1,181 @@
+I (503) nodo: boot: agua-xxxxxx fw=0.0.0-c6aa677-bench reset=usb part=ota_0 img=valida
+I (503) nodo: nodo_agua 0.0.0-c6aa677-bench
+I (513) nodo: NODO-BENCH-IMAGE
+I (553) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=0x48,0x49,0x4a
+I (583) nodo: cfg: sitio=sitio1 zona=zona1
+I (593) pp: pp rom version: e7ae62f
+I (593) net80211: net80211 rom version: e7ae62f
+I (603) wifi:wifi driver task: 3fcb6f60, prio:23, stack:6656, core=0
+I (623) wifi:wifi firmware version: da143fa
+I (623) wifi:wifi certification version: v7.0
+I (623) wifi:config NVS flash: enabled
+I (623) wifi:config nano formatting: disabled
+I (623) wifi:Init data frame dynamic rx buffer num: 32
+I (633) wifi:Init static rx mgmt buffer num: 5
+I (633) wifi:Init management short buffer num: 32
+I (643) wifi:Init dynamic tx buffer num: 32
+I (643) wifi:Init static tx FG buffer num: 2
+I (643) wifi:Init static rx buffer size: 1600
+I (653) wifi:Init static rx buffer num: 10
+I (653) wifi:Init dynamic rx buffer num: 32
+I (663) nodo: val: ARRANQUE -> DESCONOCIDA (finales)
+I (663) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+I (673) nodo: autoprueba: v=1 motivo=arranque res=ok ads48=ok ads49=ok ads4a=ok flotador=ok:sin_agua fin=ok:ninguna
+I (683) wifi_init: rx ba win: 6
+I (683) wifi_init: accept mbox: 6
+I (683) wifi_init: tcpip mbox: 32
+I (683) wifi_init: udp mbox: 6
+I (693) wifi_init: tcp mbox: 6
+I (693) wifi_init: tcp tx win: 5760
+I (693) wifi_init: tcp rx win: 5760
+I (703) wifi_init: tcp mss: 1440
+I (703) wifi_init: WiFi IRAM OP enabled
+I (703) wifi_init: WiFi RX IRAM OP enabled
+I (713) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (763) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
+I (763) wifi:enable tsf
+I (763) nodo: wifi: intento 1
+I (773) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (773) nodo: Init complete
+I (773) main_task: Returned from app_main()
+W (843) nodo: son: vref nominal
+I (843) nodo: son: s1 mojada
+I (843) nodo: son: s2 mojada
+I (843) nodo: son: s3 mojada
+I (843) nodo: son: s4 mojada
+I (843) nodo: son: s5 mojada
+I (843) nodo: son: s6 mojada
+I (843) nodo: son: s7 mojada
+I (853) nodo: son: s8 mojada
+W (853) nodo: eve: bateria_critica
+I (853) nodo: val: DESCONOCIDA -> CERRANDO (bateria_cierre)
+I (863) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (883) nodo: nvs: bloqueos escritos (1)
+W (1343) nodo: niv: inicio -> falla i=0.02
+W (1593) nodo: eve: fuga s1
+I (1593) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1593) nodo: eve: fuga s2
+W (1593) nodo: eve: fuga s3
+W (1603) nodo: eve: fuga s4
+I (1603) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1603) nodo: eve: fuga s5
+I (1613) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1613) nodo: eve: fuga s6
+W (1623) nodo: eve: fuga s7
+I (1623) nodo: val: CERRANDO -> CERRANDO (fuga)
+W (1623) nodo: eve: fuga s8
+I (1633) nodo: val: CERRANDO -> CERRANDO (fuga)
+I (1633) nodo: est: cerrada_por=fuga bloqueo_fuga=1 intentos=0
+I (1653) nodo: nvs: bloqueos escritos (2)
+I (3193) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (wifi_down)
+I (4193) nodo: wifi: intento 2
+I (4193) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8623) nodo: wifi: intento 3
+I (8623) nodo: con: CONECTANDO_WIFI -> CONECTANDO_WIFI (backoff)
+I (8723) wifi:state: init -> auth (0xb0)
+I (8733) wifi:state: auth -> assoc (0x0)
+I (8753) wifi:state: assoc -> run (0x10)
+I (8773) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = XX:XX:XX:XX:XX:XX
+I (8773) wifi:security: WPA2-PSK, phy: bgn, rssi: -26, cipher(pairwise:0x3, group:0x3), pmf:0
+I (8783) wifi:pm start, type: 1
+I (8783) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (8793) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (8813) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (8813) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (10313) wifi:<ba-add>idx:0 (ifx:0, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+I (11313) nodo: UDP logging -> 192.168.4.1:5555
+I (11313) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (11313) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+I (11313) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (11323) wifi:<ba-add>idx:1 (ifx:0, XX:XX:XX:XX:XX:XX), tid:0, ssn:2, winSize:64
+I (11333) nodo: mqtt: intento 1
+I (11613) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (11813) nodo: sntp: inicio 192.168.4.1
+I (21823) nodo: sntp: inicio 192.168.4.1
+I (30853) nodo: val: CERRANDO -> FALLA (tick)
+W (30853) nodo: eve: falla_valvula
+I (31093) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+I (31093) nodo: est: cerrada_por=bateria bloqueo_fuga=1 intentos=0
+I (31113) nodo: nvs: bloqueos escritos (3)
+I (31823) nodo: sntp: inicio 192.168.4.1
+W (41823) nodo: sntp: fallo
+I (41823) nodo: sntp: inicio pool.ntp.org
+I (51823) nodo: sntp: inicio pool.ntp.org
+I (60583) nodo: ana: niv=falla p=35.7 i=1.62 vbat=5.64 red=0
+I (60583) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (61103) nodo: val: CERRANDO -> FALLA (tick)
+W (61103) nodo: eve: falla_valvula
+I (61343) nodo: val: FALLA -> CERRANDO (ciego)
+I (61343) nodo: est: cerrada_por=sondas bloqueo_fuga=1 intentos=0
+I (61363) nodo: nvs: bloqueos escritos (4)
+I (61823) nodo: sntp: inicio pool.ntp.org
+W (71833) nodo: sntp: fallo
+I (71833) nodo: sntp: inicio 192.168.4.1
+I (81833) nodo: sntp: inicio 192.168.4.1
+I (91353) nodo: val: CERRANDO -> FALLA (tick)
+W (91353) nodo: eve: falla_valvula
+I (91833) nodo: sntp: inicio 192.168.4.1
+W (101833) nodo: sntp: fallo
+I (101833) nodo: sntp: inicio pool.ntp.org
+I (111843) nodo: sntp: inicio pool.ntp.org
+I (120583) nodo: ana: niv=falla p=35.9 i=1.69 vbat=5.87 red=0
+I (120583) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (121843) nodo: sntp: inicio pool.ntp.org
+W (131843) nodo: sntp: fallo
+I (131843) nodo: sntp: inicio 192.168.4.1
+I (141843) nodo: sntp: inicio 192.168.4.1
+I (151843) nodo: sntp: inicio 192.168.4.1
+W (161853) nodo: sntp: fallo
+I (161853) nodo: sntp: inicio pool.ntp.org
+I (171853) nodo: sntp: inicio pool.ntp.org
+I (180583) nodo: ana: niv=falla p=30.0 i=1.75 vbat=5.35 red=0
+I (180583) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (181853) nodo: sntp: inicio pool.ntp.org
+W (191853) nodo: sntp: fallo
+I (191853) nodo: sntp: inicio 192.168.4.1
+I (201853) nodo: sntp: inicio 192.168.4.1
+I (211853) nodo: sntp: inicio 192.168.4.1
+W (221863) nodo: sntp: fallo
+I (221863) nodo: sntp: inicio pool.ntp.org
+I (231863) nodo: sntp: inicio pool.ntp.org
+I (240593) nodo: ana: niv=falla p=30.1 i=1.81 vbat=5.28 red=0
+I (240593) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (241863) nodo: sntp: inicio pool.ntp.org
+W (251863) nodo: sntp: fallo
+I (251863) nodo: sntp: inicio 192.168.4.1
+I (261863) nodo: sntp: inicio 192.168.4.1
+I (271863) nodo: sntp: inicio 192.168.4.1
+W (281873) nodo: sntp: fallo
+I (281873) nodo: sntp: inicio pool.ntp.org
+I (291873) nodo: sntp: inicio pool.ntp.org
+I (300603) nodo: ana: niv=falla p=33.4 i=1.83 vbat=5.40 red=0
+I (300603) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+I (301873) nodo: sntp: inicio pool.ntp.org
+W (311873) nodo: sntp: fallo
+I (311873) nodo: sntp: inicio 192.168.4.1
+E (317873) mqtt_client: esp_mqtt_handle_transport_read_error: transport_read(): EOF
+E (317873) mqtt_client: esp_mqtt_handle_transport_read_error: transport_read() error: errno=128
+E (317873) mqtt_client: mqtt_process_receive: mqtt_message_receive() returned -2
+I (317883) nodo: con: OPERATIVO -> CONECTANDO_BROKER (mqtt_down)
+I (318883) nodo: mqtt: intento 1
+I (318893) mqtt_client: Client force reconnect requested
+I (318893) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (318903) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (318903) transport_base: Failed to open a new connection: 32772
+E (318913) mqtt_client: Error transport connect
+I (318913) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (320913) nodo: mqtt: intento 2
+I (320913) mqtt_client: Client force reconnect requested
+I (320913) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+E (320933) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (320933) transport_base: Failed to open a new connection: 32772
+E (320933) mqtt_client: Error transport connect
+I (320943) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (321873) nodo: sntp: inicio 192.168.4.1
+I (324943) nodo: mqtt: intento 3
+I (324943) mqtt_client: Client force reconnect requested
+I (324943) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (backoff)
+I (325183) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+I (331883) nodo: sntp: inicio 192.168.4.1
+W (341883) nodo: sntp: fallo
+I (341883) nodo: sntp: inicio pool.ntp.org
