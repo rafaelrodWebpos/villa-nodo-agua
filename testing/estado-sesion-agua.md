@@ -229,3 +229,16 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
   y la regresión del #114. Falta cargar la llave ssh (`~/.ssh/agent.sock`, `ssh-add -t 8h`).
 - Worktrees quitados: villa-nodo-agua-integ y villa-nodo-agua-idf603 (ramas unidas). Quedan agua-banco y agua-tareas (unidas, sin borrar).
 - En la laptop: pytest y cmake solo en un venv del scratchpad (no instalados en el sistema).
+
+## Al 16-dic-2026, noche (hora de RD)
+
+- **Cola AGUA hecha:** A-05 (#144, FSD 0.8.27), A-06 (#145), A-07 (#146, 0.8.28), A-08 (#147, 0.8.29), A-09 (#148, 0.8.30),
+  A-10 (#149: la guía de avisos sale de `ha/avisos_texto.yaml` con `scripts/guias/generar_guia_avisos.py`, comprobada en CI),
+  runbook del banco (#150). Revisiones independientes en `testing/revision-load-defined-2026-12-16.md`.
+- **A-11:** `validar-catalogo-avisos.py --raiz ~/villa` → 73 avisos, 0 errores; `consolidar-historico.py --raiz ~/villa`
+  → 52 fallas de 6 hojas, 0 errores (nodo-agua: 12 fallas). No hubo nada que arreglar en las hojas ni en los avisos del agua.
+- **Banco:** NO se toca hasta que Rafael diga «banco libre» (HARNESS primero). Orden en `testing/runbook-banco-2026-12-17.md`:
+  regresión corta → `dejar_operativo.sh` → TC-DIAG-B1 (xfail, falta el medidor DAE) → TC-VAL-B2 variante B (yo pido el cable
+  puente G→GPIO 6 de la ES32-A cuando toque) → `dejar_operativo.sh --apagar`.
+- **Pendientes en `fsd_pending`:** ruido de la sonda y `subida_max_cm`; semana entera con la casa abierta (deriva); ayudantes de HA
+  únicos para todos los nodos `agua-*`; que el FSD diga que el `ts` de un retroceso pasa a ser el punto de partida.
