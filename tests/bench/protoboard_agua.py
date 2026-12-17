@@ -176,23 +176,30 @@ class BusI2C:
 
 MCP4728_DIR = 0x60
 MCP4728_FS_V = 2.048       # referencia interna 2,048 V, ganancia ×1 (la del lazo del 12-dic)
+MCP4728_MAX_V = 3.2        # con ganancia ×2 (FS 4,096 V) la salida se topa con el VDD de 3,3 V de la Pi
 MCP_CANALES = "ABCD"
 
 
+def mcp4728_ganancia(volts):
+    """1 hasta 2,048 V (como siempre); 2 por encima (hasta MCP4728_MAX_V): el lazo de 21 mA sobre 150 Ω pide 3,15 V."""
+    return 1 if volts <= MCP4728_FS_V else 2
+
+
 def mcp4728_codigo(volts):
-    if not 0.0 <= volts <= MCP4728_FS_V:
-        raise ValueError(f"{volts} V fuera de 0–{MCP4728_FS_V} V del MCP4728 (ref. interna, ×1)")
-    return min(4095, round(volts / MCP4728_FS_V * 4096))
+    if not 0.0 <= volts <= MCP4728_MAX_V:
+        raise ValueError(f"{volts} V fuera de 0–{MCP4728_MAX_V} V del MCP4728 (ref. interna; ×2 por encima de {MCP4728_FS_V} V)")
+    return min(4095, round(volts / (MCP4728_FS_V * mcp4728_ganancia(volts)) * 4096))
 
 
 def mcp4728_trama(canal, volts):
     """Multi-Write (0b01000, solo registro, sin EEPROM) de un canal: VREF=1 (interna), PD=00, G=0
-    (×1), UDAC=0; con LDAC a GND la salida cambia al recibir la trama."""
+    (×1; G=1 (×2) solo por encima de 2,048 V), UDAC=0; con LDAC a GND la salida cambia al recibir la trama."""
     ch = MCP_CANALES.index(canal.upper()) if isinstance(canal, str) else int(canal)
     if not 0 <= ch <= 3:
         raise ValueError(f"canal {canal} del MCP4728")
     c = mcp4728_codigo(volts)
-    return bytes([0x40 | (ch << 1), 0x80 | (c >> 8), c & 0xFF])
+    g = 0x10 if mcp4728_ganancia(volts) == 2 else 0x00
+    return bytes([0x40 | (ch << 1), 0x80 | g | (c >> 8), c & 0xFF])
 
 
 class DAC:
@@ -201,7 +208,7 @@ class DAC:
 
     def poner(self, volts):
         self.bus.escribir(self.addr, mcp4728_trama(self.canal, volts))
-        return mcp4728_codigo(volts) * MCP4728_FS_V / 4096
+        return mcp4728_codigo(volts) * MCP4728_FS_V * mcp4728_ganancia(volts) / 4096
 
 
 ADS_FS_V = 4.096
