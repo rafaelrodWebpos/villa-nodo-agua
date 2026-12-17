@@ -387,6 +387,8 @@ class MQTT:
         self.s = socket.create_connection((host, puerto), timeout=5)
         self.s.sendall(mqtt_connect(f"protoboard-{os.getpid()}"))
         self.buf, self.msgs, self.pid = b"", [], 1
+        self.ping_cada = 20.0                     # keepalive 60 s / 3: sin PINGREQ mosquitto corta a los 90 s
+        self.ultimo_envio = time.monotonic()
         self._esperar_tipo(2, 5)                  # CONNACK
 
     def _leer(self, espera):
@@ -413,13 +415,18 @@ class MQTT:
 
     def suscribir(self, filtro):
         self.s.sendall(mqtt_subscribe(self.pid, filtro))
+        self.ultimo_envio = time.monotonic()
         self.pid += 1
         self._esperar_tipo(9, 5)                  # SUBACK
 
     def publicar(self, topic, payload):
         self.s.sendall(mqtt_publish(topic, payload))
+        self.ultimo_envio = time.monotonic()
 
     def bombear(self, espera=0.0):
+        if time.monotonic() - self.ultimo_envio >= self.ping_cada:
+            self.s.sendall(b"\xc0\x00")           # PINGREQ
+            self.ultimo_envio = time.monotonic()
         self._leer(espera)
 
     def ultimo(self, topic, desde=0.0):

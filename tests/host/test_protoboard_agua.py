@@ -389,6 +389,41 @@ try:
 finally:
     pa.time = viejo
 
+# ------------------------------------------------- PINGREQ: keepalive 60 s, mosquitto corta a los 90 s sin él
+class SocketCaptura:
+    def __init__(self):
+        self.enviado = []
+
+    def sendall(self, b):
+        self.enviado.append(bytes(b))
+
+    def settimeout(self, t):
+        pass
+
+    def recv(self, n):
+        raise pa.socket.timeout()
+
+
+_rel = Reloj()
+_viejo_t = pa.time
+pa.time = types.SimpleNamespace(monotonic=_rel.monotonic, sleep=_rel.sleep)
+try:
+    _m = pa.MQTT.__new__(pa.MQTT)
+    _m.s, _m.buf, _m.msgs, _m.pid = SocketCaptura(), b"", [], 1
+    _m.ping_cada, _m.ultimo_envio = 20.0, pa.time.monotonic()
+    for _ in range(200):                      # 100 s de bombear(0.5) sin otro tráfico
+        _rel.sleep(0.5)
+        _m.bombear(0.5)
+    _pings = [x for x in _m.s.enviado if x == b"\xc0\x00"]
+    check(len(_pings) >= 4, f"bombear 100 s mandó {len(_pings)} PINGREQ (esperaba >= 4: sin ellos el broker corta a los 90 s)")
+    _m.s.enviado.clear()
+    _m.publicar("t", "x")
+    _m.bombear(0.0)
+    check(b"\xc0\x00" not in _m.s.enviado, "mandó PINGREQ recién publicado (el tráfico ya mantiene vivo el enlace)")
+finally:
+    pa.time = _viejo_t
+
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:
