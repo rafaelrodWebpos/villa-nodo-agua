@@ -479,8 +479,8 @@ class _PinesFP:
 class _MqttFP:
     """Nodo falso detrás del broker: publica según el reloj; las órdenes config/set se confirman."""
 
-    def __init__(self, reloj, base="b/z/n", cierre=90.0, bateria="ok", con_causa=True, con_perdida=True):
-        self.reloj, self.base, self.cierre, self.bateria = reloj, base, cierre, bateria
+    def __init__(self, reloj, base="b/z/n", cierre=90.0, bateria="ok", con_causa=True, con_perdida=True, bus=None):
+        self.reloj, self.base, self.cierre, self.bateria, self.bus = reloj, base, cierre, bateria, bus
         self.msgs, self.t_perdida, self.hechos = [], None, set()
         self.con_causa, self.con_perdida = con_causa, con_perdida
         self.config = {"casa_cerrada": False}
@@ -497,6 +497,9 @@ class _MqttFP:
         if "ini" not in self.hechos and r >= 1002:
             self.hechos.add("ini")
             self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
+            if self.bus is not None:                      # la batería sale de lo que la Pi puso en A2
+                vb = self.bus.v_b * 6
+                self.bateria = "ok" if vb >= 12.4 else "critica"
             self._pub("bateria", {"v": 12.6, "estado": self.bateria} if self.bateria == "ok" else {"v": 6.1, "estado": self.bateria}, True)
             self._pub("red", "ausente" if self.bateria == "critica" else "presente", True)
         if self.con_perdida and "per" not in self.hechos and r >= 1020:
@@ -528,32 +531,57 @@ class _MqttFP:
         return json.loads(m[-1]["payload"]) if m else None
 
 
-def _correr_fp(**kw):
+class _BusFP:
+    """MCP4728 falso: guarda la tensión del canal B (Multi-Write, ganancia ×1 o ×2)."""
+
+    def __init__(self):
+        self.v_b = 0.0
+        self.escrituras = []
+
+    def responde(self, addr):
+        return addr == pa.MCP4728_DIR
+
+    def escribir(self, addr, datos):
+        d = bytes(datos)
+        self.escrituras.append(d)
+        if d[0] & 0xFE == 0x42:
+            self.v_b = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
+
+
+def _correr_fp(con_bus=False, **kw):
     rel = Reloj()
     rel.ahora = 1000.0
     viejo = pa.time
     pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
     try:
-        mq = _MqttFP(rel, **kw)
+        bus = _BusFP() if con_bus else None
+        mq = _MqttFP(rel, bus=bus, **kw)
         pines = _PinesFP(rel, mq)
-        mq_args = types.SimpleNamespace(base=mq.base, pin_contacto=16)
-        b = pa.Banco(mq_args, pines, None, mq)
+        mq_args = types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B" if con_bus else None,
+                                        vbat_v=12.8, dac_addr=pa.MCP4728_DIR, i2c="/dev/i2c-1")
+        b = pa.Banco(mq_args, pines, bus, mq)
         mq.cierre = kw.get("cierre", 90.0)
         pines.fp = mq
-        return pa.prueba_final_perdido(b), mq
+        return pa.prueba_final_perdido(b), mq, bus
     finally:
         pa.time = viejo
 
 
-(_r, _f), _m = _correr_fp()
+(_r, _f), _m, _ = _correr_fp()
 check(_r is True and _f == [], f"corrida de final perdido buena: {_r} {_f}")
 check(_m.config["casa_cerrada"] is False, "no devolvió casa_cerrada a 0 al terminar")
-(_r, _f), _ = _correr_fp(cierre=60.0)
+(_r, _f), _, _ = _correr_fp(cierre=60.0)
 check(_r is True and any("subió a los" in x for x in _f), f"corrida con cierre a 60 s no falló: {_f}")
-(_r, _f), _ = _correr_fp(bateria="critica")
+(_r, _f), _, _ = _correr_fp(bateria="critica")
 check(_r is None and "no queda aislada" in _f[0], f"batería crítica sin red debía ser «no se pudo medir»: {_f}")
-(_r, _f), _ = _correr_fp(con_causa=False)
+(_r, _f), _, _ = _correr_fp(con_causa=False)
 check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"sin la causa a tiempo debía ser «no se pudo medir»: {_f}")
+# batería simulada por el canal B del MCP4728 (A2 de la Azul-3): 12,8 V / 6 = 2,133 V, ganancia ×2
+(_r, _f), _, _bus = _correr_fp(con_bus=True, bateria="critica")        # sin el DAC estaría crítica; con él queda «ok»
+check(_r is True and _f == [], f"corrida con la batería por el canal B: {_r} {_f}")
+check(abs(_bus.v_b - 12.8 / 6) < 0.002 and any(d[1] & 0x10 for d in _bus.escrituras), f"canal B mal puesto: {_bus.v_b} V")
+check(abs(pa.vbat_a_volts_a2(12.2) - 2.0333) < 1e-3 and 12.4 / 6 < pa.vbat_a_volts_a2(pa.VBAT_PRUEBA_V) < 3.2,
+      "la tensión en A2 para la batería de prueba")
 
 
 if fallos:

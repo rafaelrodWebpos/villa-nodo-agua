@@ -80,7 +80,25 @@ Pasos de la B (cada paso: dispositivo y «debe ver»):
 5. **Laptop**: esperar. Debe ver: antes de 90 s IN1 = 0; a los 90 s ± 0,5 s IN1 = 1 y `cerrada_por` batería o sondas; a los 30 s más `falla_valvula`; un solo reintento; FALLA estable. **Eso cierra la prueba.**
 6. Control (parte b del plan, la palanca real): con la causa activa y sin puente (DESCONOCIDA), poner el puente en **GPIO 6** (la palanca llega al extremo «abierta»). Debe ver: `movimiento_manual` (V15) y, por mucho que pase, V22 y V24 **no** cierran (U-02). Después quitar todo y dejar la **ES32-A** sin puentes.
 - **Script listo (16-dic):** `scripts/bench/protoboard.sh final_perdido` (causa **(a)**, decidida por el PM). Imprime los pasos para Rafael y espera cada hecho por MQTT (no hay Enter): válvula «abierta» con el puente puesto → «PASO: quita el puente» (`movimiento_manual`) → «PASO: corta el VDD de la Azul-2» (`falla_adc 0x49`, tope 60 s de la pérdida) → observa 260 s y da PASA/FALLA con IN1 a 90 s ± 1 s, `falla_valvula` ×2 y FALLA final. Pone la casa cerrada y la devuelve. ~6 min.
-- **Aviso de precondición:** si la batería ya está «crítica» sin red (A2 de la **Azul-3** flota, vbat ≈ 6 V), el nodo cierra por batería desde el arranque y la causa (a) no queda aislada: el script dice «NO SE PUDO MEDIR» y no toca nada. Hace falta dar ≥ 12,2 V a A2 de la **Azul-3** o presencia de red (decisión del PM).
+- **Batería para la causa (a) — cálculo en papel (16-dic, decisión del PM: opción 2).**
+  El nodo lee A2 de la **Azul-3** y multiplica por 6 (`es_vbat_v` = divisor 1:6 de **su** placa). Por eso en el banco **no hace falta ningún divisor**: A2 debe recibir `vbat / 6`, no 12 V.
+
+  | Dato | Valor |
+  |---|---|
+  | «ok» (P5) | ≥ 12,4 V (baja < 12,4; crítica < 12,0, histéresis 0,2 V) |
+  | Batería de prueba | 12,8 V → A2 = 12,8 / 6 = **2,133 V** (con 12,2 V serían 2,033 V) |
+  | Margen | 0,4 V de batería = **67 mV en A2**, contra 1 mV por paso del MCP4728 (ganancia ×2; 1 paso = 6 mV de batería) |
+  | Techo del canal B | ≈ 3,2 V: lo limita el VDD de 3,3 V de la Pi, **no** 4,1 V (la ganancia ×2 da 4,096 V de escala, pero la salida no pasa de VDD). Sobra: 2,133 V es el 67 % del techo |
+  | Entrada del ADS1115 | 2,133 V < VDD + 0,3 V: sin riesgo para el ADS |
+  | Resistencias | **ninguna**: canal B del MCP4728 (rojo) directo a A2 de la **Azul-3** |
+
+  Software: `scripts/bench/protoboard.sh final_perdido --vbat-dac B` (con `--vbat-v 12.8` por defecto) pone el canal B, espera `bateria` «ok» (hasta 180 s, 3 ciclos de `ana:`) y sigue; al terminar deja el canal B en 0 V.
+  **Paso físico (solo con el banco dado por Rafael):**
+  1. **MCP4728 (rojo)**, tira de salidas rotulada GND · A · B · C · D · VCC: el pin **B** es el **3.º contando desde GND**, pegado al pin **A**, que ya lleva su cable al shunt de A0 de la **Azul-3**. *Posición exacta en la protoboard: por confirmar con una foto del MCP4728 de frente.*
+  2. **Azul-3** (la de la derecha, columnas ~52–61), pines rotulados VDD, GND, SCL, SDA, ADDR, ALRT, A0, A1, **A2**, A3: A2 es el **9.º desde VDD**, columna ≈ 60 (±1; **no firme**, falta la foto de frente). Un cable dupont del pin B del MCP4728 a ese A2. Debe ver: con el script en marcha, `ana: … vbat=12.8…` en la consola de la **ES32-A** y `bateria` «ok».
+
+  **Plan B (si el canal B no sirve): eliminador Steren ELI-1260 (12 V 3 A) en A2, con divisor.** 12 V directos en A2 **destruyen el ADS1115**. Divisor del kit: **47 kΩ** (de + a A2) y **10 kΩ** (de A2 a GND) = 1:5,7. Lectura del nodo = V × 6 / 5,7 = V × 1,053. Rafael **mide la salida del eliminador con el multímetro antes de conectarlo**: con ≥ 12,2 V el nodo lee ≥ 12,84 V (margen 0,44 V sobre 12,4) y A2 ve ≤ 2,46 V incluso con 14 V sin carga. Sin `--vbat-dac` el script solo comprueba que `bateria` esté «ok».
+- **Aviso de precondición (sin `--vbat-dac` ni fuente):** si la batería ya está «crítica» sin red (A2 de la **Azul-3** flota, vbat ≈ 6 V), el nodo cierra por batería desde el arranque y la causa (a) no queda aislada: el script dice «NO SE PUDO MEDIR» y no toca nada. Hace falta dar ≥ 12,2 V a A2 de la **Azul-3** o presencia de red (decisión del PM).
 - **Falta:** el control (b) de la palanca real (paso 6) sigue manual.
 
 ## 6. Al final (siempre, aunque algo falle)
