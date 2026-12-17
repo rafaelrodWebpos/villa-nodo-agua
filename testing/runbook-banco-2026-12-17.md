@@ -10,11 +10,11 @@ Placa del nodo: **ES32-A** (SLOT2). Los comandos están copiados de los scripts 
 | # | Cuándo | Dispositivo | Qué hace Rafael | Qué debe ver |
 |---|---|---|---|---|
 | F1 | §1, al empezar | laptop | `ssh-add -t 8h ~/.ssh/id_ed25519_banco` y escribir la frase | `ssh-add -l` lista la llave |
-| F2 | §4, antes de TB-DIAG-NIV-04 | tablero de pruebas (azules) | mandar una foto de las azules desde arriba, con la ES32-A y su cable blanco a la vista | yo te contesto en qué columna (55 o 56) está el SDA de la **Azul-3**; sin foto se salta el caso 04 |
+| F2 | §4, antes de TB-DIAG-NIV-04 | protoboard de las azules | **Falta la foto de frente** (`compartido/fotos/2026-12-16_azules-frente.jpg`, vertical, con los números de columna legibles y la **ES32-A** con su cable blanco a la vista). La foto inclinada del 16-dic da el SDA de la **Azul-3** (la de la derecha, 0x4A) en la columna 55 ±1: **no es firme** | con la foto de frente fijo la columna exacta; **sin ella NIV-04 se salta** (regla 4.11) y TC-DIAG-B1 sigue en xfail |
 | F3 | §4, caso NIV-04 | **Azul-3** (0x4A) | soltar solo su SDA y, al terminar el caso, volver a ponerlo | en la consola de la **ES32-A**: `eve: falla_adc 0x4a` en ≤ 2 s; al volver a ponerlo, el escaneo I²C vuelve a ver 0x4a |
-| F4 | §5, paso 1 | **ES32-A** (borde del USB-C) | foto del borde donde está la serigrafía «6» (GPIO 6) | yo escribo aquí la posición exacta del puente |
+| F4 | §5, paso 1 | **ES32-A**, columna derecha con el USB hacia abajo | **Resuelto con la foto del 16-dic:** GPIO 6 (IO6) es el **6.º pin** contando desde el extremo de los dos **3V3** (el opuesto al USB): 3V3, 3V3, RST, IO4, IO5, **IO6**. Está libre (IO4, IO5 e IO7 también) | el pin IO6 queda sin cable hasta poner el puente |
 | F5 | §5, paso 1 | **ES32-A** | **yo te pido el cable dupont** cuando toque (no lo busques antes): un extremo en **G** y el otro en **GPIO 6** | la autoprueba de la **ES32-A** dice `fin=ok:abierta` |
-| F6 | §5, paso 3 | azules / fuente de la causa | (a) bajar la **Azul-2** entera cortando su alimentación, o (b) 11,9 V en A2 de la **Azul-3** (decido con la foto de F2) | yo te digo cuál y dónde, con la posición |
+| F6 | §5, paso 3 | azules / fuente de la causa | (a) bajar la **Azul-2** entera cortando su alimentación, o (b) 11,9 V en A2 de la **Azul-3** **Sin la foto de frente (F2) no se decide por mi cuenta: se le pregunta al PM antes de pedirte nada físico** | el PM decide a o b y yo te escribo el paso con la posición |
 | F7 | §5, paso 4 | **ES32-A** | quitar el cable puente de GPIO 6 | `movimiento_manual` (V15) y estado DESCONOCIDA, motor parado |
 | F8 | §5, paso 6 | **ES32-A** | poner el puente en GPIO 6 otra vez y, después, quitar todo | V15; V22 y V24 **no** cierran; la **ES32-A** queda sin puentes |
 La **ES32-A** tiene un solo USB-C: **no hay que desconectar ni mover ningún cable USB** en todo el runbook; los reinicios los hace la laptop.
@@ -73,7 +73,7 @@ Qué cierra la prueba: con el final «abierta» perdido y la causa llegando a lo
 | Recomendada | | **Sí, la B** |
 
 Pasos de la B (cada paso: dispositivo y «debe ver»):
-1. **ES32-A** (F4 y F5): **yo te pido el cable cuando llegue este paso**. Con la foto del borde de la **ES32-A** donde está la serigrafía «6», te escribo aquí la posición exacta de GPIO 6 (*pendiente de la foto: sin ella no se da el paso*). Pones un extremo del cable en **G** (1.º desde el USB-C, borde «… 5V · G») y el otro en **GPIO 6**. Luego la laptop reinicia la **ES32-A** (sin tocar ningún cable USB). Debe ver: la autoprueba dice `fin=ok:abierta`.
+1. **ES32-A** (F4 y F5): **yo te pido el cable cuando llegue este paso**. GPIO 6 es el **6.º pin de la columna derecha** de la **ES32-A** (USB hacia abajo) contando desde el extremo de los dos 3V3: 3V3, 3V3, RST, IO4, IO5, **IO6** (*posición ya resuelta con la foto del 16-dic, ver F4*). Pones un extremo del cable en **G** (1.º desde el USB-C, borde «… 5V · G») y el otro en **GPIO 6**. Luego la laptop reinicia la **ES32-A** (sin tocar ningún cable USB). Debe ver: la autoprueba dice `fin=ok:abierta`.
 2. **Laptop**: con el puente puesto desde el arranque. Debe ver: la válvula ABIERTA (V01) y el estado `abierta` en el broker.
 3. **Causa a los 10 s** (se decide mañana, porque cambia el montaje): (a) sondas ciegas con la casa cerrada: bajar una azul entera (la Azul-2, 4 sondas) cortando su alimentación; o (b) batería crítica sin red: tensión de batería a 11,9 V en A2 de la Azul-3, que hoy no tiene fuente (el MCP4728 solo alimenta el canal A del nivel). *Pasos físicos de la azul por confirmar con la foto del punto 4.*
 4. **ES32-A**: quitar el puente de GPIO 6 (= 12 V quitado). Debe ver: `movimiento_manual` (V15) y estado DESCONOCIDA, motor parado.
