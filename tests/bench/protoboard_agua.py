@@ -681,6 +681,14 @@ TOL_CIERRE_S = 0.5 + 0.5                  # ±0,5 s del plan + 0,5 s de margen (
 CAUSA_MAX_S = 60                          # la causa debe llegar antes: si no, el 90 s no sería lo que cierra
 OBSERVAR_S = 260                          # 3 × P3 + P3 + reintento (el caso de host mira a 250 s)
 PERIODO_FP_S = 0.1
+DIV_VBAT = 6.0                            # es_vbat_v(): el nodo multiplica por 6 lo que lee en A2 (divisor 1:6 de SU placa)
+VBAT_PRUEBA_V = 12.8                      # «ok» es ≥ 12,4 V (P5): 0,4 V de margen = 67 mV en A2, contra 1 mV por paso del MCP4728
+BAT_OK_ESPERA_S = 180                     # el nodo mide la batería cada 60 s (línea ana:): 3 ciclos
+
+
+def vbat_a_volts_a2(vbat):
+    """Tensión que debe haber en A2 de la Azul-3 para que el nodo lea `vbat` (sin divisor en el banco)."""
+    return vbat / DIV_VBAT
 
 
 def _ev_t(t_llegada, edad_s):
@@ -772,6 +780,16 @@ def prueba_final_perdido(b):
         return None, ["TC-VAL-B2 necesita el broker del banco (--base y mosquitto encendido)"]
     print(PASOS_FP_IDA, flush=True)
     desde0 = time.monotonic()
+    if b.a.vbat_dac:
+        if not b.bus or not b.bus.responde(b.a.dac_addr):
+            return None, [f"--vbat-dac {b.a.vbat_dac}: el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+        v = vbat_a_volts_a2(b.a.vbat_v)
+        vr = DAC(b.bus, b.a.vbat_dac, b.a.dac_addr).poner(v)
+        b.nota(f"canal {b.a.vbat_dac} del MCP4728 → A2 de la Azul-3: {vr:.3f} V (el nodo lee {vr * DIV_VBAT:.2f} V de batería)")
+        t_bat = time.monotonic()
+        ok_bat = _esperar(b, BAT_OK_ESPERA_S, lambda: True if _json((_ultimo_estado(b, "bateria", t_bat) or (0, ""))[1]).get("estado") == "ok" else None)
+        if not ok_bat:
+            return None, [f"bateria no llegó a «ok» en {BAT_OK_ESPERA_S} s con {vr:.3f} V en A2: ¿cable del canal {b.a.vbat_dac} a A2 de la Azul-3?"]
     cfg = leer_config(b, 0.0)
     previo = cfg.get("casa_cerrada") if cfg else None
     if previo is None:
@@ -1026,6 +1044,9 @@ def args_parser():
     p.add_argument("--i2c", default="/dev/i2c-1")
     p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=MCP4728_DIR)
     p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
+    p.add_argument("--vbat-dac", choices=list("BCD"),
+                   help="final_perdido: canal del MCP4728 cableado a A2 del 0x4A que simula la batería; sin él, A2 debe tener su fuente")
+    p.add_argument("--vbat-v", type=float, default=VBAT_PRUEBA_V, help="batería simulada con --vbat-dac (V, ≥ 12,4)")
     p.add_argument("--t-rearme-min", type=int, help="t_rearme_min del nodo cuando no hay broker")
     p.add_argument("--ads-out", type=lambda x: int(x, 0), default=0x48,
                    help="ADS1115 del bus de la Pi con el divisor de OUT1/OUT2 (fase2)")
@@ -1105,6 +1126,8 @@ def main(argv=None):
             pines.reposo()
             if bus and bus.responde(a.dac_addr):
                 DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
+                if a.vbat_dac:
+                    DAC(bus, a.vbat_dac, a.dac_addr).poner(0.0)
         except Exception as e:   # noqa: BLE001
             b.nota(f"no se pudo dejar el banco en reposo: {e}")
         if mqtt:
