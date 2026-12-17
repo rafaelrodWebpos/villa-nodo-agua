@@ -63,6 +63,36 @@ class Lector(unittest.TestCase):
         self.assertIsNone(nivel.nivel_del_plan("A", self._plan("tests: [: :")))
 
 
+class SinPyYAML(unittest.TestCase):
+    """La imagen del banco no trae PyYAML: el respaldo debe dar lo mismo que con él, y fallar cerrado."""
+
+    def test_el_respaldo_coincide_con_pyyaml_en_todo_el_plan(self):
+        texto = (RAIZ / "testing" / "test-plan.yaml").read_text(encoding="utf-8")
+        for t in yaml.safe_load(texto)["tests"]:
+            self.assertEqual(nivel._nivel_sin_yaml(texto, t["id"]), t["nivel"], t["id"])
+
+    def test_el_respaldo_falla_cerrado(self):
+        plan = "tests:\n  - id: A\n    tier: bench\n  - id: B\n    nivel: confort\n  - id: C\n    nivel: urgente\n"
+        self.assertIsNone(nivel._nivel_sin_yaml(plan, "A"))      # sin nivel: no toma el del siguiente bloque
+        self.assertEqual(nivel._nivel_sin_yaml(plan, "B"), "confort")
+        self.assertIsNone(nivel._nivel_sin_yaml(plan, "C"))      # valor inválido
+        self.assertIsNone(nivel._nivel_sin_yaml(plan, "Z"))      # id que no existe
+
+    def test_sin_pyyaml_nivel_del_plan_usa_el_respaldo(self):
+        import builtins
+        real = builtins.__import__
+
+        def sin_yaml(name, *a, **k):
+            if name == "yaml":
+                raise ImportError("sin yaml")
+            return real(name, *a, **k)
+        builtins.__import__ = sin_yaml
+        try:
+            self.assertEqual(nivel.nivel_del_plan("JRN-01.0"), "importante")
+        finally:
+            builtins.__import__ = real
+
+
 class Benchlib(unittest.TestCase):
     def test_los_pasos_mandan_el_nivel_y_el_resultado_la_causa(self):
         src = (RAIZ / "tests" / "bench" / "benchlib.py").read_text(encoding="utf-8")
