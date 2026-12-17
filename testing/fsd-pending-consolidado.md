@@ -52,5 +52,4 @@ Cómo se comprobó «resuelto»: contra el texto del FSD 0.8.30, el código y lo
 4. **Quitar D1–D6 del bloque** `fsd_pending` en ese mismo PR del plan (con `yaml.safe_load` antes de agregarlo).
 
 ## Observaciones
-- El plan dice «11 menciones de `fsd_pending`», pero hay **16 entradas** en el bloque; el conteo que se ve con `grep` mezcla comentarios con entradas.
-- El ID de B1 («H-??») no existe todavía: pedirlo al PM, no se inventa (regla 2.3).
+- El bloque tiene **16 entradas** (una línea cada una); no se cuentan por las menciones sueltas de `fsd_pending` en los comentarios del plan.
