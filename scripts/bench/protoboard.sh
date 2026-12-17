@@ -6,6 +6,7 @@
 #   scripts/bench/protoboard.sh rearme             # rearme del permiso con el MCP4728 (~6 min con broker)
 #   scripts/bench/protoboard.sh todo               # salidas + rearme
 #   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (12 V); dice qué cable mover
+#   scripts/bench/protoboard.sh final_perdido      # TC-VAL-B2 variante B, causa (a): puente G→GPIO 6 y VDD de la Azul-2 (~6 min; pasos para Rafael)
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
 # Lo que va después de la prueba se pasa tal cual al script (ver --help en la Pi).
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
@@ -15,8 +16,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
-[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | todo"
-case "$1" in salidas|rearme|fase2|dae|todo) ;; *) fallo "prueba desconocida: $1";; esac
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | todo"
+case "$1" in salidas|rearme|fase2|dae|final_perdido|todo) ;; *) fallo "prueba desconocida: $1";; esac
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a

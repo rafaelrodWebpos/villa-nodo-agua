@@ -79,7 +79,9 @@ Pasos de la B (cada paso: dispositivo y «debe ver»):
 4. **ES32-A**: quitar el puente de GPIO 6 (= 12 V quitado). Debe ver: `movimiento_manual` (V15) y estado DESCONOCIDA, motor parado.
 5. **Laptop**: esperar. Debe ver: antes de 90 s IN1 = 0; a los 90 s ± 0,5 s IN1 = 1 y `cerrada_por` batería o sondas; a los 30 s más `falla_valvula`; un solo reintento; FALLA estable. **Eso cierra la prueba.**
 6. Control (parte b del plan, la palanca real): con la causa activa y sin puente (DESCONOCIDA), poner el puente en **GPIO 6** (la palanca llega al extremo «abierta»). Debe ver: `movimiento_manual` (V15) y, por mucho que pase, V22 y V24 **no** cierran (U-02). Después quitar todo y dejar la **ES32-A** sin puentes.
-- El script de la prueba (`tests/bench/…`) lo escribimos juntos mañana, adaptado a la variante B; el plan tiene TC-VAL-B2 en xfail con `impl: null` hasta entonces.
+- **Script listo (16-dic):** `scripts/bench/protoboard.sh final_perdido` (causa **(a)**, decidida por el PM). Imprime los pasos para Rafael y espera cada hecho por MQTT (no hay Enter): válvula «abierta» con el puente puesto → «PASO: quita el puente» (`movimiento_manual`) → «PASO: corta el VDD de la Azul-2» (`falla_adc 0x49`, tope 60 s de la pérdida) → observa 260 s y da PASA/FALLA con IN1 a 90 s ± 1 s, `falla_valvula` ×2 y FALLA final. Pone la casa cerrada y la devuelve. ~6 min.
+- **Aviso de precondición:** si la batería ya está «crítica» sin red (A2 de la **Azul-3** flota, vbat ≈ 6 V), el nodo cierra por batería desde el arranque y la causa (a) no queda aislada: el script dice «NO SE PUDO MEDIR» y no toca nada. Hace falta dar ≥ 12,2 V a A2 de la **Azul-3** o presencia de red (decisión del PM).
+- **Falta:** el control (b) de la palanca real (paso 6) sigue manual.
 
 ## 6. Al final (siempre, aunque algo falle)
 - Laptop: `scripts/bench/dejar_operativo.sh --apagar`. Debe ver: el AP y el broker del banco apagados.
