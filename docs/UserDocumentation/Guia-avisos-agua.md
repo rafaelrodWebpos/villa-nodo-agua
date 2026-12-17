@@ -1,44 +1,54 @@
 # Avisos del agua — guía corta para el propietario
 
-Cada aviso del nodo de agua llega a su teléfono por Telegram, desde Home Assistant. El nodo **no** manda Telegram solo: si no llega nada, también puede ser que la casa esté sin internet. Esta guía dice qué significa cada aviso, qué hacer y cuándo llamar a mantenimiento. El texto exacto del aviso puede variar un poco; el nombre de la columna «Aviso» es la palabra clave.
+Cada aviso del nodo de agua llega a su teléfono por Telegram, desde Home Assistant. El nodo **no** manda Telegram solo: si no llega nada, también puede ser que la casa esté sin internet. Esta guía dice qué significa cada aviso, qué hacer y cuándo llamar a mantenimiento. El texto exacto puede variar un poco; el nombre de la columna «Aviso» es la palabra clave. Los textos salen de `ha/avisos_texto.yaml`.
 
 Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y «nivel con deriva» no los manda el nodo: los calcula Home Assistant o el servidor de la casa con lo que el nodo publica.
 
-**Lo más importante:** el nodo protege solo. Si algo falla, prefiere **cerrar el agua o cortar la bomba** antes que arriesgar. Un aviso de falla casi nunca significa que haya que correr: significa que hay que revisar en la próxima visita, salvo los marcados con 🔴.
+**Lo más importante:**
+- **El nodo protege solo.** Si algo falla, prefiere **cerrar el agua o cortar la bomba** antes que arriesgar.
+- Un aviso de falla casi nunca significa que haya que correr: significa que hay que revisar en la próxima visita, salvo los marcados con 🔴.
+- **No abra el gabinete del nodo** por un aviso. Mantenimiento tiene su propia hoja de pasos para cada falla.
 
-## Avisos que piden acción (🔴 = hoy mismo)
+## Avisos que piden acción hoy (🔴)
 
 | Aviso | Qué significa | Qué hacer | ¿Llamar a mantenimiento? |
 |---|---|---|---|
-| 🔴 **fuga** | Una sonda de fuga se mojó. El nodo cerró el agua. | Entre a la casa, mire el piso donde está la sonda y seque. Con el piso seco y la sonda seca, pida abrir el agua desde el panel de Home Assistant (el nodo pide confirmación). | Sí, si ve agua que sale de una tubería o no sabe de dónde viene. |
-| 🔴 **consumo con la casa cerrada** | Sale agua cuando nadie debería gastarla (con la casa cerrada). | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie estaba, cierre el agua desde el panel. | Sí, si el consumo sigue o se repite (puede ser una fuga lenta). |
-| 🔴 **falla de la válvula** | La válvula no llegó al extremo cuando se le ordenó. | Mire la válvula: ¿está abierta o cerrada de verdad? No la fuerce. | Sí. El nodo reintenta una vez solo; si sigue en falla, llame. |
-| 🔴 **movimiento manual** | La válvula se movió sin orden del nodo (alguien movió la palanca, o falló un final de carrera). | Pregunte en casa si alguien la tocó. Si nadie, es una falla del contacto. | Si nadie la movió, sí. Pasados 90 s el nodo cierra solo si hay otra causa de cierre. |
-| **bomba sin agua (seco)** | La bomba trabajó sin agua y el nodo la cortó. | Mire el nivel de la cisterna. Si hay poca agua, llénela. La bomba se rearma sola. | Si pasa varias veces en el día, sí. |
-| 🔴 **bomba bloqueada** | La bomba se cortó por seco varias veces seguidas y quedó bloqueada. | No la fuerce. Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo (el panel no puede), y únicamente cuando ya haya agua. | Sí, si no se resuelve con agua en la cisterna. |
-| **bomba arrancando y parando (ciclado)** | La bomba arranca y para demasiadas veces. | Revise si hay una llave goteando o un tanque de presión sin aire. No hace falta correr: el nodo no corta nada por esto. | Sí, si se repite. Gasta la bomba. |
-| **batería baja / batería crítica** | La batería de respaldo está baja. Con «crítica» y sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. | Con luz de la red, espere a que cargue. Sin luz, ahorre; el agua se abre sola cuando vuelva la corriente. | Sí, si pasa con luz de la red (la carga está fallando). |
-| **falla de una sonda** | Una sonda de fuga dejó de dar lectura (cable cortado o sucio). | Mire el cable y la bornera de esa sonda. Con la casa cerrada, **dos** sondas en falla hacen que el nodo cierre el agua. | Sí, en la próxima visita. Si son dos o más, hoy. |
-| **falla del convertidor (falla_adc) / falla de referencia** | El nodo no puede leer nivel, presión o sondas a la vez. | Es una falla del cableado o de la placa. No toque nada en el gabinete. | Sí. El nodo cierra el agua y corta la bomba mientras dure. |
-| **falla del flotador** | El flotador de la cisterna no responde, o responde distinto al nivel. | La bomba queda cortada por seguridad. Mire el flotador en la próxima visita. | Sí, en la próxima visita. |
-| **flotador pegado** | El flotador dice «hay agua» con el nivel bajo desde hace 10 minutos. | Mire si el flotador está trabado en la cisterna. | Sí, en la próxima visita. |
-| **nivel inválido** | El nodo no puede leer el nivel de la cisterna en dos lecturas seguidas (más de un minuto). | Mire si llegó también el aviso del convertidor. Si solo es el nivel, revise el cable y los bornes del sensor. La bomba sigue protegida por el flotador. | Sí, en la próxima visita; si sale y se quita varias veces en el día, antes. |
-| **presión inválida** | El nodo no puede leer la presión del agua en dos lecturas seguidas (más de un minuto). | Mire si llegó también el aviso del convertidor. Si solo es la presión, revise el cable del sensor. | Sí, en la próxima visita. |
-| **nivel atascado** | El nivel de la cisterna no se mueve aunque entran 200 litros o más a la cisterna en un día con la casa cerrada o la bomba cortada. | Mire el nivel a ojo y compárelo con el panel. No hace falta correr. | Sí, en la próxima visita; el sensor de nivel puede estar fallando. |
-| **nivel con deriva** | El nivel baja poco a poco, semana tras semana, sin que entre agua. Es un aviso de mantenimiento: no corta nada. | Revise las paredes y la tubería de la cisterna por humedad. | Sí, si ve humedad o el aviso se repite (puede ser una fuga lenta). |
-| **medidor sin pulsos** | La cisterna se llena pero el medidor no cuenta. | Revise el cable del medidor. No afecta la protección. | Sí, en la próxima visita. |
-| **falla de la memoria (NVS)** | La memoria del nodo dio error al guardar la configuración. | Anote la hora. El nodo sigue protegiendo. | Sí, en la próxima visita (si se repite, antes). |
-| **orden rechazada** | El nodo no hizo lo que se pidió (por ejemplo, abrir con la batería crítica o la bomba bloqueada). | Lea el motivo en el aviso. Es una protección, no una falla. | No. |
+| 🔴 **fuga** | Fuga: una sonda se mojó y el agua se cerró. | Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. | Llame si ve agua saliendo de una tubería o no sabe de dónde viene. |
+| 🔴 **falla de la válvula** | La válvula del agua no llegó al extremo cuando se le ordenó. | Mire si la válvula quedó abierta o cerrada. No la fuerce; el nodo reintenta una vez solo. | Llame si sigue en falla. |
+| 🔴 **movimiento manual** | La válvula se movió sin orden del nodo. | Pregunte si alguien tocó la palanca. Si nadie, es un contacto con falla. | Llame si nadie la movió. |
+| 🔴 **falla del convertidor** | El nodo no puede leer nivel, presión o sondas. El agua se cierra y la bomba se corta mientras dure. | No toque el gabinete. | Llame: es una falla de cableado o de placa. |
+| 🔴 **falla de la referencia de medición** | La referencia de medición del nodo falló. Las lecturas no son confiables. | No toque el gabinete. Con la casa cerrada, el nodo cierra el agua por seguridad. | Llame: es una falla de placa. |
+| 🔴 **bomba bloqueada** | La bomba quedó bloqueada por cortes repetidos por seco. | Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo, y con agua. | Llame si no se resuelve con agua en la cisterna. |
+| 🔴 **batería crítica** | Batería crítica. Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. | Ahorre agua; se abre sola cuando vuelva la corriente. | Llame si pasa con luz de la red. |
+| 🔴 **consumo con la casa cerrada** | Sale agua con la casa cerrada: los litros que dice el aviso en los minutos que dice el aviso, con el motivo que dice el aviso. | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel. | Llame si sigue o se repite: puede ser una fuga lenta. |
 
-## Avisos de información (no piden acción)
+## Avisos para la próxima visita
 
-| Aviso | Qué significa |
-|---|---|
-| **casa cerrada ACTIVADA / DESACTIVADA** | Se cambió el modo «casa cerrada». Con la casa cerrada el nodo es más estricto con las fugas. Si no fue usted, revise quién lo cambió. |
-| **sondas de fuga inactivas** | Se apagaron sondas en la configuración (por ejemplo, durante una obra). Acuérdese de reactivarlas. |
-| **consumo permitido hasta las H** | Se permitió gastar agua con la casa cerrada (riego, llenado) hasta esa hora. |
-| **ventana de mantenimiento** | El primer sábado del mes, de 8:00 a 10:00 a. m., hay pruebas del mes: mojar una sonda con un trapo, apagar 5 minutos el vigilante, comparar flotador y presión, revisar borneras con salitre. |
-| **ejercicio de la válvula hecho** | La válvula cerró y abrió bien, con los tiempos que dice el aviso. Si dice «RECHAZADO» o «no respondió», revise la válvula en la próxima visita. |
+| Aviso | Qué significa | Qué hacer | ¿Llamar a mantenimiento? |
+|---|---|---|---|
+| **falla de una sonda** | Una sonda de fuga dejó de dar lectura. | Revise el cable y la bornera de esa sonda. Con la casa cerrada, dos sondas en falla cierran el agua. | Llame en la próxima visita; si son dos o más, hoy. |
+| **bomba sin agua (seco)** | La bomba trabajó sin agua y se cortó. | Mire el nivel de la cisterna; si hay poca agua, llénela. La bomba se rearma sola. | Llame si se repite varias veces en el día. |
+| **bomba arrancando y parando (ciclado)** | La bomba arranca y para demasiadas veces. | Busque una llave goteando o un tanque de presión sin aire. El nodo no corta nada por esto. | Llame si se repite: gasta la bomba. |
+| **batería baja** | La batería de respaldo está baja. | Con luz de la red, espere a que cargue. | Llame si pasa con luz de la red: la carga está fallando. |
+| **falla del flotador** | El flotador de la cisterna no responde como el nivel. La bomba queda cortada por seguridad. | Mire el flotador en la próxima visita. | Llame en la próxima visita. |
+| **flotador pegado** | El flotador marca agua con el nivel bajo desde hace 10 min: puede estar pegado. | Mire si está trabado en la cisterna. | Llame en la próxima visita. |
+| **medidor sin pulsos** | La cisterna se llena pero el medidor no cuenta. | Revise el cable del medidor. No afecta la protección. | Llame en la próxima visita. |
+| **falla de la memoria (NVS)** | Falla de la memoria del nodo, con el motivo que dice el aviso. El nodo sigue protegiendo. | Anote la hora. | Llame en la próxima visita; si se repite, antes. |
+| **nivel inválido** | El nodo no puede leer el nivel de la cisterna. | Mire también si llegó el aviso del convertidor. Si solo es el nivel, revise el cable y los bornes del sensor en la próxima visita. La bomba sigue protegida por el flotador. | Llame en la próxima visita; si el aviso sale y se quita varias veces en el día, antes. |
+| **presión inválida** | El nodo no puede leer la presión del agua. | Mire también si llegó el aviso del convertidor. Si solo es la presión, revise el cable del sensor en la próxima visita. El agua y la bomba siguen protegidas por el nivel y el flotador. | Llame en la próxima visita. |
+| **nivel atascado** | El nivel de la cisterna no se mueve aunque está entrando agua. | Mire el nivel de la cisterna a ojo y compárelo con el panel. No hace falta correr: la bomba sigue protegida por el flotador. | Llame en la próxima visita; el sensor de nivel puede estar fallando. |
+| **nivel con deriva** | El nivel de la cisterna baja poco a poco sin que entre agua. | Revise las paredes y la tubería de la cisterna por humedad. Es un aviso de mantenimiento: no corta nada. | Llame si ve humedad o si el aviso se repite; puede ser una fuga lenta. |
+
+## Avisos que solo informan
+
+| Aviso | Qué significa | Qué hacer | ¿Llamar a mantenimiento? |
+|---|---|---|---|
+| **orden rechazada** | El nodo no hizo lo pedido. Es una protección, no una falla. | Lea el motivo del aviso (por ejemplo, batería crítica o bomba bloqueada). | No hace falta. |
+| **casa cerrada activada o desactivada** | Modo «casa cerrada» ahora activado o desactivado. | Con la casa cerrada el nodo es más estricto con las fugas. Si no fue usted, revise quién lo cambió. | No hace falta. |
+| **sondas de fuga inactivas** | Sondas de fuga inactivas: las que dice el aviso. | Acuérdese de reactivarlas al terminar la obra o la prueba. | No hace falta. |
+| **consumo permitido** | Consumo permitido con la casa cerrada hasta la hora que dice el aviso. | Nada; pasada la hora, vuelve la vigilancia estricta. | No hace falta. |
+| **ventana de mantenimiento** | El primer sábado del mes, de 8:00 a 10:00 a. m., hay pruebas del mes: mojar una sonda con un trapo, apagar 5 minutos el vigilante, comparar flotador y presión, revisar borneras con salitre. | Haga las pruebas que dice el aviso. | Llame si alguna prueba falla. |
+| **ejercicio de la válvula hecho** | La válvula cerró y abrió bien, con los tiempos que dice el aviso. Si dice «RECHAZADO» o «no respondió», la válvula no hizo el ejercicio. | Si dice «RECHAZADO» o «no respondió», revise la válvula en la próxima visita. | Llame si se repite. |
 
 ## Si no llega ningún aviso
 - Si el panel de Home Assistant no muestra el estado del agua o el nodo figura «sin conexión», es probable que haya caído la red, el servidor o la corriente. **El nodo sigue protegiendo solo** y cuando vuelva la conexión manda lo que pasó (con la hora en que ocurrió).
@@ -48,5 +58,3 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 1. El nombre del aviso y la hora en que llegó.
 2. Qué vio al mirar (válvula abierta o cerrada, agua en el piso, nivel de la cisterna).
 3. Si la casa estaba cerrada y si había luz de la red.
-
-Mantenimiento tiene su propia hoja de pasos para cada falla (con fotos y medidas); usted no necesita abrir el gabinete.
