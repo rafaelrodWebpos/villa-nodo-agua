@@ -130,7 +130,7 @@ class Pi:
         if addr == pa.MCP4728_DIR:
             assert datos[0] & 0xF8 == 0x40, "no es Multi-Write (escribiría la EEPROM)"
             codigo = ((datos[1] & 0x0F) << 8) | datos[2]
-            self.n.v_dac = codigo * pa.MCP4728_FS_V / 4096
+            self.n.v_dac = codigo * pa.MCP4728_FS_V * (2 if datos[1] & 0x10 else 1) / 4096
         elif addr == 0x48 and datos[0] == 0x01:
             self.ads_canal = ((datos[1] << 8 | datos[2]) >> 12) & 0x3
 
@@ -201,7 +201,11 @@ check(est == {23: ("ip", "pd", 0), 25: ("ip", "pd", 1), 26: ("op", "pd", 1)}, f"
 
 check(pa.mcp4728_trama("A", 1.0) == bytes([0x40, 0x87, 0xD0]), f"trama A 1,0 V: {pa.mcp4728_trama('A', 1.0).hex()}")
 check(pa.mcp4728_trama("C", 0.0) == bytes([0x44, 0x80, 0x00]), "trama C 0 V")
-for malo in (-0.1, 2.1):
+check(pa.mcp4728_trama("A", 2.048) == bytes([0x40, 0x8F, 0xFF]), "2,048 V sigue en ×1 (código 4095)")
+_t = pa.mcp4728_trama("A", 3.15)      # 21 mA sobre 150 Ω: ganancia ×2 (bit G = 0x10)
+check(_t[1] & 0x10, f"3,15 V debe usar ganancia ×2: {_t.hex()}")
+check(abs(((_t[1] & 0x0F) << 8 | _t[2]) * 2.048 * 2 / 4096 - 3.15) < 0.002, f"3,15 V mal codificado: {_t.hex()}")
+for malo in (-0.1, 3.3):
     try:
         pa.mcp4728_trama("A", malo)
         fallos.append(f"MCP4728 aceptó {malo} V")
