@@ -56,6 +56,7 @@ T_REARME_FABRICA_MIN = 10  # catálogo, CFG_T_REARME_MIN (2–120)
 T_REARME_PRUEBA_MIN = 2    # el mínimo del catálogo
 NIVEL_PRUEBA_V = 1.0       # 1,0 V / 150 Ω = 6,67 mA → 83,3 cm de 500 → 41,7 % de 200 cm
 NIVEL_DEBAJO_PCT = 25      # debajo del rearme (30 %) y encima del crítico (10 %)
+NIVEL_FIJO_PCT = 50        # nivel_fijo: a mitad de la altura útil, lejos del crítico (10 %) y del rearme (30 %)
 ORDEN_ESPACIO_S = 11       # FR-ORD-05: una orden admitida cada 10 s
 
 # --------------------------------------------------------------------------- fase 2
@@ -818,6 +819,28 @@ def prueba_vbat_fija(b):
     return True, []
 
 
+def prueba_nivel_fijo(b):
+    """(None, [motivo]) si no se pudo poner; (True, []) si el canal --canal-dac (A por defecto, el lazo de nivel hacia
+    A0 del 0x4A) quedó en un nivel VÁLIDO (--nivel-pct, 50 % por defecto = 7,2 mA = 1,08 V en el shunt de 150 Ω) y se
+    DEJA puesto al salir (sin el 0 V final). Sirve para que el nodo no vea «niv=falla» (< 3,8 mA) cuando no se está
+    probando el nivel. No toca la batería, la referencia de los lazos ni ningún pin de la Pi. Lo apaga cualquier otra
+    prueba al terminar (incluida vbat_fija): si se necesitan los dos canales, nivel_fijo va último."""
+    pct = b.a.nivel_pct
+    if not 5.0 <= pct <= 95.0:
+        return None, [f"--nivel-pct {pct}: debe estar entre 5 y 95 (lejos del crítico y del final de escala)"]
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    v = v_para_nivel_pct(pct)
+    vr = DAC(b.bus, b.a.canal_dac, b.a.dac_addr).poner(v)
+    leido = nivel_pct_de_v(vr)
+    if leido is None:
+        return None, [f"el canal {b.a.canal_dac} quedó en {vr:.3f} V, fuera de 3,8–20,5 mA: no es un nivel válido"]
+    b.nota(f"canal {b.a.canal_dac} del MCP4728 → A0 de la Azul-3 (lazo de nivel): {vr:.3f} V = {vr / SHUNT_OHM * 1000:.2f} mA "
+           f"(el nodo lee nivel {leido:.1f} % de la altura útil); QUEDA PUESTO al terminar "
+           "(para quitarlo: correr otra prueba, que lo deja en 0 V)")
+    return True, []
+
+
 def prueba_final_perdido(b):
     """(None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
     preparar(b)
@@ -1091,7 +1114,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "nivel_fijo", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1099,6 +1122,7 @@ def args_parser():
     p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
     p.add_argument("--vbat-dac", choices=list("BCD"),
                    help="final_perdido: canal del MCP4728 cableado a A2 del 0x4A que simula la batería; sin él, A2 debe tener su fuente")
+    p.add_argument("--nivel-pct", type=float, default=NIVEL_FIJO_PCT, help="nivel_fijo: nivel simulado en el canal --canal-dac (%% de la altura útil, 5–95)")
     p.add_argument("--vbat-v", type=float, default=VBAT_PRUEBA_V, help="batería simulada con --vbat-dac (V, ≥ 12,4)")
     p.add_argument("--t-rearme-min", type=int, help="t_rearme_min del nodo cuando no hay broker")
     p.add_argument("--ads-out", type=lambda x: int(x, 0), default=0x48,
@@ -1124,10 +1148,13 @@ def args_parser():
 
 
 def dejar_reposo(pines, bus, a):
-    """Pines en reposo y DAC a 0 V; vbat_fija es la excepción: deja el canal de la batería puesto."""
+    """Pines en reposo y DAC a 0 V. Excepciones: vbat_fija deja el canal de la batería puesto y nivel_fijo deja
+    puesto el canal del nivel (--canal-dac). Cualquier otra prueba, incluida vbat_fija, pone el canal del nivel en 0 V:
+    si se necesitan los dos, nivel_fijo va ÚLTIMO."""
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
-        DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
+        if a.prueba != "nivel_fijo":
+            DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
         if a.vbat_dac and a.prueba != "vbat_fija":
             DAC(bus, a.vbat_dac, a.dac_addr).poner(0.0)
 
@@ -1175,6 +1202,12 @@ def main(argv=None):
                 f, _ = prueba_dae(b)
             elif pr == "vbat_fija":
                 t, f = prueba_vbat_fija(b)
+                if t is None:
+                    resultados[pr] = ("NO SE PUDO MEDIR", f)
+                    codigo = max(codigo, 2)
+                    continue
+            elif pr == "nivel_fijo":
+                t, f = prueba_nivel_fijo(b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)

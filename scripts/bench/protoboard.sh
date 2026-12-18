@@ -10,6 +10,7 @@
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
 #   scripts/bench/protoboard.sh final_perdido --vbat-dac B --confirmar   # espera tu Enter antes de cada paso físico, sin tope (correr desde una ventana, no con «!»)
 #   scripts/bench/protoboard.sh vbat_fija --vbat-dac B   # solo pone el canal B en la batería de prueba (2,133 V en A2) y LO DEJA puesto (~10 s)
+#   scripts/bench/protoboard.sh nivel_fijo   # solo pone el canal A (lazo de nivel, A0 de la Azul-3) en un nivel válido (50 %, 7,2 mA, 1,08 V) y LO DEJA puesto (~10 s); --nivel-pct 5–95. Va ÚLTIMO si también se usa vbat_fija
 # Lo que va después de la prueba se pasa tal cual al script (ver --help en la Pi).
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
 # broker) y, si hacen falta, BENCH_SSH=usuario@pi (por defecto rafael@ y la Pi de TESTBENCH_URL)
@@ -18,8 +19,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
-[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | vbat_fija | todo"
-case "$1" in salidas|rearme|fase2|dae|final_perdido|vbat_fija|todo) ;; *) fallo "prueba desconocida: $1";; esac
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | vbat_fija | nivel_fijo | todo"
+case "$1" in salidas|rearme|fase2|dae|final_perdido|vbat_fija|nivel_fijo|todo) ;; *) fallo "prueba desconocida: $1";; esac
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a
