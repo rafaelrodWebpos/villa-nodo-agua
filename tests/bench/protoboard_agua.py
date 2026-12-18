@@ -841,6 +841,47 @@ def prueba_nivel_fijo(b):
     return True, []
 
 
+def mcp4728_decodificar(raw):
+    """Lectura de 24 bytes del MCP4728 → [{canal, reg, eeprom}] (A–D). Por canal vienen 3 bytes del registro de entrada
+    (el que da la salida con LDAC a GND) y 3 de la EEPROM (el valor con que arranca al darle corriente). De cada trío:
+    byte 1 = RDY/BSY, POR, canal (2 bits), 0, A2 A1 A0; byte 2 = VREF, PD (2 bits), G, D11–D8; byte 3 = D7–D0.
+    `v` es None si VREF = VDD (no se puede convertir sin conocer el VDD)."""
+    raw = bytes(raw)
+    if len(raw) != 24:
+        raise ValueError(f"el MCP4728 devolvió {len(raw)} bytes, no 24")
+
+    def trio(t):
+        vref, pd, g = (t[1] >> 7) & 1, (t[1] >> 5) & 3, 2 if t[1] & 0x10 else 1
+        cod = ((t[1] & 0x0F) << 8) | t[2]
+        return {"canal_leido": (t[0] >> 4) & 3, "vref_interna": bool(vref), "pd": pd, "ganancia": g, "codigo": cod,
+                "v": cod * MCP4728_FS_V * g / 4096 if vref else None}
+    return [{"canal": MCP_CANALES[i], "reg": trio(raw[6 * i:6 * i + 3]), "eeprom": trio(raw[6 * i + 3:6 * i + 6])}
+            for i in range(4)]
+
+
+def prueba_leer_dac(b):
+    """SOLO LECTURA: lee de vuelta los 4 canales del MCP4728 (registro y EEPROM) y los anota; no escribe nada y
+    dejar_reposo no toca ni el DAC ni los pines. Sirve para saber en qué quedó cada canal (A: nivel, B: batería,
+    C/D: p. ej. la referencia de los lazos hacia A3 del 0x4A) y con qué valor arrancaría tras quitar la corriente.
+    (None, [motivo]) si el MCP4728 no responde o devuelve otra cosa que 24 bytes; (True, []) si leyó."""
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    raw = bytes(b.bus.leer(b.a.dac_addr, 24))
+    try:
+        canales = mcp4728_decodificar(raw)
+    except ValueError as e:
+        return None, [str(e), f"bytes crudos: {raw.hex(' ')}"]
+    b.nota("MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):")
+    for c in canales:
+        for nombre, d in (("registro", c["reg"]), ("EEPROM  ", c["eeprom"])):
+            v = f"{d['v']:.3f} V" if d["v"] is not None else "ref=VDD"
+            raro = "" if d["canal_leido"] == MCP_CANALES.index(c["canal"]) else f" [canal en la trama: {d['canal_leido']}]"
+            pd = "" if d["pd"] == 0 else f" PD={d['pd']} (apagado)"
+            b.nota(f"  canal {c['canal']} {nombre}: código {d['codigo']:4d} = {v} (G×{d['ganancia']}){pd}{raro}")
+    b.nota(f"  bytes crudos: {raw.hex(' ')}")
+    return True, []
+
+
 def prueba_final_perdido(b):
     """(None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
     preparar(b)
@@ -1114,7 +1155,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "nivel_fijo", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "nivel_fijo", "leer_dac", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1150,7 +1191,9 @@ def args_parser():
 def dejar_reposo(pines, bus, a):
     """Pines en reposo y DAC a 0 V. Excepciones: vbat_fija deja el canal de la batería puesto y nivel_fijo deja
     puesto el canal del nivel (--canal-dac). Cualquier otra prueba, incluida vbat_fija, pone el canal del nivel en 0 V:
-    si se necesitan los dos, nivel_fijo va ÚLTIMO."""
+    si se necesitan los dos, nivel_fijo va ÚLTIMO. leer_dac no escribe nada."""
+    if a.prueba == "leer_dac":
+        return   # solo lectura: no toca ni los pines ni el DAC
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
         if a.prueba != "nivel_fijo":
@@ -1202,6 +1245,12 @@ def main(argv=None):
                 f, _ = prueba_dae(b)
             elif pr == "vbat_fija":
                 t, f = prueba_vbat_fija(b)
+                if t is None:
+                    resultados[pr] = ("NO SE PUDO MEDIR", f)
+                    codigo = max(codigo, 2)
+                    continue
+            elif pr == "leer_dac":
+                t, f = prueba_leer_dac(b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
