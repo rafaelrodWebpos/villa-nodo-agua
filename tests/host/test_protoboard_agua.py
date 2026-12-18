@@ -722,6 +722,65 @@ _bus.responde = lambda addr: False
 _r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo"), _PinesVF(), _bus, None))
 check(_r is None and _bus.escrituras == [], f"con el MCP4728 mudo no debía escribir nada: {_r} {_bus.escrituras}")
 
+# leer_dac: lee de vuelta los 4 canales del MCP4728 (registro y EEPROM); no escribe nada y el reposo no toca nada
+def _trio(canal, volts, pd=0):
+    t = pa.mcp4728_trama(canal, volts)           # [0x40|ch<<1, 0x80|G|cod>>8, cod&0xFF]
+    return bytes([(canal << 4) | 0x00, (t[1] & 0x9F) | (pd << 5), t[2]])
+
+
+class _BusLeer:
+    def __init__(self, reg, eep, largo=24):
+        self.raw = b"".join(_trio(i, reg[i]) + _trio(i, eep[i]) for i in range(4))[:largo]
+        self.escrituras = []
+        self.lecturas = []
+
+    def responde(self, addr):
+        return addr == pa.MCP4728_DIR
+
+    def escribir(self, addr, datos):
+        self.escrituras.append(bytes(datos))
+
+    def leer(self, addr, n):
+        self.lecturas.append((addr, n))
+        return self.raw
+
+
+class _PinesLeer(_PinesVF):
+    pass
+
+
+def _banco_leer(bus, pines=None):
+    return pa.Banco(_args_nf("leer_dac"), pines or _PinesLeer(), bus, None)
+
+
+_bus = _BusLeer(reg=[1.08, 2.133, 0.0, 1.65], eep=[0.0, 0.0, 3.2, 0.5])
+_b = _banco_leer(_bus)
+_r, _f = pa.prueba_leer_dac(_b)
+_c = pa.mcp4728_decodificar(_bus.raw)
+check(_r is True and _f == [], f"leer_dac no leyó: {_r} {_f}")
+check(_bus.lecturas == [(pa.MCP4728_DIR, 24)] and _bus.escrituras == [], f"leer_dac debía leer 24 bytes y no escribir: {_bus.lecturas} {_bus.escrituras}")
+check([abs(x["reg"]["v"] - v) < 0.002 for x, v in zip(_c, (1.08, 2.133, 0.0, 1.65))] == [True] * 4, f"registro mal decodificado: {[x['reg']['v'] for x in _c]}")
+check(abs(_c[2]["eeprom"]["v"] - 3.2) < 0.002 and _c[2]["eeprom"]["ganancia"] == 2, f"EEPROM del canal C (3,2 V, G×2) mal decodificada: {_c[2]['eeprom']}")
+check([x["reg"]["canal_leido"] for x in _c] == [0, 1, 2, 3], "el número de canal de la trama no coincide con la posición")
+_txt = "\n".join(_b.log) if isinstance(_b.log, list) else str(_b.log)
+check("canal C" in _txt and "canal D" in _txt and "SOLO LECTURA" in _txt and "bytes crudos" in _txt, f"la nota debía listar los 4 canales y los bytes crudos: {_txt[:200]}")
+_p = _PinesLeer()
+_bus2 = _BusLeer(reg=[1.0] * 4, eep=[0.0] * 4)
+pa.dejar_reposo(_p, _bus2, _args_nf("leer_dac"))
+check(_p.reposos == 0 and _bus2.escrituras == [], f"el reposo de leer_dac no debía tocar pines ni DAC: {_p.reposos} {_bus2.escrituras}")
+_bus3 = _BusLeer(reg=[0.0] * 4, eep=[0.0] * 4)
+pa.dejar_reposo(_PinesLeer(), _bus3, _args_nf("salidas"))
+check(len(_bus3.escrituras) >= 1, "el reposo de las demás pruebas sí debe poner el canal A en 0 V")
+_bus4 = _BusLeer(reg=[0.0] * 4, eep=[0.0] * 4, largo=18)
+_r, _f = pa.prueba_leer_dac(_banco_leer(_bus4))
+check(_r is None and "18 bytes" in _f[0] and "bytes crudos" in _f[1] and _bus4.escrituras == [], f"con 18 bytes debía ser «no se pudo medir» con los bytes crudos: {_r} {_f}")
+_r, _f = pa.prueba_leer_dac(_banco_leer(None))
+check(_r is None and "no responde" in _f[0], f"sin bus debía ser «no se pudo medir»: {_f}")
+_bus5 = _BusLeer(reg=[0.0] * 4, eep=[0.0] * 4)
+_bus5.responde = lambda addr: False
+_r, _f = pa.prueba_leer_dac(_banco_leer(_bus5))
+check(_r is None and _bus5.lecturas == [] and _bus5.escrituras == [], f"con el MCP4728 mudo no debía leer ni escribir: {_r} {_bus5.lecturas}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:
