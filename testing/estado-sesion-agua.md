@@ -1,6 +1,37 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 13-dic-2026, cierre (hora de RD) — lo vigente; lo de abajo es historial
+## Al 17-dic-2026, cierre, 11:00 p. m. (hora de RD) — lo vigente; lo de abajo es historial
+
+**Nivel de riesgo:** CRÍTICO (TC-VAL-B2, válvula y agua) · **Regla:** 4.1.
+
+- **TC-VAL-B2 (variante B, final perdido con las sondas ciegas): SIN VEREDICTO.** Se repite mañana en la mañana.
+  - 1.ª corrida: «NO SE PUDO MEDIR» (venció el tope de 300 s del paso del puente G→GPIO 6 mientras Rafael leía).
+  - 2.ª corrida con `--confirmar` (#163: espera el Enter de cada paso físico, sin tope): el puente se quitó, el final
+    perdido llegó a t=185,8 s y la causa (`falla_adc 0x49`) a 11,1 s de la pérdida. A los 197,1 s el script murió con
+    `BlockingIOError` y su `finally` puso el canal B del MCP4728 en 0 V: la batería pasó a crítica y la válvula cerró
+    a los 90,2 s de la pérdida **por batería** (`cerrada_por=bateria`), no por sondas. La causa (a) quedó mezclada con
+    otra: **no vale como veredicto**.
+  - Causa del `BlockingIOError`: `bombear(0)` pone el socket en no bloqueante y `_leer` solo atrapaba `socket.timeout`.
+    Arreglada en #164 (con prueba de host con socket real, que falla sin el arreglo). No era la entrada estándar.
+- **Estado del nodo:** tras `dejar_operativo.sh --grabar` (NVS en blanco) con el canal B en 0 V, la ES32-A (SLOT2)
+  arrancó con batería crítica y sin red: la válvula cerró por batería y por `ciego` y quedó en **FALLA**, con
+  `bloqueo_fuga=1` escrito otra vez. No se pudo probar de dónde sale el ciego (referencia o sondas). **No se comprobó**
+  el escaneo I²C del 0x49 (está en el bus de la ES32-A; en el log de UDP no hubo `falla_adc 0x49` tras el reinicio).
+- **Cableado actual:** dupont del pin B del MCP4728 (columna 22) a A2 de la Azul-3 (columna 60) puesto; cable de VDD
+  de la Azul-2 en la columna 40; puente G→GPIO 6 de la ES32-A quitado.
+- **Banco al cierre:** `dejar_operativo.sh --apagar` hecho a las 11:01 p. m.; AP y broker apagados, candado libre, sin
+  procesos ni contenedores.
+- **PR abierto, sin unir:** #165 (`vbat_fija`: pone el canal B en 2,133 V y lo deja puesto; CI verde).
+
+**Plan de mañana (de uno en uno, sin tope en los pasos físicos):**
+1. Unir #165 y poner el canal B en 2,133 V con `scripts/bench/protoboard.sh vbat_fija --vbat-dac B`.
+2. Comprobar el 0x49 y que no haya ciego (log del nodo; por serial si hace falta).
+3. `dejar_operativo.sh --apagar` y luego `--grabar`, para que el nodo arranque con la batería ok, el NVS en blanco y las
+   sondas leyendo.
+4. Repetir TC-VAL-B2 con `--confirmar`, los pasos físicos de uno en uno y esperando el «hecho» de Rafael.
+   Aparte: PR con la anotación «PRUEBA INVALIDADA» cuando el script muere después de la pérdida.
+
+## Al 13-dic-2026, cierre (hora de RD)
 
 - **Base de síntomas A-34 (PR sintomas-a34, riesgo bajo):** `diagnostico/sintomas.yaml`, AGU-SIN-01…07 con el
   formato firma → causa probable en la villa → primer paso físico («qué debes ver») → prueba: nivel en 0 mA,
