@@ -675,6 +675,53 @@ _r, _f = pa.prueba_vbat_fija(pa.Banco(_args_vf("vbat_fija"), _PinesVF(), None, N
 check(_r is None and "no responde" in _f[0], f"sin MCP4728 debía ser «no se pudo medir»: {_f}")
 
 
+# nivel_fijo: pone el canal A (lazo de nivel) en un nivel válido y lo DEJA puesto; el resto de pruebas lo ponen en 0 V
+class _BusNF(_BusFP):
+    def __init__(self):
+        super().__init__()
+        self.v_a = 0.0
+
+    def escribir(self, addr, datos):
+        super().escribir(addr, datos)
+        d = bytes(datos)
+        if d[0] & 0xFE == 0x40:
+            self.v_a = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
+
+
+def _args_nf(prueba, nivel_pct=50.0):
+    a = _args_vf(prueba)
+    a.nivel_pct = nivel_pct
+    return a
+
+
+_bus = _BusNF()
+_b = pa.Banco(_args_nf("nivel_fijo"), _PinesVF(), _bus, None)
+_r, _f = pa.prueba_nivel_fijo(_b)
+_ma = _bus.v_a / pa.SHUNT_OHM * 1000
+check(_r is True and _f == [] and abs(_ma - 7.2) < 0.05, f"nivel_fijo no puso 7,2 mA en el canal A: {_r} {_f} {_ma:.3f} mA")
+check(3.8 <= _ma <= 20.5 and pa.nivel_pct_de_v(_bus.v_a) is not None, "el nivel_fijo debía ser un nivel válido para el nodo (3,8–20,5 mA)")
+check(_bus.v_b == 0.0, f"nivel_fijo no debía tocar el canal B: {_bus.v_b} V")
+_p = _PinesVF()
+pa.dejar_reposo(_p, _bus, _args_nf("nivel_fijo"))
+check(_p.reposos == 1 and abs(_bus.v_a - 1.08) < 0.01, f"nivel_fijo debía dejar el canal A puesto: {_bus.v_a} V")
+pa.dejar_reposo(_PinesVF(), _bus, _args_nf("vbat_fija"))
+check(_bus.v_a == 0.0, f"las demás pruebas (incluida vbat_fija) deben dejar el canal A en 0 V: {_bus.v_a} V")
+for _pct in (0.0, 4.9, 95.1, 100.0):
+    _r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo", _pct), _PinesVF(), _BusNF(), None))
+    check(_r is None and "--nivel-pct" in _f[0], f"--nivel-pct {_pct} debía rechazarse sin escribir: {_r} {_f}")
+_bus = _BusNF()
+_r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo", 95.0), _PinesVF(), _bus, None))
+check(_r is True and pa.nivel_pct_de_v(_bus.v_a) is not None and _bus.v_a <= 3.2, f"el 95 % debía caber en el MCP4728: {_r} {_f} {_bus.v_a} V")
+_bus = _BusNF()
+_r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo", 5.0), _PinesVF(), _bus, None))
+check(_r is True and pa.nivel_pct_de_v(_bus.v_a) is not None, f"el 5 % debía ser un nivel válido (≥ 3,8 mA): {_r} {_f} {_bus.v_a} V")
+_r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo"), _PinesVF(), None, None))
+check(_r is None and "no responde" in _f[0], f"sin MCP4728 debía ser «no se pudo medir»: {_f}")
+_bus = _BusNF()
+_bus.responde = lambda addr: False
+_r, _f = pa.prueba_nivel_fijo(pa.Banco(_args_nf("nivel_fijo"), _PinesVF(), _bus, None))
+check(_r is None and _bus.escrituras == [], f"con el MCP4728 mudo no debía escribir nada: {_r} {_bus.escrituras}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:
