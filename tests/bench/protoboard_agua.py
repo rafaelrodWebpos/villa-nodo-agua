@@ -56,6 +56,8 @@ T_REARME_FABRICA_MIN = 10  # catálogo, CFG_T_REARME_MIN (2–120)
 T_REARME_PRUEBA_MIN = 2    # el mínimo del catálogo
 NIVEL_PRUEBA_V = 1.0       # 1,0 V / 150 Ω = 6,67 mA → 83,3 cm de 500 → 41,7 % de 200 cm
 NIVEL_DEBAJO_PCT = 25      # debajo del rearme (30 %) y encima del crítico (10 %)
+VREF_FIJA_V = 3.2          # vref_fija: referencia de los lazos (A3 del 0x4A); el firmware la acepta en 3,0–3,6 V y el DAC llega a 3,2
+VREF_MIN_V, VREF_MAX_V = 3.0, 3.6   # es.h ES_VREF_MIN_V / ES_VREF_MAX_V
 NIVEL_FIJO_PCT = 50        # nivel_fijo: a mitad de la altura útil, lejos del crítico (10 %) y del rearme (30 %)
 ORDEN_ESPACIO_S = 11       # FR-ORD-05: una orden admitida cada 10 s
 
@@ -824,7 +826,8 @@ def prueba_nivel_fijo(b):
     A0 del 0x4A) quedó en un nivel VÁLIDO (--nivel-pct, 50 % por defecto = 7,2 mA = 1,08 V en el shunt de 150 Ω) y se
     DEJA puesto al salir (sin el 0 V final). Sirve para que el nodo no vea «niv=falla» (< 3,8 mA) cuando no se está
     probando el nivel. No toca la batería, la referencia de los lazos ni ningún pin de la Pi. Lo apaga cualquier otra
-    prueba al terminar (incluida vbat_fija): si se necesitan los dos canales, nivel_fijo va último."""
+    prueba al terminar (incluida vbat_fija): si se necesitan varios canales, el orden es vbat_fija, vref_fija y nivel_fijo ÚLTIMO.
+    nivel_fijo no toca la referencia (canal C) ni la batería."""
     pct = b.a.nivel_pct
     if not 5.0 <= pct <= 95.0:
         return None, [f"--nivel-pct {pct}: debe estar entre 5 y 95 (lejos del crítico y del final de escala)"]
@@ -838,6 +841,34 @@ def prueba_nivel_fijo(b):
     b.nota(f"canal {b.a.canal_dac} del MCP4728 → A0 de la Azul-3 (lazo de nivel): {vr:.3f} V = {vr / SHUNT_OHM * 1000:.2f} mA "
            f"(el nodo lee nivel {leido:.1f} % de la altura útil); QUEDA PUESTO al terminar "
            "(para quitarlo: correr otra prueba, que lo deja en 0 V)")
+    return True, []
+
+
+def prueba_vref_fija(b):
+    """(None, [motivo]) si no se pudo poner; (True, []) si el canal --canal-vref (C por defecto: seguidor MCP6002 → A3 del
+    0x4A, la referencia de los lazos) quedó en --vref-v (3,2 V por defecto) y se DEJA puesto al salir (sin el 0 V final).
+    Sin esa referencia (0 V tras quitar la corriente: la EEPROM del MCP4728 está en 0) el nodo declara falla_vref a los 5 s
+    y la válvula cierra por «ciego» (V24). No toca el nivel (A), la batería (B) ni ningún pin de la Pi. Lo apagan las demás
+    pruebas al terminar, salvo nivel_fijo: el orden es vbat_fija, vref_fija y nivel_fijo ÚLTIMO.
+
+    Firma esperada de A3 por software (la villa no tendrá protoboard; el diagnóstico es por el log del nodo):
+      · 3,0–3,6 V: referencia buena; si estaba en falla sale «son: vref sin falla» y no vuelve «eve: falla_vref».
+      · a tierra, al aire o por debajo de 3,0 V: a los 5 s «eve: falla_vref»; con casa cerrada la válvula cierra («ciego»)
+        y las sondas se leen con la referencia nominal de 3,3 V hasta que vuelva.
+      · por encima de 3,6 V: igual que por debajo (el rango es de 3,0 a 3,6 V).
+      · el 0x4A no responde: «eve: falla_adc 2» y la referencia pasa a nominal (también falla_vref a los 5 s)."""
+    if b.a.canal_vref.upper() in (b.a.canal_dac.upper(), (b.a.vbat_dac or "").upper()):
+        return None, [f"--canal-vref {b.a.canal_vref} choca con el canal del nivel ({b.a.canal_dac}) o el de la batería ({b.a.vbat_dac})"]
+    v = b.a.vref_v
+    if not VREF_MIN_V <= v <= MCP4728_MAX_V:
+        return None, [f"--vref-v {v}: debe estar entre {VREF_MIN_V} V (mínimo del firmware) y {MCP4728_MAX_V} V (máximo del MCP4728)"]
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    vr = DAC(b.bus, b.a.canal_vref, b.a.dac_addr).poner(v)
+    b.nota(f"canal {b.a.canal_vref} del MCP4728 → seguidor MCP6002 → A3 del 0x4A (referencia de los lazos): {vr:.3f} V; "
+           f"el firmware la acepta en {VREF_MIN_V}–{VREF_MAX_V} V. QUEDA PUESTO al terminar (para quitarlo: otra prueba, salvo nivel_fijo)")
+    b.nota("firma esperada de A3: dentro de 3,0–3,6 V → «son: vref sin falla» (si estaba en falla) y ningún «eve: falla_vref»; "
+           "a tierra, al aire o fuera de rango → «eve: falla_vref» a los 5 s y cierre por «ciego» con la casa cerrada")
     return True, []
 
 
@@ -1155,7 +1186,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "nivel_fijo", "leer_dac", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1163,6 +1194,8 @@ def args_parser():
     p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
     p.add_argument("--vbat-dac", choices=list("BCD"),
                    help="final_perdido: canal del MCP4728 cableado a A2 del 0x4A que simula la batería; sin él, A2 debe tener su fuente")
+    p.add_argument("--canal-vref", default="C", help="vref_fija: canal del MCP4728 cableado (seguidor MCP6002) a A3 del 0x4A")
+    p.add_argument("--vref-v", type=float, default=VREF_FIJA_V, help="vref_fija: tensión de la referencia de los lazos (V, 3,0–3,2)")
     p.add_argument("--nivel-pct", type=float, default=NIVEL_FIJO_PCT, help="nivel_fijo: nivel simulado en el canal --canal-dac (%% de la altura útil, 5–95)")
     p.add_argument("--vbat-v", type=float, default=VBAT_PRUEBA_V, help="batería simulada con --vbat-dac (V, ≥ 12,4)")
     p.add_argument("--t-rearme-min", type=int, help="t_rearme_min del nodo cuando no hay broker")
@@ -1189,15 +1222,19 @@ def args_parser():
 
 
 def dejar_reposo(pines, bus, a):
-    """Pines en reposo y DAC a 0 V. Excepciones: vbat_fija deja el canal de la batería puesto y nivel_fijo deja
-    puesto el canal del nivel (--canal-dac). Cualquier otra prueba, incluida vbat_fija, pone el canal del nivel en 0 V:
-    si se necesitan los dos, nivel_fijo va ÚLTIMO. leer_dac no escribe nada."""
+    """Pines en reposo y DAC a 0 V, con tres excepciones que DEJAN puesto su canal: vbat_fija (batería, --vbat-dac),
+    vref_fija (referencia de los lazos, --canal-vref) y nivel_fijo (nivel, --canal-dac). Cualquier otra prueba pone en 0 V
+    el nivel y la referencia (y la batería si se dio --vbat-dac). Orden para dejar los tres: vbat_fija, vref_fija y
+    nivel_fijo ÚLTIMO (vbat_fija apaga nivel y referencia; vref_fija apaga el nivel; nivel_fijo no apaga nada).
+    leer_dac no escribe nada."""
     if a.prueba == "leer_dac":
         return   # solo lectura: no toca ni los pines ni el DAC
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
         if a.prueba != "nivel_fijo":
             DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
+        if a.prueba not in ("vref_fija", "nivel_fijo"):
+            DAC(bus, a.canal_vref, a.dac_addr).poner(0.0)
         if a.vbat_dac and a.prueba != "vbat_fija":
             DAC(bus, a.vbat_dac, a.dac_addr).poner(0.0)
 
@@ -1251,6 +1288,12 @@ def main(argv=None):
                     continue
             elif pr == "leer_dac":
                 t, f = prueba_leer_dac(b)
+                if t is None:
+                    resultados[pr] = ("NO SE PUDO MEDIR", f)
+                    codigo = max(codigo, 2)
+                    continue
+            elif pr == "vref_fija":
+                t, f = prueba_vref_fija(b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)

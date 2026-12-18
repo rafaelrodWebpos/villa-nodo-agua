@@ -657,7 +657,7 @@ class _PinesVF:
 
 def _args_vf(prueba, vbat_dac="B"):
     return types.SimpleNamespace(base=None, pin_contacto=16, vbat_dac=vbat_dac, vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
-                                 i2c="/dev/i2c-1", canal_dac="A", prueba=prueba)
+                                 i2c="/dev/i2c-1", canal_dac="A", prueba=prueba, canal_vref="C", vref_v=3.2)
 
 
 _bus = _BusVF()
@@ -780,6 +780,72 @@ _bus5 = _BusLeer(reg=[0.0] * 4, eep=[0.0] * 4)
 _bus5.responde = lambda addr: False
 _r, _f = pa.prueba_leer_dac(_banco_leer(_bus5))
 check(_r is None and _bus5.lecturas == [] and _bus5.escrituras == [], f"con el MCP4728 mudo no debía leer ni escribir: {_r} {_bus5.lecturas}")
+
+# vref_fija: canal C (seguidor MCP6002 → A3 del 0x4A) en 3,2 V y lo DEJA puesto; orden: vbat_fija, vref_fija, nivel_fijo ÚLTIMO
+class _BusVR(_BusNF):
+    def __init__(self):
+        super().__init__()
+        self.v_c = 0.0
+
+    def escribir(self, addr, datos):
+        super().escribir(addr, datos)
+        d = bytes(datos)
+        if d[0] & 0xFE == 0x44:
+            self.v_c = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
+
+
+def _args_vr(prueba, vbat_dac=None, **kw):
+    a = _args_vf(prueba, vbat_dac=vbat_dac)
+    a.nivel_pct = 50.0
+    for k, v in kw.items():
+        setattr(a, k, v)
+    return a
+
+
+_bus = _BusVR()
+_b = pa.Banco(_args_vr("vref_fija"), _PinesVF(), _bus, None)
+_r, _f = pa.prueba_vref_fija(_b)
+check(_r is True and _f == [] and abs(_bus.v_c - 3.2) < 0.002, f"vref_fija no puso 3,2 V en el canal C: {_r} {_f} {_bus.v_c}")
+check(pa.VREF_MIN_V <= _bus.v_c <= pa.VREF_MAX_V, f"la referencia debía caer en el rango del firmware (3,0–3,6 V): {_bus.v_c}")
+check(_bus.v_a == 0.0 and _bus.v_b == 0.0, f"vref_fija no debía tocar A ni B: A={_bus.v_a} B={_bus.v_b}")
+_txt = "\n".join(_b.log) if isinstance(_b.log, list) else str(_b.log)
+check("falla_vref" in _txt and "son: vref sin falla" in _txt and "QUEDA PUESTO" in _txt, f"la nota debía traer la firma esperada de A3: {_txt[:240]}")
+# orden: vbat_fija → vref_fija → nivel_fijo ÚLTIMO; al final A, B y C puestos
+_bus = _BusVR()
+_p = _PinesVF()
+_bus.escribir(pa.MCP4728_DIR, pa.mcp4728_trama("A", 1.5)); _bus.escribir(pa.MCP4728_DIR, pa.mcp4728_trama("C", 3.2))
+pa.prueba_vbat_fija(pa.Banco(_args_vr("vbat_fija", vbat_dac="B"), _p, _bus, None))
+pa.dejar_reposo(_p, _bus, _args_vr("vbat_fija", vbat_dac="B"))
+check(abs(_bus.v_b - 12.8 / 6) < 0.002 and _bus.v_a == 0.0 and _bus.v_c == 0.0, f"vbat_fija debía dejar B y apagar A y C: A={_bus.v_a} B={_bus.v_b} C={_bus.v_c}")
+pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _p, _bus, None))
+pa.dejar_reposo(_p, _bus, _args_vr("vref_fija"))
+check(abs(_bus.v_b - 12.8 / 6) < 0.002 and abs(_bus.v_c - 3.2) < 0.002 and _bus.v_a == 0.0, f"vref_fija debía dejar B y C: A={_bus.v_a} B={_bus.v_b} C={_bus.v_c}")
+pa.prueba_nivel_fijo(pa.Banco(_args_vr("nivel_fijo"), _p, _bus, None))
+pa.dejar_reposo(_p, _bus, _args_vr("nivel_fijo"))
+check(abs(_bus.v_b - 12.8 / 6) < 0.002 and abs(_bus.v_c - 3.2) < 0.002 and abs(_bus.v_a - 1.08) < 0.01,
+      f"con vbat_fija, vref_fija y nivel_fijo ÚLTIMO debían quedar A, B y C puestos: A={_bus.v_a} B={_bus.v_b} C={_bus.v_c}")
+# el orden inverso apaga el nivel (por eso nivel_fijo va último)
+pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _p, _bus, None))
+pa.dejar_reposo(_p, _bus, _args_vr("vref_fija"))
+check(_bus.v_a == 0.0, f"vref_fija después de nivel_fijo debía apagar el nivel: {_bus.v_a}")
+# cualquier otra prueba apaga la referencia
+for _pr in ("salidas", "final_perdido", "rearme"):
+    pa.dejar_reposo(_PinesVF(), _bus, _args_vr(_pr))
+    check(_bus.v_c == 0.0, f"{_pr} debía dejar la referencia en 0 V: {_bus.v_c}")
+    pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _PinesVF(), _bus, None))
+# negativos: nada se escribe
+for _kw, _txtmsg in (({"vref_v": 2.9}, "--vref-v"), ({"vref_v": 3.3}, "--vref-v"), ({"vref_v": 0.0}, "--vref-v"),
+                     ({"canal_vref": "A"}, "choca"), ({"canal_vref": "B"}, "choca")):
+    _bn = _BusVR()
+    _a = _args_vr("vref_fija", vbat_dac="B", **_kw)
+    _r, _f = pa.prueba_vref_fija(pa.Banco(_a, _PinesVF(), _bn, None))
+    check(_r is None and _txtmsg in _f[0] and _bn.escrituras == [], f"{_kw} debía rechazarse sin escribir: {_r} {_f} {_bn.escrituras}")
+_r, _f = pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _PinesVF(), None, None))
+check(_r is None and "no responde" in _f[0], f"sin MCP4728 debía ser «no se pudo medir»: {_f}")
+_bn = _BusVR()
+_bn.responde = lambda addr: False
+_r, _f = pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _PinesVF(), _bn, None))
+check(_r is None and _bn.escrituras == [], f"con el MCP4728 mudo no debía escribir: {_r} {_bn.escrituras}")
 
 if fallos:
     print("FALLA test_protoboard_agua:")
