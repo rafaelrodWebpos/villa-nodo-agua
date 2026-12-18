@@ -1,6 +1,60 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 17-dic-2026, cierre, 11:00 p. m. (hora de RD) — lo vigente; lo de abajo es historial
+## Al 18-dic-2026, 5:20 a. m. (hora de RD) — pausa; lo vigente. Lo de abajo es historial
+
+**Nivel de riesgo:** CRÍTICO (TC-VAL-B2, válvula y agua) · **Regla:** 4.1.
+
+### Estado del banco al cerrar (no se tocó nada después de la captura de las 5:10 a. m.)
+- **MCP4728 (placa roja):** canal A 1,080 V (nivel, ≈100 cm), B 2,133 V (batería, el nodo lee 12,85 V), C 3,200 V, D 0 V. Quedan puestos (verificado con `leer_dac` a las 4:53 a. m.; la EEPROM de los 4 es 0 V, así que arrancan en 0 V si se quita la corriente).
+- **Cableado:** dupont del pin B de la placa roja (columna 22) a A2 de la Azul-3 (columna 60), puesto. VDD de la Azul-2 en la columna 40, puesto.
+- **ES32-A (SLOT2):** firmware `c6aa677` (grabado a las 4:55 a. m., JRN-01.0 PASS; es el de `main`; la imagen de la raíz de `.fw-run` es la vieja `e814789`, usar `FW=.fw-run/m-c6aa677`). Válvula en **FALLA** con `bloqueo_fuga=1` y `cerrada_por` entre `fuga` y `sondas`. Llave ssh cargada hasta ≈11:55 a. m. Candado del banco libre.
+- **Herramientas nuevas:** `scripts/bench/leer_udplog.sh` (solo lectura del UDP log, token del `.env` sin mostrarlo, guarda en `test-results/udplog/`) y `scripts/bench/capturar_arranque.sh` (#170, un reset de la ES32-A y captura serial ≥ 60 s en `test-results/serial/`). Las pruebas `nivel_fijo`, `leer_dac`, `vref_fija` y `vbat_fija` de `protoboard.sh` ya están en `main`; orden para dejar A, B y C puestos: `vbat_fija`, `vref_fija`, `nivel_fijo` (último).
+
+### Lo que se encontró hoy
+- Con el nivel en 0 V (reposo del banco) salía `niv=falla`; con `nivel_fijo` salió `niv=100`. La batería está ok con B en 2,133 V.
+- **El ciego sigue con A, B y C puestos y la imagen correcta.** Captura serial de las 5:10 a. m. (`test-results/serial/20261218T051043-RD-arranque-slot2.txt`): los tres ADS responden, no hay `falla_adc`; sale `son: vref nominal` a los 0,8 s y nunca `vref medida`; las **8 sondas salen «mojada» desde el arranque**; `eve: fuga s1..s8` a 1,6 s → `CERRANDO (fuga)`; `CERRANDO → FALLA (tick)` a 31,6 s (sin finales de carrera); `FALLA → CERRANDO (ciego)` a 31,8 s; `FALLA` otra vez a 61,9 s. El estado `cerrada_por=sondas bloqueo_fuga=1` ya venía del NVS.
+- **Qué dispara cada cierre (código):** la fuga sale de una sonda mojada confirmada (`proteccion.c:199`). El ciego **no es un reintento de la fuga**: `VEV_CIEGO` solo se aplica con `prot_g_ciego()` (`proteccion.c:260`), que pide casa cerrada y (referencia en falla o ≥ 2 sondas activas en falla). Las sondas están «mojada», no en falla, así que **solo puede ser la referencia A3** (`vref_falla`). Desde FALLA, V22/V24 reintentan una vez por causa (`valvula.c:216`), por eso el ciego sale 0,24 s después de la falla por tick.
+- **Clases de sonda** (V/vref, `fugas.c:11`): ≤ 0,05 corto; ≤ 0,40 mojada; ≤ 0,60 seca; ≤ 0,90 indeterminada; > 0,90 abierta. Con la referencia nominal de 3,3 V, «mojada» es de 0,17 a 1,32 V. Con el lazo del FSD (C-HW-26: 10 kΩ de fin de línea y 10 kΩ de polarización a la referencia) la sonda seca da ≈ 0,5.
+- **Las 8 «mojada» ya estaban anoche** (UDP: `eve: fuga s8` el 17-dic a las 10:30 p. m.; s5–s8 pasaron de «falla» a «mojada»). No es un pin de la Pi ni `dejar_reposo`: las sondas son entradas analógicas de los ADS y el banco no tiene lazos armados (la placa CD4066 de lazos está pausada, regla 4.10). Que no haya lazos armados es **deducción**, no está escrito en ningún documento.
+- **A3 hoy:** el diseño (`llegada-piezas.md` §2) es canal C → 10 kΩ → MCP6002 (seguidor a 3,3 V) → A3 del 0x4A. No hay documento que diga que el MCP6002 esté montado. Con C en 3,200 V (verificado) A3 siguió fuera de 3,0–3,6 V: **el camino C → A3 no funciona hoy** (falta el seguidor, falta un cable o está en otro lado). El firmware no imprime el voltaje de A3; solo `son: vref nominal|medida`, `eve: falla_vref` y `son: vref sin falla`.
+- **Desactivar sondas por configuración:** `sonda_activa` solo se cambia por el portal del nodo (FR-CFG-A3); `config/set` por MQTT se rechaza, y el portal rechaza desactivar una sonda que esté «mojada». Hoy las 8 lo están. No se verificó cómo se entra al portal en este nodo.
+
+### Duda sin explicar
+**Falta `eve: falla_vref` en la captura de las 5:10 a. m.** El código la emite a los 5 s con A3 nominal (`proteccion.c:168`) y se imprime con el mismo nivel que `son: vref nominal` (que sí salió). El ciego de los 31,8 s obliga a que `vref_falla` fuera verdadero. Descartado: cola de eventos llena (9 de 24 en ese paso) y el filtro del script (solo quita líneas idénticas). Sin explicar. Si A3 queda bien, deja de afectar la prueba.
+
+### Plan acordado (decisión del PM por recomendación; Rafael puede cambiarla al volver)
+Camino 1: **un solo divisor de 10 kΩ + 10 kΩ compartido por las 8 sondas**, y **A3 con 3,3 V desde VDD de la Azul-3** (el MCP6002 queda para después). No es el lazo individual del FSD; el lazo real se prueba en la villa (A-34). Sin fotos de las placas; todo se valida por software.
+
+Mapa (columnas del protoboard, de izquierda a derecha; orden de pines de cada azul: VDD, GND, SCL, SDA, ADDR, ALRT, A0, A1, A2, A3; leído de fotos del 17-dic, sin revalidar):
+
+| Placa | Columnas | Dirección | Entradas |
+|---|---|---|---|
+| Azul-1 | 28–37 | 0x48 | s1 = A0 (34), s2 = A1 (35), s3 = A2 (36), s4 = A3 (37) |
+| Azul-2 | 40–49 | 0x49 | s5 = A0 (46), s6 = A1 (47), s7 = A2 (48), s8 = A3 (49) |
+| Azul-3 | 52–61 | 0x4A | A0 nivel (58), A1 presión (59), A2 batería (60), **A3 referencia (61)** |
+
+Mapa confirmado en el código (`proteccion_tarea.c:380`): la sonda n usa el ADS (n−1)/4 y el canal (n−1)%4.
+
+0. **Solo mirar, sin tocar.** ¿Hay un cable en la columna 61 (A3 de la Azul-3, último pin de la derecha de esa placa) y un chip de 8 patas (MCP6002)? Si hay cable en la 61, no se toca: se averigua de dónde viene antes de seguir. *Firma:* ninguna.
+1. **A3 con 3,3 V.** Dupont de VDD de la Azul-3 (columna 52, primer pin de la izquierda) a A3 (columna 61, último pin de la derecha), en el hueco libre bajo cada pin. *Firma (UDP en vivo o captura):* `son: vref medida` y `son: vref sin falla`; ningún `falla_vref`.
+2. **Divisor.** Punto X en la columna 50 (entre Azul-2 y Azul-3; no comprobado que esté libre). R1 de 10 kΩ (marrón-negro-naranja): una pata en la columna 61 (A3) y la otra en la 50. R2 de 10 kΩ: una pata en la 50 y la otra en GND de la Azul-3 (columna 53, segundo pin desde la izquierda). *Firma:* ninguna todavía (opcional: multímetro en la 50 contra GND ≈ 1,65 V).
+3. **Jumpers de X a las 8 entradas, uno por uno** (hueco libre bajo cada pin): columnas 46, 47, 48, 49 (s5 a s8), luego 34, 35, 36, 37 (s1 a s4). *Firma por jumper:* `son: sN seca`. «abierta» = no hace contacto; «mojada» o «corto» = columna equivocada.
+4. **Validar.** `scripts/bench/capturar_arranque.sh`: las 8 «seca», sin `eve: fuga`, sin `falla_vref`, sin ciego. Antes de TC-VAL-B2 hay que rearmar el `bloqueo_fuga=1` que quedó en el NVS (hay prueba `rearme` en `protoboard.sh`; no se verificó cómo se limpia hoy).
+
+### Lo que NO se pudo comprobar
+- Voltajes de A3 y de las 8 sondas (el firmware solo imprime la clase).
+- Si el MCP6002 está montado, y si las columnas 50 y 61 están libres o con cable.
+- Cómo están las entradas de las sondas (flotan o tienen un valor fijo), y que no haya lazos armados (es deducción).
+- Por qué falta `falla_vref`.
+- Cómo se entra al portal del nodo y cómo se limpia el `bloqueo_fuga` hoy.
+- Los pasos 1 a 4 no se han probado en el banco.
+
+### Pendiente (anotado para el FSD, A-19; no es de este PR)
+Eventos de los primeros segundos del arranque guardados y publicados al conectarse: ya en `fsd_pending` (#171).
+
+---
+
+## Al 17-dic-2026, cierre, 11:00 p. m. (hora de RD) — historial (antes: «lo vigente»)
 
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2, válvula y agua) · **Regla:** 4.1.
 
