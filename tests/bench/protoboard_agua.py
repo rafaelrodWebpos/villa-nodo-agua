@@ -34,6 +34,7 @@ import fcntl
 import json
 import os
 import re
+import select
 import socket
 import struct
 import subprocess
@@ -773,6 +774,35 @@ def _esperar(b, plazo_s, cond):
     return None
 
 
+def _enter_listo():
+    """True si Rafael pulsó Enter; False si aún no; None si no hay terminal (stdin cerrado)."""
+    r, _, _ = select.select([sys.stdin], [], [], 0)
+    if not r:
+        return False
+    return None if sys.stdin.readline() == "" else True
+
+
+def _confirmar(b, texto):
+    """Con --confirmar: dice el paso físico y espera, SIN tope, el Enter de Rafael (el MQTT sigue vivo mientras
+    tanto). Sin --confirmar no hace nada. None si no hay terminal para leer el Enter."""
+    if not getattr(b.a, "confirmar", False):
+        return True
+    while _enter_listo():           # un Enter suelto de antes no confirma este paso
+        pass
+    b.nota(f"CONFIRMA: {texto}. Pulsa Enter cuando estés listo (sin tope de tiempo)")
+    while True:
+        b.mqtt.bombear(0.2)
+        r = _enter_listo()
+        if r is None:
+            return None
+        if r:
+            b.nota("Enter recibido")
+            return True
+
+
+_SIN_TERMINAL = "--confirmar necesita una terminal para leer el Enter (corre el script desde una ventana, no con «!»)"
+
+
 def prueba_final_perdido(b):
     """(None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
     preparar(b)
@@ -802,9 +832,14 @@ def prueba_final_perdido(b):
             if not cfg or cfg.get("casa_cerrada") not in (True, 1):
                 return None, [f"config/set casa_cerrada=1 sin confirmar en config/state: {cfg}"]
         b.nota(f"casa_cerrada = 1 (antes {previo})")
-        # 1 · válvula ABIERTA con el puente puesto (hasta 5 min: Rafael tiene que poner el cable)
-        b.nota("PASO: pon el puente G→GPIO 6 (ES32-A); espero valvula/state «abierta» (tope 300 s)")
-        ok = _esperar(b, 300, lambda: True if _json((_ultimo_estado(b, "valvula/state", desde0) or (0, ""))[1]).get("estado") == "abierta" else None)
+        # 1 · válvula ABIERTA con el puente puesto (hasta 5 min: Rafael tiene que poner el cable;
+        #     con --confirmar espera su Enter y después SIN tope: ningún paso suyo corre contra un reloj)
+        conf = bool(getattr(b.a, "confirmar", False))
+        plazo = float("inf") if conf else 300
+        if _confirmar(b, "PASO 1 de 2 (ES32-A): poner el puente de G a GPIO 6") is None:
+            return None, [_SIN_TERMINAL]
+        b.nota(f"PASO: pon el puente G→GPIO 6 (ES32-A); espero valvula/state «abierta» (tope {'ninguno' if conf else '300 s'})")
+        ok = _esperar(b, plazo, lambda: True if _json((_ultimo_estado(b, "valvula/state", desde0) or (0, ""))[1]).get("estado") == "abierta" else None)
         if not ok:
             return None, ["valvula/state no llegó a «abierta» en 300 s: ¿puente en GPIO 6?, ¿ES32-A operativa?"]
         # 2 · la batería no puede estar ya crítica sin red: mezclaría la causa (A2 de la Azul-3 sin fuente)
@@ -815,9 +850,12 @@ def prueba_final_perdido(b):
                           "cierra por batería (V22), no por sondas; la causa (a) no queda aislada. Hay que dar tensión "
                           "(≥ 12,2 V) a A2 de la Azul-3 o presencia de red antes de correr esto (decisión del PM)"]
         # 3 · pérdida del final
+        if _confirmar(b, "PASO 2 de 2: mano en el cable de VDD de la Azul-2 (columna 40). Al pulsar Enter te pido quitar el "
+                         "puente G→GPIO 6 y, desde que lo quites, tienes 60 s para cortar VDD (parte de la medición)") is None:
+            return None, [_SIN_TERMINAL]
         b.nota("PASO: quita el puente (final perdido)")
         t_ref = time.monotonic()
-        mm = _esperar(b, 300, lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
+        mm = _esperar(b, plazo, lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
                                             if m["topic"] == f"{b.base}/evento" and m["t"] >= t_ref
                                             and _json(m["payload"]).get("tipo") == "movimiento_manual"), None))
         if not mm:
@@ -1055,6 +1093,9 @@ def args_parser():
     p.add_argument("--pin-contacto", type=int, default=PIN_CONTACTO)
     p.add_argument("--contacto-invertido", action="store_true",
                    help="el módulo SRD dispara con IN bajo (puente en L)")
+    p.add_argument("--confirmar", action="store_true",
+                   help="final_perdido: antes de cada paso físico espera el Enter de Rafael y después espera SIN tope "
+                        "(solo queda el de 60 s del corte de VDD, que es parte de la medición)")
     p.add_argument("--cables-listos", action="store_true",
                    help="fase2: no esperar Enter tras los pasos de cableado (Azul-1 ya en la Pi)")
     p.add_argument("--v12", type=float, default=12.0, help="tensión de la fuente de 12 V medida")

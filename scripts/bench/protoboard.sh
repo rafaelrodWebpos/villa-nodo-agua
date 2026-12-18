@@ -8,6 +8,7 @@
 #   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (12 V); dice qué cable mover
 #   scripts/bench/protoboard.sh final_perdido      # TC-VAL-B2 variante B, causa (a): puente G→GPIO 6 y VDD de la Azul-2 (~6 min; pasos para Rafael)
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
+#   scripts/bench/protoboard.sh final_perdido --vbat-dac B --confirmar   # espera tu Enter antes de cada paso físico, sin tope (correr desde una ventana, no con «!»)
 # Lo que va después de la prueba se pasa tal cual al script (ver --help en la Pi).
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
 # broker) y, si hacen falta, BENCH_SSH=usuario@pi (por defecto rafael@ y la Pi de TESTBENCH_URL)

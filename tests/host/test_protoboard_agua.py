@@ -483,6 +483,7 @@ class _MqttFP:
         self.reloj, self.base, self.cierre, self.bateria, self.bus = reloj, base, cierre, bateria, bus
         self.msgs, self.t_perdida, self.hechos = [], None, set()
         self.con_causa, self.con_perdida = con_causa, con_perdida
+        self.min_per = 0.0                                   # la pérdida no ocurre antes (la provoca el «quita el puente»)
         self.config = {"casa_cerrada": False}
         self._pub("config/state", dict(self.config), True)
         self.msgs[0]["t"] = 0.0
@@ -502,7 +503,7 @@ class _MqttFP:
                 self.bateria = "ok" if vb >= 12.4 else "critica"
             self._pub("bateria", {"v": 12.6, "estado": self.bateria} if self.bateria == "ok" else {"v": 6.1, "estado": self.bateria}, True)
             self._pub("red", "ausente" if self.bateria == "critica" else "presente", True)
-        if self.con_perdida and "per" not in self.hechos and r >= 1020:
+        if self.con_perdida and "per" not in self.hechos and r >= max(1020, self.min_per):
             self.hechos.add("per")
             self.t_perdida = r
             self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
@@ -548,7 +549,7 @@ class _BusFP:
             self.v_b = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
 
 
-def _correr_fp(con_bus=False, **kw):
+def _correr_fp(con_bus=False, confirmar=False, enters=None, **kw):
     rel = Reloj()
     rel.ahora = 1000.0
     viejo = pa.time
@@ -558,13 +559,38 @@ def _correr_fp(con_bus=False, **kw):
         mq = _MqttFP(rel, bus=bus, **kw)
         pines = _PinesFP(rel, mq)
         mq_args = types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B" if con_bus else None,
-                                        vbat_v=12.8, dac_addr=pa.MCP4728_DIR, i2c="/dev/i2c-1")
+                                        vbat_v=12.8, dac_addr=pa.MCP4728_DIR, i2c="/dev/i2c-1", confirmar=confirmar)
+        if enters is not None:
+            pa._enter_listo = enters(rel, mq)
         b = pa.Banco(mq_args, pines, bus, mq)
         mq.cierre = kw.get("cierre", 90.0)
         pines.fp = mq
         return pa.prueba_final_perdido(b), mq, bus
     finally:
         pa.time = viejo
+        pa._enter_listo = _enter_real
+
+
+_enter_real = pa._enter_listo
+
+
+def _enters_en(*tiempos, eof_a=None):
+    """Enter falso: Rafael pulsa en esos instantes del reloj; el 2.º Enter (el de «quita el puente») desbloquea
+    la pérdida unos segundos después, como pasa en la banca; eof_a = instante en que stdin se cierra."""
+    def hacer(rel, mq):
+        pend = list(tiempos)
+        mq.min_per = 1e18                  # la pérdida solo ocurre cuando Rafael quita el puente (2.º Enter)
+        def listo():
+            if eof_a is not None and rel.ahora >= eof_a:
+                return None
+            if pend and rel.ahora >= pend[0]:
+                pend.pop(0)
+                if len(pend) == len(tiempos) - 2:
+                    mq.min_per = rel.ahora + 5
+                return True
+            return False
+        return listo
+    return hacer
 
 
 (_r, _f), _m, _ = _correr_fp()
@@ -582,6 +608,21 @@ check(_r is True and _f == [], f"corrida con la batería por el canal B: {_r} {_
 check(abs(_bus.v_b - 12.8 / 6) < 0.002 and any(d[1] & 0x10 for d in _bus.escrituras), f"canal B mal puesto: {_bus.v_b} V")
 check(abs(pa.vbat_a_volts_a2(12.2) - 2.0333) < 1e-3 and 12.4 / 6 < pa.vbat_a_volts_a2(pa.VBAT_PRUEBA_V) < 3.2,
       "la tensión en A2 para la batería de prueba")
+
+# --confirmar: espera SIN tope el Enter de cada paso físico (aquí 1.º a las 1400 s y 2.º a las 5000 s, mucho más
+# de los 300 s de antes) y solo después sigue; el MQTT no se cae mientras espera (bombear) y la medición es la misma
+(_r, _f), _m, _ = _correr_fp(confirmar=True, enters=_enters_en(1400.0, 5000.0))
+check(_r is True and _f == [], f"corrida con --confirmar y Enter muy tardíos: {_r} {_f}")
+check(_m.t_perdida is not None and _m.t_perdida >= 5005, f"la pérdida debía venir tras el 2.º Enter: {_m.t_perdida}")
+# sin --confirmar el tope de 300 s sigue: sin puente a tiempo → no se pudo medir
+(_r, _f), _, _ = _correr_fp(confirmar=False, enters=_enters_en(), con_perdida=False)
+check(_r is None and "movimiento_manual" in _f[0], f"sin --confirmar y sin pérdida debía vencer el tope: {_f}")
+# sin terminal (stdin cerrado, p. ej. lanzado con «!»): no se pudo medir, con el motivo claro, y no se cuelga
+(_r, _f), _, _ = _correr_fp(confirmar=True, enters=_enters_en(eof_a=1000.0))
+check(_r is None and "necesita una terminal" in _f[0], f"sin terminal debía ser «no se pudo medir»: {_f}")
+# el corte de VDD sigue con su tope de 60 s aunque el Enter sea tardío: sin causa a tiempo → no se pudo medir
+(_r, _f), _, _ = _correr_fp(confirmar=True, enters=_enters_en(1400.0, 5000.0), con_causa=False)
+check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"el tope de 60 s de VDD debía seguir: {_f}")
 
 
 if fallos:
