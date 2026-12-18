@@ -624,6 +624,24 @@ check(_r is None and "necesita una terminal" in _f[0], f"sin terminal debía ser
 (_r, _f), _, _ = _correr_fp(confirmar=True, enters=_enters_en(1400.0, 5000.0), con_causa=False)
 check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"el tope de 60 s de VDD debía seguir: {_f}")
 
+# MQTT real sobre un socket: bombear(0) sin datos pendientes no debe lanzar BlockingIOError (TC-VAL-B2, 18-dic:
+# el script murió en el bucle de observación); con datos pendientes los lee
+import socket as _sk
+_a, _b = _sk.socketpair()
+_cli = pa.MQTT.__new__(pa.MQTT)
+_cli.s, _cli.buf, _cli.msgs, _cli.ping_cada, _cli.ultimo_envio = _a, b"", [], 1e9, pa.time.monotonic()
+try:
+    check(_cli._leer(0) == [], "_leer(0) sin datos debía dar []")
+    _cli.bombear(0)
+    _cli.bombear(0.05)
+    _b.sendall(pa.mqtt_publish("b/z/n/evento", '{"tipo":"x"}'))
+    _cli.bombear(0.5)
+    check(any(m["topic"] == "b/z/n/evento" for m in _cli.msgs), "bombear no leyó el mensaje pendiente")
+except BlockingIOError as e:
+    check(False, f"bombear(0) sin datos lanzó BlockingIOError: {e}")
+_a.close()
+_b.close()
+
 
 if fallos:
     print("FALLA test_protoboard_agua:")

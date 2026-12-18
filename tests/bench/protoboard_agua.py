@@ -403,7 +403,7 @@ class MQTT:
         self.s.settimeout(espera)
         try:
             d = self.s.recv(4096)
-        except socket.timeout:
+        except (socket.timeout, BlockingIOError):   # settimeout(0) (bombear(0)) es no bloqueante: sin datos = BlockingIOError
             return []
         if not d:
             raise ConnectionError("el broker cerró la conexión")
