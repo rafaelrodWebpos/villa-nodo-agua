@@ -803,6 +803,21 @@ def _confirmar(b, texto):
 _SIN_TERMINAL = "--confirmar necesita una terminal para leer el Enter (corre el script desde una ventana, no con «!»)"
 
 
+def prueba_vbat_fija(b):
+    """(None, [motivo]) si no se pudo poner; (True, []) si el canal --vbat-dac quedó en la tensión de la batería de
+    prueba (--vbat-v) y se DEJA puesto al salir (sin el 0 V final). Sirve para que la ES32-A arranque con la batería «ok»
+    (p. ej. antes de grabarla con dejar_operativo.sh --grabar). El 0x49 está en el bus de la ES32-A, no en el de la Pi:
+    esta prueba no lo escanea (se ve en el log del nodo)."""
+    if not b.a.vbat_dac:
+        return None, ["falta --vbat-dac (B, C o D): el canal del MCP4728 que va a A2 de la Azul-3"]
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"--vbat-dac {b.a.vbat_dac}: el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    vr = DAC(b.bus, b.a.vbat_dac, b.a.dac_addr).poner(vbat_a_volts_a2(b.a.vbat_v))
+    b.nota(f"canal {b.a.vbat_dac} del MCP4728 → A2 de la Azul-3: {vr:.3f} V (el nodo lee {vr * DIV_VBAT:.2f} V de batería); "
+           "QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)")
+    return True, []
+
+
 def prueba_final_perdido(b):
     """(None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
     preparar(b)
@@ -1076,7 +1091,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1106,6 +1121,15 @@ def args_parser():
     p.add_argument("--salida-traza", help="archivo con los flancos de la captura (dae)")
     p.add_argument("--salida", help="archivo donde guardar el registro")
     return p
+
+
+def dejar_reposo(pines, bus, a):
+    """Pines en reposo y DAC a 0 V; vbat_fija es la excepción: deja el canal de la batería puesto."""
+    pines.reposo()
+    if bus and bus.responde(a.dac_addr):
+        DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
+        if a.vbat_dac and a.prueba != "vbat_fija":
+            DAC(bus, a.vbat_dac, a.dac_addr).poner(0.0)
 
 
 def main(argv=None):
@@ -1149,6 +1173,12 @@ def main(argv=None):
                     continue
             elif pr == "dae":
                 f, _ = prueba_dae(b)
+            elif pr == "vbat_fija":
+                t, f = prueba_vbat_fija(b)
+                if t is None:
+                    resultados[pr] = ("NO SE PUDO MEDIR", f)
+                    codigo = max(codigo, 2)
+                    continue
             elif pr == "final_perdido":
                 t, f = prueba_final_perdido(b)
                 if t is None:
@@ -1164,11 +1194,7 @@ def main(argv=None):
         codigo = 2
     finally:
         try:
-            pines.reposo()
-            if bus and bus.responde(a.dac_addr):
-                DAC(bus, a.canal_dac, a.dac_addr).poner(0.0)
-                if a.vbat_dac:
-                    DAC(bus, a.vbat_dac, a.dac_addr).poner(0.0)
+            dejar_reposo(pines, bus, a)
         except Exception as e:   # noqa: BLE001
             b.nota(f"no se pudo dejar el banco en reposo: {e}")
         if mqtt:

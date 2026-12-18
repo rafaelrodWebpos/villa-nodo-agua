@@ -642,6 +642,38 @@ except BlockingIOError as e:
 _a.close()
 _b.close()
 
+# vbat_fija: pone el canal B de la batería de prueba y lo DEJA puesto; el reposo de las demás pruebas sí lo pone en 0 V
+class _BusVF(_BusFP):
+    pass
+
+
+class _PinesVF:
+    def __init__(self):
+        self.reposos = 0
+
+    def reposo(self):
+        self.reposos += 1
+
+
+def _args_vf(prueba, vbat_dac="B"):
+    return types.SimpleNamespace(base=None, pin_contacto=16, vbat_dac=vbat_dac, vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
+                                 i2c="/dev/i2c-1", canal_dac="A", prueba=prueba)
+
+
+_bus = _BusVF()
+_b = pa.Banco(_args_vf("vbat_fija"), _PinesVF(), _bus, None)
+_r, _f = pa.prueba_vbat_fija(_b)
+check(_r is True and _f == [] and abs(_bus.v_b - 12.8 / 6) < 0.002, f"vbat_fija no puso el canal B: {_r} {_f} {_bus.v_b}")
+_p = _PinesVF()
+pa.dejar_reposo(_p, _bus, _args_vf("vbat_fija"))
+check(_p.reposos == 1 and abs(_bus.v_b - 12.8 / 6) < 0.002, f"vbat_fija debía dejar el canal B puesto: {_bus.v_b} V")
+pa.dejar_reposo(_PinesVF(), _bus, _args_vf("final_perdido"))
+check(_bus.v_b == 0.0, f"las demás pruebas deben dejar el canal B en 0 V: {_bus.v_b} V")
+_r, _f = pa.prueba_vbat_fija(pa.Banco(_args_vf("vbat_fija", vbat_dac=None), _PinesVF(), _BusVF(), None))
+check(_r is None and "--vbat-dac" in _f[0], f"sin --vbat-dac debía ser «no se pudo medir»: {_f}")
+_r, _f = pa.prueba_vbat_fija(pa.Banco(_args_vf("vbat_fija"), _PinesVF(), None, None))
+check(_r is None and "no responde" in _f[0], f"sin MCP4728 debía ser «no se pudo medir»: {_f}")
+
 
 if fallos:
     print("FALLA test_protoboard_agua:")
