@@ -1,6 +1,25 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 18-dic-2026, 5:20 a. m. (hora de RD) — pausa; lo vigente. Lo de abajo es historial
+## Al 18-dic-2026, 8:50 p. m. (hora de RD) — TC-VAL-B2 corrida 1: veredicto formal FALLA (V15); lo vigente
+
+**Nivel de riesgo:** CRÍTICO (TC-VAL-B2) · **Regla:** 4.1. Log: `test-results/protoboard/20261219T003734Z-final_perdido-972b699.log` (hora UTC en el nombre; la corrida fue a las 8:37 p. m. RD).
+
+**Lo medido (datos; reloj del nodo, UDP):**
+- Pérdida del final: `ABIERTA -> DESCONOCIDA (finales)` y `movimiento_manual` en el mismo milisegundo (nodo 359,313 s). Los 21,7 s entre pedir quitar el puente (214,8 s) y el evento (236,5 s) fueron el tiempo de Rafael para quitarlo.
+- `falla_adc 0x49` a 24,5 s de la pérdida (la herramienta dijo 24,6 s).
+- Cierre `DESCONOCIDA -> CERRANDO (ciego)` a **90,02 s** de la pérdida; antes, ningún movimiento. Causa: ciego (no batería).
+- **2 `falla_valvula`:** a 120,03 s y 150,28 s; un solo reintento (a 120,27 s). Estado final FALLA estable.
+
+**Fallo del veredicto:** solo V15 («valvula/state no dijo desconocida en los 5 s siguientes a la pérdida»).
+- **Deducción, no probada:** es de cómo mide la herramienta, no del firmware (el nodo pasó a DESCONOCIDA en el mismo instante). La ventana exigía `llegada del estado >= t_perdida`; si el estado llegó unos milisegundos antes que el evento, quedaba fuera.
+- **No se pudo decidir** por qué: la herramienta no guardaba las horas de llegada, `edad_s` ni las muestras (2198).
+- **El veredicto formal sigue siendo FALLA hasta la repetición.**
+
+**Cambio en curso (PR aparte, riesgo bajo, el PM revisa y une):** la ventana de V15 acepta un «desconocida» que llegue hasta 1 s antes del evento; el log de `final_perdido` guarda las llegadas de `valvula/state` y de los eventos con su `edad_s` y los cambios de IN1/IN2. Después de unir: **una** repetición con los mismos pasos físicos.
+
+**Estado del banco al escribir esto:** AP y broker encendidos (se apagan con `dejar_operativo.sh --apagar` si pasan 30 min o el PM dice pausa); válvula en FALLA con `cerrada_por=sondas` guardado; canales A y B del MCP4728 apagados por la prueba (hay que reponer A con `nivel_fijo` antes de repetir). Rafael volvió a poner el VDD de la columna 40.
+
+## Al 18-dic-2026, 5:20 a. m. (hora de RD) — pausa (historial; el resultado de la noche está arriba)
 
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2, válvula y agua) · **Regla:** 4.1.
 

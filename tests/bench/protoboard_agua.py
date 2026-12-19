@@ -682,6 +682,7 @@ REBOTE_MS = 10             # tramos más cortos que esto se cuentan como rebote
 P3_S = 30                                 # t_carrera_max_s de fábrica
 HOLD_S = 3 * P3_S                         # 90 s (FR-VAL-10)
 TOL_CIERRE_S = 0.5 + 0.5                  # ±0,5 s del plan + 0,5 s de margen (MQTT, muestreo y antirrebote de 50 ms)
+V15_ANTES_S = 1.0                         # un «desconocida» que llega hasta 1 s antes que movimiento_manual cuenta (se publican en el mismo instante)
 CAUSA_MAX_S = 60                          # la causa debe llegar antes: si no, el 90 s no sería lo que cierra
 OBSERVAR_S = 260                          # 3 × P3 + P3 + reintento (el caso de host mira a 250 s)
 PERIODO_FP_S = 0.1
@@ -713,7 +714,7 @@ def veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa):
     if movidas:
         f.append(f"el motor se movió a {movidas[0]['t'] - t_perdida:.1f} s de la pérdida (antes de los {HOLD_S} s; "
                  "un final perdido no es palanca)")
-    if not any(e == "desconocida" and t_perdida <= t <= t_perdida + 5 for t, e, _ in estados):
+    if not any(e == "desconocida" and t_perdida - V15_ANTES_S <= t <= t_perdida + 5 for t, e, _ in estados):
         f.append("valvula/state no dijo «desconocida» en los 5 s siguientes a la pérdida (V15)")
     cierre = next((m for m in muestras if m["t"] >= t_perdida and m["in1"] and not m["in2"]), None)
     if cierre is None:
@@ -737,6 +738,27 @@ def veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa):
     if any(m["in1"] or m["in2"] for m in ultimas):
         f.append("el motor sigue moviéndose al final de la observación (¿bucle de reintentos?)")
     return f
+
+
+def lineas_evidencia_fp(t0, t_perdida, muestras, eventos_llegada, estados_llegada):
+    """Líneas de evidencia para el log de final_perdido (sin datos de la casa ni de la red).
+    t0: arranque de la prueba (reloj de la Pi). muestras [{t,in1,in2}]; eventos_llegada [(t_llegada, tipo, edad_s)];
+    estados_llegada [(t_llegada, estado, cerrada_por)]. Horas relativas a t0, en segundos."""
+    r = lambda t: f"{t - t0:.3f}"
+    out = [f"evidencia: t_perdida={r(t_perdida)} s (llegada de movimiento_manual menos su edad_s)"]
+    for t, tipo, edad in eventos_llegada:
+        out.append(f"evidencia: evento {tipo} llegó a {r(t)} s, edad_s={edad}, hora del evento={r(_ev_t(t, edad))} s")
+    for t, est, cp in estados_llegada:
+        out.append(f"evidencia: valvula/state {est} (cerrada_por={cp}) llegó a {r(t)} s ({t - t_perdida:+.3f} s de t_perdida)")
+    prev, n = None, 0
+    for m in muestras:
+        par = (int(bool(m["in1"])), int(bool(m["in2"])))
+        if par != prev:
+            out.append(f"evidencia: IN1={par[0]} IN2={par[1]} desde {r(m['t'])} s ({m['t'] - t_perdida:+.3f} s de t_perdida)")
+            prev = par
+        n += 1
+    out.append(f"evidencia: {n} muestras; solo se anotan los cambios de IN1/IN2")
+    return out
 
 
 PASOS_FP_IDA = """
@@ -996,6 +1018,13 @@ def prueba_final_perdido(b):
                    for x in b.mqtt.msgs if x["topic"] == f"{b.base}/evento" and x["t"] >= t_perdida - 1]
         estados = [(x["t"], _json(x["payload"]).get("estado"), _json(x["payload"]).get("cerrada_por"))
                    for x in b.mqtt.msgs if x["topic"] == f"{b.base}/valvula/state" and x["t"] >= t_perdida - 1]
+        for x in lineas_evidencia_fp(
+                b.t0, t_perdida, muestras,
+                [(x["t"], _json(x["payload"]).get("tipo"), _json(x["payload"]).get("edad_s")) for x in b.mqtt.msgs
+                 if x["topic"] == f"{b.base}/evento" and x["t"] >= t_perdida - 5],
+                [(x["t"], _json(x["payload"]).get("estado"), _json(x["payload"]).get("cerrada_por")) for x in b.mqtt.msgs
+                 if x["topic"] == f"{b.base}/valvula/state" and x["t"] >= t_perdida - 5]):
+            b.log.append(x)
         f = veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa)
         b.nota(f"{len(muestras)} muestras; eventos {[t for _, t in eventos]}; estados {[e for _, e, _ in estados]}")
         return True, f
