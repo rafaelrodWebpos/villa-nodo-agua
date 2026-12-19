@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.32
+fsd_version: 0.8.33
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-16
+last_updated: 2026-12-19
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -329,6 +329,16 @@ change_history:
     de fábrica. Los nombres viejos `consumo_alerta_l` y `consumo_diario_l` en `config/set` ya no existen (`desconocido`). El
     aviso de HA y la guía del propietario dicen «gal». §4.4 P32 y P34, FR-MED-05, FR-MED-09, §13.1, §19 y las filas de prueba.
     Se corrigió además un resto de la fase 1 en §10 (umbral del hub 200 L → 50 gal). Sin 24 h.
+    0.8.33 (2026-12-19) [user, 2026-12-17 y 2026-12-18]: solo documento (el nodo y su firmware no cambian). (1) A-17, respuestas
+    A1–A3 del propietario del 17-dic: P43 (A1: la semana de casa abierta y `nivel_deriva` se deja como está; nota en FR-VIG-08),
+    P44 (A2: FR-CAI-A1…A4 y FR-TIME-A1/A2 se heredan de clima; comparación hecha en `testing/comparacion-fr-cai-time-clima.md`:
+    sin diferencia de fondo, solo nombres; se anota la equivalencia y se dejan los ID; subir la herencia a 0.9.14 queda en
+    fsd_pending), P45 (A3: autonomía de **96 h** solo con batería, por el cálculo teórico, sin medir antes: 0,6 W × 96 h ≈ 58 Wh,
+    ≈ 6 % de la batería de litio de alta potencia de 12 V y 100 Ah; FR-ENE-06) y FR-ENE-07 (medir el drenado real con el sistema en
+    vivo para el mantenimiento predictivo). (2) A-19, decisión del 18-dic: P46 y FR-VIG-09, mensaje humano de una frase por
+    Telegram, tablets y troubleshooting para `ciego`, `bloqueo_fuga`, `falla_vref`, `falla_adc`, `falla_sonda`, batería crítica y
+    nivel inválido, con la tabla de frases por causa (§25). §4.10 (modos de falla de la ronda). Lo que choca o falta se anotó en
+    fsd_pending, sin resolverlo.
 ```
 
 ## Convenciones de este documento
@@ -727,6 +737,10 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P41 | Ventana de mantenimiento: **primer sábado de cada mes, de 8:00 a 10:00 a. m. (hora de RD)**, en `casa.yaml` (día, hora de inicio y duración; D25), usada por HA y no por el nodo: OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula por orden de HA al abrirla (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). `ejercicio_dias` pasa a **35** de fábrica: por el reloj monótono (P35), si HA ejercita el sábado a las 8:00 a. m., a los 35 días a las 3:00 a. m. solo han pasado 34 d 19 h, así que el respaldo del nodo no se adelanta a la ventana siguiente (28 o 35 días después) y, si HA no lo mandó, cae el domingo a las 3:00 a. m. Un nodo ya configurado conserva su valor (`config/set` lo cambia). Si una casa pone otra ventana en `casa.yaml`, HA fija por `config/set` `ejercicio_dias` = el periodo más largo entre dos ventanas, en días (D25; con la de fábrica, 35). Nada de la ventana frena la protección | aceptado [user] 2026-12-13 | FR-MAN-01…03, FR-EJE-01, §19 |
 | P37 | Observable de FR-NIV-02: línea A12 de la consola en cada cambio de validez del nivel (y al fijar la primera validez tras el arranque, P40), con la corriente o `ads` si el 0x4A no respondió. No cambia la protección ni lo que se publica | aceptado [user] 2026-12-13 | FR-NIV-02, FR-OBS-A1, §20 |
 | P42 | Contactos lejanos por **optoacoplador a 12 V** (C-HW-35): todo contacto que sale del gabinete más de 3 m usa el montaje del flotador (P38), porque el GPIO directo solo llega a ~3 m (catálogo de largos de cable del propietario, 13-dic). Pasan a opto los finales de la válvula (su cable, propio, corre junto al del motor hasta 10 m) y el medidor (hasta 10 m). **Tiempos:** el PC817 con la pull-up de 10 kΩ se apaga en unos 50–150 µs y el filtro de 10 kΩ × 100 nF (τ = 1 ms) cruza el umbral alto del ESP32-S3 (0,75 × VDD) en τ·ln 4 ≈ 1,4 ms; con el margen × 3 de la regla 7.1, < 5 ms (al cerrar, el opto descarga los 100 nF en µs), frente al antirrebote de 50 ms (FR-IO-05, P29). FR-VAL-05: 5 ms + 50 ms + el paso de 10 ms de la tarea de protección = ≤ 65 ms, dentro de los 100 ms. FR-MED-01: hasta 5 pulsos/s con cierres de ≥ 50 ms, sin cambio. **CTR:** el PC817 da ≥ 50 % a 5 mA (≥ 2,5 mA de colector) y la pull-up solo pide 0,33 mA (3,3 V / 10 kΩ): más de 7 veces de margen con 5 mA y más con los 8–13 mA del montaje, aun con el envejecimiento del LED. Misma polaridad que el contacto a GND: **el firmware no cambia**. **Ventajas:** un hilo a tierra o a la estructura se lee «contacto abierto», que se detecta (final: DESCONOCIDA o FALLA por tiempo; medidor: `medidor_falla`, FR-MED-08), y no «cerrado» como con el GPIO directo; los ≈ 10 mA limpian el contacto con salitre y aguantan el ruido del cable del motor. **Consumo:** ≈ 11 mA a 12 V por contacto cerrado; en reposo están cerrados un final, el flotador con agua y, según donde pare el imán, el reed: ≤ 40 mA (≈ 0,6 W con 14,6 V) más de la batería, a sumar al dimensionado de C-HW-20 (fsd_pending: el FSD no tiene todavía un presupuesto de batería) | aceptado [user] 2026-12-13 | C-HW-21, C-HW-32, C-HW-35, §2.2, §4.8 |
+| P43 | **A1 · Casa abierta una semana y `nivel_deriva`:** se deja como está. Si la casa pasa una semana abierta, esa semana cuenta como sin caída; pasados 7 días el episodio termina y, si la fuga sigue, al cerrar la casa sale un aviso nuevo. Se acepta como recordatorio | aceptado [user] 2026-12-17 | FR-VIG-08 |
+| P44 | **A2 · Herencia de clima:** FR-CAI-A1…A4 y FR-TIME-A1/A2 se heredan de clima (clima:FR-MQTT-10/11, clima:FR-TIME-01/07/08, 0.9.14). Comparados el 19-dic (`testing/comparacion-fr-cai-time-clima.md`): mismo comportamiento; solo cambian nombres (FR-CON-A1/A2 por FR-CON-08/T27) y agua añade `eventos_perdidos` al `status`. FR-TIME-A3/A4/A5 son propios de agua y no se heredan. Los ID de agua se conservan como equivalentes hasta subir la herencia desde 0.9.9 (fsd_pending) | aceptado [user] 2026-12-17 | §13.3, §17.1 |
+| P45 | **A3 · Autonomía con batería: 96 h.** La casa queda cerrada unos 4 días. Cálculo teórico, aceptado por el propietario en lugar de medir antes: el nodo con el lazo 4–20 mA y los optos consume hasta 40 mA (≈ 0,6 W con 14,6 V, P42); 0,6 W × 96 h ≈ **58 Wh**, ≈ **6 %** de los ~1.000 Wh útiles de la batería de litio de alta potencia de 12 V y 100 Ah; con un consumo 10 veces mayor serían ≈ 580 Wh, ≈ 58 %. Sin marca de batería en el FSD. **Mantenimiento:** el drenado real se mide con el sistema en vivo (FR-ENE-07), aunque haya paneles solares | aceptado [user] 2026-12-17 | FR-ENE-06, FR-ENE-07, C-HW-20 |
+| P46 | **A-19 · Todo estado degradado o «ciego» se explica al propietario en español simple.** Cuando el nodo pierde visibilidad de algo (sonda, referencia, lectura, batería, nivel) y toma una medida de seguridad, el propietario recibe **una frase corta**: «No tengo visibilidad de X; por seguridad hago Y hasta Z.», por Telegram, en las tablets y en troubleshooting. Sin tecnicismos ni códigos en la frase; el detalle técnico va aparte. Agua en galones | aceptado [user] 2026-12-18 | FR-VIG-09, §25 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -907,6 +921,33 @@ firmware y sus protecciones no cambian: lo que ya cubrían §4.5–§4.8 se cita
 | 18 | OTA interrumpida o imagen mala | No aplica: el firmware no cambia | — | — | — | — | — | — |
 | 19 | Degradación lenta por salitre, humedad o calor | Es lo que `nivel_deriva` y `nivel_invalido` repetido delatan: borneras con salitre, transductor que se corre (AGU-NIV-06). Límite: `nivel_deriva` usa la entrada del medidor y no el consumo de la casa, así que con uso normal y la banda muerta del flotador de llenado puede avisar sin fuga (fsd_pending) | Como §4.5 | `nivel_deriva` como aviso de mantenimiento | Revisión en persona | Como §4.5 | FR-VIG-07, FR-VIG-08 | AGU-NIV-02, AGU-NIV-06 |
 | 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Los avisos llegan al teléfono por HA aunque nadie esté; si HA o la Pi están caídos, el vigilante avisa de eso (FR-VIG-01) | Sigue protegiendo | Al teléfono por HA, urgencia «visita» | En la siguiente visita | Como §4.5 | FR-VIG-01, FR-VIG-07, FR-VIG-08 | — |
+
+### 4.10 Modos de falla — ronda 0.8.33 (autonomía de 96 h y mensaje humano)
+
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda: la autonomía de la batería (P45, FR-ENE-06/07) y la frase de una línea para los estados «ciego» (P46, FR-VIG-09). Es una ronda de documento: el nodo y su firmware no cambian. Lo que ya cubrían §4.5–§4.9 se cita.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz total, largo | El nodo sigue con su batería 96 h (FR-ENE-06); HA y el hub dependen de la Pi, que puede apagarse (fila 7) | Como §4.5; la válvula cierra con batería crítica y red ausente (FR-ENE-04) | Frase 8 de la tabla de FR-VIG-09 si la batería llega a crítica; el vigilante (FR-VIG-01) si cae la Pi | Vuelve la luz y se reabre sola (FR-ENE-05) | Como §4.5 | FR-ENE-06, FR-ENE-07, FR-VIG-09 | — |
+| 2 | Corte breve o parpadeo, y vuelta en bucle | La frase sale una vez por episodio (FR-VIG-09 d): un bucle de reinicios no repite la frase | Como §4.5 | Una frase por episodio | Solo | Como §4.5 | FR-VIG-09 | — |
+| 3 | Corte parcial: se cae un periférico, la red o la Pi | Un convertidor caído da `falla_adc` y la frase 5 o 6; una referencia caída, la 3 o la 4 | Las medidas de §5 y §6 no cambian | Frase por Telegram, tablets y troubleshooting en ≤ 1 min | Al volver la lectura | Como §4.5 | FR-VIG-09 | AGU-SIN-01, AGU-NIV-04 |
+| 4 | Batería o fuente baja; agotada | `bateria` = `critica` con `red` = `ausente` | Cierra el agua (FR-ENE-04) | Frase 8 | Vuelve la luz y la batería se recupera | Como §4.5 | FR-ENE-04, FR-VIG-09 | — |
+| 5 | Pérdida de Wi-Fi o de IP | Sin Wi-Fi el nodo no publica: no sale frase por HA | Como §4.5 | Vigilante de 3 min (FR-VIG-01); la frase llega al volver la red, con los retenidos, sin repetirse | Al volver la red | Como §4.5 | FR-VIG-01, FR-VIG-09 | — |
+| 6 | Broker caído o lento | Como la fila 5: la frase no sale hasta que vuelva el broker | Como §4.5 | Como la fila 5 | Se reconecta solo | Como §4.5 | FR-VIG-01, FR-VIG-09 | — |
+| 7 | Pi o HA caído | La frase se arma en HA y en el hub: sin ellos no sale | El nodo protege solo | Vigilante externo (FR-VIG-01); la frase no tiene vía de respaldo en esta ronda (fsd_pending) | Al volver la Pi o HA | Como §4.5 | FR-VIG-01 | — |
+| 8 | Internet caído; Telegram no disponible | Las tablets y troubleshooting siguen con la frase; el Telegram no | Sin cambio | Tablets y troubleshooting; el Telegram llega al volver internet | Solo | Como §4.5 | FR-VIG-09 | — |
+| 9 | Sin hora o reloj que salta | La frase no depende de la hora del nodo (FR-VIG-09 e) | Como §4.5 | La hora de la frase, de RD, la pone HA | — | Como §4.5 | FR-VIG-09, FR-TIME-A3 | — |
+| 10 | NVS vacía, corrupta o llena; configuración inválida | `falla_nvs` ya tiene su aviso (FR-VIG-05); `bloqueo_fuga` se guarda en NVS (FR-PER-01) y la frase 7 sale tras un reinicio | Como §4.5 | Frase 7 si hay `bloqueo_fuga` | Como §4.5 | Como §4.5 | FR-PER-01, FR-VIG-09 | — |
+| 11 | Reinicio por watchdog, en bucle, o tras un corte a mitad de escritura | Los eventos de los primeros segundos del arranque se pierden hoy (fsd_pending A-19); la frase se arma con el estado ya publicado, no con el evento perdido | Como §4.5 | La frase de la causa que siga vigente al estabilizarse | Solo | Como §4.5 | FR-VIG-09 | — |
+| 12 | Sensor desconectado, fuera de rango, atascado o con ruido | Es lo que la tabla de FR-VIG-09 explica: sondas, referencia, lector de medidas y nivel | Como §5 y §6 | Frases 1 a 6 y 9 | Al volver la lectura | Como §4.5 | FR-VIG-09, FR-VIG-07 | AGU-SIN-01, AGU-NIV-04 |
+| 13 | Actuador que no responde | `falla_valvula` ya tiene su aviso («hoy»); fuera de esta ronda | Como §5 | Aviso existente | Revisión en persona | Como §4.5 | FR-VAL-04 | — |
+| 14 | Contradicción entre dos fuentes | Dos causas a la vez: sale la frase de número menor de la tabla (FR-VIG-09) | Sin cambio | Una sola frase, no dos | Al cesar la primera | Como §4.5 | FR-VIG-09 | — |
+| 15 | Orden remota duplicada, vieja o fuera de ventana | No aplica: esta ronda no añade órdenes | — | — | — | — | — | — |
+| 16 | Evento o alarma crítica que se pierde, nunca en silencio | Si la cola pierde el evento (`eventos_perdidos`, FR-PUB-05), la frase se arma con el estado de `valvula/state`, que es retenido | Como §4.5 | La frase sale del estado aunque falte el evento | Al reconectar | Como §4.5 | FR-PUB-05, FR-VIG-09 | — |
+| 17 | Dos automatizaciones que se pisan | Una frase por episodio y la de número menor si hay dos causas (FR-VIG-09 d) | — | — | — | — | FR-VIG-09 | — |
+| 18 | OTA interrumpida o imagen mala | No aplica a esta ronda (solo documento) | — | — | — | — | — | — |
+| 19 | Degradación lenta por salitre, humedad o calor | La batería que se vacía más rápido de lo esperado se ve por la deriva de FR-ENE-07; las sondas con salitre, en las frases 1 y 2 | Como §4.5 | Aviso por deriva (FR-ENE-07) y frases 1 y 2 | Mantenimiento | Como §4.5 | FR-ENE-07, FR-VIG-09 | — |
+| 20 | Casa cerrada 4 días: nadie ve el fallo en persona | Es el caso de esta ronda: el propietario se entera por una frase simple en el teléfono y en las tablets, sin ir a la villa | El nodo protege solo hasta 96 h con batería (FR-ENE-06) | Frase por Telegram, tablets y troubleshooting | Cuando alguien revise y pida abrir, o vuelva la causa | Como §4.5 | FR-ENE-06, FR-VIG-09 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1334,6 +1375,15 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
   durante 5 min, Vbat ≥ 12,8 V, `bloqueo_fuga`=0, `g_seco` y no `g_ciego` (V23), la válvula
   deberá reabrirse.
 
+- **FR-ENE-06** [Must] [user, 2026-12-17] (P45, A-17 A3): el nodo con toda su carga (lazo 4–20 mA, optoacopladores de P42, ≤ 40 mA, ≈ 0,6 W con 14,6 V)
+  deberá poder funcionar **96 h** solo con la batería de respaldo, sin red eléctrica y sin que el consumo propio la lleve a `critica`
+  (FR-ENE-02). Se cumple por el cálculo de P45 (≈ 58 Wh de unos 1.000 Wh útiles, ≈ 6 %; con un consumo 10 veces mayor, ≈ 58 %). La cifra
+  de consumo es la supuesta de P42, no una medida: el propietario aceptó el cálculo teórico en lugar de medir antes.
+- **FR-ENE-07** [Should] [user, 2026-12-17] (P45): el drenado real de la batería deberá medirse con el sistema en vivo, a partir de lo que el nodo ya
+  publica (`bateria.v` y `red`), y llevarse al mantenimiento correctivo y predictivo del hub: la tendencia de la tensión de la batería y del
+  consumo, con un aviso por deriva (que la batería se vacíe más rápido de lo que dice P45), aunque haya paneles solares, para cubrir
+  interrupciones de fuerza mayor. El nodo y su firmware no cambian; el umbral de la deriva queda en fsd_pending.
+
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-ENE-01 | El banco cambia GPIO5 | `red` cambia ≤ 1 s | Sin publicación | bench |
@@ -1343,6 +1393,9 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | FR-ENE-04 | ABIERTA; red ausente; Vbat 11,9 V | CERRANDO, `cerrada_por`=`bateria` | Seguir abierta; cerrar con red presente | bench |
 | FR-ENE-05 | Tras FR-ENE-04: red presente 5 min, 12,9 V, todo seco | ABRIENDO a 5 min ± 10 s | Reabrir con `bloqueo_fuga`=1 | bench |
 | FR-ENE-05 | Igual, con `casa_cerrada`=true y los lazos 2 y 7 abiertos (`g_ciego`) | Sigue CERRADA | Reabrir con `g_ciego` | bench |
+| FR-ENE-06 | Revisión del cálculo de P45 con el consumo y la capacidad vigentes de C-HW-20 y P42 | 0,6 W × 96 h ≈ 58 Wh, por debajo de la batería útil con margen de 10 veces | Una autonomía que dependa de un consumo no declarado | other (revisión) |
+| FR-ENE-06 | Puesta en marcha en la villa (A-34): con el sistema en vivo, quitar la red eléctrica y anotar la caída de `bateria.v` durante las horas que dure la prueba | La caída por hora multiplicada por 96 h deja la batería fuera de `critica` | Proyección que llegue a `critica` antes de 96 h | field |
+| FR-ENE-07 | Hub con un historial simulado de `bateria.v` y `red`: una caída normal y otra 3 veces más rápida | Aviso por deriva solo con la rápida | Aviso con la caída normal; sin aviso con la rápida | host |
 
 ## 8. Interfaz local (D16)
 
@@ -1623,7 +1676,7 @@ Hasta 0.8.19, una caída de la red o del broker que no terminaba en reinicio no 
 en el nodo: HA solo veía el `offline` del LWT, que llega hasta 100 s tarde o nunca si la
 caída es corta. Desde 0.8.20 el `status` lleva tres campos más, con los mismos nombres y el
 mismo criterio que clima:FR-MQTT-10/11 (clima 0.9.14) y seguridad FR-RED-S1…S4 (0.7.6).
-Van al final, después de los campos que ya tenía (los de clima §9.3 y `eventos_perdidos`,
+Heredados de clima (P44): FR-CAI-A1…A4 son equivalentes de clima:FR-MQTT-10/11 (0.9.14); las únicas diferencias son nombres (FR-CON-A1/A2 por FR-CON-08/T27) y `eventos_perdidos`, antes de estos campos. Van al final, después de los campos que ya tenía (los de clima §9.3 y `eventos_perdidos`,
 FR-PUB-05), y no cambian el nombre, el tipo ni el orden de esos. «Red» aquí es la red Wi-Fi/IP,
 no la red eléctrica del tópico `red` (§7). Ejemplo del final de un `status`:
 
@@ -1770,7 +1823,7 @@ Con solo `pool.ntp.org` (clima:FR-TIME-01), un nodo sin internet no tiene hora d
 reinicio y sus `ts` salen nulos. En la casa la hora la da la Pi del broker (C-CAJ-01 del FSD
 del tablero: RTC con batería y servidor NTP de la LAN), así que el nodo la pide primero ahí, y
 a `pool.ntp.org` solo de respaldo. La dirección de la Pi no va en el firmware (D25): sale de la
-configuración del nodo (§19). Es el mismo diseño que clima:FR-TIME-07/08 (clima 0.9.14) y
+configuración del nodo (§19). Es el mismo diseño que clima:FR-TIME-07/08 (clima 0.9.14), y por P44 FR-TIME-A1/A2 se heredan de clima (equivalentes de clima:FR-TIME-01/07/08, sin diferencia de fondo; FR-TIME-A3/A4/A5 son propios de agua) y
 seguridad FR-TIME-S1…S4 (0.7.6), escrito aquí porque la herencia sigue en clima 0.9.9. Lo
 propio de agua es que la protección (fugas, válvula y bomba) no dependa de la hora ni de sus
 saltos (FR-TIME-A3, FR-TIME-A4) y cómo se comporta el ejercicio (FR-TIME-A5).
@@ -2116,8 +2169,40 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   AGU-NIV-06 (`diagnostico/procedimientos/`); el ajuste por casa (D25) lo lleva la configuración del
   hub, no el nodo. El episodio termina cuando la condición deja de cumplirse durante una ventana
   completa (24 h para `nivel_atascado`, 7 días para `nivel_deriva`), y un episodio nuevo da un aviso nuevo. Con
-  menos historial que la ventana, el hub no avisa. Los dos avisos comparten
+  menos historial que la ventana, el hub no avisa. Si la casa pasa una semana abierta, esa semana de `nivel_deriva` cuenta como sin caída
+  y, si la fuga sigue, al cerrar la casa sale un aviso nuevo: es lo decidido (P43). Los dos avisos comparten
   la limitación del evento `consumo_permitido` perdido y del selector «Puenteado» (§4.9 fila 14). El aviso no cambia ningún permiso.
+- **FR-VIG-09** [Must] [user, 2026-12-18] (A-19, P46): cuando el nodo pierde visibilidad de algo y toma una medida de
+  seguridad, el propietario deberá recibir **una sola frase** en español simple con el patrón «No tengo visibilidad de
+  X; por seguridad hago Y hasta Z.» (X = lo que no puedo ver; Y = la medida que tomé o mantengo; Z = lo que tiene que
+  pasar para salir de ella), por **tres vías** que dicen la misma frase: (1) **Telegram**, (2) las **tablets** de la casa y
+  (3) **troubleshooting** (el hub, `diagnostico/`). Cubre `ciego` (`g_ciego`, por sondas o por la referencia),
+  `bloqueo_fuga`, `falla_vref`, `falla_adc`, `falla_sonda`, la batería crítica (`g_bateria`), el nivel inválido y
+  cualquier otro cierre por seguridad (`cerrada_por` = `fuga`, `bateria` o `sondas`). Reglas: (a) la frase sale de **una sola
+  tabla** (la de abajo, en `ha/avisos_texto.yaml`), para que las tres vías no se contradigan; (b) sin tecnicismos ni
+  códigos (nada de `g_ciego`, `0x49`, mA ni voltios; el volumen, si hace falta, en galones); el detalle técnico va aparte, en el
+  evento y en la consola; (c) llega en **≤ 1 min** desde el evento o el cambio de estado, como FR-VIG-02…06; (d) **una vez por
+  episodio** (la misma causa no repite la frase) y, si la causa cambia, la frase nueva reemplaza a la anterior; (e) la frase
+  no cambia ningún estado ni permiso (solo informa) y no depende de la hora del nodo; (f) con HA o la Pi caídos la frase no
+  sale por HA: eso lo cubre el vigilante externo (FR-VIG-01). El nodo y su firmware no cambian en esta ronda: la frase se
+  arma en HA y en el hub con lo que el nodo ya publica (`valvula/state`, `cerrada_por`, `bloqueo_fuga`, eventos, `nivel`, `bateria`).
+
+**Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
+
+| # | Causa | Lo que ya publica el nodo | Frase (una sola) |
+|---|---|---|---|
+| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) | `cerrada_por`=`sondas` (V24); `falla_sonda` | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
+| 2 | Una sola sonda de fuga sin lectura | `falla_sonda` | «No tengo visibilidad de una sonda de fuga; sigo vigilando con las demás hasta que se revise su cable.» |
+| 3 | La referencia de medición de las sondas se cayó, casa cerrada | `falla_vref`; `cerrada_por`=`sondas` | «No tengo visibilidad de si las sondas de fuga leen bien; por seguridad mantengo el agua cerrada hasta que vuelva la referencia de medición.» |
+| 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
+| 5 | El lector de medidas no responde (nivel, presión y sondas), casa cerrada | `falla_adc`; `cerrada_por`=`sondas`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por seguridad cierro el agua y no vuelvo a arrancar la bomba sola hasta que vuelva la lectura.» |
+| 6 | Lo mismo con la casa abierta | `falla_adc`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por ahora no vuelvo a arrancar la bomba sola y la protege el flotador hasta que vuelva la lectura.» |
+| 7 | Fuga confirmada y agua cerrada (`bloqueo_fuga`) | `bloqueo_fuga`=1, `cerrada_por`=`fuga`; evento `fuga` | «No sé si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
+| 8 | Batería crítica sin luz de la red | `bateria`=`critica`, `red`=`ausente`; `cerrada_por`=`bateria`; `bateria_critica` | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
+| 9 | El nivel de la cisterna no es válido (dos publicaciones seguidas, FR-VIG-07) | `nivel_invalido` (hub) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
+| 10 | Cualquier otro cierre por seguridad (`cerrada_por` que no sea `ninguno`, `orden` ni `ejercicio`) sin frase propia arriba | `valvula/state` | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
+
+Si dos causas se dan a la vez, sale la de número menor.
 - **FR-MAN-01** [Must] [user, 2026-12-13] (P41): HA solo deberá mandar la orden OTA
   (`cmd/ota`, §13.1) al nodo-agua dentro de la ventana de mantenimiento de `casa.yaml` (de
   fábrica, el primer sábado del mes de 8:00 a 10:00 a. m., hora de RD). Fuera de ella, solo la
@@ -2140,6 +2225,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | FR-MAN-01 | HA de la casa con una versión nueva publicada; un martes, y luego con la ventana movida a dentro de 5 min | El martes no sale `cmd/ota`; en la ventana, sí | `cmd/ota` fuera de la ventana sin la acción manual del propietario | field |
 | FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con la válvula cerrada antes por `valvula/set` `cerrar` (V13 pide ABIERTA), y al final `abrir` | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la válvula cerrada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |
 | FR-MAN-03 | HA de la casa con la ventana movida a dentro de 5 min | Recordatorio en el teléfono en ≤ 1 min con la lista | Sin recordatorio; recordatorio fuera de la ventana | field |
+| FR-VIG-09 | Hub y HA con cada caso de la tabla de frases, uno por uno (publicar `valvula/state`, el evento o `nivel`/`bateria` que dice la columna 3 desde otro cliente MQTT) | La frase de la columna 4, igual en Telegram, en la tablet y en troubleshooting, en ≤ 1 min; sin códigos, sin `0x` ni voltios; una sola frase por episodio | Frases distintas por vía; la frase dos veces por el mismo episodio; un código en la frase; litros | host (tabla del FSD = `ha/avisos_texto.yaml`) + field |
 | FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con la casa cerrada (o la bomba cortada), el nivel quieto (≤ 2 cm) y 250 L de entrada; (a2) lo mismo con la casa abierta y la bomba permitida; (a3) lo mismo sin las señales `casa_cerrada` ni `bomba/state`; (a4) como (a) pero con un periodo permitido (`consumo_permitido`) que cubre todo el día; (b) como (a) con 150 L; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 250 L; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída; (i) como (c) pero con la casa abierta y la bomba permitida; (j) como (c) pero con una semana de las dos cubierta por periodos permitidos (o con la casa abierta); (k) como (c) pero con una semana de las dos con solo 12 h sin consumo, y la misma con 30 h | (a) `nivel_atascado` en ≤ 1 h con la hora; (a2), (a3) y (a4) ningún aviso; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (i), (j) y (k, con 12 h) ningún aviso, y (k, con 30 h) `nivel_deriva`; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (a2), (a3), (a4), (b), (d), (f), (i), (j) o (k con 12 h); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
 | FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false que HA recibe al reconectar (una vez con HA caído 2 h, y otra reconectando HA o el broker menos de 60 s después de una publicación `valido`=false) | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
@@ -2153,7 +2239,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P41, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P46, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo
