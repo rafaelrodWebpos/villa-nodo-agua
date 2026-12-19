@@ -10,7 +10,7 @@ nodo-agua que usan los procedimientos de nivel:
 
   nivel_ma    corriente del lazo en mA (float) o "invalido" si el nodo dice valido=false sin la mA
   nivel_cm    nivel en cm (float), solo con lectura válida
-  medidor_l   total acumulado del medidor DAE en litros (float)
+  medidor_gal   total acumulado del medidor DAE en galones (float)
   adc_0x4a    "ok" | "falla" (evento falla_adc con ads 0x4a)
   lluvia, red contexto opcional para la intermitencia (bool / "presente" | "ausente")
 
@@ -29,7 +29,7 @@ PATRONES = ("fija", "intermitente", "deriva")
 REGLAS = {   # regla → parámetros obligatorios de `deteccion`
     "umbral": ("senal", "duracion_s"),
     "estado": ("senal", "valor", "duracion_s"),
-    "atascada": ("senal", "contra", "ventana_h", "cambio_max_cm", "consumo_min_l"),
+    "atascada": ("senal", "contra", "ventana_h", "cambio_max_cm", "consumo_min_gal"),
     "deriva": ("senal", "contra", "dias_min", "caida_min_cm_dia", "consumo_max_l"),
 }
 INTERMITENTE_FABRICA = {"cambios_por_hora": 3, "episodios_min": 2, "ventana_h": 24}
@@ -209,7 +209,7 @@ def _tramos_sin_consumo(historial, ini, fin):
 
 def _regla_atascada_sin_consumo(historial, det, ahora):
     """Como `atascada`, pero solo cuenta los tramos sin consumo de la casa (casa_cerrada o bomba cortada): ahí,
-    si entran litros y el nivel no se mueve, el sensor está atascado. Con la casa abierta y la bomba permitida el
+    si entran galones y el nivel no se mueve, el sensor está atascado. Con la casa abierta y la bomba permitida el
     nivel puede quedar quieto porque entra lo mismo que se gasta (el flotador rellena a la par). La entrada y el
     movimiento del nivel se suman tramo por tramo; el movimiento de un tramo es su máximo menos su mínimo."""
     ini = ahora - float(det["ventana_h"]) * H
@@ -232,9 +232,9 @@ def _regla_atascada_sin_consumo(historial, det, ahora):
         cambio += max(vals) - min(vals)
         consumo += m1 - m0
         horas += (b - a) / H
-    if horas and cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_l"]:
+    if horas and cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_gal"]:
         return {"patron": "fija", "desde": ini,
-                "evidencia": {"cambio_cm": round(cambio, 2), "entrada_l": round(consumo, 1),
+                "evidencia": {"cambio_cm": round(cambio, 2), "entrada_gal": round(consumo, 1),
                               "horas_sin_consumo": round(horas, 1), "ventana_h": det["ventana_h"]}}
     return None
 
@@ -255,7 +255,7 @@ def _regla_atascada(historial, det, ahora):
     if not vals or m0 is None or m1 is None:
         return None
     cambio, consumo = max(vals) - min(vals), m1 - m0
-    if cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_l"]:
+    if cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_gal"]:
         return {"patron": "fija", "desde": ini,
                 "evidencia": {"cambio_cm": round(cambio, 2), "consumo_l": round(consumo, 1),
                               "ventana_h": det["ventana_h"]}}
@@ -364,7 +364,7 @@ def desde_mqtt(mensajes, rango_cm):
     """Historial a partir de mensajes del nodo-agua: [{"t", "topic" (sufijo o completo), "payload"}].
     `nivel` válido da nivel_cm y la mA (4 + 16 × cm / rango); sin validez da "invalido", salvo que
     el mensaje traiga `ma` (pendiente en el FSD). `evento` falla_adc con ads 0x4a pone adc_0x4a en
-    falla; el siguiente `nivel` válido lo devuelve a ok. `medidor.total_l` da medidor_l."""
+    falla; el siguiente `nivel` válido lo devuelve a ok. `medidor.total_gal` (galones) da medidor_gal."""
     h, adc_falla = [], False
     for m in sorted(mensajes, key=lambda x: x["t"]):
         t, top, p = float(m["t"]), m["topic"].rsplit("/", 1)[-1], m["payload"]
@@ -382,8 +382,10 @@ def desde_mqtt(mensajes, rango_cm):
         elif top == "evento" and p.get("tipo") == "falla_adc" and str(p.get("ads", "")).lower() == "0x4a":
             h.append({"t": t, "senal": "adc_0x4a", "valor": "falla"})
             adc_falla = True
-        elif top == "medidor" and "total_l" in p:
-            h.append({"t": t, "senal": "medidor_l", "valor": float(p["total_l"])})
+        elif top == "medidor" and ("total_gal" in p or "total_l" in p):
+            # P-07: el contrato trae galones; un historial viejo (antes de P-07) traía litros en `total_l`
+            gal = float(p["total_gal"]) if "total_gal" in p else float(p["total_l"]) / 3.78541
+            h.append({"t": t, "senal": "medidor_gal", "valor": gal})
     return h
 
 

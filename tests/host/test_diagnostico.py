@@ -143,34 +143,34 @@ class Lazo(unittest.TestCase):
         self.assertEqual(codigos(h), [])
 
 
-def dia_con_consumo(dias, nivel, consumo_dia_l, paso=600.0):
-    """nivel_cm según la función nivel(t) y un medidor que suma consumo_dia_l repartido de 8 a 20 h."""
+def dia_con_consumo(dias, nivel, consumo_dia_gal, paso=600.0):
+    """nivel_cm según la función nivel(t) y un medidor que suma consumo_dia_gal repartido de 8 a 20 h."""
     h, total, t = [], 0.0, 0.0
     while t <= dias * DIA:
         hora = (t % DIA) / H
         h.append({"t": t, "senal": "nivel_cm", "valor": nivel(t)})
-        h.append({"t": t, "senal": "medidor_l", "valor": total})
+        h.append({"t": t, "senal": "medidor_gal", "valor": total})
         if 8 <= hora < 20:
-            total += consumo_dia_l * paso / (12 * H)
+            total += consumo_dia_gal * paso / (12 * H)
         t += paso
     return h
 
 
 class Atascada(unittest.TestCase):
     def test_niv05_nivel_fijo_con_consumo(self):
-        h = dia_con_consumo(1.05, lambda t: 150.0 + (0.4 if int(t / 600) % 2 else 0.0), 300)
+        h = dia_con_consumo(1.05, lambda t: 150.0 + (0.4 if int(t / 600) % 2 else 0.0), 80)
         d = diagnosticar(h, PROCS)
         self.assertEqual([x["codigo"] for x in d], ["AGU-NIV-05"])
         self.assertEqual((d[0]["tipo"], d[0]["causas"][0]), ("atascada", "venteo_tapado"))
 
     def test_poco_consumo_no_es_atascada(self):
-        self.assertEqual(codigos(dia_con_consumo(1.05, lambda t: 150.0, 100)), [])
+        self.assertEqual(codigos(dia_con_consumo(1.05, lambda t: 150.0, 26)), [])
 
     def test_nivel_que_baja_con_consumo_no_es_atascada(self):
-        self.assertEqual(codigos(dia_con_consumo(1.05, lambda t: 150.0 - t / H, 300)), [])
+        self.assertEqual(codigos(dia_con_consumo(1.05, lambda t: 150.0 - t / H, 80)), [])
 
     def test_historial_corto_no_decide(self):
-        self.assertEqual(codigos(dia_con_consumo(0.5, lambda t: 150.0, 900)), [])
+        self.assertEqual(codigos(dia_con_consumo(0.5, lambda t: 150.0, 240)), [])
 
 
 class Deriva(unittest.TestCase):
@@ -187,16 +187,16 @@ class Deriva(unittest.TestCase):
         return f
 
     def test_niv06_deriva_tres_semanas(self):
-        h = dia_con_consumo(21, self.nivel_con_fuga(1.0), 400)
+        h = dia_con_consumo(21, self.nivel_con_fuga(1.0), 106)
         d = diagnosticar(h, PROCS)
         self.assertEqual([x["codigo"] for x in d], ["AGU-NIV-06"])
         self.assertEqual((d[0]["patron"], d[0]["modo"], d[0]["causas"][0]), ("deriva", "preventivo", "fuga_cisterna"))
 
     def test_sin_fuga_no_hay_deriva(self):
-        self.assertEqual(codigos(dia_con_consumo(21, self.nivel_con_fuga(0.0), 400)), [])
+        self.assertEqual(codigos(dia_con_consumo(21, self.nivel_con_fuga(0.0), 106)), [])
 
     def test_menos_de_14_dias_no_decide(self):
-        self.assertEqual(codigos(dia_con_consumo(10, self.nivel_con_fuga(1.0), 400)), [])
+        self.assertEqual(codigos(dia_con_consumo(10, self.nivel_con_fuga(1.0), 106)), [])
 
 
 class Mqtt(unittest.TestCase):
@@ -206,13 +206,16 @@ class Mqtt(unittest.TestCase):
              {"t": 5, "topic": "nivel", "payload": {"valido": False}},
              {"t": 9, "topic": "nivel", "payload": {"valido": False, "ma": 21.3}},
              {"t": 20, "topic": "nivel", "payload": {"v": 125, "valido": True}},
-             {"t": 21, "topic": "medidor", "payload": {"total_l": 12.5}}]
+             {"t": 21, "topic": "medidor", "payload": {"total_gal": 3.3}}]
         h = desde_mqtt(m, 500)
         por = lambda s: [(x["t"], x["valor"]) for x in h if x["senal"] == s]  # noqa: E731
         self.assertEqual(por("nivel_ma"), [(0, 12.0), (5, "invalido"), (9, 21.3), (20, 8.0)])
         self.assertEqual(por("adc_0x4a"), [(5, "falla"), (20, "ok")])
         self.assertEqual(por("nivel_cm"), [(0, 250.0), (20, 125.0)])
-        self.assertEqual(por("medidor_l"), [(21, 12.5)])
+        self.assertEqual(por("medidor_gal"), [(21, 3.3)])
+        # historial grabado antes de P-07: `total_l` en litros se pasa a galones
+        vieja = desde_mqtt([{"t": 1, "topic": "medidor", "payload": {"total_l": 37.8541}}], 500)
+        self.assertAlmostEqual(vieja[0]["valor"], 10.0, places=4)
 
     def test_falla_adc_de_otro_ads_no_cuenta(self):
         h = desde_mqtt([{"t": 0, "topic": "evento", "payload": {"tipo": "falla_adc", "ads": "0x49"}}], 500)
@@ -282,13 +285,13 @@ class Banco(unittest.TestCase):
         self.assertEqual(self.v(grabar("TB-DIAG-NIV-04", [(60, 12.0), (60, None)], ev)), "PASA")
 
     def test_05_a_escala(self):
-        med = [{"t": float(t), "topic": "medidor", "payload": {"total_l": 19.0 * max(0, t - 30) / 600}}
+        med = [{"t": float(t), "topic": "medidor", "payload": {"total_gal": 5.0 * max(0, t - 30) / 600}}
                for t in range(0, 631, 30)]
         self.assertEqual(self.v(grabar("TB-DIAG-NIV-05", [(630, 12.0)], med)), "PASA")
 
     def test_06_a_escala(self):
         tr = [(60, 12.0 - 0.4 * i / 30) for i in range(31)]
-        med = [{"t": 0.0, "topic": "medidor", "payload": {"total_l": 100.0}}]
+        med = [{"t": 0.0, "topic": "medidor", "payload": {"total_gal": 26.0}}]
         self.assertEqual(self.v(grabar("TB-DIAG-NIV-06", tr, med)), "PASA")
 
     def test_falla_si_no_hay_falla(self):

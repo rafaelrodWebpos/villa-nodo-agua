@@ -51,11 +51,11 @@ static const had_def_t DEF[] = {
      "\"state_topic\":\"~/bateria\",\"value_template\":\"" VJ("estado") "\",\"device_class\":\"enum\","
      "\"options\":[\"ok\",\"baja\",\"critica\"]", true},
     {"sensor", "medidor_total", "Medidor, total",                       /* §6.7, FR-MED-04 */
-     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("total_l") "\",\"unit_of_measurement\":\"L\","
-     "\"device_class\":\"water\",\"state_class\":\"total_increasing\"", true},
+     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("total_gal") "\",\"unit_of_measurement\":\"gal\","
+     "\"state_class\":\"total_increasing\"", true},      /* sin device_class: con water, HA métrico lo mostraría en litros (P-07: galones) */
     {"sensor", "medidor_caudal", "Medidor, caudal",
-     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("caudal_lh") "\",\"unit_of_measurement\":\"L/h\","
-     "\"device_class\":\"volume_flow_rate\",\"state_class\":\"measurement\"", true},
+     "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("caudal_gph") "\",\"unit_of_measurement\":\"gal/h\","
+     "\"state_class\":\"measurement\"", true},
     {"button", "rearmar_bomba", "Rearmar la bomba",
      "\"command_topic\":\"~/bomba/set\",\"payload_press\":\"{\\\"accion\\\":\\\"rearmar\\\"}\",\"qos\":1", false},
     {"button", "ejercicio", "Ejercitar la válvula",

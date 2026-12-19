@@ -41,12 +41,16 @@ bool med_muestra(med_pulso_t *d, uint32_t t_ms, bool cerrado);
 
 /* ---- FR-MED-02: total acumulado, nunca baja ---- */
 #define MED_L_POR_GAL 3.78541
-typedef struct { uint32_t pulsos; double total_l; } med_total_t;
-/* Suma un pulso con el galones_por_pulso de ese momento; devuelve los litros del pulso */
+typedef struct { uint32_t pulsos; double total_gal; } med_total_t;     /* P-07: el total va en galones */
+/* Suma un pulso con el galones_por_pulso de ese momento; devuelve los litros del pulso (para los avisos de consumo, que siguen en L) */
 double med_sumar(med_total_t *t, double galones_por_pulso);
 
-/* FR-MED-04: caudal en L/h entre dos lecturas del total separadas dt_s */
-double med_caudal_lh(double litros, uint32_t dt_s);
+/* Total guardado en la NVS: ver 1 = litros (antes de P-07, se pasa a galones), ver 2 = galones; otra ver o total < 0 → false */
+#define MED_TOTAL_MAX 1e9      /* tope de lo que se acepta de la NVS (en la unidad guardada) */
+bool med_total_cargar(uint8_t ver, uint32_t pulsos, double total, med_total_t *t);
+
+/* FR-MED-04: caudal en gal/h entre dos lecturas del total separadas dt_s (P-07) */
+double med_caudal_gph(double galones, uint32_t dt_s);
 
 /* ---- FR-MED-03 (P30): guardar como mucho cada 60 s y solo si cambió ---- */
 #define MED_GUARDAR_S 60u
@@ -92,6 +96,6 @@ med_orden_t med_orden(const char *p, size_t n, int *min);
 const char *med_orden_motivo(med_orden_t r);    /* "payload" | "accion" | "" */
 
 /* ---- tópico `medidor` (FR-MED-04, §13.1) ---- */
-typedef struct { double total_l, caudal_lh; uint32_t pulsos; double galones_por_pulso; bool ts_valido; uint32_t ts; } med_lectura_t;
-/* {"total_l":…,"caudal_lh":…,"pulsos":…,"galones_por_pulso":…[,"ts":…]}; -1 si no cabe */
+typedef struct { double total_gal, caudal_gph; uint32_t pulsos; double galones_por_pulso; bool ts_valido; uint32_t ts; } med_lectura_t;
+/* {"total_gal":…,"caudal_gph":…,"pulsos":…,"galones_por_pulso":…[,"ts":…]}; -1 si no cabe */
 int med_json(char *buf, size_t cap, const med_lectura_t *l);

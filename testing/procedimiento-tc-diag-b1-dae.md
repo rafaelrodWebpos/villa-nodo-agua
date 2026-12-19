@@ -30,7 +30,7 @@ Comprobación antes de lanzar (solo software, la hago yo): `med: pulsos=0` sin e
 
 ## 1. Qué prueba
 Nivel de cisterna **fijo** (el lazo 4–20 mA se deja en 12 mA con el MCP4728 de la Pi) mientras el medidor **real** cuenta consumo. El motor de diagnóstico, pasado por el historial grabado en MQTT, debe dar **AGU-NIV-05** («nivel atascado con consumo») y su **primera causa**: `venteo_tapado`.
-Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 200 L a 15 L (`ajustes` de `prueba_banco`). Los 5 gal son ≈ 18,9 L: margen de ≈ 3,9 L (26 %) sobre el umbral.
+Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 50 gal a 4 gal (`ajustes` de `prueba_banco`, `consumo_min_gal`). Los 5 gal dejan un margen de 1 gal (25 %) sobre el umbral; 4 pulsos quedan justos.
 
 ## 2. Antes de empezar (todo debe cumplirse; si no, no se lanza)
 | # | Condición | Cómo se comprueba |
@@ -56,11 +56,11 @@ Los pasos de cable de DAE-2 llevan su ubicación física (placa, fila, posición
 | 6 | Laptop, al final | Cuando pida «Cierra la llave del medidor DAE», comprueba que está cerrada y pulsa Enter | Llave cerrada, sin goteo; el lazo vuelve a 12 mA |
 | 7 | Laptop | Lee la última línea del script (`verificar_banco.py`) | **PASA:** `TB-DIAG-NIV-05: AGU-NIV-05 atascada/fija, primera causa {'id': 'venteo_tapado', …}` |
 
-Nota: el banco no tiene panel de HA, así que el «total del medidor sube unos 19 L en el panel» que dice el aviso del script no se ve en vivo. Lo que se ve en el momento es la esfera girando y la cubeta; el total se comprueba después en el historial grabado (§4).
+Nota: el banco no tiene panel de HA, así que el «total del medidor sube 5 galones» que dice el aviso del script no se ve en vivo. Lo que se ve en el momento es la esfera girando y la cubeta; el total se comprueba después en el historial grabado (§4).
 
 ## 4. Qué cuenta como pasado
 1. `verificar_banco.py` dice PASA con **AGU-NIV-05** y la primera causa `venteo_tapado`.
-2. En el JSON grabado (`test-results/diagnostico/<hora>-TB-DIAG-NIV-05-<commit>.json`), el último mensaje `medidor` menos el primero da `total_l` ≈ 18,9 L (≥ 15 L, que es el umbral; ± 10 % de la marca de la cubeta) y `pulsos` = galones ÷ `galones_por_pulso`.
+2. En el JSON grabado (`test-results/diagnostico/<hora>-TB-DIAG-NIV-05-<commit>.json`), el último mensaje `medidor` menos el primero da `total_gal` ≈ 5 gal (≥ 4 gal, que es el umbral; ± 10 % de la marca de la cubeta, solo en la variante con agua) y `pulsos` = galones ÷ `galones_por_pulso`.
 3. El nivel casi no cambia en la ventana (≤ 2 cm; el lazo estuvo fijo).
 4. La **ES32-A** no se reinició y no hubo `task_wdt` durante el caso.
 
@@ -68,8 +68,8 @@ Nota: el banco no tiene panel de HA, así que el «total del medidor sube unos 1
 | Síntoma | Qué significa | Qué hacer |
 |---|---|---|
 | El script dice «NO SE PUEDE MEDIR: el MCP4728 no responde» | Falla del banco, no del nodo | Un solo intento de hasta 15 min (reasentar el cable o la pieza); si no, aparcar con la regla 4.11 |
-| El motor da otro código o ninguno | O el consumo no llegó a 15 L, o el medidor no contó | Mira `total_l`: si < 15 L, repite con 5 gal completos y la llave abierta a tope; si el medidor no cuenta, es DAE-3 (`protoboard.sh dae`), no este caso |
-| `total_l` ≠ lo esperado por `galones_por_pulso` | Valor de fábrica distinto del de la etiqueta | Corrige el valor (decide Rafael) y repite |
+| El motor da otro código o ninguno | O el consumo no llegó a 4 gal, o el medidor no contó | Mira `total_gal`: si < 4 gal, repite con 5 gal completos y la llave abierta a tope; si el medidor no cuenta, es DAE-3 (`protoboard.sh dae`), no este caso |
+| `total_gal` ≠ lo esperado por `galones_por_pulso` | Valor de fábrica distinto del de la etiqueta | Corrige el valor (decide Rafael) y repite |
 | Cierres del reed < 50 ms | Cambio de P29/FR-MED-01 | **Parar**; lo decide Rafael (como DAE-3) |
 | Rafael abre la llave pero no pulsa Enter, o al revés | Se pierde la ventana | Repetir el caso: dura ≈ 11 min |
 

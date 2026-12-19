@@ -55,7 +55,7 @@ class TestLecturas(unittest.TestCase):
             (lambda l: l.update({"sobrante": {"estado": "pendiente", "nota": "x"}}), "sobrante: ningún indicio"),
             (lambda l: l["nivel_ma"].pop("nota"), "pendiente sin nota"),
             (lambda l: l["presion_valida"].update({"de": ["presion_inventada"]}), "no está en FSD §13.1"),
-            (lambda l: l["medidor_l_24h"].pop("como"), "derivada sin su cuenta"),
+            (lambda l: l["medidor_gal_24h"].pop("como"), "derivada sin su cuenta"),
             (lambda l: l["valvula_estado"].pop("campo"), "publicada sin campo"),
             (lambda l: l["flotador_estado"].update({"estado": "quizas"}), "estado inválido"),
         ):

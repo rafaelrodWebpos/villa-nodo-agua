@@ -44,7 +44,8 @@ static uint32_t seg(void);
 /* ---- Medidor testigo (§6.7): no toca la válvula ni la bomba (FR-MED-07) ---- */
 #define MED_ESPACIO "medidor"
 #define MED_CLAVE   "total"
-typedef struct __attribute__((packed)) { uint8_t ver; uint32_t pulsos; double total_l; } med_blob_t;
+/* ver 1: total en litros (antes de P-07); ver 2: total en galones. Se lee cualquiera, se escribe la 2. */
+typedef struct __attribute__((packed)) { uint8_t ver; uint32_t pulsos; double total; } med_blob_t;
 static SemaphoreHandle_t s_mmux;
 static med_pulso_t s_mp;
 static med_total_t s_mt;
@@ -247,7 +248,7 @@ static void foto(prot_t *p)                     /* en la tarea de protección, t
 void medidor_lectura(med_lectura_t *l)
 {
     xSemaphoreTake(s_mmux, portMAX_DELAY);
-    *l = (med_lectura_t){ s_mt.total_l, s_caudal, s_mt.pulsos, s_mcfg.galones_por_pulso, false, 0 };
+    *l = (med_lectura_t){ s_mt.total_gal, s_caudal, s_mt.pulsos, s_mcfg.galones_por_pulso, false, 0 };
     xSemaphoreGive(s_mmux);
 }
 
@@ -263,14 +264,14 @@ static void med_leer(void)
 {
     nvs_handle_t h; med_blob_t b; size_t n = sizeof b;
     if (nvs_open(MED_ESPACIO, NVS_READONLY, &h) != ESP_OK) return;
-    if (nvs_get_blob(h, MED_CLAVE, &b, &n) == ESP_OK && n == sizeof b && b.ver == 1 && b.total_l >= 0)
-        s_mt = (med_total_t){ b.pulsos, b.total_l };
+    if (nvs_get_blob(h, MED_CLAVE, &b, &n) == ESP_OK && n == sizeof b)
+        med_total_cargar(b.ver, b.pulsos, b.total, &s_mt);          /* ver 1 en litros → galones (P-07) */
     nvs_close(h);
 }
 
 static void med_escribir(uint32_t t_s)          /* llamar con s_mmux tomado */
 {
-    med_blob_t b = { 1, s_mt.pulsos, s_mt.total_l };
+    med_blob_t b = { 2, s_mt.pulsos, s_mt.total_gal };
     nvs_handle_t h;
     if (nvs_open(MED_ESPACIO, NVS_READWRITE, &h) != ESP_OK) return;
     if (nvs_set_blob(h, MED_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK) med_guardado(&s_mg, t_s, s_mt.pulsos);
@@ -320,10 +321,10 @@ static void log_med(uint32_t t_s)              /* A8 y caudal (FR-MED-04) */
 {
     static double total0; static uint32_t t0; static bool hay0;
     xSemaphoreTake(s_mmux, portMAX_DELAY);
-    double caudal = hay0 ? med_caudal_lh(s_mt.total_l - total0, t_s - t0) : 0.0;
+    double caudal = hay0 ? med_caudal_gph(s_mt.total_gal - total0, t_s - t0) : 0.0;
     s_caudal = caudal;
-    total0 = s_mt.total_l; t0 = t_s; hay0 = true;
-    ESP_LOGI(TAG, "med: pulsos=%lu total_l=%.2f caudal_lh=%.0f nvs=%d", (unsigned long)s_mt.pulsos, s_mt.total_l, caudal,
+    total0 = s_mt.total_gal; t0 = t_s; hay0 = true;
+    ESP_LOGI(TAG, "med: pulsos=%lu total_gal=%.2f caudal_gph=%.0f nvs=%d", (unsigned long)s_mt.pulsos, s_mt.total_gal, caudal,
              s_mg.hecho && s_mg.pulsos == s_mt.pulsos);
     xSemaphoreGive(s_mmux);
 }

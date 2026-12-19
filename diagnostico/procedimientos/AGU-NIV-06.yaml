@@ -10,7 +10,7 @@ riesgo: baja_tension
 deteccion:
   regla: deriva
   senal: nivel_cm
-  contra: medidor_l
+  contra: medidor_gal
   dias_min: 14
   caida_min_cm_dia: 0.5
   consumo_max_l: 0.5

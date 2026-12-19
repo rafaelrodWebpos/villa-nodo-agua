@@ -272,38 +272,38 @@ def test_tc_val_b1_valvula_real_cable_10m(testbench, dut_slot, dut_mac, firmware
 # TC-MED-B2 — medidor DAE AS200U-75P real con su cable (C-HW-32, C-HW-33)
 # ---------------------------------------------------------------------------------------------
 
-LITROS_CUBETA = 18.93                # 5 galones US
-TOL_MED = 0.02 * LITROS_CUBETA * 3   # C-INS-03 pide ± 2 % tras el ajuste; en el banco, sin ajustar, × 3
+GAL_CUBETA = 5.0                   # 5 galones US (P-07: el total va en galones)
+TOL_MED = 0.02 * GAL_CUBETA * 3      # C-INS-03 pide ± 2 % tras el ajuste; en el banco, sin ajustar, × 3
 
 
 @pytest.mark.necesita("medidor-real", "bench-operator-prompt")
 def test_tc_med_b2_medidor_real(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-MED-B2 · FR-MED-01, FR-MED-02, C-HW-32, C-HW-35 (bench, sensor real) — medidor DAE con su cable de
     pulsos por un optoacoplador a 12 V al GPIO 18 (FSD 0.8.25, P42; montaje de la ficha §1b): sin agua, ningún pulso en 2 min; una cubeta de 5 galones
-    (18,93 L) por el medidor → `total_l` sube 18,93 ± 1,1 L; al terminar, ningún pulso más en 2 min. La
+    (5 gal) por el medidor → `total_gal` sube 5 ± 0,3 gal; al terminar, ningún pulso más en 2 min. La
     calibración fina es C-INS-03 (field)."""
     tb = testbench
     with _sesion(tb, dut_slot, dut_mac, firmware, run_dir, tmp_path, "TC-MED-B2", "Medidor DAE real",
                  "Ficha §5.5: el medidor DAE con su cable de pulsos por el optoacoplador a 12 V (montaje de la "
                  "ficha §1b) al GPIO 18 de la ES32-A, conectado a la manguera, la llave CERRADA. Confirme") as (c, sub, base, t0, reg):
-        antes = _esperar(sub, base, "medidor", t0, lambda p: "total_l" in p, PUB_MEDIDA_S)
+        antes = _esperar(sub, base, "medidor", t0, lambda p: "total_gal" in p, PUB_MEDIDA_S)
         time.sleep(120)
         reposo = [p.get("pulsos") for _, p in _de(sub.mensajes(), base, "medidor", t0)]
         c.step("Una cubeta de 5 galones por el medidor")
         _operador(tb, "Abra la llave y llene la cubeta de 5 galones hasta la marca; cierre la llave y confirme")
         t1 = time.time()
-        despues = _esperar(sub, base, "medidor", t1, lambda p: "total_l" in p, PUB_MEDIDA_S)
+        despues = _esperar(sub, base, "medidor", t1, lambda p: "total_gal" in p, PUB_MEDIDA_S)
         time.sleep(120)
         final = [p.get("pulsos") for _, p in _de(sub.mensajes(), base, "medidor", t1)]
-        delta = (despues["total_l"] - antes["total_l"]) if antes and despues else None
+        delta = (despues["total_gal"] - antes["total_gal"]) if antes and despues else None
         c.note("", "## Resultado", "", f"- antes: {antes}", f"- pulsos en reposo: {reposo}",
-               f"- después: {despues}; total_l + {delta}", f"- pulsos al final: {final}")
+               f"- después: {despues}; total_gal + {delta}", f"- pulsos al final: {final}")
         assert antes and len(set(reposo)) == 1, f"pulsos sin agua: {reposo}"
-        assert delta is not None and abs(delta - LITROS_CUBETA) <= TOL_MED, \
-            f"total_l + {delta} L (esperado {LITROS_CUBETA} ± {TOL_MED:.1f})"
+        assert delta is not None and abs(delta - GAL_CUBETA) <= TOL_MED, \
+            f"total_gal + {delta} gal (esperado {GAL_CUBETA} ± {TOL_MED:.1f})"
         assert len(set(final)) == 1, f"pulsos tras cerrar la llave: {final}"
         _sin_reiniciar(reg)
-        c.passed(f"medidor real: sin pulsos en reposo, + {delta:.2f} L con la cubeta de 18,93 L")
+        c.passed(f"medidor real: sin pulsos en reposo, + {delta:.2f} gal con la cubeta de 5 gal")
 
 
 # ---------------------------------------------------------------------------------------------

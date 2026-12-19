@@ -12,8 +12,8 @@ from estimulos import finales_valvula, pulsos, verificar_tren
 from test_fase2 import _eventos, _ultimo
 from test_mqtt import T11, _a_operativo, _guardar, _nodo, _suscribir, _ultimo_arranque, configurado
 
-L_PULSO = 3.785411784          # galones_por_pulso = 1,0 de fábrica (§19)
-MED = r"med: pulsos=(\d+) total_l=[\d.]+ caudal_lh=\d+ nvs=(\d)"
+GAL_PULSO = 1.0                 # galones_por_pulso = 1,0 de fábrica (§19); P-07: el total va en galones
+MED = r"med: pulsos=(\d+) total_gal=[\d.]+ caudal_gph=\d+ nvs=(\d)"
 ARRANQUE = "Init complete"
 MED_ESPERA_S = 75              # la línea A8 sale una vez por ciclo de 60 s
 
@@ -88,7 +88,7 @@ def test_tc_med_a4_conteo_y_persistencia(testbench, dut_slot, dut_mac, firmware,
 @pytest.mark.necesita("bench-pulsos-medidor", "bench-finales-valvula")
 def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-MED-A5 · FR-MED-04, FR-MED-06, FR-MED-07 — con casa_cerrada=false, 5 min con un pulso cada
-    6 s → 5 ± 1 `medidor`, caudal_lh ≈ 2271 ± 5 %, total_l creciente; con casa_cerrada=true y
+    6 s → 5 ± 1 `medidor`, caudal_gph ≈ 600 ± 5 %, total_gal creciente; con casa_cerrada=true y
     permitir_consumo 30 min, 25 L a los 10 min → sin evento; tras `reiniciar` (sin periodo), con la
     válvula abierta y el permiso PERMITIDA, 25 L → consumo_casa_cerrada y ni la válvula ni el
     permiso cambian (FR-MED-07)."""
@@ -132,19 +132,19 @@ def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, fir
             msgs = sub.mensajes()
         ent = _ultimo_arranque(reg)
         _guardar(c, ent, msgs, t0)
-        totales = [m.get("total_l") for m in med]
-        caudal = med[-1].get("caudal_lh") if med else None
+        totales = [m.get("total_gal") for m in med]
+        caudal = med[-1].get("caudal_gph") if med else None
         provocado = _consumo(msgs, base, t_c)
         mov = [m for m in msgs if m["t"] > t_c and m["topic"] in (f"{base}/valvula/state", f"{base}/bomba/state")]
         mov_log = [e["text"] for e in ent if e.get("ts", 0) > t_c and re.search(r"(val|bom): \S+ -> ", e["text"])]
         c.note("", "## Resultado", "",
-               f"- medidor en 5 min: {len(med)}; total_l {totales}; caudal_lh final {caudal}",
+               f"- medidor en 5 min: {len(med)}; total_gal {totales}; caudal_gph final {caudal}",
                f"- dentro del periodo: {len(en_periodo)} eventos; fuera: {len(provocado)}",
                f"- válvula antes {antes_v and antes_v.get('estado')}, permiso antes {antes_b and antes_b.get('estado')}; "
                f"cambios después: {len(mov)} mensajes, {len(mov_log)} líneas")
         assert 4 <= len(med) <= 6, f"{len(med)} publicaciones de medidor en 5 min (5 ± 1)"
-        assert totales == sorted(totales), f"total_l que baja: {totales}"
-        assert caudal and abs(caudal - 2271) <= 0.05 * 2271, f"caudal_lh {caudal} (2271 ± 5 %)"
+        assert totales == sorted(totales), f"total_gal que baja: {totales}"
+        assert caudal and abs(caudal - 600) <= 0.05 * 600, f"caudal_gph {caudal} (600 ± 5 %)"
         assert not en_periodo, f"consumo_casa_cerrada dentro del periodo permitido: {en_periodo}"
         assert antes_v and antes_v.get("estado") == "abierta", f"la válvula no quedó abierta: {antes_v}"
         assert len(provocado) == 1, f"consumo_casa_cerrada provocado: {provocado}"
@@ -264,7 +264,7 @@ def test_tc_med_a12_umbral_y_rebotes(testbench, dut_slot, dut_mac, firmware, run
     """TC-MED-A12 · FR-MED-01 en el banco (su contrato de host, con el hilo real) — tres trenes:
     200 cierres de 60 ms con 60 ms abiertos → +200; 200 de 40 ms (bajo el umbral de 50 ms) → +0;
     100 cierres de 150 ms con 5 rebotes de 3 ms en cada flanco cada 300 ms (90 ms cerrados seguidos) → +100. PASS: los tres
-    conteos exactos, `total_l` = pulsos × 3,785 L (± 0,01 L) y ningún reinicio."""
+    conteos exactos, `total_gal` = pulsos × 1,0 gal (± 0,01 gal) y ningún reinicio."""
     tb = testbench
     with case(tb, "TC-MED-A12", "Medidor: umbral de 50 ms y rebotes", run_dir) as c, \
             configurado(tb, dut_slot, dut_mac, firmware, c, tmp_path) as banco:
@@ -276,13 +276,13 @@ def test_tc_med_a12_umbral_y_rebotes(testbench, dut_slot, dut_mac, firmware, run
             c.step(f"Tren {paso}: {n} cierres de {cierre} ms cada {periodo} ms, {reb} rebotes de {reb_ms} ms")
             pulsos(tb, n, cierre, periodo, rebotes=reb, rebote_ms=reb_ms)
             cuentas.append(_med(reg, time.time())[0])
-        e = reg.esperar(r"med: pulsos=\d+ total_l=([\d.]+)", MED_ESPERA_S, desde_ts=time.time())
-        total = float(re.search(r"total_l=([\d.]+)", e["text"])[1]) if e else None
+        e = reg.esperar(r"med: pulsos=\d+ total_gal=([\d.]+)", MED_ESPERA_S, desde_ts=time.time())
+        total = float(re.search(r"total_gal=([\d.]+)", e["text"])[1]) if e else None
         d = [b - a for a, b in zip(cuentas, cuentas[1:])]
         c.note("", "## Resultado", "", f"- pulsos por tren: {d} (esperado [200, 0, 100])",
-               f"- total_l: {total}; pulsos: {cuentas[-1]} → {cuentas[-1] * L_PULSO:.2f} L")
+               f"- total_gal: {total}; pulsos: {cuentas[-1]} → {cuentas[-1] * GAL_PULSO:.2f} gal")
         assert d == [200, 0, 100], f"conteos {d}, esperado [200, 0, 100] (FR-MED-01)"
-        assert total is not None and abs(total - cuentas[-1] * L_PULSO) <= 0.01, f"total_l {total} ≠ pulsos × 3,785 L"
+        assert total is not None and abs(total - cuentas[-1] * GAL_PULSO) <= 0.01, f"total_gal {total} ≠ pulsos × 1,0 gal"
         sin = [x["text"] for x in _ultimo_arranque(reg) if "boot: " in x["text"] and " fw=" in x["text"]]
         assert len(sin) <= 1, f"el nodo se reinició: {sin}"
-        c.passed(f"umbral y rebotes: {d}; total_l {total}")
+        c.passed(f"umbral y rebotes: {d}; total_gal {total}")

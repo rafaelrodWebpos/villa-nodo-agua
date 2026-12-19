@@ -5,7 +5,7 @@ menos) con el historial de señales y devuelve los avisos nuevos y el estado de 
 guarda tal cual (un dict con solo números, textos y booleanos) y devuelve en la vuelta siguiente.
 
 Historial: lista de muestras {"t": segundos, "senal": nombre, "valor": ...} como en motor.py:
-  nivel_cm, medidor_l          lo que publica el nodo (`nivel` con valido=true, `medidor.total_l`)
+  nivel_cm, medidor_gal          lo que publica el nodo (`nivel` con valido=true, `medidor.total_gal`)
   casa_cerrada                 bool (evento `casa_cerrada`)
   bomba_permiso                "cortada" | "permitida" (`bomba/state`, campo `permiso`)
   consumo_permitido_hasta      fin (segundos, mismo reloj) de un periodo permitido de riego o relleno: una muestra
@@ -13,7 +13,7 @@ Historial: lista de muestras {"t": segundos, "senal": nombre, "valor": ...} como
 
 Reglas (umbrales de fábrica de diagnostico/procedimientos/AGU-NIV-05 y AGU-NIV-06; el ajuste por casa es de la
 configuración del hub, no del nodo):
-  nivel_atascado  el nivel cambia ≤ 2 cm en 24 h mientras entran ≥ 200 L, contando SOLO los tramos con
+  nivel_atascado  el nivel cambia ≤ 2 cm en 24 h mientras entran ≥ 50 gal, contando SOLO los tramos con
                   casa_cerrada=true o con el permiso de la bomba en `cortada` (decisión del propietario, 16-dic-2026:
                   con la casa abierta y la bomba permitida el flotador rellena a la par del gasto y el nivel
                   queda quieto sin falla) y FUERA de un periodo permitido de consumo (riego o relleno de la

@@ -69,14 +69,14 @@ static void pulsos(void)
     OK(n == 50, "5 pulsos/s durante 10 s: %d", n);
     /* FR-MED-02: 10 pulsos a 1,0 gal → 37,85 L; cambio a 0,5 y 10 más → 56,78 L; el total nunca baja */
     med_total_t t = {0}; double antes = 0; bool baja = false;
-    for (int k = 0; k < 10; k++) { med_sumar(&t, 1.0); baja |= t.total_l < antes; antes = t.total_l; }
-    OK(fabs(t.total_l - 37.85) < 0.01, "10 pulsos a 1,0 gal: %.3f L", t.total_l);
-    for (int k = 0; k < 10; k++) { med_sumar(&t, 0.5); baja |= t.total_l < antes; antes = t.total_l; }
-    /* FR-MED-04: un pulso de 1 gal cada 6 s → 10 en 60 s → 2271 L/h */
+    for (int k = 0; k < 10; k++) { med_sumar(&t, 1.0); baja |= t.total_gal < antes; antes = t.total_gal; }
+    OK(fabs(t.total_gal - 10.0) < 0.0001, "10 pulsos a 1,0 gal: %.3f gal", t.total_gal);
+    for (int k = 0; k < 10; k++) { med_sumar(&t, 0.5); baja |= t.total_gal < antes; antes = t.total_gal; }
+    /* FR-MED-04: un pulso de 1 gal cada 6 s → 10 en 60 s → 600 gal/h */
     med_total_t q = {0};
     for (int k = 0; k < 10; k++) med_sumar(&q, 1.0);
-    OK(fabs(med_caudal_lh(q.total_l, 60) - 2271.2) < 1.0 && med_caudal_lh(5, 0) == 0, "caudal %.1f L/h", med_caudal_lh(q.total_l, 60));
-    OK(fabs(t.total_l - 56.78) < 0.01 && t.pulsos == 20 && !baja, "cambio a 0,5 gal: %.3f L, %u pulsos", t.total_l, (unsigned)t.pulsos);
+    OK(fabs(med_caudal_gph(q.total_gal, 60) - 600.0) < 0.01 && med_caudal_gph(5, 0) == 0, "caudal %.1f gal/h", med_caudal_gph(q.total_gal, 60));
+    OK(fabs(t.total_gal - 15.0) < 0.0001 && t.pulsos == 20 && !baja, "cambio a 0,5 gal: %.3f gal, %u pulsos", t.total_gal, (unsigned)t.pulsos);
 }
 
 static void nvs(void)
@@ -189,9 +189,18 @@ static void orden(void)
     static char largo[301]; memset(largo, ' ', 300); memcpy(largo, ok, strlen(ok));
     OK(med_orden(largo, 300, &m) == MORD_PAYLOAD, "300 bytes aceptados");
     OK(!strcmp(med_orden_motivo(MORD_PAYLOAD), "payload") && !strcmp(med_orden_motivo(MORD_ACCION), "accion"), "motivos");
+    {   /* P-07: la NVS vieja (litros) se lee como galones; la nueva tal cual; lo raro se rechaza */
+        med_total_t t = {0, 0};
+        OK(med_total_cargar(1, 20, 37.8541, &t) && t.pulsos == 20 && fabs(t.total_gal - 10.0) < 1e-4, "NVS ver 1: 37,85 L = %.4f gal", t.total_gal);
+        OK(med_total_cargar(2, 20, 10.0, &t) && fabs(t.total_gal - 10.0) < 1e-9, "NVS ver 2 tal cual");
+        t = (med_total_t){ 7, 3.0 };
+        OK(!med_total_cargar(3, 1, 1.0, &t) && !med_total_cargar(2, 1, -1.0, &t) && t.pulsos == 7, "ver desconocida o total negativo: se rechaza");
+        OK(!med_total_cargar(2, 1, NAN, &t) && !med_total_cargar(2, 1, INFINITY, &t) && !med_total_cargar(1, 1, 1e300, &t) && t.pulsos == 7, "NaN, infinito o 1e300 (corrupto): se rechaza");
+        OK(med_total_cargar(2, 0, 0.0, &t) && t.total_gal == 0.0 && t.pulsos == 0 && med_total_cargar(1, 5, 1e9, &t), "total 0 se acepta; el tope exacto también");
+    }
     char b[160];
     med_lectura_t l = { 12345.674, 180.4, 3261, 1.0, false, 0 };
-    OK(med_json(b, sizeof b, &l) > 0 && !strcmp(b, "{\"total_l\":12345.67,\"caudal_lh\":180,\"pulsos\":3261,\"galones_por_pulso\":1}"), "json: %s", b);
+    OK(med_json(b, sizeof b, &l) > 0 && !strcmp(b, "{\"total_gal\":12345.67,\"caudal_gph\":180,\"pulsos\":3261,\"galones_por_pulso\":1}"), "json: %s", b);
     l.ts_valido = true; l.ts = 1800000000u;
     OK(med_json(b, sizeof b, &l) > 0 && strstr(b, "\"ts\":1800000000}"), "json con ts: %s", b);
     OK(med_json(b, 20, &l) == -1 && b[0] == 0, "json que no cabe");
