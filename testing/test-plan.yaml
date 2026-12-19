@@ -1204,7 +1204,7 @@ tests:
       entrada y el nivel quieto 24 h solo si es con casa_cerrada=true o con el permiso de la bomba cortada,
       contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 40 gal,
       ni con el nivel moviéndose más de 2 cm); nivel_deriva (mismo filtro de tramos; ni con la casa abierta y la bomba permitida, ni con una semana con menos de 24 h sin consumo) con 15 días de caída de 0,8 cm/día, también con un
-      llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días;
+      llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días; umbral de consumo de la deriva en galones (consumo_max_gal = 0,13 gal por muestra de 1 h, P-07: con 0,1 gal/h avisa y con 0,2 gal/h no, y falla con el valor viejo 0,5);
       un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
       7 días); sin historial que cubra la ventana, ningún aviso; solo devuelve avisos, ninguna orden a la
       válvula ni a la bomba. El aviso en el teléfono queda para la puesta en marcha (field, §3.5)

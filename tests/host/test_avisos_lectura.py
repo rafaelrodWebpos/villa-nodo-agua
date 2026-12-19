@@ -191,6 +191,16 @@ class NivelDeriva(unittest.TestCase):
     def test_e_un_llenado_a_mitad_no_quita_la_deriva(self):
         self.assertIsNotNone(deriva(hc(15 * 24, caida(99, llenado_dia=7.5), self.SIN_ENTRADA, paso=3600.0)))
 
+    def test_umbral_de_consumo_en_galones_0_13(self):
+        """P-07: `consumo_max_gal` = 0,13 gal (0,5 L de antes) por muestra de 1 h. Con 0,1 gal/h el medidor casi no se
+        mueve y el tramo cuenta (avisa); con 0,2 gal/h pasa del umbral en cada par y ningún tramo cuenta (no avisa).
+        Con el valor viejo (0,5 leído como galones) las dos entradas pasarían por quietas."""
+        proc = next(p for p in cargar()[0] if p["codigo"] == "AGU-NIV-06")
+        self.assertEqual(proc["deteccion"]["consumo_max_gal"], 0.13)
+        self.assertNotIn("consumo_max_l", proc["deteccion"])
+        self.assertIsNotNone(deriva(hc(15 * 24, caida(99), lambda t: 0.1, paso=3600.0)))
+        self.assertIsNone(deriva(hc(15 * 24, caida(99), lambda t: 0.2, paso=3600.0)))
+
     def test_f_una_semana_sin_caida_no_avisa(self):
         h = hc(15 * 24, caida(99, planas=[(8, 15)]), self.SIN_ENTRADA, paso=3600.0)
         self.assertIsNone(deriva(h))
