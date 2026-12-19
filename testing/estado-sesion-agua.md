@@ -449,3 +449,16 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
   puente G→GPIO 6 de la ES32-A cuando toque) → `dejar_operativo.sh --apagar`.
 - **Pendientes en `fsd_pending`:** ruido de la sonda y `subida_max_cm`; semana entera con la casa abierta (deriva); ayudantes de HA
   únicos para todos los nodos `agua-*`; que el FSD diga que el `ts` de un retroceso pasa a ser el punto de partida.
+
+## 19-dic-2026 noche — P-07 unido a main (lo hizo el PM con el «autorizo» de Rafael)
+
+- **Unido:** #178, #182, #184, #185 (vía #192), #187, #188, #190, #191. Verificado: `ec1bfd1` y `334d4d2` están en main. No queda ningún PR de P-07 abierto.
+- **Auditoría reforzada de P-07:** sin críticos ni altos. Condiciones ya aplicadas en #185: `PROT_MAX_EVENTOS` 32 con contador `n_ev_perdidos` y prueba `peor_ciclo` (P07-2); FR-SON-06 en los comentarios (P07-9); rollback documentado en el Manual §10.1 (P07-1, P07-5).
+- **No instalar en la villa** hasta tener: la imagen de banco, la migración real de la NVS en la ES32-A, el rollback controlado y las pruebas de banco del medidor y de FR-SON-06.
+- **Pendientes de P-07:**
+  - PR de código con los litros restantes (`consumo_max_l` de AGU-NIV-06, `diagnostico/motor.py`, nombres de pruebas): riesgo MEDIO.
+  - Herencia de clima a 0.9.14 (ronda propia).
+  - Cableado de `ciego` en HA/hub y frase de FR-VIG-09 (P07-4).
+- **`fsd_pending`:** P07-3 (tope de re-armado de `ciego`, espera datos del banco), P07-4, P07-8 (unidad L a gal en HA), y la línea `eve: descartados=…`: **Rafael dijo que sí**; escribirla en la tabla de líneas del FSD en la próxima ronda y quitar esa entrada de `fsd_pending`.
+- **Banco:** sigue libre (candado de HARNESS). `dac_cero` escrito, sin correr.
+- **Otros repos (19-dic):** tablero #108 (decisiones del #107), sauna #12 y piscina #9 (capas de sensores, riesgo ALTO, sin unir); HARNESS aplicó la cadencia de P02 y la banda `indeterminada` en piscina #10, sauna #13 y tablero #109.
