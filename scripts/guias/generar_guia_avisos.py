@@ -20,7 +20,7 @@ GUIA = R / "docs/UserDocumentation/Guia-avisos-agua.md"
 NOMBRES = {
     "fuga": "fuga", "falla_valvula": "falla de la válvula", "movimiento_manual": "movimiento manual",
     "falla_sonda": "falla de una sonda", "falla_adc": "falla del convertidor",
-    "falla_vref": "falla de la referencia de medición", "bomba_seco": "bomba sin agua (seco)",
+    "falla_vref": "falla de la referencia de medición", "ciego": "sin visibilidad de las sondas (ciego)", "bomba_seco": "bomba sin agua (seco)",
     "bomba_bloqueada": "bomba bloqueada", "ciclado_anormal": "bomba arrancando y parando (ciclado)",
     "bateria_baja": "batería baja", "bateria_critica": "batería crítica", "orden_rechazada": "orden rechazada",
     "flotador_falla": "falla del flotador", "flotador_pegado": "flotador pegado", "medidor_falla": "medidor sin pulsos",

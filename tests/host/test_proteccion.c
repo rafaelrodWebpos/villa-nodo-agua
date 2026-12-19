@@ -274,6 +274,74 @@ static void ciego(void)
        cuantos(&o, PEV_FALLA_SONDA, -1));
 }
 
+/* FR-VIG-09 (FSD 0.8.34): el evento `ciego` sale una vez por episodio, aunque la válvula ya esté CERRADA por una orden
+ * (ahí V24 no cambia nada y sin el evento el propietario no se enteraría); con la casa abierta no sale */
+static void ciego_evento(void)
+{
+    /* (a) válvula abierta: dos sondas en falla → un `ciego` a los 5 s y V24 cierra; sin repetir */
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    correr(&x, 3000);
+    OK(cuantos(&x, PEV_CIEGO, -1) == 0, "ciego antes de la falla");
+    x.pl.sonda[1] = ABIERTA; x.pl.sonda[6] = ABIERTA;
+    uint32_t t0 = x.t;
+    correr(&x, t0 + 12000);
+    uint32_t tc = cuando(&x, PEV_CIEGO, 1, t0);
+    OK(cuantos(&x, PEV_CIEGO, 1) == 1 && cuantos(&x, PEV_CIEGO, 0) == 0 && tc - t0 >= 5000 && tc - t0 <= 5500,
+       "un ciego a los %u ms (%d)", tc - t0, cuantos(&x, PEV_CIEGO, 1));
+    correr(&x, x.t + 30000);
+    OK(cuantos(&x, PEV_CIEGO, 1) == 1, "ciego repetido dentro del episodio");
+    x.pl.sonda[1] = SECA; x.pl.sonda[6] = SECA;
+    correr(&x, x.t + 10000);
+    OK(cuantos(&x, PEV_CIEGO, 0) == 1, "fin del episodio: %d", cuantos(&x, PEV_CIEGO, 0));
+    x.pl.sonda[1] = ABIERTA; x.pl.sonda[6] = ABIERTA; correr(&x, x.t + 12000);
+    OK(cuantos(&x, PEV_CIEGO, 1) == 2, "episodio nuevo: segundo ciego (%d)", cuantos(&x, PEV_CIEGO, 1));
+
+    /* (b) válvula ya CERRADA por una orden: el ciego sale igual y la válvula no se mueve más */
+    static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);
+    correr(&y, 2000);
+    ordenar(&y, PORD_CERRAR); correr(&y, y.t + 5000);
+    OK(y.p.val.estado == VAL_CERRADA && y.p.val.cerrada_por == VCP_ORDEN, "cerrada por orden");
+    y.pl.sonda[1] = ABIERTA; y.pl.sonda[6] = ABIERTA; correr(&y, y.t + 12000);
+    OK(cuantos(&y, PEV_CIEGO, 1) == 1 && y.p.val.cerrada_por == VCP_ORDEN, "ciego con la válvula ya cerrada (%d, cp=%d)",
+       cuantos(&y, PEV_CIEGO, 1), y.p.val.cerrada_por);
+
+    /* (c) casa abierta: no es ciego, no hay evento */
+    static sim_t o; sim_iniciar(&o, &LIMPIO, 1.0);
+    o.p.cfg.casa_cerrada = false;
+    correr(&o, 3000); o.pl.sonda[1] = ABIERTA; o.pl.sonda[6] = ABIERTA; correr(&o, o.t + 12000);
+    OK(cuantos(&o, PEV_CIEGO, -1) == 0, "ciego con la casa abierta (%d)", cuantos(&o, PEV_CIEGO, -1));
+
+    /* (d) la referencia en falla con la casa cerrada también es ciego */
+    static sim_t r; sim_iniciar(&r, &LIMPIO, 1.0);
+    correr(&r, 3000); r.pl.v_a3 = 2.5f; correr(&r, r.t + 8000);
+    OK(cuantos(&r, PEV_CIEGO, 1) == 1, "ciego por referencia (%d)", cuantos(&r, PEV_CIEGO, 1));
+}
+
+/* P07-2 (auditoría de P-07): el peor ciclo de eventos. Los 3 ADS caen a la vez con la casa cerrada y las 8
+ * sondas activas (3 falla_adc + vref + 8 son + 8 falla_sonda + ciego + V24 + A11 = 23): ningún paso llena el tope
+ * ni descarta un evento, y el contador de descartados queda en 0. */
+static void peor_ciclo(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    OK(x.p.cfg.casa_cerrada, "la casa debe estar cerrada");
+    for (int i = 0; i < 8; i++) OK(x.p.cfg.sonda_activa[i], "sonda %d inactiva", i + 1);
+    correr(&x, 5000);
+    for (int k = 0; k < 3; k++) x.pl.ads_ok[k] = false;
+    int max_ev = 0, perdidos = 0;
+    uint32_t hasta = x.t + 20000;
+    while (x.t < hasta) {
+        paso(&x);
+        if (x.s.n_ev > max_ev) max_ev = x.s.n_ev;
+        perdidos += x.s.n_ev_perdidos;
+    }
+    OK(PROT_MAX_EVENTOS >= 32, "PROT_MAX_EVENTOS = %d (mínimo 32, P07-2)", PROT_MAX_EVENTOS);
+    OK(max_ev >= 20, "el caso no ejercitó el peor ciclo: máximo %d eventos en un paso", max_ev);
+    OK(max_ev < PROT_MAX_EVENTOS, "peor ciclo: %d eventos con tope %d", max_ev, PROT_MAX_EVENTOS);
+    OK(perdidos == 0, "eventos descartados: %d", perdidos);
+    OK(cuantos(&x, PEV_FALLA_ADC, -1) == 3 && cuantos(&x, PEV_CIEGO, 1) == 1 && cuantos(&x, PEV_ESTADO, -1) >= 1,
+       "faltan eventos del peor ciclo (falla_adc %d, ciego %d, estado %d)", cuantos(&x, PEV_FALLA_ADC, -1), cuantos(&x, PEV_CIEGO, 1), cuantos(&x, PEV_ESTADO, -1));
+}
+
 /* FR-SON-04 (FSD 0.7.1): referencia en falla 5 s → un falla_vref y LED de prioridad 2; con la
  * casa cerrada, V24; al volver, sin falla_vref repetidos */
 static void falla_vref(void)
@@ -1124,6 +1192,8 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "vref")) vref();
     else if (!strcmp(c, "ciego")) ciego();
     else if (!strcmp(c, "falla_vref")) falla_vref();
+    else if (!strcmp(c, "ciego_evento")) ciego_evento();
+    else if (!strcmp(c, "peor_ciclo")) peor_ciclo();
     else if (!strcmp(c, "rearme_reinicio")) rearme_reinicio();
     else if (!strcmp(c, "portal")) portal();
     else if (!strcmp(c, "ordenes")) ordenes();

@@ -41,6 +41,11 @@ eventos:
     texto: "La referencia de medición del nodo falló ({hora}). Las lecturas no son confiables."
     que_hacer: "No toque el gabinete. Con la casa cerrada, el nodo cierra el agua por seguridad."
     mantenimiento: "Llame: es una falla de placa."
+  ciego:
+    urgencia: hoy
+    texto: "No tengo visibilidad de las sondas de fuga o de su referencia de medición ({hora}); por seguridad el agua queda cerrada hasta que vuelvan las lecturas."
+    que_hacer: "Mientras dure no se puede abrir el agua, ni por orden ni con la pulsación larga. Cuando vuelvan las lecturas, ábrala con la pulsación larga en el nodo o desde el panel."
+    mantenimiento: "Llame: son dos o más sondas sin lectura o la referencia de medición caída."
   bomba_seco:
     urgencia: visita
     texto: "La bomba trabajó sin agua y se cortó ({hora})."
