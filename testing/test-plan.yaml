@@ -957,6 +957,67 @@ tests:
       Antes, TC-FLO-B2 en el banco
     impl: null
     status: not_run
+  - id: TC-VIG-A6
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-09]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.34 (P46): parte de host de la frase humana. (a) La tabla de 10 frases por causa del FSD (§25) es igual, causa por causa, a los textos de ha/avisos_texto.yaml (una sola fuente para Telegram, tablets y troubleshooting);
+      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni litros (el agua, si aparece, en galones);
+      (c) con el hub simulado, cada caso de la tabla (valvula/state, evento ciego, falla_vref, falla_adc, falla_sonda, bloqueo_fuga, bateria_critica, nivel invalido) produce su frase en <= 1 min; con dos causas a la vez sale la de número menor;
+      (d) una sola frase por episodio y otra en el episodio siguiente; solo devuelve frases, ninguna orden a la válvula ni a la bomba
+    impl: null   # se escribe con el PR de HA y hub de FR-VIG-09 (después de la auditoría); extiende scripts/ci/avisos_texto_check.py
+    status: not_run
+    xfail: {strict: true, reason: "los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido aún no siguen el patrón, faltan los de bloqueo_fuga y el hub no arma la frase (PR de HA y hub de FR-VIG-09, después de la auditoría reforzada)"}
+  - id: TC-VIG-A7
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: field
+    nivel: critico
+    verifies: [FR-VIG-09]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.34 (P46): en la puesta en marcha, con el sistema en vivo, provocar uno por uno los casos de la tabla de FR-VIG-09 que se puedan provocar sin riesgo (dos sondas sin lectura con la casa cerrada, una sola sonda, referencia caída, lector sin respuesta; los demás se publican desde otro cliente MQTT):
+      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con la casa abierta, las frases dicen que solo avisan
+    impl: null
+    status: not_run
+    xfail: {strict: true, reason: "se hace en la puesta en marcha en la villa (A-34), después de TC-VIG-A6 y del cableado de HA y hub"}
+  - id: TC-ENE-A3
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: field
+    nivel: importante
+    verifies: [FR-ENE-06, FR-ENE-07]
+    needs: [field-site]
+    expect: >
+      FSD 0.8.34 (P45): en la puesta en marcha (A-34), con el sistema en vivo, quitar la red eléctrica y anotar la caída de bateria.v por hora durante las horas que dure la prueba: la caída por hora multiplicada por 96 h
+      deja la batería fuera de crítica (FR-ENE-06). Con el mismo registro se mide el drenado real para el mantenimiento predictivo (FR-ENE-07: base de la deriva). La revisión del cálculo de P45 (0,6 W x 96 h = 58 Wh frente a la batería útil con margen de 10 veces) es de documento y ya está en el FSD
+    impl: null
+    status: not_run
+    xfail: {strict: true, reason: "necesita el sistema instalado en la villa (A-34)"}
+  - id: TC-ENE-A4
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: importante
+    verifies: [FR-ENE-07]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.34 (P45): hub con un historial simulado de bateria.v y red: una caída normal y otra 3 veces más rápida: aviso por deriva solo con la rápida; sin aviso con la caída normal; solo devuelve avisos, ninguna orden a la válvula ni a la bomba
+    impl: null   # el hub todavía no tiene este aviso
+    status: not_run
+    xfail: {strict: true, reason: "falta definir el umbral de la deriva de la batería (fsd_pending) y el aviso en el hub"}
   - id: TC-OPT-F1
     shape: atomic
     kind: standard
@@ -3388,7 +3449,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-18, origen: "TC-VAL-B2 repetición (A-19, Rafael)", nota: "Eventos de los primeros segundos del arranque (falla_vref, falla_sonda, falla_adc, ciego/cierre por sondas) y el escaneo I2C: hoy salen en los primeros ~6 s y el UDP del nodo arranca a los ~11-28 s, así que se pierden (18-dic, TC-VAL-B2: el ciego se veía por val/est pero no su causa). Requisito: guardarlos en un búfer (RAM, y los de falla también en NVS) y publicarlos por UDP y por MQTT en cuanto haya conexión, con su edad; el aviso al dueño debe ser una frase simple y sin términos técnicos, la misma en Telegram, las tablets y el troubleshooting (p. ej. «la válvula se cerró porque no se pudo leer los sensores de agua: revisar la sonda 5 a 8»). Pruebas: host (búfer y reenvío al conectar, negativos de búfer lleno y reinicio) y banco corto (reset de la ES32-A y leer lo publicado). Mientras no exista, el banco usa scripts/bench/capturar_arranque.sh (serial). Número A-19 según el registro del propietario; H-?? (pendiente de número)"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (P44; comparación en testing/comparacion-fr-cai-time-clima.md)", nota: "subir fsd_inherits de clima 0.9.9 a 0.9.14 y pasar FR-CAI-A1…A4 y FR-TIME-A1/A2 a heredados (borrar el texto propio y apuntar a clima:FR-MQTT-10/11 y clima:FR-TIME-01/07/08). Hasta entonces quedan propios, con los ID, como equivalentes. Cambia la herencia de todo el plan (clima 0.9.10–0.9.14): necesita su revisión independiente"}
   - {date: 2026-12-19, origen: "FSD 0.8.34, ciego (P47)", nota: "el evento ciego sale sin campos: la causa (sondas, referencia o lector) la deduce el hub de falla_sonda, falla_vref y falla_adc; si se quiere la causa en el propio evento, es otro cambio de firmware. Un ciego que va y viene cada pocos segundos (falla suelta en el límite de 5 s) emitiría un evento por cada ida: no hay holgura de re-armado. Decisión de Rafael (19-dic): no poner tope ahora; se decide con datos de la prueba de banco. El cableado del evento en HA y hub va dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. No hay prueba de banco de FR-SON-06 todavía"}
-  - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (FR-VIG-09)", nota: "faltan las pruebas en este plan para FR-VIG-09 (el evento `ciego` ya tiene su prueba, TC-SON-A6; host: la tabla de frases del FSD igual a ha/avisos_texto.yaml; field: una frase igual por Telegram, tablet y troubleshooting), FR-ENE-06 (field) y FR-ENE-07 (host); hay que crearlas con /build. Los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido todavía no siguen el patrón «No tengo visibilidad de X; por seguridad hago Y hasta Z» y no hay textos para ciego ni bloqueo_fuga: se cambian en el PR de HA y hub, no en el FSD"}
+  - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (FR-VIG-09)", nota: "las pruebas de FR-VIG-09, FR-ENE-06 y FR-ENE-07 ya están en este plan como not_run con xfail (TC-VIG-A6 host, TC-VIG-A7 field, TC-ENE-A3 field, TC-ENE-A4 host; el evento `ciego` tiene TC-SON-A6); falta escribir su código (PR de HA y hub, y la puesta en marcha). Aparte: filas viejas del plan (TC-VIG-A5 y las de TC-MED de FSD 0.8.11) todavía citan litros en su texto; se pasan a galones con el mismo criterio de P-07. Los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido todavía no siguen el patrón «No tengo visibilidad de X; por seguridad hago Y hasta Z» y falta el de bloqueo_fuga (el de ciego ya existe desde 0.8.34): se cambian en el PR de HA y hub, no en el FSD"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (revisión propia)", nota: "preguntas abiertas de FR-VIG-09: (a) una frase de recuperación («Ya veo X; vuelvo a Y»), no pedida por el propietario; (b) la vía de respaldo cuando HA o la Pi están caídos (solo el vigilante externo avisa de eso, sin frase); (c) cola A-19: aplicar igual a seguridad, clima, tablero y sauna, con el H-NN que asigne Rafael"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (FR-ENE-07)", nota: "definir el umbral de la deriva de la batería (cuánto más rápido de lo que dice P45 avisa) y de dónde sale el consumo real (A-16, multímetro de Rafael); medir el drenado real con el sistema en vivo en la puesta en marcha (A-34)"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
