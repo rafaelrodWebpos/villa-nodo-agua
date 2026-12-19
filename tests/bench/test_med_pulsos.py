@@ -110,7 +110,7 @@ def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, fir
             med = [json.loads(m["payload"]) for m in sub.mensajes() if m["topic"] == f"{base}/medidor"
                    and t_q < m["t"] and m["payload"]]
             c.step("FR-MED-06: permitir_consumo 30 min; casa_cerrada=true; 7 gal a los 10 min")
-            t_p = time.time()                          # el periodo antes que casa_cerrada: los 189 L de
+            t_p = time.time()                          # el periodo antes que casa_cerrada: los 50 gal de
             sub.publicar(f"{base}/medidor/set", json.dumps({"accion": "permitir_consumo", "min": 30}))
             time.sleep(2)                              # FR-MED-04 no deben disparar el aviso
             _config(sub, base, "casa_cerrada", True)
