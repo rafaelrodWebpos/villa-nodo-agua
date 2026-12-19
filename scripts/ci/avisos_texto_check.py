@@ -45,7 +45,7 @@ for r in fv:
     for k in ("causa", "descripcion", "frase"):
         if not r.get(k): err.append(f"frase {n}: falta {k}")
     if n in tabla and fr != tabla[n]: err.append(f"frase {n}: no es igual a la fila {n} de la tabla del FSD")
-    if not re.match(r"^No (tengo visibilidad del? |sé si )", fr): err.append(f"frase {n}: debe empezar con «No tengo visibilidad de…» (o «No sé si…»)")
+    if not re.match(r"^No tengo visibilidad de(l| si)? ", fr): err.append(f"frase {n}: debe empezar con «No tengo visibilidad de…»")
     if fr.count(";") != 1 or " hasta " not in fr: err.append(f"frase {n}: debe ser «X; … hasta Z»")
     if not fr.endswith(".") or fr.count(".") != 1: err.append(f"frase {n}: debe ser una sola frase que termine en punto")
     if len(fr) > 260: err.append(f"frase {n}: demasiado larga ({len(fr)} caracteres)")

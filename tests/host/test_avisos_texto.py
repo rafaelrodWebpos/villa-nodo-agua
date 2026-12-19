@@ -65,7 +65,8 @@ class TestAvisosTexto(unittest.TestCase):
                  "voltios": "No tengo visibilidad de la sonda; por seguridad cierro con 3 voltios hasta que vuelva.",
                  "litros": "No tengo visibilidad del nivel; por seguridad cierro litros hasta que vuelva.",
                  "dos frases": "No tengo visibilidad de la sonda; por seguridad cierro hasta que vuelva. Llame ya.",
-                 "otro patron": "La sonda falló; por seguridad cierro hasta que vuelva."}
+                 "otro patron": "La sonda falló; por seguridad cierro hasta que vuelva.",
+                 "no se si": "No sé si la sonda lee bien; por seguridad cierro hasta que vuelva."}
         for nombre, frase in malas.items():
             with self.subTest(nombre):
                 def cambio(doc, frase=frase):
