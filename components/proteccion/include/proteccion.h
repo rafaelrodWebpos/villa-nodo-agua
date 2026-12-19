@@ -106,16 +106,19 @@ typedef enum {
     PEV_FALLA_VREF,      /* a = 1 referencia en falla 5 s (evento falla_vref, FR-SON-04), 0 terminada */
     PEV_PORTAL,          /* FR-LOC-06 aceptada: línea A10, borrar Wi-Fi/MQTT/zona/sitio y reiniciar */
     PEV_ESTADO,          /* línea A11: a = cerrada_por, b = bloqueo_fuga, c = intentos (Q-06) */
-    PEV_CIEGO,           /* a = 1 empieza g_ciego (evento `ciego`, FR-VIG-09), 0 termina; independiente de la válvula */
+    PEV_CIEGO,           /* a = 1 empieza g_ciego (evento `ciego`, FR-SON-06), 0 termina; independiente de la válvula */
 } prot_ev_tipo_t;
 
 typedef struct { prot_ev_tipo_t tipo; int a, b, c, d; } prot_evento_t;
 
-#define PROT_MAX_EVENTOS 24
+/* Peor ciclo medido (auditoría P07-2): los 3 ADS caen a la vez con la casa cerrada y 8 sondas activas = 23 eventos.
+ * 32 deja holgura; lo que no cabe se cuenta en `n_ev_perdidos` y la tarea lo muestra en la consola. */
+#define PROT_MAX_EVENTOS 32
 typedef struct {
     bool in1, in2, rele, led_verde, led_rojo, zumbador;
     prot_evento_t ev[PROT_MAX_EVENTOS];
     int n_ev;
+    int n_ev_perdidos;       /* eventos de este paso que no cupieron en `ev` (nunca debe pasar de 0) */
     bool persistir;          /* cambió algo de prot_persistente_t: guardarlo ya */
     /* respuesta a la orden del paso (FR-ORD-01): rechazo con motivo, o fila 0 = ignorada
      * (se responde con el `…/state` actual) o la fila ejecutada (sale su `…/state`) */
@@ -147,7 +150,7 @@ typedef struct {
     bool vref_nominal;
     float vref;
     bool vref_falla;                    /* FR-SON-04: nominal durante PROT_FALLA_VREF_MS */
-    bool ciego_activo;                  /* g_ciego en el ciclo anterior: el evento `ciego` sale al empezar (FR-VIG-09) */
+    bool ciego_activo;                  /* g_ciego en el ciclo anterior: el evento `ciego` sale al empezar (FR-SON-06) */
     bool est_hecho;                     /* A11 ya escrita al menos una vez */
     int est_cp, est_bl, est_n;          /* último A11 escrito */
     uint32_t vref_nominal_desde_ms;

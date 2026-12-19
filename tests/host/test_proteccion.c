@@ -317,6 +317,31 @@ static void ciego_evento(void)
     OK(cuantos(&r, PEV_CIEGO, 1) == 1, "ciego por referencia (%d)", cuantos(&r, PEV_CIEGO, 1));
 }
 
+/* P07-2 (auditoría de P-07): el peor ciclo de eventos. Los 3 ADS caen a la vez con la casa cerrada y las 8
+ * sondas activas (3 falla_adc + vref + 8 son + 8 falla_sonda + ciego + V24 + A11 = 23): ningún paso llena el tope
+ * ni descarta un evento, y el contador de descartados queda en 0. */
+static void peor_ciclo(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    OK(x.p.cfg.casa_cerrada, "la casa debe estar cerrada");
+    for (int i = 0; i < 8; i++) OK(x.p.cfg.sonda_activa[i], "sonda %d inactiva", i + 1);
+    correr(&x, 5000);
+    for (int k = 0; k < 3; k++) x.pl.ads_ok[k] = false;
+    int max_ev = 0, perdidos = 0;
+    uint32_t hasta = x.t + 20000;
+    while (x.t < hasta) {
+        paso(&x);
+        if (x.s.n_ev > max_ev) max_ev = x.s.n_ev;
+        perdidos += x.s.n_ev_perdidos;
+    }
+    OK(PROT_MAX_EVENTOS >= 32, "PROT_MAX_EVENTOS = %d (mínimo 32, P07-2)", PROT_MAX_EVENTOS);
+    OK(max_ev >= 20, "el caso no ejercitó el peor ciclo: máximo %d eventos en un paso", max_ev);
+    OK(max_ev < PROT_MAX_EVENTOS, "peor ciclo: %d eventos con tope %d", max_ev, PROT_MAX_EVENTOS);
+    OK(perdidos == 0, "eventos descartados: %d", perdidos);
+    OK(cuantos(&x, PEV_FALLA_ADC, -1) == 3 && cuantos(&x, PEV_CIEGO, 1) == 1 && cuantos(&x, PEV_ESTADO, -1) >= 1,
+       "faltan eventos del peor ciclo (falla_adc %d, ciego %d, estado %d)", cuantos(&x, PEV_FALLA_ADC, -1), cuantos(&x, PEV_CIEGO, 1), cuantos(&x, PEV_ESTADO, -1));
+}
+
 /* FR-SON-04 (FSD 0.7.1): referencia en falla 5 s → un falla_vref y LED de prioridad 2; con la
  * casa cerrada, V24; al volver, sin falla_vref repetidos */
 static void falla_vref(void)
@@ -1168,6 +1193,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "ciego")) ciego();
     else if (!strcmp(c, "falla_vref")) falla_vref();
     else if (!strcmp(c, "ciego_evento")) ciego_evento();
+    else if (!strcmp(c, "peor_ciclo")) peor_ciclo();
     else if (!strcmp(c, "rearme_reinicio")) rearme_reinicio();
     else if (!strcmp(c, "portal")) portal();
     else if (!strcmp(c, "ordenes")) ordenes();

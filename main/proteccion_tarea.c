@@ -481,7 +481,7 @@ static void registrar(const prot_evento_t *e)
     case PEV_ESTADO:                                                                     /* A11 */
         ESP_LOGI(TAG, "est: cerrada_por=%s bloqueo_fuga=%d intentos=%d", NOMBRE_CP[e->a], e->b, e->c);
         break;
-    case PEV_CIEGO:                                                                      /* FR-VIG-09 */
+    case PEV_CIEGO:                                                                      /* FR-SON-06 */
         if (e->a) { ESP_LOGW(TAG, "eve: ciego"); ev_prot("ciego", ""); }
         else ESP_LOGI(TAG, "son: sin ciego");
         break;
@@ -586,6 +586,11 @@ static void tarea_proteccion(void *arg)
         foto(&s_prot);
         med_paso(e.t_ms, e.t_s, med_cerrado, e.hay_medidas, e.hora_valida, e.ahora_s, &s_prot);
         for (int i = 0; i < s.n_ev; i++) registrar(&s.ev[i]);
+        if (s.n_ev_perdidos > 0) {                              /* nunca en silencio (P07-2); debe quedar en 0 */
+            static uint32_t s_ev_descartados;
+            s_ev_descartados += (uint32_t)s.n_ev_perdidos;
+            ESP_LOGW(TAG, "eve: descartados=%d total=%u", s.n_ev_perdidos, (unsigned)s_ev_descartados);
+        }
         if (s.persistir) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
         for (int i = 0; i < s.n_ev; i++)                       /* FR-LOC-06, tras guardar FR-PER-01 */
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
