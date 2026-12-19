@@ -15,6 +15,8 @@
 - **No se pudo decidir** por qué: la herramienta no guardaba las horas de llegada, `edad_s` ni las muestras (2198).
 - **El veredicto formal sigue siendo FALLA hasta la repetición.**
 
+**Corrida del 18-dic, 9:07 p. m. (herramienta 4b5234b): NO SE PUDO MEDIR (código 2). No cuenta como corrida 2.** Rafael sacó el VDD de la columna 40 de la Azul-2 antes de quitar el puente G→IO6 (error de orden de los pasos), así que `falla_adc 0x49` no llegó en los 60 s posteriores a la pérdida. No es fallo del firmware. Log: `test-results/protoboard/20261219T010709Z-final_perdido-4b5234b.log`. El veredicto formal de TC-VAL-B2 sigue siendo el de la corrida 1 (FALLA por V15) hasta una corrida que mida. Después: reinicio completo (`--apagar`, `vbat_fija B` y `nivel_fijo`, `dejar_operativo`, captura): `cerrada_por=ninguno`, `bloqueo_fuga=0`, 8 sondas secas, 0x49 responde, A 1,080 V y B 2,133 V.
+
 **Cambio en curso (PR aparte, riesgo bajo, el PM revisa y une):** la ventana de V15 acepta un «desconocida» que llegue hasta 1 s antes del evento; el log de `final_perdido` guarda las llegadas de `valvula/state` y de los eventos con su `edad_s` y los cambios de IN1/IN2. Después de unir: **una** repetición con los mismos pasos físicos.
 
 **Estado del banco al escribir esto:** AP y broker encendidos (se apagan con `dejar_operativo.sh --apagar` si pasan 30 min o el PM dice pausa); válvula en FALLA con `cerrada_por=sondas` guardado; canales A y B del MCP4728 apagados por la prueba (hay que reponer A con `nivel_fijo` antes de repetir). Rafael volvió a poner el VDD de la columna 40.
