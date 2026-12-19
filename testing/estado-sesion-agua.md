@@ -22,6 +22,8 @@
 
 **TB-DIAG-NIV-05 (18-dic, con aire):** PASA, 10 galones contados, 8 en la ventana; el historial está en `test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json`.
 
+**Aviso (19-dic-2026, ~7:10 a. m. RD):** la línea del medidor DAE está **desmontada** del protoboard (reed, 1 kΩ, 100 nF, 10 kΩ y el dupont de GPIO 18 retirados; columna 8 vacía; el morado sigue en la col 50; el divisor R1/R2 y los ADS siguen), para evitar ruido en las etapas críticas de HARNESS. No es una falla. Para repetir TB-DIAG-NIV-05 o DAE hay que rearmarla: `testing/procedimiento-tc-diag-b1-dae.md` §0.1.
+
 ## Al 18-dic-2026, 11:35 p. m. (hora de RD) — TC-DIAG-B1 / TB-DIAG-NIV-05: **PASA** (ruta del pulso con aire); lo vigente
 
 **Nivel de riesgo:** IMPORTANTE (TC-DIAG-B1) · **Regla:** 4.1. Historial: `test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json` (UTC; la corrida fue a las 11:19 p. m. RD).

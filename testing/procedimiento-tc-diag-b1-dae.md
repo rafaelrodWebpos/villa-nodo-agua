@@ -13,6 +13,21 @@ Rafael sopla aire por el medidor, sin cubeta, manguera ni llave, hasta que la es
 - Los pulsos soplados **antes** del minuto de espera no cuentan como la tanda de la prueba.
 - Las secciones de abajo (cubeta, manguera, llave, litros) son de la variante con agua, que se hace en la instalación.
 
+## 0.1 Paso previo: rearmar la línea DAE (columna 8). **Desmontada desde el 19-dic-2026, ~7:10 a. m.**
+
+Rafael desmontó la línea del medidor DAE para evitar ruido durante las etapas críticas de HARNESS. **No es una falla**: sin esa línea el nodo lee `pulsos=0` y no hay que diagnosticar GPIO 18 ni pulsos como defecto. Para repetir TB-DIAG-NIV-05 o `protoboard.sh dae`, primero se rearma, **de uno en uno, con parada y multímetro** (3,3 V en la col 8 de arriba tras cada paso), con la **ES32-A** sin reiniciar (el reinicio formal va después del montaje):
+
+| Paso | Dispositivo | Qué se monta | Qué debe ver Rafael |
+|---|---|---|---|
+| A | Protoboard (Steren 830) | Mirar: columna **8** vacía arriba y abajo, vecinas libres, rieles + y − a la vista; el cable **morado** sigue en la **col 50** (no se saca) y el divisor R1/R2 y los ADS siguen puestos | Nada nuevo; 8 sondas secas |
+| B | Protoboard | **10 kΩ**: col 8 mitad de arriba ↔ riel de **positivo** (3,3 V) | 3,3 V en la col 8 de arriba |
+| C | Protoboard | **100 nF**: col 8 mitad de arriba ↔ riel de **negativo** (conectado a G de la ES32-A) | Sigue 3,3 V |
+| D | Protoboard | **1 kΩ** cruzando el canal central: col 8 arriba ↔ col 8 abajo | Sigue 3,3 V |
+| E | Protoboard | **Reed** del medidor (2 hilos): hilo 1 al riel de **negativo** (firme, tirón suave), hilo 2 a la col 8 **abajo** | 3,3 V en la col 8; sin cambio de las sondas |
+| F | **ES32-A** (SLOT2) — **paso delicado** | Dupont hembra–macho: hembra en el pin serigrafiado **«18»** (12.º desde G con el USB-C hacia abajo, 11.º desde los dos 3V3, justo después del pin «8»); macho en la col 8 mitad de arriba. **No rozar el cable blanco del pin «8»** (SDA común de las tres azules: tocarlo deja ciegas las 3 y cierra la válvula) | Sin reinicio de la ES32-A, sin `falla_adc` ni `falla_sonda`, `med: pulsos=0` |
+
+Comprobación antes de lanzar (solo software, la hago yo): `med: pulsos=0` sin eventos nuevos y, al soplar aire hasta 5 galones, `med: pulsos=5 total_gal=5.00` en la siguiente línea (sale cada 60 s). Un hilo de negativo desconectado da `pulsos=0` aunque la esfera avance (pasó el 18-dic). Si una resistencia se suelta, las 8 sondas pasan a «abierta» (ciego); se asienta con el dedo y se espera a que vuelvan a «seca» antes de seguir.
+
 ## 1. Qué prueba
 Nivel de cisterna **fijo** (el lazo 4–20 mA se deja en 12 mA con el MCP4728 de la Pi) mientras el medidor **real** cuenta consumo. El motor de diagnóstico, pasado por el historial grabado en MQTT, debe dar **AGU-NIV-05** («nivel atascado con consumo») y su **primera causa**: `venteo_tapado`.
 Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 200 L a 15 L (`ajustes` de `prueba_banco`). Los 5 gal son ≈ 18,9 L: margen de ≈ 3,9 L (26 %) sobre el umbral.
