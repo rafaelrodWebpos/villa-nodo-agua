@@ -18,7 +18,7 @@
 **Pendiente (próximo paso):**
 1. Fase 2 (PR aparte, DESPUÉS del /compact y cuando Rafael lo diga): `consumo_alerta_l` 20 L → `consumo_alerta_gal` 5 gal (rango 1–250), `consumo_diario_l` 50 L → `consumo_diario_gal` 13 gal (rango 3–500), campo `l` → `gal` en `consumo_casa_cerrada`, migración de la configuración guardada. Valores en `testing/p07-fase2-consumos.md` (rama de #178). Firmware crítico: autorización de Rafael para ese PR.
 2. PR de adaptación a aire y señal de vida: ya unido (#176). PR de ServerAlive: unido (#177).
-3. Banco: libre (broker apagado, candado libre); el MCP4728 quedó con A=1,8 V y B=2,133 V (no hay comando para ponerlos en 0; el próximo reinicio formal los repone).
+3. Banco: libre (broker apagado, candado libre); el MCP4728 quedó con A=1,8 V y B=2,133 V (para ponerlos en 0 V antes de soltar el banco existe `scripts/bench/protoboard.sh dac_cero`: escribe los 4 canales y los lee de vuelta; escrito el 19-dic, **todavía no corrido**).
 
 **Lo que NO está probado:** imagen de banco (solo producción compilada), flasheo, migración real de la NVS en un nodo, pruebas de banco de `test_med_pulsos`/`test_senales_reales`/`test_medidor_reposo` (solo compilan), calibración con agua (DAE-1).
 
