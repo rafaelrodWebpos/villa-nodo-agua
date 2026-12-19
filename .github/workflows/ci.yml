@@ -65,6 +65,8 @@ jobs:
         run: python3 scripts/ci/diagnostico_check.py
       - name: A-34 diagnóstico guiado — motor de reglas con historiales simulados (host)
         run: python3 tests/host/test_diagnostico.py
+      - name: A-34 diagnóstico guiado — señal de vida MQTT durante el Enter del operador y avisos de aire (host)
+        run: python3 tests/host/test_diagnostico_banco_operador.py
       - name: A-34 base de síntomas — campos, «qué debes ver» y pruebas que existen
         run: python3 scripts/ci/sintomas_check.py
       - name: A-34 hoja de fallas de agua — códigos, pruebas del plan y tiempos
