@@ -27,7 +27,7 @@ ver») hasta la pieza. Por ahora vive aquí; más adelante se muda al repo del h
 | AGU-NIV-02 | Va y viene entre válido y 0 mA (> 3 cambios en una hora o ≥ 2 episodios en 24 h) | falta / intermitente | la misma; el motor reparte por patrón |
 | AGU-NIV-03 | > 20,5 mA ≥ 10 s | fuera_rango / fija | `umbral` |
 | AGU-NIV-04 | `falla_adc` del 0x4A | falta / fija | `estado` sobre `adc_0x4a`; prevalece sobre 01–03 |
-| AGU-NIV-05 | El nivel no cambia más de 2 cm en 24 h y el DAE contó ≥ 200 L | atascada / fija | `atascada` |
+| AGU-NIV-05 | El nivel no cambia más de 2 cm en 24 h y el DAE contó ≥ 50 gal | atascada / fija | `atascada` |
 | AGU-NIV-06 | Baja ≥ 0,5 cm por cada 24 h sin consumo, todas las semanas, ≥ 14 días | fuera_rango / deriva (preventivo) | `deriva` |
 
 Los umbrales salen de los YAML (una sola fuente) y del FSD (FR-NIV-02, C-HW-27, C-HW-31).

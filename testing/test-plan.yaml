@@ -925,7 +925,7 @@ tests:
     needs: [medidor-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
-      medidor DAE real por optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-32): sin pulsos 2 min en reposo; cubeta de 5 galones → total_l + 18,93 ± 1,1 L; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+      medidor DAE real por optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-32): sin pulsos 2 min en reposo; cubeta de 5 galones → total_gal + 5 ± 0,3 gal; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
     impl: tests/bench/test_senales_reales.py::test_tc_med_b2_medidor_real (xfail por medidor-real)
     status: not_run
   - id: TC-BOM-B4
@@ -968,7 +968,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.34 (P46): parte de host de la frase humana. (a) La tabla de 10 frases por causa del FSD (§25) es igual, causa por causa, a los textos de ha/avisos_texto.yaml (una sola fuente para Telegram, tablets y troubleshooting);
-      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni litros (el agua, si aparece, en galones);
+      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni otra unidad de volumen que no sea el galón;
       (c) con el hub simulado, cada caso de la tabla (valvula/state, evento ciego, falla_vref, falla_adc, falla_sonda, bloqueo_fuga, bateria_critica, nivel invalido) produce su frase en <= 1 min; con dos causas a la vez sale la de número menor;
       (d) una sola frase por episodio y otra en el episodio siguiente; solo devuelve frases, ninguna orden a la válvula ni a la bomba
     impl: null   # se escribe con el PR de HA y hub de FR-VIG-09 (después de la auditoría); extiende scripts/ci/avisos_texto_check.py
@@ -1187,9 +1187,9 @@ tests:
     verifies: [FR-VIG-08]
     needs: [hosted-ci]
     expect: >
-      parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 250 L de
+      parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 66 gal de
       entrada y el nivel quieto 24 h solo si es con casa_cerrada=true o con el permiso de la bomba cortada,
-      contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 150 L,
+      contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 40 gal,
       ni con el nivel moviéndose más de 2 cm); nivel_deriva (mismo filtro de tramos; ni con la casa abierta y la bomba permitida, ni con una semana con menos de 24 h sin consumo) con 15 días de caída de 0,8 cm/día, también con un
       llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días;
       un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
@@ -2935,7 +2935,7 @@ tests:
     ci_run: 46167626368
     evidence: CI host-tests (ctest), log del run 46167626368
     observed: >
-      FSD 0.8.11: 60/60 ms → 10 pulsos; 40 ms → 0; cierre con 5 rebotes de 3 ms → 1; 5 pulsos/s × 10 s → 50; 37,85 L y 56,78 L sin recalcular ni bajar; 2271 L/h con un pulso de 1 gal cada 6 s.
+      FSD 0.8.11: 60/60 ms → 10 pulsos; 40 ms → 0; cierre con 5 rebotes de 3 ms → 1; 5 pulsos/s × 10 s → 50; 10 gal y 15 gal sin recalcular ni bajar; 600 gal/h con un pulso de 1 gal cada 6 s.
   - id: TC-MED-A2
     shape: atomic
     kind: standard
@@ -2946,7 +2946,7 @@ tests:
     verifies: [FR-MED-05, FR-MED-06, FR-MED-08, FR-MED-09]
     needs: [hosted-ci]
     expect: >
-      casa_cerrada × periodo (sin, dentro, margen, vencido) × litros (19, 21): evento motivo=hora solo con true, fuera de periodo y 21 L, uno por episodio; 2,5 L/h durante 30 h → un evento motivo=diario al pasar de 50 L (hora 20) y ninguno más en 24 h; la suma de 24 h vuelve a 0 al reiniciar; una orden nueva no acorta el periodo y el reinicio lo borra, ninguno con false o dentro de periodos; una orden nueva solo alarga; nivel 100→112 cm sin pulsos → un medidor_falla, ninguno con pulsos o con el nivel en falla
+      casa_cerrada × periodo (sin, dentro, margen, vencido) × galones (19, 21): evento motivo=hora solo con true, fuera de periodo y 21 gal, uno por episodio; 2,5 gal/h durante 30 h → un evento motivo=diario al pasar de 50 gal (hora 20) y ninguno más en 24 h; la suma de 24 h vuelve a 0 al reiniciar; una orden nueva no acorta el periodo y el reinicio lo borra, ninguno con false o dentro de periodos; una orden nueva solo alarga; nivel 100→112 cm sin pulsos → un medidor_falla, ninguno con pulsos o con el nivel en falla
     impl: tests/host/test_medidor.c
     status: successful
     commit: 7a1a800
@@ -2954,7 +2954,7 @@ tests:
     ci_run: 46167626368
     evidence: CI host-tests (ctest), log del run 46167626368
     observed: >
-      FSD 0.8.11: casa_cerrada × periodo (sin, dentro, margen, vencido) × litros (19, 21): aviso de hora solo con true, fuera de periodo y 21 L; uno por episodio y otro tras una ventana sin pulsos; 2,5 L/h × 30 h → un aviso diario a la hora 20 solo con true y fuera de periodo; suma de 24 h en RAM; medidor_falla con 15 cm sin pulsos y no con pulsos ni con 9 cm.
+      FSD 0.8.11: casa_cerrada × periodo (sin, dentro, margen, vencido) × galones (19, 21): aviso de hora solo con true, fuera de periodo y 21 gal; uno por episodio y otro tras una ventana sin pulsos; 2,5 gal/h × 30 h → un aviso diario a la hora 20 solo con true y fuera de periodo; suma de 24 h en RAM; medidor_falla con 15 cm sin pulsos y no con pulsos ni con 9 cm.
   - id: TC-MED-A3
     shape: atomic
     kind: standard

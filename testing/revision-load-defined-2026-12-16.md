@@ -37,7 +37,7 @@ sin la conclusión del autor. Mecánicas de la puerta y 8 pruebas de host en ver
 
 | # | Sev. | Hallazgo | Resolución |
 |---|---|---|---|
-| 1 | media | Con la casa cerrada siguen entrando litros por el riego y el relleno de la piscina (D7, P32): el falso positivo no se va del todo | Pregunta al propietario en fsd_pending antes de conectar al hub real |
+| 1 | media | Con la casa cerrada siguen entrando galones por el riego y el relleno de la piscina (D7, P32): el falso positivo no se va del todo | Pregunta al propietario en fsd_pending antes de conectar al hub real |
 | 2 | media | Un nivel que dejó de llegar (dato viejo) con el medidor contando daba `nivel_atascado` | Un tramo solo cuenta con ≥ 1 lectura válida del nivel por hora; FR-VIG-08 y prueba negativa |
 | 3, 4 | baja | `casa_cerrada` o bomba viejos; `casa_cerrada` como texto de HA | FR-VIG-08 dice «último valor recibido»; el código acepta «true»/«on» (prueba) |
 | 5 | baja | Selector «Puenteado»: `cortada` con la bomba trabajando | Límite en §4.9 fila 14 y fsd_pending |
