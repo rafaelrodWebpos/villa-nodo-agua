@@ -30,7 +30,7 @@ REGLAS = {   # regla → parámetros obligatorios de `deteccion`
     "umbral": ("senal", "duracion_s"),
     "estado": ("senal", "valor", "duracion_s"),
     "atascada": ("senal", "contra", "ventana_h", "cambio_max_cm", "consumo_min_gal"),
-    "deriva": ("senal", "contra", "dias_min", "caida_min_cm_dia", "consumo_max_l"),
+    "deriva": ("senal", "contra", "dias_min", "caida_min_cm_dia", "consumo_max_gal"),
 }
 INTERMITENTE_FABRICA = {"cambios_por_hora": 3, "episodios_min": 2, "ventana_h": 24}
 
@@ -257,14 +257,14 @@ def _regla_atascada(historial, det, ahora):
     cambio, consumo = max(vals) - min(vals), m1 - m0
     if cambio <= det["cambio_max_cm"] and consumo >= det["consumo_min_gal"]:
         return {"patron": "fija", "desde": ini,
-                "evidencia": {"cambio_cm": round(cambio, 2), "consumo_l": round(consumo, 1),
+                "evidencia": {"cambio_cm": round(cambio, 2), "consumo_gal": round(consumo, 2),
                               "ventana_h": det["ventana_h"]}}
     return None
 
 
 def _regla_deriva(historial, det, ahora):
     """Caída del nivel sin consumo, semana tras semana. Cada par de muestras seguidas de nivel en el
-    que el medidor no avanzó más de consumo_max_l y el nivel no subió más de subida_max_cm (un
+    que el medidor no avanzó más de consumo_max_gal y el nivel no subió más de subida_max_cm (un
     llenado) aporta su diferencia con signo a la semana de la segunda muestra: dentro de un tramo la
     suma se telescopa y el ruido de la sonda se cancela. La tasa es en cm por cada 24 h sin consumo.
     Hay deriva si TODAS las semanas completas (semana_dias, 7 de fábrica) pasan caida_min_cm_dia.
@@ -284,7 +284,7 @@ def _regla_deriva(historial, det, ahora):
             return None                  # sin historial que cubra la ventana
         t_ini = ahora - float(det["ventana_dias"]) * DIA
         dias = float(det["ventana_dias"])
-    tol = float(det["consumo_max_l"])
+    tol = float(det["consumo_max_gal"])
     subida = float(det.get("subida_max_cm", 1.0))
     semana = float(det.get("semana_dias", 7)) * DIA          # el banco la acorta (ajustes)
     semanas = {}

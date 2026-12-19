@@ -42,7 +42,7 @@ bool med_muestra(med_pulso_t *d, uint32_t t_ms, bool cerrado);
 /* ---- FR-MED-02: total acumulado, nunca baja ---- */
 #define MED_L_POR_GAL 3.78541
 typedef struct { uint32_t pulsos; double total_gal; } med_total_t;     /* P-07: el total va en galones */
-/* Suma un pulso con el galones_por_pulso de ese momento; devuelve los litros del pulso (para los avisos de consumo, que siguen en L) */
+/* Suma un pulso con el galones_por_pulso de ese momento; devuelve los galones del pulso (para los avisos de consumo, ya en galones desde la fase 2 de P-07) */
 double med_sumar(med_total_t *t, double galones_por_pulso);
 
 /* Total guardado en la NVS: ver 1 = litros (antes de P-07, se pasa a galones), ver 2 = galones; otra ver o total < 0 → false */
