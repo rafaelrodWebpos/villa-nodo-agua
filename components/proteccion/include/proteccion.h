@@ -106,6 +106,7 @@ typedef enum {
     PEV_FALLA_VREF,      /* a = 1 referencia en falla 5 s (evento falla_vref, FR-SON-04), 0 terminada */
     PEV_PORTAL,          /* FR-LOC-06 aceptada: línea A10, borrar Wi-Fi/MQTT/zona/sitio y reiniciar */
     PEV_ESTADO,          /* línea A11: a = cerrada_por, b = bloqueo_fuga, c = intentos (Q-06) */
+    PEV_CIEGO,           /* a = 1 empieza g_ciego (evento `ciego`, FR-VIG-09), 0 termina; independiente de la válvula */
 } prot_ev_tipo_t;
 
 typedef struct { prot_ev_tipo_t tipo; int a, b, c, d; } prot_evento_t;
@@ -146,6 +147,7 @@ typedef struct {
     bool vref_nominal;
     float vref;
     bool vref_falla;                    /* FR-SON-04: nominal durante PROT_FALLA_VREF_MS */
+    bool ciego_activo;                  /* g_ciego en el ciclo anterior: el evento `ciego` sale al empezar (FR-VIG-09) */
     bool est_hecho;                     /* A11 ya escrita al menos una vez */
     int est_cp, est_bl, est_n;          /* último A11 escrito */
     uint32_t vref_nominal_desde_ms;

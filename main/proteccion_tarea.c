@@ -481,6 +481,10 @@ static void registrar(const prot_evento_t *e)
     case PEV_ESTADO:                                                                     /* A11 */
         ESP_LOGI(TAG, "est: cerrada_por=%s bloqueo_fuga=%d intentos=%d", NOMBRE_CP[e->a], e->b, e->c);
         break;
+    case PEV_CIEGO:                                                                      /* FR-VIG-09 */
+        if (e->a) { ESP_LOGW(TAG, "eve: ciego"); ev_prot("ciego", ""); }
+        else ESP_LOGI(TAG, "son: sin ciego");
+        break;
     case PEV_FALLA_VREF:
         if (e->a) { ESP_LOGW(TAG, "eve: falla_vref"); ev_prot("falla_vref", ""); }
         else ESP_LOGI(TAG, "son: vref sin falla");

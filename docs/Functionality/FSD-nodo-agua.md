@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.33
+fsd_version: 0.8.34
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -341,6 +341,10 @@ change_history:
     Telegram, tablets y troubleshooting para `ciego`, `bloqueo_fuga`, `falla_vref`, `falla_adc`, `falla_sonda`, batería crítica y
     nivel inválido, con la tabla de frases por causa (§25). §4.10 (modos de falla de la ronda). Lo que choca o falta se anotó en
     fsd_pending, sin resolverlo.
+    0.8.34 (2026-12-19) [user, 2026-12-19]: cambio de firmware (riesgo ALTO, sin unir hasta el «autorizo» y la auditoría reforzada
+    de P-07): P47 y FR-SON-06, el evento `ciego` (una vez por episodio, aunque la válvula ya esté CERRADA por una orden). Entra en
+    §13.1 (`evento`), en la cola de FR-PUB-04 y en las filas 1 y 3 de la tabla de FR-VIG-09. El nodo lo emite al empezar `g_ciego`;
+    no cambia ninguna fila de V ni de B, solo suma el evento. El fin del episodio solo va al log. Sin 24 h.
 ```
 
 ## Convenciones de este documento
@@ -743,6 +747,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P44 | **A2 · Herencia de clima:** FR-CAI-A1…A4 y FR-TIME-A1/A2 se heredan de clima (clima:FR-MQTT-10/11, clima:FR-TIME-01/07/08, 0.9.14). Comparados el 19-dic (`testing/comparacion-fr-cai-time-clima.md`): mismo comportamiento; solo cambian nombres (FR-CON-A1/A2 por FR-CON-08/T27) y agua añade `eventos_perdidos` al `status`. FR-TIME-A3/A4/A5 son propios de agua y no se heredan. Los ID de agua se conservan como equivalentes hasta subir la herencia desde 0.9.9 (fsd_pending) | aceptado [user] 2026-12-17 | §13.3, §17.1 |
 | P45 | **A3 · Autonomía con batería: 96 h.** La casa queda cerrada unos 4 días. Cálculo teórico, aceptado por el propietario en lugar de medir antes: el nodo con el lazo 4–20 mA y los optos consume hasta 40 mA (≈ 0,6 W con 14,6 V, P42); 0,6 W × 96 h ≈ **58 Wh**, ≈ **6 %** de los ~1.000 Wh útiles de la batería de litio de alta potencia de 12 V y 100 Ah; con un consumo 10 veces mayor serían ≈ 580 Wh, ≈ 58 %. Sin marca de batería en el FSD. **Mantenimiento:** el drenado real se mide con el sistema en vivo (FR-ENE-07), aunque haya paneles solares | aceptado [user] 2026-12-17 | FR-ENE-06, FR-ENE-07, C-HW-20 |
 | P46 | **A-19 · Todo estado degradado o «ciego» se explica al propietario en español simple.** Cuando el nodo pierde visibilidad de algo (sonda, referencia, lectura, batería, nivel) y toma una medida de seguridad, el propietario recibe **una frase corta**: «No tengo visibilidad de X; por seguridad hago Y hasta Z.», por Telegram, en las tablets y en troubleshooting. Sin tecnicismos ni códigos en la frase; el detalle técnico va aparte. Agua en galones | aceptado [user] 2026-12-18 | FR-VIG-09, §25 |
+| P47 | **El estado «ciego» tiene evento propio.** Si la válvula ya estaba CERRADA por una orden cuando empieza `g_ciego`, V24 no cambia nada en `valvula/state` y el propietario no se enteraría de que el nodo perdió visibilidad. Desde 0.8.34 el nodo publica el evento `ciego` (FR-SON-06) una vez por episodio, con la casa cerrada y haya o no cierre; el hub y HA lo usan para la frase 1 o 3 de FR-VIG-09. Respuesta del propietario del 19-dic a la pregunta de la ronda 0.8.33 | A-19, FR-VIG-09 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1554,6 +1559,12 @@ repositorio.
   válvula con `cerrada_por`=`sondas` (V24) en ≤ 500 ms, sin ninguna condición de red, y
   no deberá poner `bloqueo_fuga` en 1. Con `casa_cerrada`=false, las mismas fallas solo
   avisan (FR-SON-02, FR-SON-04).
+- **FR-SON-06** [Must] [user, 2026-12-19] (P47, FR-VIG-09): cuando `g_ciego` (§5.2) pase de falso a verdadero, el
+  nodo deberá publicar el evento `ciego` (sin campos extra) **una sola vez por episodio**, haya o no cierre de la válvula
+  (con la válvula ya CERRADA por una orden, o por la bomba, también sale). El evento deberá salir en el mismo ciclo en que
+  empieza `g_ciego`, no deberá repetirse mientras dure, y deberá guardarse en la cola de FR-PUB-04 si no hay red. El fin del
+  episodio no se publica (queda en el log del nodo). Con `casa_cerrada`=false no hay `g_ciego` y no hay evento. El evento no
+  cambia ningún estado de la válvula ni de la bomba.
 - **FR-SON-03** [Must] [derived]: una sonda con `sonda_activa`=false no deberá
   confirmar fugas ni fallas y deberá publicarse como `inactiva`.
 - **FR-IO-04** [Must] [user] D9 (P10): la corriente RMS de la bomba deberá calcularse
@@ -1570,6 +1581,7 @@ repositorio.
 | FR-SON-02 | Lazo 6 abierto 6 s | Una línea A9 `eve: falla_sonda` (sonda 6, `abierta`); válvula sin movimiento; en la Fase 2, además, el evento MQTT | Cierre | bench |
 | FR-SON-03 | Sonda 8 inactiva y en corto | Estado `inactiva`; sin eventos | Evento o cierre | bench |
 | FR-SON-04 | `casa_cerrada`=false; el banco baja A3 a 2,5 V durante 6 s; luego la devuelve a 3,3 V (con `casa_cerrada`=true, lo mismo y además el cierre de FR-SON-05) | Un `falla_vref` a 5 s ± 1 s; `son: vref nominal`; LED rojo 1 Hz; sin `falla_vref` repetidos; al volver, LED según el resto de condiciones | Ningún evento; eventos repetidos sin cambio; reinicio | bench |
+| FR-SON-06 | Lógica pura: dos sondas en falla con la válvula abierta; lo mismo con la válvula ya CERRADA por una orden; con `casa_cerrada`=false; la referencia en falla; el fin del episodio y uno nuevo | Un `ciego` a los 5 s de la segunda falla (con la válvula abierta, cerrada por orden o con la referencia caída), ninguno repetido dentro del episodio, uno nuevo en el episodio siguiente; `cerrada_por` sin cambio si ya estaba CERRADA por orden | Ningún evento con la válvula ya cerrada; evento con `casa_cerrada`=false; evento repetido en el mismo episodio; cualquier movimiento de la válvula por el evento | host |
 | FR-SON-05 | Lógica pura: `casa_cerrada` × número de sondas activas en falla (0–8) × referencia (ok/falla) × estado de la válvula | Cierre solo con `casa_cerrada`=true y (≥ 2 en falla o referencia en falla); `bloqueo_fuga` sin cambio; V25 rechaza la reapertura | Cierre con 1 sonda en falla; cierre con `casa_cerrada`=false; reapertura con `g_ciego` | host |
 | FR-SON-05 | ABIERTA, **broker apagado y Wi-Fi caído**; `casa_cerrada`=true; el banco abre los lazos 2 y 7 durante 6 s. Repetir con la referencia en falla. Repetir con `casa_cerrada`=false | Con true: IN1 en alto a 5 s + 500 ms del segundo lazo (o de la referencia); `cerrada_por`=`sondas`. Con false: solo `falla_sonda`/`falla_vref`, sin movimiento | Cierre con false; esperar a la red; `bloqueo_fuga`=1 | bench |
 | FR-IO-04 | Manual: una corriente de 60 Hz conocida pasa por la pinza con N vueltas (transformador de 9 V CA y carga conocida; I medida con el multímetro), con N·I entre 5 y 25 A | Corriente publicada = N·I ± 1,5 A | Error mayor | manual |
@@ -1598,7 +1610,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `flotador` | → | `{"estado":"agua"\|"sin_agua","ts":…}` | 1 | sí |
 | `red` | → | `{"estado":"presente"\|"ausente","ts":…}` | 1 | sí |
 | `bateria` | → | `{"v":12.9,"u":"V","estado":"ok"\|"baja"\|"critica","ts":…}` | 1 | sí |
-| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"flotador_pegado"\|"falla_vref"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"gal"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
+| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"flotador_pegado"\|"falla_vref"\|"ciego"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"gal"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
 | `config/set`, `config/state` | ←, → | §16 | 1 | no, sí |
 | `status`, `cmd/ota` | →, ← | heredados (clima §9.3, §12) | 1 | sí, no |
 
@@ -1626,7 +1638,7 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 - **FR-PUB-04** [Must] [user] H-93 (P23): un evento crítico (`fuga`, `falla_valvula`,
   `movimiento_manual`, `falla_sonda`, `falla_adc`, `falla_vref`, `bomba_seco`,
   `bomba_bloqueada`, `ciclado_anormal`, `bateria_baja`, `bateria_critica`,
-  `flotador_falla`, `flotador_pegado`, `consumo_casa_cerrada`, `falla_nvs`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
+  `flotador_falla`, `flotador_pegado`, `consumo_casa_cerrada`, `falla_nvs`, `ciego`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
   publicarse al entrar en OPERATIVO, después de los tópicos de FR-PUB-02, en el orden en
   que ocurrió, con `edad_s` (segundos del reloj monótono desde que ocurrió) y con `ts` solo
   si la hora era válida al ocurrir. La cola no sobrevive a un reinicio: tras un reinicio,
@@ -2193,9 +2205,9 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 
 | # | Causa | Lo que ya publica el nodo | Frase (una sola) |
 |---|---|---|---|
-| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) | `cerrada_por`=`sondas` (V24); `falla_sonda` | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
+| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) | evento `ciego` (FR-SON-06); `falla_sonda`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada (V24) | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
 | 2 | Una sola sonda de fuga sin lectura | `falla_sonda` | «No tengo visibilidad de una sonda de fuga; sigo vigilando con las demás hasta que se revise su cable.» |
-| 3 | La referencia de medición de las sondas se cayó, casa cerrada | `falla_vref`; `cerrada_por`=`sondas` | «No tengo visibilidad de si las sondas de fuga leen bien; por seguridad mantengo el agua cerrada hasta que vuelva la referencia de medición.» |
+| 3 | La referencia de medición de las sondas se cayó, casa cerrada | evento `ciego` (FR-SON-06); `falla_vref`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada | «No tengo visibilidad de si las sondas de fuga leen bien; por seguridad mantengo el agua cerrada hasta que vuelva la referencia de medición.» |
 | 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
 | 5 | El lector de medidas no responde (nivel, presión y sondas), casa cerrada | `falla_adc`; `cerrada_por`=`sondas`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por seguridad cierro el agua y no vuelvo a arrancar la bomba sola hasta que vuelva la lectura.» |
 | 6 | Lo mismo con la casa abierta | `falla_adc`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por ahora no vuelvo a arrancar la bomba sola y la protege el flotador hasta que vuelva la lectura.» |
@@ -2241,7 +2253,7 @@ Si dos causas se dan a la vez, sale la de número menor.
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P46, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P47, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo

@@ -257,7 +257,12 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
                  p->cfg.nivel_rearme_pct, p->cfg.t_rearme_s))
         aplicar_bom(p, e, BEV_REARME_CUMPLIDO, s);             /* B05/B06 */
     if (p->bateria_conocida && ene_cierre(p->bateria, p->red_presente)) aplicar_val(p, e, VEV_BATERIA_CIERRE, s);
-    if (prot_g_ciego(p)) aplicar_val(p, e, VEV_CIEGO, s);       /* V24, FR-SON-05: de nivel */
+    bool ciego = prot_g_ciego(p);
+    if (ciego != p->ciego_activo) {                             /* FR-VIG-09: un evento por episodio, haya o no cierre */
+        p->ciego_activo = ciego;
+        emitir(s, PEV_CIEGO, ciego, 0, 0, 0);
+    }
+    if (ciego) aplicar_val(p, e, VEV_CIEGO, s);                 /* V24, FR-SON-05: de nivel */
     if (ok && ene_reapertura(&p->reap, e->t_s, p->red_presente, p->vbat)) aplicar_val(p, e, VEV_BATERIA_REAPERTURA, s);
     val_episodios(&p->val, prot_g_bateria(p), prot_g_ciego(p));  /* S-05 */
     if (p->val.estado == VAL_CERRADA && p->val.cerrada_por == VCP_EJERCICIO) {
