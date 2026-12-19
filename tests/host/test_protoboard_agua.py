@@ -863,6 +863,47 @@ _bn.responde = lambda addr: False
 _r, _f = pa.prueba_vref_fija(pa.Banco(_args_vr("vref_fija"), _PinesVF(), _bn, None))
 check(_r is None and _bn.escrituras == [], f"con el MCP4728 mudo no debía escribir: {_r} {_bn.escrituras}")
 
+# dac_cero: los 4 canales a 0 V y leídos de vuelta; no toca pines ni la EEPROM
+class _BusDC(_BusLeer):
+    def __init__(self, reg_ini=(1.08, 2.133, 1.65, 0.5), eep=(0.0, 0.0, 3.2, 0.5), sordo=None):
+        super().__init__(reg=list(reg_ini), eep=list(eep))
+        self.reg, self.eep, self.sordo = list(reg_ini), list(eep), sordo   # sordo: canal que ignora la escritura
+
+    def escribir(self, addr, datos):
+        super().escribir(addr, datos)
+        d = bytes(datos)
+        ch = (d[0] & 0x06) >> 1
+        if ch != self.sordo:
+            self.reg[ch] = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
+
+    def leer(self, addr, n):
+        self.lecturas.append((addr, n))
+        return b"".join(_trio(i, self.reg[i]) + _trio(i, self.eep[i]) for i in range(4))
+
+
+def _banco_dc(bus, pines=None):
+    return pa.Banco(_args_nf("dac_cero"), pines or _PinesLeer(), bus, None)
+
+
+_bus = _BusDC()
+_r, _f = pa.prueba_dac_cero(_banco_dc(_bus))
+check(_r is True and _f == [], f"dac_cero con los 4 canales respondiendo debía pasar: {_r} {_f}")
+check(len(_bus.escrituras) == 4 and sorted((d[0] & 0x06) >> 1 for d in _bus.escrituras) == [0, 1, 2, 3], f"debía escribir 1 trama por canal: {_bus.escrituras}")
+check(_bus.reg == [0.0] * 4 and _bus.eep == [0.0, 0.0, 3.2, 0.5], f"registro a 0 V y EEPROM intacta: {_bus.reg} {_bus.eep}")
+_p = _PinesLeer()
+_bus2 = _BusDC()
+pa.dejar_reposo(_p, _bus2, _args_nf("dac_cero"))
+check(_p.reposos == 0 and _bus2.escrituras == [], f"el reposo de dac_cero no debía tocar pines ni escribir de nuevo: {_p.reposos} {_bus2.escrituras}")
+_bus = _BusDC(sordo=1)
+_r, _f = pa.prueba_dac_cero(_banco_dc(_bus))
+check(_r is True and len(_f) == 1 and "canal B" in _f[0], f"un canal que no baja debía dar FALLA con el canal: {_r} {_f}")
+_bus = _BusDC()
+_bus.responde = lambda addr: False
+_r, _f = pa.prueba_dac_cero(_banco_dc(_bus))
+check(_r is None and "no responde" in _f[0] and _bus.escrituras == [], f"con el MCP4728 mudo: no se pudo medir, sin escribir: {_r} {_f}")
+_r, _f = pa.prueba_dac_cero(_banco_dc(None))
+check(_r is None and "no responde" in _f[0], f"sin bus: no se pudo medir: {_f}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:
