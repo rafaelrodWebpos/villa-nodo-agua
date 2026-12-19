@@ -463,6 +463,22 @@ check(any("no cerró" in x for x in pa.veredicto_final_perdido(
     [dict(m, in1=0) for m in _mu], _ev, _es, _P, _C)), "válvula que nunca cierra no se detectó")
 
 
+# V15 (ventana): «desconocida» que llega hasta 1 s antes del evento cuenta; 2 s antes o 6 s después, no
+def _v15(dt):
+    mu, ev, es, P, C = _escenario()
+    es = [(P + dt, "desconocida", "ninguno")] + es[1:]
+    return any("V15" in x for x in pa.veredicto_final_perdido(mu, ev, es, P, C))
+
+
+check(not _v15(-0.05), "desconocida 50 ms antes del evento debía contar (V15)")
+check(not _v15(0.0) and not _v15(4.9), "desconocida en t0 o a 4,9 s debía contar (V15)")
+check(_v15(6.0), "desconocida a 6 s no debía contar (V15)")
+_ev_l = pa.lineas_evidencia_fp(50.0, 100.0, _mu[:5] + [dict(_mu[0], t=101.0, in1=1)],
+                               [(100.2, "movimiento_manual", 0.2)], [(99.9, "desconocida", "ninguno")])
+check(any("desconocida" in x and "-0.100" in x for x in _ev_l), f"evidencia no trae el estado con su desfase: {_ev_l}")
+check(any("edad_s=0.2" in x for x in _ev_l) and any("IN1=1 IN2=0" in x for x in _ev_l), f"evidencia sin edad_s o sin el flanco de IN1: {_ev_l}")
+
+
 class _PinesFP:
     def __init__(self, reloj, fp):
         self.reloj, self.fp = reloj, fp
