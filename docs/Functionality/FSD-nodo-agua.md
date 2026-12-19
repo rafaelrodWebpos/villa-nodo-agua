@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.35
+fsd_version: 0.8.36
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -349,6 +349,16 @@ change_history:
     `bloqueo_fuga`) empieza ahora «No tengo visibilidad de si la fuga ya se arregló; …», como las otras nueve; antes «No sé si la
     fuga ya se arregló; …». Mismo significado. Se ajustan `ha/avisos_texto.yaml`, la guía de avisos, el chequeo de CI (solo acepta
     «No tengo visibilidad de…») y TC-VIG-A6.
+    0.8.36 (2026-12-19) [user, 2026-12-19]: solo documento (el nodo y su firmware no cambian). (1) Línea de consola A13,
+    `eve: descartados=<n> total=<n>` (WARN): ya la escribe el firmware desde #185 (P07-2) cuando un paso del núcleo de protección
+    no cabe en `PROT_MAX_EVENTOS` (32) y descarta eventos; debe quedar siempre en 0. Entra en la tabla de §20 y en FR-OBS-A1
+    (A1–A13); la línea A4 no cambia. Aprobada por el propietario el 19-dic. (2) A-17, A1–A3: ya estaban escritas en la 0.8.33 (P43,
+    P44, P45, con A3 = 96 h por el cálculo teórico y sin marca de batería); no cambian. (3) Herencia de clima 0.9.14: se volvió a
+    comparar `FR-CAI-A1…A4` y `FR-TIME-A1/A2` con clima 0.9.14 (`testing/comparacion-fr-cai-time-clima.md`, ahora con la lista
+    completa de lo que cambió de la 0.9.9 a la 0.9.14): mismo comportamiento, y lo demás que cambió en clima (T27, FR-CON-08/09,
+    `sntp_host` en el portal, DNS del portal) agua ya lo tiene escrito propio o no lo usa todavía. **No hace falta subir la
+    herencia ahora**: queda en 0.9.9 (más E13 de la 0.9.10), con la subida en `fsd_pending` para una ronda con revisión
+    independiente.
 ```
 
 ## Convenciones de este documento
@@ -555,13 +565,13 @@ Cada fase se entra solo con lo que entregaron las anteriores.
 
 **Entrega:** drivers de E/S (§12), protección de fugas y válvula (§5), bomba y
 cisterna (§6; del medidor testigo, solo el conteo y la NVS de §6.7), energía (§7, sin publicar), interfaz local (§8), persistencia (§9),
-identidad (§18), líneas de log A1–A12 de §20 (A6, la de las órdenes, en la Fase 2), y portal + Wi-Fi heredados (§15, §10) para
+identidad (§18), líneas de log A1–A13 de §20 (A6, la de las órdenes, en la Fase 2), y portal + Wi-Fi heredados (§15, §10) para
 dejar el nodo aprovisionado.
 
 **Salida:** en verde, en host, target y bench, **con el broker apagado**, los contratos
 de §5–§9, §12, §18 y FR-OBS-A1 cuyo estímulo es local (sondas, finales, flotador,
 botón, red, tensiones, reloj, pulsos del medidor) y que se observan por GPIO o por las
-líneas A1–A12 (A9 da los eventos sin MQTT; A11, `cerrada_por` e intentos). Los parámetros del portal (§19, como `i_seco_a` o `sonda_activa`) se fijan al
+líneas A1–A13 (A9 da los eventos sin MQTT; A11, `cerrada_por` e intentos). Los parámetros del portal (§19, como `i_seco_a` o `sonda_activa`) se fijan al
 aprovisionar, sin MQTT. Los contratos cuyo estímulo, cuya precondición o cuya observación es un
 mensaje MQTT (órdenes, `…/state`, eventos, parámetros fijados por `config/set`, como
 `casa_cerrada`=false) se cierran en la Fase 2, igual que §5.6 (el ejercicio necesita la hora SNTP). Los contratos de §15 y, de los
@@ -1992,9 +2002,10 @@ el banco solo escribe por este último. La imagen de producción no cambia (C-LO
 | A10 | `loc: reentrada_portal` | Al aceptar la pulsación de FR-LOC-06, antes del reinicio |
 | A11 | `est: cerrada_por=<motivo> bloqueo_fuga=<0\|1> intentos=<n>` | Al arrancar y en cada cambio de uno de los tres valores (Q-06) |
 | A12 | `niv: <inicio\|valido\|falla> -> <valido\|falla> <i=<mA, 2 decimales; puede salir negativa con el lazo abierto>\|ads>` | Al fijar la primera validez tras el arranque (3 lecturas iguales, P40) y en cada cambio de validez del nivel (FR-NIV-02, P37); `ads` si el 0x4A no respondió |
+| A13 | `eve: descartados=<n> total=<n>` (nivel WARN) | Solo cuando un paso del núcleo de protección descarta eventos por falta de espacio en `PROT_MAX_EVENTOS` (32; el peor ciclo medido es 23): `n` = los de ese paso, `total` = los acumulados desde el arranque. Debe quedar siempre en 0; si sale, es un defecto (P07-2) |
 
-- **FR-OBS-A1** [Must] [derived]: el nodo deberá escribir las líneas A1–A12 en los
-  momentos indicados (A8, H-96).
+- **FR-OBS-A1** [Must] [derived]: el nodo deberá escribir las líneas A1–A13 en los
+  momentos indicados (A8, H-96; A13 solo si se descartan eventos, P07-2).
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
