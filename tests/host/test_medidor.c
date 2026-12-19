@@ -195,6 +195,8 @@ static void orden(void)
         OK(med_total_cargar(2, 20, 10.0, &t) && fabs(t.total_gal - 10.0) < 1e-9, "NVS ver 2 tal cual");
         t = (med_total_t){ 7, 3.0 };
         OK(!med_total_cargar(3, 1, 1.0, &t) && !med_total_cargar(2, 1, -1.0, &t) && t.pulsos == 7, "ver desconocida o total negativo: se rechaza");
+        OK(!med_total_cargar(2, 1, NAN, &t) && !med_total_cargar(2, 1, INFINITY, &t) && !med_total_cargar(1, 1, 1e300, &t) && t.pulsos == 7, "NaN, infinito o 1e300 (corrupto): se rechaza");
+        OK(med_total_cargar(2, 0, 0.0, &t) && t.total_gal == 0.0 && t.pulsos == 0 && med_total_cargar(1, 5, 1e9, &t), "total 0 se acepta; el tope exacto también");
     }
     char b[160];
     med_lectura_t l = { 12345.674, 180.4, 3261, 1.0, false, 0 };

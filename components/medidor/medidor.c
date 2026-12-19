@@ -44,7 +44,8 @@ double med_sumar(med_total_t *t, double galones_por_pulso)
 
 bool med_total_cargar(uint8_t ver, uint32_t pulsos, double total, med_total_t *t)
 {
-    if ((ver != 1 && ver != 2) || !(total >= 0)) return false;
+    /* NaN, negativo o absurdo (> 1e9: corrupto) se rechaza; un total enorme tampoco cabría en el JSON de `medidor` */
+    if ((ver != 1 && ver != 2) || !(total >= 0) || total > MED_TOTAL_MAX) return false;
     *t = (med_total_t){ pulsos, ver == 1 ? total / MED_L_POR_GAL : total };
     return true;
 }

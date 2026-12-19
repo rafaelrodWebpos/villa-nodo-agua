@@ -46,6 +46,7 @@ typedef struct { uint32_t pulsos; double total_gal; } med_total_t;     /* P-07: 
 double med_sumar(med_total_t *t, double galones_por_pulso);
 
 /* Total guardado en la NVS: ver 1 = litros (antes de P-07, se pasa a galones), ver 2 = galones; otra ver o total < 0 → false */
+#define MED_TOTAL_MAX 1e9      /* tope de lo que se acepta de la NVS (en la unidad guardada) */
 bool med_total_cargar(uint8_t ver, uint32_t pulsos, double total, med_total_t *t);
 
 /* FR-MED-04: caudal en gal/h entre dos lecturas del total separadas dt_s (P-07) */
