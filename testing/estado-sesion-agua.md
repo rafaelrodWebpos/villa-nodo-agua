@@ -1,5 +1,26 @@
 # Estado de la sesión AGUA (para retomar)
 
+## Cierre de la mañana del 19-dic-2026 (hora de RD) — cadena de PR en espera
+
+**Nivel de riesgo:** CONFORT (solo documento) · **Regla:** 4.1. No hay trabajo hasta que Rafael vuelva, **después de las 4:00 p. m. RD**, para lanzar las auditorías. Sin banco, sin firmware.
+
+**Cadena (no rebasar, no unir fuera de orden; nada se une ni se instala sin el «autorizo» de Rafael):**
+`main` ← #178 (P-07 galones, ALTO) ← #182 (fase 2, consumos, ALTO) ← #184 (FSD 0.8.33, A-17 y A-19, BAJO) ← #185 (evento `ciego`, FSD 0.8.34, ALTO) ← #187 (plan: pruebas de FR-VIG-09 y FR-ENE-06/07, BAJO) ← #188 (docs y plan: litros a galones, BAJO). Todos con la CI verde.
+- **Auditoría reforzada única** sobre #178 + #182 + #185 (pedido en `testing/pedido-auditoria-p07.md`, sin lanzar). Rafael la lanza.
+- #186 (`protoboard.sh dac_cero`, MCP4728 a 0 V) ya está unido; **no se ha corrido**.
+
+**Decisiones de Rafael (19-dic):** frase de recuperación de FR-VIG-09: no por ahora. Evento `ciego` propio: sí (#185). Tope de re-armado del `ciego`: no ahora, se decide con datos del banco. Cableado del `ciego` en HA y hub: dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. Herencia de clima a 0.9.14: ronda propia después de unir #178 y #182. Quitar TODOS los litros: hecho en documentos y plan (#188; quedan solo valores viejos citados).
+
+**Pendiente, en orden (todo en `fsd_pending` de `testing/test-plan.yaml`):**
+1. Auditoría y «autorizo»; unir la cadena en orden.
+2. PR de código y pruebas con los litros que quedan (`consumo_max_l` de AGU-NIV-06, motor del hub, nombres de pruebas), riesgo MEDIO, **solo después de la auditoría y de unir #178 y #182**.
+3. PR de HA y hub de FR-VIG-09 (frases con el patrón, texto de `bloqueo_fuga`, cableado de `ciego`).
+4. Subir la herencia de clima a 0.9.14 (ronda propia).
+5. Tras unir: reconstruir las copias de trabajo (`agua-banco`, `agua-tareas`, `seg-fsd-ota`, `seg-ota-pr1`, `villa-nodo-seguridad`) y avisar a paneles de HA o tablero que lean `sensor.agua_medidor_total` en litros.
+6. Pruebas de banco con agua real (DAE-1) y el MCP4728: `dac_cero` antes de soltar el banco.
+
+**Banco:** libre (broker apagado, candado libre). Presupuesto semanal: 77 % al 19-dic; se reinicia a las 4:00 p. m.
+
 ## Al 19-dic-2026 (hora de RD) — estado guardado antes del /compact: P-07 (galones)
 
 **Nivel de riesgo:** CRÍTICO (firmware del nodo de agua, sin banco) · **Regla:** 4.1.
