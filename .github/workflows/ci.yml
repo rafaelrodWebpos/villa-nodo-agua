@@ -61,6 +61,8 @@ jobs:
           python3 scripts/casa/casa_agua.py casa/casa.ejemplo.yaml --mensajes
       - name: El bloque YAML de cada FSD carga (vigente y borradores)
         run: python3 scripts/ci/fsd_yaml_check.py
+      - name: Banco — protoboard.sh con ssh y scp falsos (ServerAlive, registro vivo, salida con error)
+        run: python3 tests/host/test_protoboard_sh.py
       - name: A-34 diagnóstico guiado — formato de los procedimientos y su prueba de banco escrita
         run: python3 scripts/ci/diagnostico_check.py
       - name: A-34 diagnóstico guiado — motor de reglas con historiales simulados (host)
