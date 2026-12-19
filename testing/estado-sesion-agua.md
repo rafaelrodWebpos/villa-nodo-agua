@@ -1,5 +1,25 @@
 # Estado de la sesión AGUA (para retomar)
 
+## Al 18-dic-2026, 11:35 p. m. (hora de RD) — TC-DIAG-B1 / TB-DIAG-NIV-05: **PASA** (ruta del pulso con aire); lo vigente
+
+**Nivel de riesgo:** IMPORTANTE (TC-DIAG-B1) · **Regla:** 4.1. Historial: `test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json` (UTC; la corrida fue a las 11:19 p. m. RD).
+
+- **Veredicto del motor:** `PASA TB-DIAG-NIV-05: AGU-NIV-05 atascada/fija, primera causa venteo_tapado` (`scripts/diagnostico/verificar_banco.py`).
+- **Medido con aire, sin cubeta ni manguera (Rafael sopló el medidor DAE):** 10 galones contados (10 pulsos); **8 galones dentro de la ventana** del motor (de 2 a 10 pulsos; cuenta deducida del código del motor). Nivel válido y fijo en 250,6 cm todo el tiempo; el lazo A siguió en 12 mA (registro del script: 12,00 mA al inicio y al final).
+- **Calibración: supuesto de fábrica** (1 pulso = 1 galón; decisión de Rafael, 18-dic). No se midió. **DAE-1 (comprobación con agua real) queda pendiente de la instalación** y no bloquea.
+- **Lo que prueba:** la ruta del pulso completa (reed, 1 kΩ, línea DAE, GPIO 18, contador del nodo, publicación y motor). **No prueba** la calibración ni el ±10 % del procedimiento (§4.2).
+- **Sopladas (el nodo publica cada 60 s, así que son rangos, en segundos desde el inicio de la grabación):** primera tanda de unos 5 galones **antes de terminar el minuto de espera** (no cuenta como la tanda de la prueba); segunda de 5 galones entre el segundo 127 y el 187. Pulsos por muestra: 0 (7 s), 2 (67 s), 5 (127 s), 10 (187 s), 10 hasta el final.
+
+**Historia de la noche (lo que falló antes, sin contar):**
+1. 1.ª corrida: Rafael la canceló (Ctrl+C) porque se le soltó una resistencia durante la grabación. No cuenta.
+2. 2.ª corrida: NO SE PUDO MEDIR. «El broker cerró la conexión»: `operador()` espera el Enter con `input()` sin enviar señal de vida MQTT y mosquitto corta a los 90 s (keepalive de 60 s). Causa deducida (sin log de mosquitto). Arreglo en el PR de señal de vida (aparte).
+3. 3.ª corrida: PASA (arriba). El `ssh -t` de la pantalla de Rafael se congeló, el proceso de la Pi terminó y el historial sí llegó a la laptop.
+4. Mejora pendiente: el mismo `ServerAliveInterval` del PR de `protoboard.sh`.
+
+**Avisos del script que todavía dicen cubeta, llave y litros** (`caso_05` y `DESHACER` de `tests/bench/diagnostico_banco.py`): «pasa la cubeta de 5 gal», «el total del medidor sube unos 19 L» y «Cierra la llave del medidor DAE». Se cambian a aire, 5 galones y galones en el PR de señal de vida + aire.
+
+**NO SE PUDO MEDIR / pendiente:** calibración con agua real (DAE-1, en la instalación); causa del pulso suelto de las 10:54 p. m. (1 pulso tras un reinicio, no volvió a salir); hora exacta de cada soplido.
+
 ## Al 18-dic-2026, 10:00 p. m. (hora de RD) — TC-VAL-B2: **PASA** (corrida 4, herramienta 4f05b4e); lo vigente
 
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2) · **Regla:** 4.1. Log: `test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log` (el nombre va en UTC; la corrida fue a las 9:43 p. m. RD). Veredicto de la herramienta: `final_perdido: PASA`.
