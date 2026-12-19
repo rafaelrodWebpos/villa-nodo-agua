@@ -1010,7 +1010,7 @@ tests:
     wave: 3
     phase: 2
     tier: host
-    nivel: importante
+    nivel: confort   # solo CI (regla 4.1): es un aviso de mantenimiento predictivo, no una protección
     verifies: [FR-ENE-07]
     needs: [hosted-ci]
     expect: >
