@@ -6,7 +6,7 @@
 static const char *const CRITICOS[] = {
     "fuga", "falla_valvula", "movimiento_manual", "falla_sonda", "falla_adc", "falla_vref",
     "bomba_seco", "bomba_bloqueada", "ciclado_anormal", "bateria_baja", "bateria_critica",
-    "flotador_falla", "flotador_pegado", "consumo_casa_cerrada", "falla_nvs",
+    "flotador_falla", "flotador_pegado", "consumo_casa_cerrada", "falla_nvs", "ciego",
 };
 
 bool cev_es_critico(const char *tipo)

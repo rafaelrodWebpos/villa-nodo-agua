@@ -63,3 +63,28 @@ canal, o en dos, **para**: no se instala hasta corregirlo (cableado o firmware).
 Mojar una sonda cierra la válvula (es su trabajo): después de cada sonda, secarla y reabrir la
 válvula en persona como dice la sección 7. Anotar cada fila (fecha, quién, valor visto) en el
 informe de la puesta en marcha.
+
+## 10. Actualizar por OTA
+
+*(La OTA del nodo agua sigue apagada hasta la auditoría de seguridad S1–S7; este capítulo solo
+deja escrito lo que hay que saber antes de volver a una imagen anterior.)*
+
+### 10.1 Volver a una imagen anterior al paso de litros a galones (P-07)
+
+La imagen que mide el agua en galones guarda la configuración y el total del medidor con un
+formato nuevo (versión 3 de la configuración, versión 2 del medidor). Una imagen anterior no lo
+entiende. Si hace falta volver a ella (rollback o grabarla de nuevo):
+
+1. **La configuración se reinicia a los valores de fábrica**, no solo los consumos. Pasa si
+   alguien hizo un `config/set` después de instalar la imagen en galones (ese `config/set`
+   escribe el formato nuevo). Se pierde todo lo configurado: presiones, nivel crítico, tiempos,
+   días del ejercicio y sondas activas. Los valores de fábrica son los seguros del FSD, así que el
+   nodo sigue protegiendo; pero hay que volver a cargar la configuración de la casa. Si nadie
+   hizo `config/set` desde la instalación, no se pierde nada.
+2. **El total acumulado del medidor se pierde.** La imagen anterior no acepta el formato nuevo,
+   arranca en 0 y, al primer pulso, escribe su formato viejo con ese total pequeño. Si después se
+   vuelve a la imagen en galones, ese total se toma como galones. Solo afecta la estadística de
+   consumo, no la protección.
+3. **Después de cualquier rollback:** leer `config/state`, comparar con la configuración de la
+   casa (`casa.yaml`) y volver a cargar lo que falte; anotar en el informe que el total del
+   medidor se reinició (fecha y total anterior, si se tiene).

@@ -53,8 +53,8 @@ static med_guardado_t s_mg;
 static med_consumo_t s_mc;
 static med_falla_t s_mf;
 static med_periodo_t s_periodo;                 /* FR-MED-06, en RAM */
-static struct { double galones_por_pulso; int alerta_l, ventana_min, margen_min, diario_l; } s_mcfg =
-    { 1.0, 20, 60, 120, 50 };                   /* §19, valores de fábrica */
+static struct { double galones_por_pulso; int alerta_gal, ventana_min, margen_min, diario_gal; } s_mcfg =
+    { 1.0, 5, 60, 120, 13 };                   /* §19, valores de fábrica */
 static QueueHandle_t s_q_med;                   /* eventos MQTT hacia el publicador (sin red aquí, §2.3) */
 static QueueHandle_t s_q_ord, s_q_resp;         /* órdenes de §13.1 y sus respuestas (FR-ORD-01) */
 static prot_foto_t s_foto;                      /* bajo s_mux */
@@ -62,7 +62,7 @@ static cfg_t s_cfg;                             /* parámetros de campo vigentes
 static volatile bool s_cfg_nueva;               /* la tarea de protección la aplica en su paso */
 #define CFG_ESPACIO "config"
 #define CFG_CLAVE   "valores"
-#define CFG_VER 2                               /* 2: p_min_psi (antes p_min_bar, versión 1) */
+#define CFG_VER 3                               /* 2: p_min_psi (antes p_min_bar, versión 1); 3: consumos en galones (P-07 fase 2; la 1 y la 2 en litros) */
 typedef struct { uint8_t ver, n; cfg_t c; } cfg_blob_t;       /* sin packed: c alineado */
 
 static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
@@ -292,20 +292,20 @@ static void med_paso(uint32_t t_ms, uint32_t t_s, bool cerrado, bool hay_medidas
     char x[CEV_EXTRA_LEN];
     xSemaphoreTake(s_mmux, portMAX_DELAY);
     if (med_muestra(&s_mp, t_ms, cerrado)) {                                  /* FR-MED-01 */
-        double l = med_sumar(&s_mt, s_mcfg.galones_por_pulso);                /* FR-MED-02 */
-        med_consumo_pulso(&s_mc, t_s, l, !med_dentro(&s_periodo, t_s));
+        double gal = med_sumar(&s_mt, s_mcfg.galones_por_pulso);                /* FR-MED-02 */
+        med_consumo_pulso(&s_mc, t_s, gal, !med_dentro(&s_periodo, t_s));
         med_falla_pulso(&s_mf);
     }
     if (hay_medidas) {
-        med_aviso_t a = med_consumo_evaluar(&s_mc, t_s, p->cfg.casa_cerrada, s_mcfg.ventana_min, s_mcfg.alerta_l, s_mcfg.diario_l);
+        med_aviso_t a = med_consumo_evaluar(&s_mc, t_s, p->cfg.casa_cerrada, s_mcfg.ventana_min, s_mcfg.alerta_gal, s_mcfg.diario_gal);
         if (a.hora) {                                                         /* A9, FR-MED-05 */
-            ESP_LOGW(TAG, "eve: consumo_casa_cerrada motivo=hora l=%.1f ventana_min=%d", a.l_hora, s_mcfg.ventana_min);
-            snprintf(x, sizeof x, "\"motivo\":\"hora\",\"l\":%.1f,\"ventana_min\":%d", a.l_hora, s_mcfg.ventana_min);
+            ESP_LOGW(TAG, "eve: consumo_casa_cerrada motivo=hora gal=%.1f ventana_min=%d", a.gal_hora, s_mcfg.ventana_min);
+            snprintf(x, sizeof x, "\"motivo\":\"hora\",\"gal\":%.1f,\"ventana_min\":%d", a.gal_hora, s_mcfg.ventana_min);
             med_encolar("consumo_casa_cerrada", x, t_ms, hora, ahora_s);
         }
         if (a.dia) {                                                          /* A9, FR-MED-09 */
-            ESP_LOGW(TAG, "eve: consumo_casa_cerrada motivo=diario l=%.1f", a.l_dia);
-            snprintf(x, sizeof x, "\"motivo\":\"diario\",\"l\":%.1f", a.l_dia);
+            ESP_LOGW(TAG, "eve: consumo_casa_cerrada motivo=diario gal=%.1f", a.gal_dia);
+            snprintf(x, sizeof x, "\"motivo\":\"diario\",\"gal\":%.1f", a.gal_dia);
             med_encolar("consumo_casa_cerrada", x, t_ms, hora, ahora_s);
         }
         if (p->nivel_valido && med_falla_nivel(&s_mf, p->nivel_cm)) {         /* A9, FR-MED-08 */
@@ -481,6 +481,10 @@ static void registrar(const prot_evento_t *e)
     case PEV_ESTADO:                                                                     /* A11 */
         ESP_LOGI(TAG, "est: cerrada_por=%s bloqueo_fuga=%d intentos=%d", NOMBRE_CP[e->a], e->b, e->c);
         break;
+    case PEV_CIEGO:                                                                      /* FR-SON-06 */
+        if (e->a) { ESP_LOGW(TAG, "eve: ciego"); ev_prot("ciego", ""); }
+        else ESP_LOGI(TAG, "son: sin ciego");
+        break;
     case PEV_FALLA_VREF:
         if (e->a) { ESP_LOGW(TAG, "eve: falla_vref"); ev_prot("falla_vref", ""); }
         else ESP_LOGI(TAG, "son: vref sin falla");
@@ -550,8 +554,8 @@ static void tarea_proteccion(void *arg)
             prot_reconfigurar(&s_prot, &pc);
             xSemaphoreTake(s_mmux, portMAX_DELAY);
             s_mcfg.galones_por_pulso = c.v[CFG_GALONES_POR_PULSO];
-            s_mcfg.alerta_l = (int)c.v[CFG_CONSUMO_ALERTA_L]; s_mcfg.ventana_min = (int)c.v[CFG_CONSUMO_VENTANA_MIN];
-            s_mcfg.margen_min = (int)c.v[CFG_CONSUMO_MARGEN_MIN]; s_mcfg.diario_l = (int)c.v[CFG_CONSUMO_DIARIO_L];
+            s_mcfg.alerta_gal = (int)c.v[CFG_CONSUMO_ALERTA_GAL]; s_mcfg.ventana_min = (int)c.v[CFG_CONSUMO_VENTANA_MIN];
+            s_mcfg.margen_min = (int)c.v[CFG_CONSUMO_MARGEN_MIN]; s_mcfg.diario_gal = (int)c.v[CFG_CONSUMO_DIARIO_GAL];
             xSemaphoreGive(s_mmux);
         }
         xSemaphoreTake(s_mux, portMAX_DELAY);
@@ -582,6 +586,11 @@ static void tarea_proteccion(void *arg)
         foto(&s_prot);
         med_paso(e.t_ms, e.t_s, med_cerrado, e.hay_medidas, e.hora_valida, e.ahora_s, &s_prot);
         for (int i = 0; i < s.n_ev; i++) registrar(&s.ev[i]);
+        if (s.n_ev_perdidos > 0) {                              /* nunca en silencio (P07-2); debe quedar en 0 */
+            static uint32_t s_ev_descartados;
+            s_ev_descartados += (uint32_t)s.n_ev_perdidos;
+            ESP_LOGW(TAG, "eve: descartados=%d total=%u", s.n_ev_perdidos, (unsigned)s_ev_descartados);
+        }
         if (s.persistir) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
         for (int i = 0; i < s.n_ev; i++)                       /* FR-LOC-06, tras guardar FR-PER-01 */
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
@@ -611,8 +620,8 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
     cfg.rango_transductor_cm = s_nodo.p.rango_cm; cfg.altura_util_cm = s_nodo.p.altura_cm;
     cfg.i_marcha_a = s_nodo.p.i_marcha_a; cfg.i_seco_a = s_nodo.p.i_seco_a;
     s_mcfg.galones_por_pulso = s_cfg.v[CFG_GALONES_POR_PULSO];
-    s_mcfg.alerta_l = (int)s_cfg.v[CFG_CONSUMO_ALERTA_L]; s_mcfg.ventana_min = (int)s_cfg.v[CFG_CONSUMO_VENTANA_MIN];
-    s_mcfg.margen_min = (int)s_cfg.v[CFG_CONSUMO_MARGEN_MIN]; s_mcfg.diario_l = (int)s_cfg.v[CFG_CONSUMO_DIARIO_L];
+    s_mcfg.alerta_gal = (int)s_cfg.v[CFG_CONSUMO_ALERTA_GAL]; s_mcfg.ventana_min = (int)s_cfg.v[CFG_CONSUMO_VENTANA_MIN];
+    s_mcfg.margen_min = (int)s_cfg.v[CFG_CONSUMO_MARGEN_MIN]; s_mcfg.diario_gal = (int)s_cfg.v[CFG_CONSUMO_DIARIO_GAL];
     prot_persistente_t nvs = nvs_leer();                       /* FR-PER-02 */
     const char *falla = prot_arranque_nvs(&nvs, (prot_nvs_t)g->nvs_estado);   /* FR-PER-04 */
     if (falla) {

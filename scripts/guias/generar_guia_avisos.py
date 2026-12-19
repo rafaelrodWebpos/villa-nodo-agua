@@ -5,7 +5,7 @@ con el mismo formato que las guías de seguridad, tablero y piloto.
   python3 scripts/guias/generar_guia_avisos.py             # escribe la guía
   python3 scripts/guias/generar_guia_avisos.py --comprobar # CI: la guía del repo es la que sale del yaml (código 1 si no)
 
-Reglas: «hoy» → sección 🔴; «visita» → próxima visita; «info» → solo informan. Los marcadores {hora}, {v}, {l}…
+Reglas: «hoy» → sección 🔴; «visita» → próxima visita; «info» → solo informan. Los marcadores {hora}, {v}, {gal}…
 se cambian por una frase («el valor del aviso»). Sin «bar» ni datos de ninguna casa; presión en psi."""
 import pathlib
 import re
@@ -20,7 +20,7 @@ GUIA = R / "docs/UserDocumentation/Guia-avisos-agua.md"
 NOMBRES = {
     "fuga": "fuga", "falla_valvula": "falla de la válvula", "movimiento_manual": "movimiento manual",
     "falla_sonda": "falla de una sonda", "falla_adc": "falla del convertidor",
-    "falla_vref": "falla de la referencia de medición", "bomba_seco": "bomba sin agua (seco)",
+    "falla_vref": "falla de la referencia de medición", "ciego": "sin visibilidad de las sondas (ciego)", "bomba_seco": "bomba sin agua (seco)",
     "bomba_bloqueada": "bomba bloqueada", "ciclado_anormal": "bomba arrancando y parando (ciclado)",
     "bateria_baja": "batería baja", "bateria_critica": "batería crítica", "orden_rechazada": "orden rechazada",
     "flotador_falla": "falla del flotador", "flotador_pegado": "flotador pegado", "medidor_falla": "medidor sin pulsos",
@@ -30,7 +30,7 @@ NOMBRES = {
     "nivel_invalido": "nivel inválido", "presion_invalida": "presión inválida", "nivel_atascado": "nivel atascado",
     "nivel_deriva": "nivel con deriva",
 }
-MARCAS = [("motivo {motivo}", "con el motivo que dice el aviso"), ("{l} L", "los litros que dice el aviso"),
+MARCAS = [("motivo {motivo}", "con el motivo que dice el aviso"), ("{gal} gal", "los galones que dice el aviso"),
           ("{ventana_min} min", "los minutos que dice el aviso"), ("hasta las {hasta}", "hasta la hora que dice el aviso"),
           ("ahora {v}", "ahora activado o desactivado"), ("{inactivas}", "las que dice el aviso"),
           ("{motivo}", "el que dice el aviso")]

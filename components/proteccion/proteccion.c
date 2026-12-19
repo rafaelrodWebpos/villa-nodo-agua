@@ -105,6 +105,7 @@ bool prot_g_ciego(const prot_t *p)
 static void emitir(prot_salida_t *s, prot_ev_tipo_t t, int a, int b, int c, int d)
 {
     if (s->n_ev < PROT_MAX_EVENTOS) s->ev[s->n_ev++] = (prot_evento_t){ t, a, b, c, d };
+    else s->n_ev_perdidos++;
 }
 
 static void rechazo(prot_t *p, uint32_t t_ms) { p->rechazo_hasta_ms = t_ms + 2000u; }
@@ -257,7 +258,12 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
                  p->cfg.nivel_rearme_pct, p->cfg.t_rearme_s))
         aplicar_bom(p, e, BEV_REARME_CUMPLIDO, s);             /* B05/B06 */
     if (p->bateria_conocida && ene_cierre(p->bateria, p->red_presente)) aplicar_val(p, e, VEV_BATERIA_CIERRE, s);
-    if (prot_g_ciego(p)) aplicar_val(p, e, VEV_CIEGO, s);       /* V24, FR-SON-05: de nivel */
+    bool ciego = prot_g_ciego(p);
+    if (ciego != p->ciego_activo) {                             /* FR-SON-06: un evento por episodio, haya o no cierre */
+        p->ciego_activo = ciego;
+        emitir(s, PEV_CIEGO, ciego, 0, 0, 0);
+    }
+    if (ciego) aplicar_val(p, e, VEV_CIEGO, s);                 /* V24, FR-SON-05: de nivel */
     if (ok && ene_reapertura(&p->reap, e->t_s, p->red_presente, p->vbat)) aplicar_val(p, e, VEV_BATERIA_REAPERTURA, s);
     val_episodios(&p->val, prot_g_bateria(p), prot_g_ciego(p));  /* S-05 */
     if (p->val.estado == VAL_CERRADA && p->val.cerrada_por == VCP_EJERCICIO) {
@@ -363,6 +369,7 @@ static void orden(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     s->n_ev = 0;
+    s->n_ev_perdidos = 0;
     s->persistir = false;
     s->hay_resp = false; s->resp_bomba = false; s->resp_fila = 0; s->resp_rechazo = NULL;
     p->t_s = e->t_s;
