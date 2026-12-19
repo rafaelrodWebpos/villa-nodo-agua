@@ -462,3 +462,11 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **`fsd_pending`:** P07-3 (tope de re-armado de `ciego`, espera datos del banco), P07-4, P07-8 (unidad L a gal en HA), y la línea `eve: descartados=…`: **Rafael dijo que sí**; escribirla en la tabla de líneas del FSD en la próxima ronda y quitar esa entrada de `fsd_pending`.
 - **Banco:** sigue libre (candado de HARNESS). `dac_cero` escrito, sin correr.
 - **Otros repos (19-dic):** tablero #108 (decisiones del #107), sauna #12 y piscina #9 (capas de sensores, riesgo ALTO, sin unir); HARNESS aplicó la cadencia de P02 y la banda `indeterminada` en piscina #10, sauna #13 y tablero #109.
+
+## 19-dic-2026, ≈20:00 — tarea 2 de P-07 (litros que quedan) hecha, sin unir
+
+- **FSD 0.8.36 unido (#194):** línea A13 `eve: descartados=…` en la tabla; entrada quitada de `fsd_pending`. Herencia de clima: el pin sigue en 0.9.9, comparado todo el diff hasta 0.9.14 (sin diferencia de comportamiento). Único punto con efecto en código: FR-POR-10 (DNS del portal con `IP_PKTINFO`), a decidir al escribir el portal de agua.
+- **PR #196 (MEDIO, host, sin unir):** `consumo_max_l` → `consumo_max_gal: 0.13` en AGU-NIV-06 y en `motor.py` (antes valía 0,5 gal por error); evidencia `consumo_gal`; comentarios de `medidor.h` y `test_med_pulsos.py`; prueba nueva del umbral (falla con el valor viejo). Quedan a propósito: lectura de `total_l` de historiales viejos, migración de NVS y sus pruebas, `MED_L_POR_GAL`, FSD y documentos de P-07. Los avisos de `diagnostico_banco.py` ya estaban en aire y galones.
+- **Incidente de árbol compartido:** el PM empezó esta misma tarea en este árbol (rama `p07/litros-restantes-pm`, PR #195, ya cerrado y rama borrada). Lección: antes de editar, `git branch --show-current` y `git status`; si cambia la rama sin que yo la cambie, parar y avisar.
+- **Cola (villa-automatizacion):** no hay otra fila AGUA en «Listo» sin banco: A-10 y A-11 ya están hechas, A-17 quedó hecha con la 0.8.36. A-14 y A-20 esperan banco; A-16, A-18 y A-19 esperan.
+- **Sigue en espera (no empezar sin orden):** tarea 3, cableado de `ciego` en HA y hub (P07-4, espera la auditoría); PR de firmware de lo demás de P-07 no hay.
