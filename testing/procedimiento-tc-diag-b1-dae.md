@@ -4,6 +4,15 @@
 **Nivel de riesgo:** IMPORTANTE (diagnóstico, no corta nada) · **Regla que lo permite:** 4.1 (CI + prueba corta de banco; sin 24 h).
 Relacionado: `testing/runbook-banco-2026-12-17.md` §4 (los otros cinco casos), `testing/plan-medidor-dae.md` (DAE-1…4), `tests/bench/diagnostico_banco.py` (`caso_05`), `diagnostico/procedimientos/AGU-NIV-05.yaml` (`prueba_banco`).
 
+## 0. Variante con aire (18-dic-2026, decisión de Rafael) — es la que se corrió
+
+Rafael sopla aire por el medidor, sin cubeta, manguera ni llave, hasta que la esfera avance **5 galones** (5 pulsos del reed). Las cuentas van en **galones**.
+- **Qué prueba:** la ruta del pulso (reed → 1 kΩ → línea DAE → GPIO 18 → contador del nodo → MQTT → motor). Resultado del 18-dic: **PASA** (10 galones contados, 8 dentro de la ventana; primera causa `venteo_tapado`).
+- **Calibración: supuesto de fábrica** (1 pulso = 1 galón; decisión de Rafael). No se mide. **DAE-1 (agua real) queda pendiente de la instalación** y no bloquea. El ±10 % de la cubeta (§4.2) queda fuera de esta variante.
+- **Pasos de Rafael con aire:** (1) pulsa Enter en cuanto salga el aviso, **antes de soplar** y en menos de 60 s; (2) espera 1 min sin tocar el medidor; (3) sopla hasta 5 galones, antes de los 8 min desde el Enter (5 pulsos = 5 galones; 4 quedan justos y 6 también pasan); (4) no toca nada hasta el final de los 10 min; (5) al aviso final pulsa Enter.
+- Los pulsos soplados **antes** del minuto de espera no cuentan como la tanda de la prueba.
+- Las secciones de abajo (cubeta, manguera, llave, litros) son de la variante con agua, que se hace en la instalación.
+
 ## 1. Qué prueba
 Nivel de cisterna **fijo** (el lazo 4–20 mA se deja en 12 mA con el MCP4728 de la Pi) mientras el medidor **real** cuenta consumo. El motor de diagnóstico, pasado por el historial grabado en MQTT, debe dar **AGU-NIV-05** («nivel atascado con consumo») y su **primera causa**: `venteo_tapado`.
 Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 200 L a 15 L (`ajustes` de `prueba_banco`). Los 5 gal son ≈ 18,9 L: margen de ≈ 3,9 L (26 %) sobre el umbral.

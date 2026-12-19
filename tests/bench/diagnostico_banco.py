@@ -16,11 +16,12 @@ Casos (el id es el `prueba_banco.id` de cada diagnostico/procedimientos/AGU-NIV-
   "TB-DIAG-NIV-02"  12 mA 60 s / 0 mA 15 s, 5 veces                       → AGU-NIV-02 (intermitente)
   "TB-DIAG-NIV-03"  12 mA 60 s y luego 21 mA 120 s                        → AGU-NIV-03
   "TB-DIAG-NIV-04"  12 mA; el operador suelta el SDA de la ADS1115 0x4A    → AGU-NIV-04
-  "TB-DIAG-NIV-05"  12 mA fijos 10 min; el operador pasa 5 gal por el DAE  → AGU-NIV-05 (a escala)
+  "TB-DIAG-NIV-05"  12 mA fijos 10 min; el operador sopla 5 galones de aire por el DAE → AGU-NIV-05 (a escala)
   "TB-DIAG-NIV-06"  de 12,0 a 11,6 mA en 30 min, sin consumo              → AGU-NIV-06 (a escala)
 """
 import argparse
 import json
+import select
 import sys
 import time
 
@@ -57,7 +58,15 @@ class Grabacion:
     def operador(self, texto):
         """Paso físico: el operador lo hace y pulsa Enter (sesión ssh -t)."""
         self.nota(f"OPERADOR: {texto}")
-        input(">>> Cuando esté hecho, pulsa Enter: ")
+        print(">>> Cuando esté hecho, pulsa Enter: ", end="", flush=True)
+        # Señal de vida MQTT mientras se espera el Enter: con input() sin bombear, mosquitto corta la
+        # conexión a los 90 s (keepalive 60 s) y la prueba muere con «el broker cerró la conexión».
+        while True:
+            self.mqtt.bombear(0.5)
+            if select.select([sys.stdin], [], [], 0)[0]:
+                if not sys.stdin.readline():
+                    raise EOFError("la entrada se cerró antes del Enter")
+                break
         self.nota("operador listo")
 
     def mensajes(self):
@@ -98,8 +107,9 @@ def caso_04(g):
 
 def caso_05(g):
     g.lazo(MA_NORMAL); g.esperar(30)
-    g.operador("Abre la llave y pasa la cubeta de 5 gal por el medidor DAE durante los próximos "
-               "10 min. Qué debes ver: el total del medidor sube unos 19 L en el panel.")
+    g.operador("Pulsa Enter YA, antes de soplar (en menos de 60 s). Después espera 1 min sin tocar el medidor y "
+               "sopla aire por el medidor DAE hasta que la esfera avance 5 galones (antes de los 8 min). "
+               "Qué debes ver: la esfera avanza 5 galones y el total del medidor sube 5 galones (5 pulsos).")
     g.esperar(600)
 
 
@@ -113,7 +123,7 @@ def caso_06(g):
 CASOS = {"TB-DIAG-NIV-01": caso_01, "TB-DIAG-NIV-02": caso_02, "TB-DIAG-NIV-03": caso_03,
          "TB-DIAG-NIV-04": caso_04, "TB-DIAG-NIV-05": caso_05, "TB-DIAG-NIV-06": caso_06}
 DESHACER = {"TB-DIAG-NIV-04": "Vuelve a poner el cable SDA de la ADS1115 0x4A. Qué debes ver: el nivel válido otra vez.",
-            "TB-DIAG-NIV-05": "Cierra la llave del medidor DAE."}
+            "TB-DIAG-NIV-05": "Ya no soples. Qué debes ver: la esfera quieta; pulsa Enter para terminar."}
 
 
 def correr(caso, args):
