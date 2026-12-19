@@ -6,7 +6,7 @@
 #   pendiente  el nodo todavía no la publica (hoy solo sale en la consola o no existe): `nota` dice qué falta;
 #              sin ella el motor no descarta ni confirma por esa lectura (una lectura que falta no cuenta).
 # Lo comprueba tests/host/test_lecturas_motor.py: toda lectura de la hoja está aquí, ningún tópico citado
-# inventa nombres que §13.1 no tenga, y toda `pendiente` explica qué falta. Unidades: cm, litros, psi.
+# inventa nombres que §13.1 no tenga, y toda `pendiente` explica qué falta. Unidades: cm, galones, psi.
 version: 1
 lecturas:
   nivel_ma:
@@ -26,14 +26,14 @@ lecturas:
     estado: derivada
     de: [nivel]
     como: "máximo menos mínimo del campo `v` (cm) de `nivel` válido en las últimas 24 h"
-  medidor_l_24h:
+  medidor_gal_24h:
     estado: derivada
     de: [medidor]
-    como: "`total_l` ahora menos `total_l` de hace 24 h (litros)"
+    como: "`total_gal` ahora menos `total_gal` de hace 24 h (galones)"
   deriva_cm_dia:
     estado: derivada
     de: [nivel, medidor]
-    como: "caída del `v` de `nivel` por cada 24 h sin consumo en `medidor.total_l` (la regla `deriva` de diagnostico/motor.py)"
+    como: "caída del `v` de `nivel` por cada 24 h sin consumo en `medidor.total_gal` (la regla `deriva` de diagnostico/motor.py)"
   presion_valida:
     estado: publicada
     de: [presion]

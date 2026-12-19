@@ -16,26 +16,26 @@ from esquema import cargar  # noqa: E402
 H, DIA = 3600.0, 86400.0
 
 
-def historial(horas, nivel, entrada_l_h, cerrada=None, bomba=None, paso=600.0):
-    """Muestras cada `paso` s hasta `horas`: nivel(t) en cm, el medidor acumula entrada_l_h(t) L/h; `cerrada(t)` y
+def historial(horas, nivel, entrada_gal_h, cerrada=None, bomba=None, paso=600.0):
+    """Muestras cada `paso` s hasta `horas`: nivel(t) en cm, el medidor acumula entrada_gal_h(t) gal/h; `cerrada(t)` y
     `bomba(t)` (None = esa señal no existe en el historial)."""
     h, t, total = [], 0.0, 0.0
     while t <= horas * H:
         h.append({"t": t, "senal": "nivel_cm", "valor": nivel(t)})
-        h.append({"t": t, "senal": "medidor_l", "valor": total})
+        h.append({"t": t, "senal": "medidor_gal", "valor": total})
         if cerrada:
             h.append({"t": t, "senal": "casa_cerrada", "valor": cerrada(t)})
         if bomba:
             h.append({"t": t, "senal": "bomba_permiso", "valor": bomba(t)})
-        total += entrada_l_h(t) * paso / H
+        total += entrada_gal_h(t) * paso / H
         t += paso
     return h
 
 
-def hc(horas, nivel, entrada_l_h, **k):
+def hc(horas, nivel, entrada_gal_h, **k):
     """Como `historial`, con la casa cerrada todo el tiempo (la deriva solo cuenta tramos sin consumo, A-08)."""
     k.setdefault("cerrada", lambda t: True)
-    return historial(horas, nivel, entrada_l_h, **k)
+    return historial(horas, nivel, entrada_gal_h, **k)
 
 
 def atascado(h, ahora=None):
@@ -47,31 +47,31 @@ class NivelAtascado(unittest.TestCase):
     QUIETO = staticmethod(lambda t: 150.0 + (0.3 if int(t / 600) % 2 else 0.0))
 
     def test_a_casa_cerrada_todo_el_dia_con_250_l_avisa(self):
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         ev = atascado(h)
         self.assertIsNotNone(ev)
-        self.assertGreaterEqual(ev["entrada_l"], 200)
+        self.assertGreaterEqual(ev["entrada_gal"], 50)
         self.assertLessEqual(ev["cambio_cm"], 2)
 
     def test_a_bomba_cortada_todo_el_dia_tambien_avisa(self):
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, bomba=lambda t: "cortada")
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, bomba=lambda t: "cortada")
         self.assertIsNotNone(atascado(h))
 
     def test_casa_abierta_y_bomba_permitida_no_avisa_aunque_entren_250_l(self):
         """El falso positivo que se quiso quitar: el flotador rellena a la par del gasto."""
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: False, bomba=lambda t: "permitida")
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: False, bomba=lambda t: "permitida")
         self.assertIsNone(atascado(h))
 
     def test_sin_las_senales_de_casa_ni_bomba_no_avisa(self):
-        self.assertIsNone(atascado(historial(25, self.QUIETO, lambda t: 250 / 24)))
+        self.assertIsNone(atascado(historial(25, self.QUIETO, lambda t: 65 / 24)))
 
     def test_solo_cuentan_los_tramos_sin_consumo(self):
         """Casa cerrada solo la mitad del día: los litros de la otra mitad no suman."""
         cerrada = lambda t: t < 12 * H
-        h = historial(25, self.QUIETO, lambda t: 300 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
-        self.assertIsNone(atascado(h))                  # ~150 L dentro de los tramos
-        h = historial(25, self.QUIETO, lambda t: 500 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
-        ev = atascado(h)                                # ~250 L dentro de los tramos
+        h = historial(25, self.QUIETO, lambda t: 80 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
+        self.assertIsNone(atascado(h))                  # ~40 gal dentro de los tramos
+        h = historial(25, self.QUIETO, lambda t: 130 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
+        ev = atascado(h)                                # ~65 gal dentro de los tramos
         self.assertIsNotNone(ev)
         self.assertLess(ev["horas_sin_consumo"], 24)
 
@@ -79,44 +79,44 @@ class NivelAtascado(unittest.TestCase):
         return h + [al.muestra_consumo_permitido(t_evento_h * H, hasta_min)]
 
     def test_a4_un_periodo_permitido_de_riego_que_cubre_el_dia_no_avisa(self):
-        """Casa cerrada y 250 L, pero todo dentro de un riego (con los 120 min de margen): la boya rellena."""
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        """Casa cerrada y 65 gal, pero todo dentro de un riego (con los 120 min de margen): la boya rellena."""
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         self.assertIsNotNone(atascado(h))
         self.assertIsNone(atascado(self._con_periodo(h, 0.5, 25 * 60)))
 
     def test_a5_solo_cuentan_las_horas_fuera_del_periodo(self):
         """Periodo permitido las primeras 12 h: los litros de esas horas no suman."""
-        h = historial(25, self.QUIETO, lambda t: 300 / 24, cerrada=lambda t: True)
-        self.assertIsNotNone(atascado(h))                                   # 300 L en el día
+        h = historial(25, self.QUIETO, lambda t: 80 / 24, cerrada=lambda t: True)
+        self.assertIsNotNone(atascado(h))                                   # 80 gal en el día
         con = atascado(self._con_periodo(h, 0.0, 12 * 60))
-        self.assertIsNone(con)                                              # ~150 L fuera del periodo
-        h = historial(25, self.QUIETO, lambda t: 500 / 24, cerrada=lambda t: True)
+        self.assertIsNone(con)                                              # ~40 gal fuera del periodo
+        h = historial(25, self.QUIETO, lambda t: 130 / 24, cerrada=lambda t: True)
         ev = atascado(self._con_periodo(h, 0.0, 12 * 60))
         self.assertIsNotNone(ev)
         self.assertLess(ev["horas_sin_consumo"], 14)
 
     def test_a6_el_margen_de_120_min_ya_viene_en_hasta_min(self):
         """El periodo acabó hace 3 h (más allá de su margen): vuelve a contar; un periodo que acaba justo ahora no."""
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
-        self.assertIsNone(atascado(self._con_periodo(h, 0.0, 22 * 60)))       # fin a las 22 h: quedan 3 h (~31 L)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
+        self.assertIsNone(atascado(self._con_periodo(h, 0.0, 22 * 60)))       # fin a las 22 h: quedan 3 h (~8 gal)
         self.assertIsNotNone(atascado(self._con_periodo(h, 0.0, 60)))         # periodo de 1 h: casi todo el día cuenta
         self.assertIsNone(atascado(self._con_periodo(h, 0.0, 25 * 60)))       # fin a las 25 h
         self.assertEqual(al.muestra_consumo_permitido(100, 90)["valor"], 100 + 90 * 60)
 
     def test_a7_un_periodo_que_se_alarga_vale_el_mayor_fin(self):
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         h += [al.muestra_consumo_permitido(0.0, 25 * 60), al.muestra_consumo_permitido(1 * H, 10)]
         self.assertIsNone(atascado(h))
 
     def test_a8_un_periodo_futuro_o_con_valor_raro_no_cuenta(self):
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": "mucho"})
         h.append({"t": 30 * H, "senal": "consumo_permitido_hasta", "valor": 40 * H})   # evento posterior a la ventana
         self.assertIsNotNone(atascado(h, 25 * H))
 
     def test_a9_valores_raros_del_periodo_no_anulan_ni_suprimen_el_aviso(self):
         nan, inf = float("nan"), float("inf")
-        h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": nan})
         h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": inf})
         h.append({"t": 0.0, "senal": "consumo_permitido_hasta", "valor": True})
@@ -127,32 +127,32 @@ class NivelAtascado(unittest.TestCase):
             self.assertIsNone(al.muestra_consumo_permitido(0.0, malo), malo)
 
     def test_b_150_l_no_avisa(self):
-        h = historial(25, self.QUIETO, lambda t: 150 / 24, cerrada=lambda t: True)
+        h = historial(25, self.QUIETO, lambda t: 40 / 24, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
 
     def test_el_nivel_que_se_mueve_en_un_tramo_sin_consumo_no_es_atascado(self):
-        h = historial(25, lambda t: 150.0 + 6 * t / (24 * H), lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, lambda t: 150.0 + 6 * t / (24 * H), lambda t: 65 / 24, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
 
     def test_historial_corto_no_decide(self):
-        h = historial(10, self.QUIETO, lambda t: 1000 / 10, cerrada=lambda t: True)
+        h = historial(10, self.QUIETO, lambda t: 260 / 10, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
 
     def test_nivel_sin_lecturas_validas_con_el_medidor_contando_no_es_atascado(self):
         """Dato viejo: el nivel dejó de llegar (o es no válido) y el medidor sigue contando; no es un nivel quieto."""
-        h = [m for m in historial(25, self.QUIETO, lambda t: 288 / 24, cerrada=lambda t: True)
+        h = [m for m in historial(25, self.QUIETO, lambda t: 76 / 24, cerrada=lambda t: True)
              if not (m["senal"] == "nivel_cm" and m["t"] > 0)]
         self.assertIsNone(atascado(h, 25 * H))
 
     def test_casa_cerrada_como_texto_de_ha(self):
         for v, esperado in (("true", True), ("on", True), ("ON", True), ("false", False), ("off", False), ("quizas", False)):
             with self.subTest(v):
-                h = historial(25, self.QUIETO, lambda t: 250 / 24, cerrada=lambda t, v=v: v)
+                h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t, v=v: v)
                 self.assertEqual(atascado(h) is not None, esperado)
 
     def test_la_guia_de_diagnostico_sigue_igual(self):
         """AGU-NIV-05 sin la marca del hub se evalúa como siempre (cuenta todo el día, con o sin casa cerrada)."""
-        h = historial(25, self.QUIETO, lambda t: 250 / 24)
+        h = historial(25, self.QUIETO, lambda t: 65 / 24)
         procs = [p for p in cargar()[0] if p["codigo"] == "AGU-NIV-05"]
         self.assertEqual([d["codigo"] for d in motor.diagnosticar(h, procs)], ["AGU-NIV-05"])
 
@@ -245,7 +245,7 @@ class NivelDeriva(unittest.TestCase):
 
     def test_el_consumo_de_la_casa_se_salta_igual_que_siempre(self):
         """Cada hora de consumo no cuenta; la regla sigue siendo la del motor."""
-        h = hc(15 * 24, caida(99), lambda t: 0.0 if int(t / H) % 24 else 50.0, paso=3600.0)
+        h = hc(15 * 24, caida(99), lambda t: 0.0 if int(t / H) % 24 else 13.0, paso=3600.0)
         self.assertIsNotNone(deriva(h))
 
 
@@ -273,20 +273,20 @@ class Episodios(unittest.TestCase):
         self.assertEqual(len(avisos), 1)
 
     def test_g_atascado_vuelve_a_avisar_solo_en_un_episodio_nuevo(self):
-        """Quieto con 250 L, un día en que el nivel se mueve más de 2 cm, y otra vez quieto con 250 L."""
+        """Quieto con 65 gal, un día en que el nivel se mueve más de 2 cm, y otra vez quieto con 65 gal."""
         def nivel(t):
             d = t / DIA
             if 2 <= d < 3.1:
                 return 150.0 + 10 * (d - 2)
             return 150.0 + (0.3 if int(t / 600) % 2 else 0.0) + (11 if d >= 3.1 else 0)
-        h = historial(6 * 24, nivel, lambda t: 260 / 24, cerrada=lambda t: True)
+        h = historial(6 * 24, nivel, lambda t: 68 / 24, cerrada=lambda t: True)
         avisos, estado = self.correr(h, 24, 6 * 24)
         self.assertEqual([a["aviso"] for a in avisos], ["nivel_atascado", "nivel_atascado"])
         self.assertLess(avisos[0]["t"], 2.1 * DIA)
         self.assertGreater(avisos[1]["t"], 3.1 * DIA)   # después de que el nivel se movió
 
     def test_el_estado_solo_trae_datos_simples_y_no_se_modifica_el_que_llega(self):
-        h = historial(25, TestQuieto.nivel, lambda t: 250 / 24, cerrada=lambda t: True)
+        h = historial(25, TestQuieto.nivel, lambda t: 65 / 24, cerrada=lambda t: True)
         previo = {"nivel_atascado": {"activo": False, "libre_desde": None}}
         av, nuevo = al.evaluar(h, max(m["t"] for m in h), previo)
         self.assertEqual(previo["nivel_atascado"]["activo"], False)

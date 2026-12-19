@@ -38,13 +38,20 @@ double med_sumar(med_total_t *t, double galones_por_pulso)
 {
     double l = galones_por_pulso > 0 ? galones_por_pulso * MED_L_POR_GAL : 0.0;
     t->pulsos++;
-    t->total_l += l;
+    t->total_gal += galones_por_pulso > 0 ? galones_por_pulso : 0.0;
     return l;
 }
 
-double med_caudal_lh(double litros, uint32_t dt_s)
+bool med_total_cargar(uint8_t ver, uint32_t pulsos, double total, med_total_t *t)
 {
-    return dt_s ? litros * 3600.0 / (double)dt_s : 0.0;
+    if ((ver != 1 && ver != 2) || !(total >= 0)) return false;
+    *t = (med_total_t){ pulsos, ver == 1 ? total / MED_L_POR_GAL : total };
+    return true;
+}
+
+double med_caudal_gph(double galones, uint32_t dt_s)
+{
+    return dt_s ? galones * 3600.0 / (double)dt_s : 0.0;
 }
 
 bool med_toca_guardar(const med_guardado_t *g, uint32_t t_s, uint32_t pulsos)
@@ -188,10 +195,10 @@ const char *med_orden_motivo(med_orden_t r) { return r == MORD_PAYLOAD ? "payloa
 int med_json(char *buf, size_t cap, const med_lectura_t *l)
 {
     int n = l->ts_valido
-        ? snprintf(buf, cap, "{\"total_l\":%.2f,\"caudal_lh\":%.0f,\"pulsos\":%lu,\"galones_por_pulso\":%.3g,\"ts\":%lu}",
-                   l->total_l, l->caudal_lh, (unsigned long)l->pulsos, l->galones_por_pulso, (unsigned long)l->ts)
-        : snprintf(buf, cap, "{\"total_l\":%.2f,\"caudal_lh\":%.0f,\"pulsos\":%lu,\"galones_por_pulso\":%.3g}",
-                   l->total_l, l->caudal_lh, (unsigned long)l->pulsos, l->galones_por_pulso);
+        ? snprintf(buf, cap, "{\"total_gal\":%.2f,\"caudal_gph\":%.0f,\"pulsos\":%lu,\"galones_por_pulso\":%.3g,\"ts\":%lu}",
+                   l->total_gal, l->caudal_gph, (unsigned long)l->pulsos, l->galones_por_pulso, (unsigned long)l->ts)
+        : snprintf(buf, cap, "{\"total_gal\":%.2f,\"caudal_gph\":%.0f,\"pulsos\":%lu,\"galones_por_pulso\":%.3g}",
+                   l->total_gal, l->caudal_gph, (unsigned long)l->pulsos, l->galones_por_pulso);
     if (n < 0 || (size_t)n >= cap) { if (cap) buf[0] = 0; return -1; }
     return n;
 }

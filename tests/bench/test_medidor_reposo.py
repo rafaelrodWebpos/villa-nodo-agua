@@ -16,7 +16,7 @@ import pytest
 
 from benchlib import Registro, case
 
-RE_MED = re.compile(r"med: pulsos=(\d+) total_l=([0-9.]+)")
+RE_MED = re.compile(r"med: pulsos=(\d+) total_gal=([0-9.]+)")
 PERIODO_S = 60                   # ANA_MS del firmware: una línea «med:» por minuto
 LECTURAS = 2
 ESPERA_S = 3 * PERIODO_S * LECTURAS   # §7: ≥ 3 × el peor caso (2 líneas = 120 s)

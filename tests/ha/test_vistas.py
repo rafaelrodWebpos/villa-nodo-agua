@@ -128,10 +128,11 @@ def test_agua_paquete_usa_el_medidor(agua):
     for eid in re.findall(r"(?:states|has_value)\('(sensor\.\w+)'\)", texto):
         assert eid in ids_del_paquete(p), eid
     vistos = ids_en(agua)
-    assert {"sensor.consumo_agua_hoy_l", "sensor.consumo_de_agua_hoy_gal"} <= vistos, "consumo del día en L y gal"
-    (gal,) = [e for b in p["template"] for e in b.get("sensor", [])]
-    assert gal["unit_of_measurement"] == "gal" and "device_class" not in gal  # HA métrico lo pasaría a L
-    assert "3.78541" in gal["state"]
+    assert "sensor.consumo_agua_hoy_gal" in vistos, "consumo del día en galones"
+    assert not [v for v in vistos if v.endswith("_l")], "ningún sensor en litros (regla del propietario, P-07)"
+    assert "template" not in p and "3.78541" not in texto, "el total ya llega en galones: sin conversión en HA"
+    c = (RAIZ / "components" / "ha_discovery" / "ha_discovery.c").read_text(encoding="utf-8")
+    assert 'VJ("total_gal")' in c and "total_l\"" not in c and "caudal_lh" not in c
 
 
 def test_agua_cisterna_umbral_25(agua):

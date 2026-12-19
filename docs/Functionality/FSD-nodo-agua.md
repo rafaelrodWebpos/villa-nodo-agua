@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.30
+fsd_version: 0.8.31
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -312,6 +312,14 @@ change_history:
     conocido: sin `ts`, un retenido que llegue ≥ 45 s después del anterior puede contar. Costo: tras un hueco el
     aviso tarda una publicación más. Salió de la revisión independiente (un duplicado de una reconexión corta daba
     un aviso con una sola publicación). §4.9 filas 5–6 y contrato. El nodo y su firmware no cambian. Sin 24 h.
+    0.8.31 (2026-12-19) [user, 2026-12-18]: P-07, regla del propietario «nunca litros, solo galones» (cambio del contrato
+    MQTT `medidor`, riesgo medio). El campo `total_l` pasa a `total_gal` y `caudal_lh` a `caudal_gph` (gal/h); el total
+    interno del nodo se acumula en galones (`galones_por_pulso` por pulso) y la NVS vieja (litros, ver 1) se lee como
+    galones al arrancar. HA anuncia `gal` y `gal/h` (sin `device_class`, para que HA métrico no lo vuelva a litros) y el
+    consumo del día se saca con un `utility_meter` en galones. Diagnóstico (`nivel_atascado`): ≥ 50 gal (antes 200 L) de
+    entrada; el motor sigue leyendo `total_l` de historiales viejos. Línea A8: `total_gal=<gal> caudal_gph=<gal/h>`.
+    **No cambia todavía** (fase 2, pendiente de decisión del propietario): `consumo_alerta_l`, `consumo_diario_l` y los
+    avisos `consumo_casa_cerrada` (campo `l`), que siguen en litros. El 1,0 gal por pulso sigue siendo supuesto de fábrica.
 ```
 
 ## Convenciones de este documento
@@ -697,7 +705,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P28 | Entrada del medidor en **GPIO18**: libre, fuera de la lista de clima:C-HW-07, sin función de arranque ni de JTAG. Contacto seco a GND con pull-up externa de 10 kΩ, 1 kΩ en serie y 100 nF. Alternativa: GPIO21. El montaje (contacto a GND, 1 kΩ en serie) lo reemplaza P42: optoacoplador a 12 V [user, 2026-12-13] | aceptado [user] H-96 | C-HW-30, C-HW-32 |
 | P29 | Pulso válido = contacto cerrado ≥ 50 ms tras ≥ 50 ms abierto (el mismo antirrebote de FR-IO-05); conteo exacto hasta 5 pulsos/s. `galones_por_pulso` de fábrica **1,0**, configurable, rango 0,1–100; se calibra en la obra con una cubeta de 5 galones (C-INS-03) [user, 2026-11-23] | aceptado [user] H-96 | FR-MED-01/02 |
 | P30 | Total y pulsos en NVS **como mucho una vez cada 60 s** y solo si cambiaron, y además antes de un reinicio ordenado. Ante un reinicio inesperado se pierden como mucho los pulsos de los últimos 60 s. Desgaste: ≤ 1440 escrituras al día con flujo continuo, repartidas por el nivelado de la NVS | aceptado [user] H-96 | FR-MED-03 |
-| P31 | Caudal = litros de los últimos **5 min** × 12, en L/h, publicado con las medidas cada 60 s (P8) | aceptado [user] H-96 | FR-MED-04 |
+| P31 | Caudal = galones de los últimos **5 min** × 12, en gal/h (P-07), publicado con las medidas cada 60 s (P8) | aceptado [user] H-96 | FR-MED-04 |
 | P32 | Alerta con `casa_cerrada`=true: más de **20 L** en **60 min** fuera de un periodo permitido. **HA abre el periodo** con `medidor/set` al empezar el riego o el relleno de la piscina (1–720 min), y el periodo se alarga **120 min** después, porque la cisterna se rellena cuando la boya abre, que puede ser después del riego. Alternativa: franjas horarias fijas en §19 (necesitan hora válida) | aceptado [user] H-96 | FR-MED-05/06 |
 | P33 | `medidor_falla`: el nivel sube ≥ 10 cm (nivel válido) sin ningún pulso durante esa subida | aceptado [user] H-96 | FR-MED-08 |
 | P34 | Con `casa_cerrada`=true, umbral **diario**: más de **50 L** en las últimas 24 h fuera de los periodos permitidos → `consumo_casa_cerrada` con `motivo`=`diario`; configurable (`consumo_diario_l`). Las fugas lentas solo se ven así: la boya rellena despacio y el medidor no cuenta bien por debajo de 0,25 GPM | aceptado [user] H-96 | FR-MED-09 |
@@ -1251,7 +1259,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
   reinicio ordenado (OTA, orden). Tras cualquier reinicio deberán restaurarse, con una
   pérdida de como mucho los pulsos de los últimos 60 s.
 - **FR-MED-04** [Must] [user] H-96 (P31): el nodo deberá publicar `medidor` con el total en
-  litros, el caudal en L/h y los pulsos, con las medidas (FR-PUB-03).
+  galones (`total_gal`), el caudal en gal/h (`caudal_gph`) y los pulsos, con las medidas (FR-PUB-03; P-07).
 - **FR-MED-05** [Must] [user] H-96 (P32): con `casa_cerrada`=true, si los litros contados
   fuera de un periodo permitido en los últimos `consumo_ventana_min` superan
   `consumo_alerta_l`, el nodo deberá publicar el evento `consumo_casa_cerrada` con
@@ -1287,8 +1295,8 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | FR-MED-02 | Lógica pura: 10 pulsos a 1,0 gal; cambio a 0,5; 10 pulsos más | 37,85 L y luego 56,78 L (± 0,01 L) | Recalcular los 10 primeros; total que baja | host |
 | FR-MED-03 | Lógica pura con reloj simulado: pulsos seguidos 5 min; 10 min sin pulsos | ≤ 1 escritura cada 60 s; 0 escrituras sin cambios | Escritura por pulso; escrituras sin cambios | host |
 | FR-MED-03 | El banco da 300 pulsos (uno cada 200 ms); reinicio con el comando serie `reiniciar` (E13, imagen de banco). Luego 300 más, 90 s de espera y corte de alimentación | Tras el reinicio: 300 exactos. Tras el corte: 600 exactos; `nvs=1` en la línea A8 | Total menor que el guardado; total a cero | bench |
-| FR-MED-04 | Lógica pura: 50 L en los últimos 5 min | `caudal_lh` = 600 | Otro valor | host |
-| FR-MED-04 | Suscriptor a `medidor`; 5 min con un pulso cada 6 s a 1,0 gal | 5 ± 1 publicaciones; `caudal_lh` ≈ 2271 ± 5 % al final; `total_l` creciente | Total que baja; sin publicaciones | bench |
+| FR-MED-04 | Lógica pura: 50 gal en los últimos 5 min | `caudal_gph` = 600 | Otro valor | host |
+| FR-MED-04 | Suscriptor a `medidor`; 5 min con un pulso cada 6 s a 1,0 gal | 5 ± 1 publicaciones; `caudal_gph` ≈ 600 ± 5 % al final; `total_gal` creciente | Total que baja; sin publicaciones | bench |
 | FR-MED-05, FR-MED-06 | Lógica pura: `casa_cerrada` × periodo (sin, dentro, en el margen, vencido) × litros (19, 21) | Evento `motivo`=`hora` solo con true, fuera de periodo y 21 L; uno por episodio | Evento con false, dentro del periodo o en el margen; dos en un episodio | host |
 | FR-MED-09 | Lógica pura con reloj simulado: 2,5 L/h durante 30 h (por debajo del umbral por hora); igual con `casa_cerrada`=false; igual dentro de periodos permitidos | Con true: un evento `diario` al pasar de 50 L (hora 20) y ninguno más antes de 24 h desde el aviso; con false o dentro de periodos, ninguno | Evento con false; dos en 24 h; `motivo`=`hora` | host |
 | FR-MED-09 | Lógica pura: 40 L acumulados en 24 h y reinicio | La suma de 24 h vuelve a 0 tras el reinicio | Suma conservada | host |
@@ -1521,7 +1529,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `nivel` | → | `{"v":250,"u":"cm","pct":62.5,"valido":true,"ts":…}` | 0 | sí |
 | `presion` | → | `{"v":46.4,"u":"psi","valido":true,"ts":…}` | 0 | sí |
 | `corriente_bomba` | → | `{"v":4.1,"u":"A","ts":…}` | 0 | sí |
-| `medidor` | → | `{"total_l":12345.67,"caudal_lh":180,"pulsos":3261,"galones_por_pulso":1.0,"ts":…}` (§6.7) | 0 | sí |
+| `medidor` | → | `{"total_gal":12345.67,"caudal_gph":180,"pulsos":3261,"galones_por_pulso":1.0,"ts":…}` (§6.7) | 0 | sí |
 | `medidor/set` | ← | `{"accion":"permitir_consumo","min":90}` (FR-MED-06) | 1 | no |
 | `flotador` | → | `{"estado":"agua"\|"sin_agua","ts":…}` | 1 | sí |
 | `red` | → | `{"estado":"presente"\|"ausente","ts":…}` | 1 | sí |
@@ -1541,8 +1549,8 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 |---|---|---|---|---|
 | `nivel_invalido` | HA | `nivel`, campo `valido` | dos publicaciones seguidas con `valido`=false (60 s de separación, FR-PUB-03) | FR-VIG-07 |
 | `presion_invalida` | HA | `presion`, campo `valido` | dos publicaciones seguidas con `valido`=false | FR-VIG-07 |
-| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 200 L de **entrada** a la cisterna (§6.7), contando solo los tramos con `casa_cerrada`=true o con el permiso de la bomba `cortada` (campo `permiso` de `bomba/state`) y **fuera de un periodo permitido de consumo** (evento `consumo_permitido`, FR-MED-10) | FR-VIG-08 |
-| `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_l`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas de los últimos 14 días (ventana móvil); un llenado a mitad no lo quita (la regla `deriva` salta ese tramo); cuenta solo los tramos sin consumo de la casa (como `nivel_atascado`: `casa_cerrada`=true o bomba `cortada`, fuera de un periodo permitido) y exige ≥ 24 h así por semana | FR-VIG-08 |
+| `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_gal`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 50 gal de **entrada** a la cisterna (§6.7), contando solo los tramos con `casa_cerrada`=true o con el permiso de la bomba `cortada` (campo `permiso` de `bomba/state`) y **fuera de un periodo permitido de consumo** (evento `consumo_permitido`, FR-MED-10) | FR-VIG-08 |
+| `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_gal`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas de los últimos 14 días (ventana móvil); un llenado a mitad no lo quita (la regla `deriva` salta ese tramo); cuenta solo los tramos sin consumo de la casa (como `nivel_atascado`: `casa_cerrada`=true o bomba `cortada`, fuera de un periodo permitido) y exige ≥ 24 h así por semana | FR-VIG-08 |
 
 ### 13.2 Requisitos
 
@@ -1661,9 +1669,8 @@ Se heredan clima:FR-HA-01…03 (esquema y tópicos de Discovery). Las entidades 
 la bomba), `binary_sensor` × 8 (fugas, `device_class: moisture`), `binary_sensor`
 (flotador, red), `sensor` (nivel cm y %, presión, corriente, Vbat, y el estado de la
 batería `ok`/`baja`/`critica` de P5 con `device_class: enum`, ambos del tópico `bateria`),
-`sensor` del medidor testigo (§6.7: total en L con `device_class: water` y
-`state_class: total_increasing`, para el panel de energía de HA; caudal en L/h con
-`device_class: volume_flow_rate`), `button` (rearmar bomba, ejercicio) y `event` (§13.1; los avisos `bateria_baja` y
+`sensor` del medidor testigo (§6.7: total en gal, unidad `gal`, con
+`state_class: total_increasing` y sin `device_class` (con `water` HA métrico lo mostraría en litros, P-07); caudal en gal/h, también sin `device_class`), `button` (rearmar bomba, ejercicio) y `event` (§13.1; los avisos `bateria_baja` y
 `bateria_critica` de FR-ENE-03). No se anuncia un % de batería: con LiFePO4 la tensión
 no da un % fiable [user, 2026-11-15].
 
@@ -1900,7 +1907,7 @@ el banco solo escribe por este último. La imagen de producción no cambia (C-LO
 | A5 | `nvs: bloqueos escritos (<n>)` | Cada escritura de FR-PER-01 |
 | A6 | `ord: <tópico> <accion> -> <ok\|rechazado:<motivo>>` | Cada orden recibida |
 | A7 | `i2c: scan sda=8 scl=9 hz=100000 ack=<lista>` | Al arrancar |
-| A8 | `med: pulsos=<n> total_l=<L> caudal_lh=<L/h> nvs=<0\|1>` | Cada ciclo de medidas (H-96) |
+| A8 | `med: pulsos=<n> total_gal=<gal> caudal_gph=<gal/h> nvs=<0\|1>` | Cada ciclo de medidas (H-96) |
 | A9 | `eve: <tipo> <detalle>` | Cada evento generado, antes de publicarlo o encolarlo (R-05) |
 | A10 | `loc: reentrada_portal` | Al aceptar la pulsación de FR-LOC-06, antes del reinicio |
 | A11 | `est: cerrada_por=<motivo> bloqueo_fuga=<0\|1> intentos=<n>` | Al arrancar y en cada cambio de uno de los tres valores (Q-06) |
@@ -2119,7 +2126,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | C-INS-01 | Puesta en marcha: quitar la luz general | `valvula/state` y `status` siguen llegando a HA durante 30 min de apagón | HA sin datos del nodo durante el apagón | field |
-| C-INS-03 | Instalación: cubeta de 5 galones (18,93 L) por el medidor; leer `total_l` antes y después | Diferencia de 18,93 L ± 2 % tras el ajuste; valor de `galones_por_pulso` anotado en la instalación | Calibración sin anotar; error > 2 % | field |
+| C-INS-03 | Instalación: cubeta de 5 galones por el medidor; leer `total_gal` antes y después | Diferencia de 5 gal ± 2 % tras el ajuste; valor de `galones_por_pulso` anotado en la instalación | Calibración sin anotar; error > 2 % | field |
 | C-INS-02 | Revisión de la configuración de producción (S2) y del router; luego apagar el DNS del router 10 min | `mqtt_host` es IPv4; reservas presentes; el nodo sigue en OPERATIVO | Un nombre en `mqtt_host`; salida de OPERATIVO | field |
 | FR-MAN-01 | HA de la casa con una versión nueva publicada; un martes, y luego con la ventana movida a dentro de 5 min | El martes no sale `cmd/ota`; en la ventana, sí | `cmd/ota` fuera de la ventana sin la acción manual del propietario | field |
 | FR-MAN-02 | HA de la casa con la ventana movida a dentro de 5 min; después, lo mismo con la válvula cerrada antes por `valvula/set` `cerrar` (V13 pide ABIERTA), y al final `abrir` | Ejercicio completo y aviso con `t_cierre_ms` y `t_apertura_ms`; con la válvula cerrada, aviso con el rechazo y su motivo | Ninguna orden; orden fuera de la ventana; rechazo sin aviso | field |

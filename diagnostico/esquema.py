@@ -41,7 +41,7 @@ except ImportError:                      # usado como script, con diagnostico/ e
     from motor import PATRONES, REGLAS, TIPOS
 
 CODIGO = re.compile(r"^[A-Z]{3}-[A-Z]{3}-\d{2}$")
-UNIDADES = {"V", "mA", "Ω", "psi", "cm", "%", "L", "°C", "MΩ"}
+UNIDADES = {"V", "mA", "Ω", "psi", "cm", "%", "gal", "°C", "MΩ"}
 RAIZ = {"formato", "codigo", "nodo", "sintoma", "tipo", "patron", "modo", "riesgo", "deteccion",
         "causas", "pasos", "cierre", "piezas", "prueba_banco"}
 PASO = {"id", "accion", "debes_ver", "esperado", "riesgo", "confirmar_breaker", "confirmar", "si", "no"}
