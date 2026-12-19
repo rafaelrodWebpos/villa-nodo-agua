@@ -59,10 +59,10 @@ typedef struct { uint32_t pulsos; uint32_t t_s; bool hecho; } med_guardado_t;
 bool med_toca_guardar(const med_guardado_t *g, uint32_t t_s, uint32_t pulsos);
 void med_guardado(med_guardado_t *g, uint32_t t_s, uint32_t pulsos);
 
-/* ---- FR-MED-05/09 (P32, P34): litros fuera de periodo, por minuto, en RAM ---- */
+/* ---- FR-MED-05/09 (P32, P34): galones fuera de periodo, por minuto, en RAM ---- */
 #define MED_MINUTOS 1440               /* 24 h */
 typedef struct {
-    float l[MED_MINUTOS];              /* litros fuera de periodo en cada minuto (anillo) */
+    float gal[MED_MINUTOS];            /* galones fuera de periodo en cada minuto (anillo) */
     uint32_t min_actual;               /* minuto (t_s / 60) del último registro */
     bool inicio;
     uint32_t ultimo_pulso_s;           /* cualquier pulso, dentro o fuera de periodo */
@@ -71,14 +71,14 @@ typedef struct {
     bool avisado_dia; uint32_t aviso_dia_s;
 } med_consumo_t;
 typedef struct {
-    bool hora;  float l_hora;          /* publicar consumo_casa_cerrada motivo=hora */
-    bool dia;   float l_dia;           /* publicar consumo_casa_cerrada motivo=diario */
+    bool hora;  float gal_hora;          /* publicar consumo_casa_cerrada motivo=hora */
+    bool dia;   float gal_dia;          /* publicar consumo_casa_cerrada motivo=diario */
 } med_aviso_t;
-/* Registra un pulso de `litros` en t_s; `fuera` = fuera de periodo permitido */
-void med_consumo_pulso(med_consumo_t *c, uint32_t t_s, double litros, bool fuera);
+/* Registra un pulso de `galones` en t_s; `fuera` = fuera de periodo permitido */
+void med_consumo_pulso(med_consumo_t *c, uint32_t t_s, double galones, bool fuera);
 /* Evalúa en t_s (cada ciclo) con los parámetros de §19 */
 med_aviso_t med_consumo_evaluar(med_consumo_t *c, uint32_t t_s, bool casa_cerrada,
-                                int ventana_min, int alerta_l, int diario_l);
+                                int ventana_min, int alerta_gal, int diario_gal);
 
 /* ---- FR-MED-08 (P33): nivel que sube ≥ 10 cm sin pulsos ---- */
 #define MED_FALLA_CM 10.0f

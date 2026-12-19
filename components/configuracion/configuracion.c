@@ -20,10 +20,10 @@ const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_CICLADO_MAX]         = { "ciclado_max",         CFG_ENTERO,  6,   3,   30 },
     [CFG_CICLADO_VENTANA_MIN] = { "ciclado_ventana_min", CFG_ENTERO,  60,  10,  240 },
     [CFG_GALONES_POR_PULSO]   = { "galones_por_pulso",   CFG_DECIMAL, 1.0, 0.1, 100 },
-    [CFG_CONSUMO_ALERTA_L]    = { "consumo_alerta_l",    CFG_ENTERO,  20,  5,   1000 },
+    [CFG_CONSUMO_ALERTA_GAL]  = { "consumo_alerta_gal",  CFG_ENTERO,  5,   1,   250 },    /* P-07 fase 2: antes 20 L, 5–1000 L */
     [CFG_CONSUMO_VENTANA_MIN] = { "consumo_ventana_min", CFG_ENTERO,  60,  10,  1440 },
     [CFG_CONSUMO_MARGEN_MIN]  = { "consumo_margen_min",  CFG_ENTERO,  120, 0,   720 },
-    [CFG_CONSUMO_DIARIO_L]    = { "consumo_diario_l",    CFG_ENTERO,  50,  10,  2000 },
+    [CFG_CONSUMO_DIARIO_GAL]  = { "consumo_diario_gal",  CFG_ENTERO,  13,  3,   500 },    /* P-07 fase 2: antes 50 L, 10–2000 L */
     [CFG_NIVEL_FLOTADOR_PCT]  = { "nivel_flotador_pct",  CFG_ENTERO,  20,  15,  90 },   /* P39 */
 };
 
@@ -95,6 +95,31 @@ void cfg_migrar_v1(cfg_t *c)
     c->v[CFG_P_MIN_PSI] = round(c->v[CFG_P_MIN_PSI] * 14.5038 * 2.0) / 2.0;
 }
 
+/* Rangos de la versión 2 (litros), solo para validar lo guardado antes de convertirlo */
+#define V2_ALERTA_MIN 5
+#define V2_ALERTA_MAX 1000
+#define V2_DIARIO_MIN 10
+#define V2_DIARIO_MAX 2000
+#define L_POR_GAL 3.78541
+
+static bool convertir_l(double *v, double lmin, double lmax, int gmin, int gmax)
+{
+    if (!isfinite(*v) || *v < lmin || *v > lmax) return false;
+    double g = round(*v / L_POR_GAL);
+    if (g < gmin) g = gmin;
+    if (g > gmax) g = gmax;
+    *v = g;
+    return true;
+}
+
+bool cfg_migrar_v2(cfg_t *c)
+{
+    return convertir_l(&c->v[CFG_CONSUMO_ALERTA_GAL], V2_ALERTA_MIN, V2_ALERTA_MAX,
+                       (int)CFG_PARAMS[CFG_CONSUMO_ALERTA_GAL].min, (int)CFG_PARAMS[CFG_CONSUMO_ALERTA_GAL].max)
+        && convertir_l(&c->v[CFG_CONSUMO_DIARIO_GAL], V2_DIARIO_MIN, V2_DIARIO_MAX,
+                       (int)CFG_PARAMS[CFG_CONSUMO_DIARIO_GAL].min, (int)CFG_PARAMS[CFG_CONSUMO_DIARIO_GAL].max);
+}
+
 bool cfg_valido(const cfg_t *c)
 {
     for (int i = 0; i < CFG_N; i++) if (!isfinite(c->v[i]) || !en_rango(c, i, c->v[i])) return false;
@@ -105,9 +130,10 @@ bool cfg_cargar(cfg_t *c, int ver, int n, const double *v)
 {
     cfg_t t;
     cfg_fabrica(&t);
-    if (!v || n < CFG_N_MIN || n > CFG_N || ver < 1 || ver > 2) return false;
+    if (!v || n < CFG_N_MIN || n > CFG_N || ver < 1 || ver > 3) return false;
     for (int i = 0; i < n; i++) t.v[i] = v[i];
     if (ver == 1) cfg_migrar_v1(&t);                 /* versión 1: p_min en bar */
+    if (ver <= 2 && !cfg_migrar_v2(&t)) return false;   /* versiones 1 y 2: consumos en litros (P-07 fase 2) */
     if (!cfg_valido(&t)) return false;
     *c = t;
     return true;

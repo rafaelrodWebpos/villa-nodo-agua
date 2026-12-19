@@ -67,7 +67,7 @@ static void pulsos(void)
     OK(contar(s_rebotes, 1000) == 1, "cierre con rebotes: %d", contar(s_rebotes, 1000));
     n = contar(s_5hz, 100 + 200 * 50 - 1);
     OK(n == 50, "5 pulsos/s durante 10 s: %d", n);
-    /* FR-MED-02: 10 pulsos a 1,0 gal → 37,85 L; cambio a 0,5 y 10 más → 56,78 L; el total nunca baja */
+    /* FR-MED-02: 10 pulsos a 1,0 gal → 10 gal; cambio a 0,5 y 10 más → 15 gal; el total nunca baja */
     med_total_t t = {0}; double antes = 0; bool baja = false;
     for (int k = 0; k < 10; k++) { med_sumar(&t, 1.0); baja |= t.total_gal < antes; antes = t.total_gal; }
     OK(fabs(t.total_gal - 10.0) < 0.0001, "10 pulsos a 1,0 gal: %.3f gal", t.total_gal);
@@ -100,7 +100,7 @@ static void nvs(void)
 static void consumo(void)
 {
     const int V = 60, AL = 20, DI = 50;
-    /* FR-MED-05 × FR-MED-06: 21 L en la ventana fuera de periodo → un evento hora solo con casa_cerrada=true */
+    /* FR-MED-05 × FR-MED-06: 21 gal en la ventana fuera de periodo → un evento hora solo con casa_cerrada=true */
     for (int cc = 0; cc < 2; cc++) for (int lit = 19; lit <= 21; lit += 2) for (int per = 0; per < 4; per++) {
         static med_consumo_t c; memset(&c, 0, sizeof c);
         med_periodo_t p = {0}; int h;
@@ -115,7 +115,7 @@ static void consumo(void)
             avisos += med_consumo_evaluar(&c, t, cc, V, AL, DI).hora;
         }
         int esperado = cc && lit == 21 && (per == 0 || per == 3);
-        OK(avisos == esperado, "casa_cerrada %d, %d L, periodo %d: %d avisos (esperado %d)", cc, lit, per, avisos, esperado);
+        OK(avisos == esperado, "casa_cerrada %d, %d gal, periodo %d: %d avisos (esperado %d)", cc, lit, per, avisos, esperado);
     }
     /* uno por episodio; el siguiente solo tras una ventana completa sin pulsos */
     {
@@ -131,13 +131,13 @@ static void consumo(void)
         for (uint32_t t = t2; t < t2 + 1800; t += 60) { med_consumo_pulso(&c, t, 1.0, true); avisos += med_consumo_evaluar(&c, t, true, V, AL, 100000).hora; }
         OK(avisos == 2, "tras una ventana sin pulsos: %d avisos (esperado 2)", avisos);
     }
-    /* FR-MED-09: 2,5 L/h durante 30 h → con true un evento diario a la hora 20 (50 L) y ninguno más en 24 h;
-     * con false o dentro de periodos, ninguno; ningún aviso de hora (2,5 L < 20 L) */
+    /* FR-MED-09: 2,5 gal/h durante 30 h → con true un evento diario a la hora 20 (50 gal) y ninguno más en 24 h;
+     * con false o dentro de periodos, ninguno; ningún aviso de hora (2,5 gal < 20 gal) */
     for (int caso = 0; caso < 3; caso++) {
         static med_consumo_t c; memset(&c, 0, sizeof c);
         med_periodo_t p = {0}; int h;
         int dias = 0, horas = 0; uint32_t t_dia = 0;
-        for (uint32_t t = 0; t < 30 * 3600; t += 360) {               /* 0,25 L cada 6 min = 2,5 L/h */
+        for (uint32_t t = 0; t < 30 * 3600; t += 360) {               /* 0,25 gal cada 6 min = 2,5 gal/h */
             if (caso == 2) med_permitir(&p, t, 720, 0, &h);
             med_consumo_pulso(&c, t, 0.25, !med_dentro(&p, t));
             med_aviso_t a = med_consumo_evaluar(&c, t, caso != 1, V, AL, DI);

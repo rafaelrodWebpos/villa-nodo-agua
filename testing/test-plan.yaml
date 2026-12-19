@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.31
+fsd_version: 0.8.32
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -2435,8 +2435,8 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       FSD 0.8.24 (P39, P41; condición de Rafael del 13-dic para el #114): la imagen de antes de nivel_flotador_pct
-      configurada con ejercicio_dias=40 y consumo_diario_l=80; la imagen nueva grabada encima sin borrar la NVS
-      → config/state con 40, 80 y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
+      configurada con ejercicio_dias=40 y consumo_diario_l=80 (L); la imagen nueva grabada encima sin borrar la NVS
+      → config/state con 40, consumo_diario_gal=21 (80 L migrados, P-07 fase 2) y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
       NVS en blanco y PORTAL
     impl: tests/bench/test_conserva_config.py::test_tc_cfg_b1_conserva_config (scripts/bench/regresion_corta.sh)
     status: successful
@@ -2445,7 +2445,7 @@ tests:
     ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
     evidence: test-results/20261213T173743Z-b007834/
     observed: >
-      la imagen nueva grabada encima conserva ejercicio_dias=40 y consumo_diario_l=80, toma nivel_flotador_pct=20
+      la imagen nueva grabada encima conserva ejercicio_dias=40 y convierte consumo_diario_l=80 L a consumo_diario_gal=21, toma nivel_flotador_pct=20
       y nivel_flotador_pct=40 sobrevive al reinicio; la ES32-A queda en PORTAL. La 1.ª corrida
       (test-results/20261213T171355Z-78fd6d0/) dio los mismos valores pero falló al buscar T11 en la consola, que
       no alcanza el arranque durante la grabación; desde el #118, T11 se comprueba con el status MQTT
@@ -2923,7 +2923,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-finales-valvula, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
-      suscriptor a #: 5 min con un pulso cada 6 s → 5 ± 1 `medidor`, caudal_gph ≈ 600 ± 5 %, total_gal creciente; casa_cerrada=true, permitir_consumo 30 min y 25 L a los 10 min → sin evento; consumo_casa_cerrada provocado → válvula y permiso sin cambios
+      suscriptor a #: 5 min con un pulso cada 6 s → 5 ± 1 `medidor`, caudal_gph ≈ 600 ± 5 %, total_gal creciente; casa_cerrada=true, permitir_consumo 30 min y 7 gal a los 10 min → sin evento; consumo_casa_cerrada provocado → válvula y permiso sin cambios
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a5_caudal_periodo_y_sin_efecto
     status: not_run
   - id: TC-MED-A6
@@ -2937,7 +2937,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board, bench-broker-outage]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
-      casa_cerrada=true, broker parado, 25 L en 10 min, broker arrancado → consumo_casa_cerrada desde la cola con edad_s, uno solo
+      casa_cerrada=true, broker parado, 7 gal en 10 min, broker arrancado → consumo_casa_cerrada desde la cola con edad_s, uno solo
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a6_aviso_desde_la_cola
     status: not_run
   - id: TC-MED-A7
@@ -2966,7 +2966,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
-      casa_cerrada=true, consumo_alerta_l=1000, consumo_diario_l=10; 3 pulsos (11,4 L a 1,0 gal) → un consumo_casa_cerrada
+      casa_cerrada=true, consumo_alerta_gal=250, consumo_diario_gal=3; 4 pulsos (4 gal a 1,0 gal por pulso) → un consumo_casa_cerrada
       con motivo=diario, ninguno con motivo=hora
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a8_aviso_diario
     status: not_run
