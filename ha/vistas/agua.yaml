@@ -41,11 +41,8 @@ sections:
         heading: Consumo de hoy
         icon: mdi:water-pump
       - type: tile
-        entity: sensor.consumo_de_agua_hoy_gal
+        entity: sensor.consumo_agua_hoy_gal
         name: Hoy en galones
-      - type: tile
-        entity: sensor.consumo_agua_hoy_l
-        name: Hoy en litros
       - type: tile
         entity: sensor.agua_medidor_caudal
         name: Caudal ahora

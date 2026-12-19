@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.30
+fsd_version: 0.8.31
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -2851,7 +2851,7 @@ tests:
     verifies: [FR-MED-01, FR-MED-02, FR-MED-04]
     needs: [hosted-ci]
     expect: >
-      marcas de tiempo simuladas: cierres de 60/60 ms cuentan, 40 ms no, 5 rebotes de 3 ms = 1 pulso, 5 pulsos/s exactos; 10 pulsos a 1,0 gal y 10 a 0,5 → 37,85 y 56,78 L ± 0,01 sin recalcular ni bajar; 50 L en 5 min → caudal_lh 600
+      marcas de tiempo simuladas: cierres de 60/60 ms cuentan, 40 ms no, 5 rebotes de 3 ms = 1 pulso, 5 pulsos/s exactos; 10 pulsos a 1,0 gal y 10 a 0,5 → 10 y 15 gal ± 0,01 sin recalcular ni bajar; 50 gal en 5 min → caudal_gph 600 (P-07: galones)
     impl: tests/host/test_medidor.c
     status: successful
     commit: 7a1a800
@@ -2923,7 +2923,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-finales-valvula, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
-      suscriptor a #: 5 min con un pulso cada 6 s → 5 ± 1 `medidor`, caudal_lh ≈ 2271 ± 5 %, total creciente; casa_cerrada=true, permitir_consumo 30 min y 25 L a los 10 min → sin evento; consumo_casa_cerrada provocado → válvula y permiso sin cambios
+      suscriptor a #: 5 min con un pulso cada 6 s → 5 ± 1 `medidor`, caudal_gph ≈ 600 ± 5 %, total_gal creciente; casa_cerrada=true, permitir_consumo 30 min y 25 L a los 10 min → sin evento; consumo_casa_cerrada provocado → válvula y permiso sin cambios
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a5_caudal_periodo_y_sin_efecto
     status: not_run
   - id: TC-MED-A6
@@ -2982,8 +2982,8 @@ tests:
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
       el contrato de host de FR-MED-01 con el hilo real a GPIO18: 200 cierres de 60 ms con 60 ms abiertos → +200
-      pulsos; 200 de 40 ms → +0; 100 de 150 ms cada 300 ms con 5 rebotes de 3 ms en cada flanco (90 ms cerrados seguidos) → +100; total_l =
-      pulsos × 3,785 L ± 0,01 L; ningún reinicio. Precisión del generador: ± 2 ms (llegada-piezas §7)
+      pulsos; 200 de 40 ms → +0; 100 de 150 ms cada 300 ms con 5 rebotes de 3 ms en cada flanco (90 ms cerrados seguidos) → +100; total_gal =
+      pulsos × 1,0 gal ± 0,01 gal; ningún reinicio. Precisión del generador: ± 2 ms (llegada-piezas §7)
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a12_umbral_y_rebotes
     status: not_run
   - id: TC-MED-A9

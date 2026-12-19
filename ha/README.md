@@ -60,6 +60,6 @@ Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha
 ## Consumo del día
 
 El nodo cuenta los pulsos del medidor (1 pulso por galón con `galones_por_pulso` = 1,0, P29) y
-publica el total en litros (`medidor`, FR-MED-04), anunciado como `sensor.agua_medidor_total`.
-`paquetes/agua.yaml` saca el consumo del día en litros y lo pasa a galones (÷ 3,78541), sin
-`device_class`, para que HA en sistema métrico no lo devuelva a litros.
+publica el total en galones (`medidor.total_gal`, FR-MED-04, P-07), anunciado como `sensor.agua_medidor_total`
+(unidad `gal`). `paquetes/agua.yaml` saca el consumo del día en galones con un `utility_meter` diario, sin
+`device_class`, para que HA en sistema métrico no lo muestre en litros.

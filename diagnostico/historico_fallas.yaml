@@ -82,7 +82,7 @@ fallas:
   procedimiento: AGU-NIV-05
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
   eventos: [nivel_atascado]
-  indicios: [{lectura: nivel_cambio_cm_24h, op: '<=', valor: 2}, {lectura: medidor_l_24h, op: '>=', valor: 200}]
+  indicios: [{lectura: nivel_cambio_cm_24h, op: '<=', valor: 2}, {lectura: medidor_gal_24h, op: '>=', valor: 50}]
 - codigo: AGU-NIV-06
   modo_falla: AGU-MF-19
   modo_de_falla: nivel que baja poco a poco sin consumo (deriva)
@@ -95,7 +95,7 @@ fallas:
   procedimiento: AGU-NIV-06
   pruebas_plan: [TC-DIAG-A3, TC-DIAG-B1]
   eventos: [nivel_deriva]
-  indicios: [{lectura: deriva_cm_dia, op: '>=', valor: 0.5}, {lectura: medidor_l_24h, op: '<', valor: 200}]
+  indicios: [{lectura: deriva_cm_dia, op: '>=', valor: 0.5}, {lectura: medidor_gal_24h, op: '<', valor: 50}]
 - codigo: AGU-SIN-02
   modo_falla: AGU-MF-12
   modo_de_falla: presión de salida sin lectura válida (sensor 0,5–4,5 V fuera de rango)

@@ -1,4 +1,4 @@
-# A-34 · nodo-agua · nivel atascado: no cambia en 24 h pero el medidor DAE contó más de 200 L.
+# A-34 · nodo-agua · nivel atascado: no cambia en 24 h pero el medidor DAE contó más de 50 gal.
 formato: 1
 codigo: AGU-NIV-05
 nodo: nodo-agua
@@ -10,10 +10,10 @@ riesgo: baja_tension
 deteccion:
   regla: atascada
   senal: nivel_cm
-  contra: medidor_l
+  contra: medidor_gal
   ventana_h: 24
   cambio_max_cm: 2
-  consumo_min_l: 200
+  consumo_min_gal: 50
 causas:
   - {id: venteo_tapado, texto: "Tubito de venteo del cable del transductor tapado o mojado"}
   - {id: transductor_danado, texto: "Transductor de nivel dañado (se quedó en un valor)"}
@@ -40,5 +40,5 @@ cierre:
 piezas: ["tapón de venteo con filtro", "transductor de repuesto (si la casa lo tiene)"]
 prueba_banco:
   id: TB-DIAG-NIV-05
-  provoca: "El MCP4728 deja el nivel fijo (1,8 V) 10 min mientras el operador pasa la cubeta de 5 gal (19 L) por el medidor DAE."
-  ajustes: {ventana_h: 0.15, consumo_min_l: 15}     # la ventana de 24 h y los 200 L, a escala del banco
+  provoca: "El MCP4728 deja el nivel fijo (1,8 V) 10 min mientras el operador sopla aire por el medidor DAE hasta 5 galones."
+  ajustes: {ventana_h: 0.15, consumo_min_gal: 4}     # la ventana de 24 h y los 50 gal, a escala del banco
