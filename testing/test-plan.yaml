@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.34
+fsd_version: 0.8.35
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -968,7 +968,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.34 (P46): parte de texto de la frase humana. (a) La lista `frases_visibilidad` de ha/avisos_texto.yaml (10 causas) es igual, fila por fila, a la tabla de 10 frases del FSD (§25): una sola fuente para Telegram, tablets y troubleshooting;
-      (b) cada frase empieza con «No tengo visibilidad de…» (o «No sé si…»), es una sola frase de la forma «X; … hasta Z», termina en punto, no lleva códigos, números, voltios, mA, bar ni litros, ni marcadores, y no pasa de 260 caracteres.
+      (b) cada frase empieza con «No tengo visibilidad de…» (la fila 7: «No tengo visibilidad de si la fuga ya se arregló…»), es una sola frase de la forma «X; … hasta Z», termina en punto, no lleva códigos, números, voltios, mA, bar ni litros, ni marcadores, y no pasa de 260 caracteres.
       Falla con una frase distinta de la tabla, con un código, un número, litros, dos frases o sin el patrón, y con una lista que no tenga los números 1 a 10. La guía de avisos sale del mismo yaml (generar_guia_avisos.py --comprobar)
     impl: scripts/ci/avisos_texto_check.py, tests/host/test_avisos_texto.py   # CI job config-checks (paso «Textos de los avisos»)
     status: implemented

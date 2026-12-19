@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.34
+fsd_version: 0.8.35
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -345,6 +345,10 @@ change_history:
     de P-07): P47 y FR-SON-06, el evento `ciego` (una vez por episodio, aunque la válvula ya esté CERRADA por una orden). Entra en
     §13.1 (`evento`), en la cola de FR-PUB-04 y en las filas 1 y 3 de la tabla de FR-VIG-09. El nodo lo emite al empezar `g_ciego`;
     no cambia ninguna fila de V ni de B, solo suma el evento. El fin del episodio solo va al log. Sin 24 h.
+    0.8.35 (2026-12-19) [user, 2026-12-19]: solo texto (el nodo y su firmware no cambian). La frase 7 de la tabla de FR-VIG-09 (§25,
+    `bloqueo_fuga`) empieza ahora «No tengo visibilidad de si la fuga ya se arregló; …», como las otras nueve; antes «No sé si la
+    fuga ya se arregló; …». Mismo significado. Se ajustan `ha/avisos_texto.yaml`, la guía de avisos, el chequeo de CI (solo acepta
+    «No tengo visibilidad de…») y TC-VIG-A6.
 ```
 
 ## Convenciones de este documento
@@ -2211,7 +2215,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
 | 5 | El lector de medidas no responde (nivel, presión y sondas), casa cerrada | `falla_adc`; `cerrada_por`=`sondas`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por seguridad cierro el agua y no vuelvo a arrancar la bomba sola hasta que vuelva la lectura.» |
 | 6 | Lo mismo con la casa abierta | `falla_adc`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por ahora no vuelvo a arrancar la bomba sola y la protege el flotador hasta que vuelva la lectura.» |
-| 7 | Fuga confirmada y agua cerrada (`bloqueo_fuga`) | `bloqueo_fuga`=1, `cerrada_por`=`fuga`; evento `fuga` | «No sé si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
+| 7 | Fuga confirmada y agua cerrada (`bloqueo_fuga`) | `bloqueo_fuga`=1, `cerrada_por`=`fuga`; evento `fuga` | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
 | 8 | Batería crítica sin luz de la red | `bateria`=`critica`, `red`=`ausente`; `cerrada_por`=`bateria`; `bateria_critica` | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
 | 9 | El nivel de la cisterna no es válido (dos publicaciones seguidas, FR-VIG-07) | `nivel_invalido` (hub) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
 | 10 | Cualquier otro cierre por seguridad (`cerrada_por` que no sea `ninguno`, `orden` ni `ejercicio`) sin frase propia arriba | `valvula/state` | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
