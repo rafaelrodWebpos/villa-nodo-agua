@@ -1,6 +1,29 @@
 # Estado de la sesión AGUA (para retomar)
 
-## Al 18-dic-2026, 8:50 p. m. (hora de RD) — TC-VAL-B2 corrida 1: veredicto formal FALLA (V15); lo vigente
+## Al 18-dic-2026, 10:00 p. m. (hora de RD) — TC-VAL-B2: **PASA** (corrida 4, herramienta 4f05b4e); lo vigente
+
+**Nivel de riesgo:** CRÍTICO (TC-VAL-B2) · **Regla:** 4.1. Log: `test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log` (el nombre va en UTC; la corrida fue a las 9:43 p. m. RD). Veredicto de la herramienta: `final_perdido: PASA`.
+
+| Medido (corrida 4, desde la pérdida del final) | Resultado |
+|---|---|
+| `valvula/state` «desconocida» | a **−5 ms** (V15 ok con la ventana nueva) |
+| Causa `falla_adc 0x49` | a **3,2 s** |
+| IN1 e IN2 antes del cierre | ambas en 0 hasta el cierre |
+| Primer `cerrando` (IN1=1) | a **90,18 s** (90 s ± 1 s) |
+| `cerrada_por` | **sondas** (no batería) |
+| `falla_valvula` | 2: a **120,2 s** y **150,5 s** (un solo reintento a 120,5 s) |
+| Estado final | `falla` estable, motor parado |
+
+**Historial de corridas del 18-dic (solo la 4 cuenta como medida):**
+- Corrida 1 (8:37 p. m.): FALLA por V15 (fallo de la herramienta, por deducción); lo demás se midió bien (cierre a 90,02 s).
+- Corrida 2 (9:07 p. m.): NO SE PUDO MEDIR. Rafael sacó el VDD antes de quitar el puente; `falla_adc 0x49` no llegó en 60 s. No es del firmware.
+- Corrida 3 (≈9:19–9:30 p. m.): sin veredicto. **Causa confirmada** (Rafael y `uptime -s` de la Pi, arranque 21:18:34): el cable de VDD de la columna 40 se soltó al sacarlo y cayó energizado sobre el board; el corto reinició la Pi (AP, broker, UDP y canales del MCP4728 en cero). Antes, mi deducción era «pérdida de alimentación»; la causa del reinicio no la sabía.
+- **Método nuevo de corte de VDD (aprobado por el PM):** se desconecta el extremo del cable del lado de la fuente de 3,3 V, no el de la columna 40.
+- Corrida 4 (9:43 p. m.): **PASA**. La pantalla de Rafael quedó congelada por el `ssh -t` de la laptop; el resultado estaba completo en la Pi desde las 21:48:26. No fue falla de la prueba ni de la Pi (uptime sin reinicio).
+
+**Mejora pendiente (PR aparte, riesgo bajo, sin unir):** `ServerAliveInterval` en el ssh de `protoboard.sh`, salida con error si se pierde la Pi, y un log que se escriba durante la prueba (no solo al final), para que un terminal congelado no esconda el resultado.
+
+## Al 18-dic-2026, 8:50 p. m. (hora de RD) — TC-VAL-B2 corridas 1 a 3 (historial; ver arriba el PASA de la corrida 4)
 
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2) · **Regla:** 4.1. Log: `test-results/protoboard/20261219T003734Z-final_perdido-972b699.log` (hora UTC en el nombre; la corrida fue a las 8:37 p. m. RD).
 
@@ -13,9 +36,9 @@
 **Fallo del veredicto:** solo V15 («valvula/state no dijo desconocida en los 5 s siguientes a la pérdida»).
 - **Deducción, no probada:** es de cómo mide la herramienta, no del firmware (el nodo pasó a DESCONOCIDA en el mismo instante). La ventana exigía `llegada del estado >= t_perdida`; si el estado llegó unos milisegundos antes que el evento, quedaba fuera.
 - **No se pudo decidir** por qué: la herramienta no guardaba las horas de llegada, `edad_s` ni las muestras (2198).
-- **El veredicto formal sigue siendo FALLA hasta la repetición.**
+- **El veredicto formal quedó FALLA hasta la corrida 4, que PASA (ver arriba).**
 
-**Corrida del 18-dic, 9:07 p. m. (herramienta 4b5234b): NO SE PUDO MEDIR (código 2). No cuenta como corrida 2.** Rafael sacó el VDD de la columna 40 de la Azul-2 antes de quitar el puente G→IO6 (error de orden de los pasos), así que `falla_adc 0x49` no llegó en los 60 s posteriores a la pérdida. No es fallo del firmware. Log: `test-results/protoboard/20261219T010709Z-final_perdido-4b5234b.log`. El veredicto formal de TC-VAL-B2 sigue siendo el de la corrida 1 (FALLA por V15) hasta una corrida que mida. Después: reinicio completo (`--apagar`, `vbat_fija B` y `nivel_fijo`, `dejar_operativo`, captura): `cerrada_por=ninguno`, `bloqueo_fuga=0`, 8 sondas secas, 0x49 responde, A 1,080 V y B 2,133 V.
+**Corrida del 18-dic, 9:07 p. m. (herramienta 4b5234b): NO SE PUDO MEDIR (código 2). No cuenta como corrida 2.** Rafael sacó el VDD de la columna 40 de la Azul-2 antes de quitar el puente G→IO6 (error de orden de los pasos), así que `falla_adc 0x49` no llegó en los 60 s posteriores a la pérdida. No es fallo del firmware. Log: `test-results/protoboard/20261219T010709Z-final_perdido-4b5234b.log`. El veredicto formal de TC-VAL-B2 era el de la corrida 1 (FALLA por V15) hasta la corrida 4 (PASA). Después: reinicio completo (`--apagar`, `vbat_fija B` y `nivel_fijo`, `dejar_operativo`, captura): `cerrada_por=ninguno`, `bloqueo_fuga=0`, 8 sondas secas, 0x49 responde, A 1,080 V y B 2,133 V.
 
 **Corrida 3 del 18-dic (≈9:19–9:30 p. m., herramienta 4b5234b): el script no terminó; Rafael lo cortó con Ctrl+C (≈9:30 p. m.). SIN VEREDICTO; la evidencia de la corrida no se puede confirmar.** Lo que dijo el terminal (movimiento_manual a 76,9 s, `falla_adc 0x49` a 1,1 s de la pérdida) no está en ningún registro que yo pueda leer: no hay log de prueba (se escribe al final) y lo que sigue lo contradice o no lo respalda.
 - **Datos leídos a las 9:31–9:33 p. m. (solo lectura):**
