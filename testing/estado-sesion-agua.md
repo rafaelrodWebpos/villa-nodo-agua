@@ -6,6 +6,8 @@
 
 **PR y rama:** #175 y #176 y #177 unidos; #180 unido (la CI compila el firmware en cada PR que toca código del nodo); **#178 abierto, SIN UNIR** (rama `contrato/p07-galones`: P-07 galones, CI verde, compilado en local con ESP-IDF v6.0.3 sin warnings); **#179 abierto** (procedimiento DAE: rearmar la columna 8; solo documento).
 
+**Actualización 19-dic (después del /compact):** fase 2 hecha en el **PR #182** (rama `contrato/p07-fase2-consumos`, apilada sobre #178, riesgo ALTO, **sin unir**, CI verde incluido `build`): `consumo_alerta_gal` 5 gal (1–250), `consumo_diario_gal` 13 gal (3–500), aviso con `gal`, NVS de configuración versión 3 con migración desde litros, FSD 0.8.32. #178 y #182 esperan el «autorizo» de Rafael y **una sola auditoría reforzada** sobre los dos (pedido: `testing/pedido-auditoria-p07.md`, sin lanzar). #179 (col 8 DAE) rebasado, CI verde, sin unir. Se trajo `main` a #178 y #182 para que la CI compile el firmware. No probado: imagen de banco, flasheo, migración real de la NVS, pruebas de banco A5–A8 y `test_conserva_config` (solo compilan/CI de host).
+
 **Decisiones:**
 - Calibración del medidor DAE = supuesto de fábrica (1 pulso = 1 galón); DAE-1 pendiente de la instalación (Rafael, 18-dic).
 - Nunca litros, solo galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (litros) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
