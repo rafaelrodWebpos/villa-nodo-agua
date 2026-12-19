@@ -47,6 +47,40 @@ class TestAvisosTexto(unittest.TestCase):
         rc, out = correr(cambio)
         self.assertEqual(rc, 0, out)
 
+    # A-19 (TC-VIG-A6): las 10 frases de «No tengo visibilidad…» = la tabla del FSD, con su patrón y sin códigos
+    def test_frases_de_visibilidad_reales_pasan_y_son_diez(self):
+        rc, out = correr()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("10 frases de visibilidad", out)
+
+    def test_frase_distinta_de_la_tabla_del_fsd_falla(self):
+        def cambio(doc):
+            doc["frases_visibilidad"][6]["frase"] = doc["frases_visibilidad"][6]["frase"].replace("revisen", "revise").replace("mantengo", "dejo")
+        rc, out = correr(cambio)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("no es igual a la fila 7", out)
+
+    def test_frase_con_codigo_numero_litros_o_dos_frases_falla(self):
+        malas = {"codigo": "No tengo visibilidad de la sonda 0x49; por seguridad cierro hasta que vuelva.",
+                 "voltios": "No tengo visibilidad de la sonda; por seguridad cierro con 3 voltios hasta que vuelva.",
+                 "litros": "No tengo visibilidad del nivel; por seguridad cierro litros hasta que vuelva.",
+                 "dos frases": "No tengo visibilidad de la sonda; por seguridad cierro hasta que vuelva. Llame ya.",
+                 "otro patron": "La sonda falló; por seguridad cierro hasta que vuelva."}
+        for nombre, frase in malas.items():
+            with self.subTest(nombre):
+                def cambio(doc, frase=frase):
+                    doc["frases_visibilidad"][1]["frase"] = frase
+                rc, out = correr(cambio)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("frase 2:", out)
+
+    def test_faltan_o_sobran_frases_falla(self):
+        rc, out = correr(lambda doc: doc["frases_visibilidad"].pop())
+        self.assertEqual(rc, 1, out)
+        self.assertIn("números 1 a 10", out)
+        rc, out = correr(lambda doc: doc.pop("frases_visibilidad"))
+        self.assertEqual(rc, 1, out)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -967,13 +967,26 @@ tests:
     verifies: [FR-VIG-09]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.34 (P46): parte de host de la frase humana. (a) La tabla de 10 frases por causa del FSD (§25) es igual, causa por causa, a los textos de ha/avisos_texto.yaml (una sola fuente para Telegram, tablets y troubleshooting);
-      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni otra unidad de volumen que no sea el galón;
-      (c) con el hub simulado, cada caso de la tabla (valvula/state, evento ciego, falla_vref, falla_adc, falla_sonda, bloqueo_fuga, bateria_critica, nivel invalido) produce su frase en <= 1 min; con dos causas a la vez sale la de número menor;
-      (d) una sola frase por episodio y otra en el episodio siguiente; solo devuelve frases, ninguna orden a la válvula ni a la bomba
-    impl: null   # se escribe con el PR de HA y hub de FR-VIG-09 (después de la auditoría); extiende scripts/ci/avisos_texto_check.py
+      FSD 0.8.34 (P46): parte de texto de la frase humana. (a) La lista `frases_visibilidad` de ha/avisos_texto.yaml (10 causas) es igual, fila por fila, a la tabla de 10 frases del FSD (§25): una sola fuente para Telegram, tablets y troubleshooting;
+      (b) cada frase empieza con «No tengo visibilidad de…» (o «No sé si…»), es una sola frase de la forma «X; … hasta Z», termina en punto, no lleva códigos, números, voltios, mA, bar ni litros, ni marcadores, y no pasa de 260 caracteres.
+      Falla con una frase distinta de la tabla, con un código, un número, litros, dos frases o sin el patrón, y con una lista que no tenga los números 1 a 10. La guía de avisos sale del mismo yaml (generar_guia_avisos.py --comprobar)
+    impl: scripts/ci/avisos_texto_check.py, tests/host/test_avisos_texto.py   # CI job config-checks (paso «Textos de los avisos»)
+    status: implemented
+  - id: TC-VIG-A8
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-09]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.34 (P46): parte del hub de la frase humana. Con el hub simulado, cada caso de la tabla (valvula/state, evento ciego, falla_vref y falla_adc con la casa cerrada y abierta, falla_sonda, bloqueo_fuga, bateria_critica sin red, nivel invalido, otro cierre por seguridad)
+      produce la frase de `frases_visibilidad` que le toca en <= 1 min; con dos causas a la vez sale la de número menor; una sola frase por episodio y otra en el episodio siguiente; solo devuelve frases, ninguna orden a la válvula ni a la bomba
+    impl: null   # se escribe con el PR de HA y hub de FR-VIG-09 (después de la auditoría)
     status: not_run
-    xfail: {strict: true, reason: "los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido aún no siguen el patrón, faltan los de bloqueo_fuga y el hub no arma la frase (PR de HA y hub de FR-VIG-09, después de la auditoría reforzada)"}
+    xfail: {strict: true, reason: "el hub y HA todavía no eligen ni mandan la frase (PR de HA y hub de FR-VIG-09, después de la auditoría reforzada)"}
   - id: TC-VIG-A7
     shape: workflow
     kind: standard
@@ -3450,7 +3463,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (P44; comparación en testing/comparacion-fr-cai-time-clima.md)", nota: "subir fsd_inherits de clima 0.9.9 a 0.9.14 y pasar FR-CAI-A1…A4 y FR-TIME-A1/A2 a heredados (borrar el texto propio y apuntar a clima:FR-MQTT-10/11 y clima:FR-TIME-01/07/08). Hasta entonces quedan propios, con los ID, como equivalentes. Cambia la herencia de todo el plan (clima 0.9.10–0.9.14): necesita su revisión independiente"}
   - {date: 2026-12-19, origen: "FSD 0.8.34, ciego (P47)", nota: "el evento ciego sale sin campos: la causa (sondas, referencia o lector) la deduce el hub de falla_sonda, falla_vref y falla_adc; si se quiere la causa en el propio evento, es otro cambio de firmware. Un ciego que va y viene cada pocos segundos (falla suelta en el límite de 5 s) emitiría un evento por cada ida: no hay holgura de re-armado. Decisión de Rafael (19-dic): no poner tope ahora; se decide con datos de la prueba de banco. El cableado del evento en HA y hub va dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. No hay prueba de banco de FR-SON-06 todavía"}
   - {date: 2026-12-19, origen: "P-07, litros que quedan en código y pruebas (PR #188)", nota: "PR de código y pruebas, riesgo MEDIO, para quitar los litros que no son valores viejos citados: consumo_max_l de diagnostico/procedimientos/AGU-NIV-06.yaml y su lectura en diagnostico/motor.py, el resto del motor del hub y los nombres de pruebas (test_avisos_lectura.py y otras de host). Decisión de Rafael (19-dic): SOLO DESPUÉS de la auditoría reforzada y de que se unan #178 y #182; no se empieza antes. Se conservan los litros que citan valores viejos de la migración de la NVS (v1/v2 a v3) y su prueba, y la lectura de total_l de historiales viejos"}
-  - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (FR-VIG-09)", nota: "las pruebas de FR-VIG-09, FR-ENE-06 y FR-ENE-07 ya están en este plan como not_run con xfail (TC-VIG-A6 host, TC-VIG-A7 field, TC-ENE-A3 field, TC-ENE-A4 host; el evento `ciego` tiene TC-SON-A6); falta escribir su código (PR de HA y hub, y la puesta en marcha). Aparte: filas viejas del plan (TC-VIG-A5 y las de TC-MED de FSD 0.8.11) todavía citan litros en su texto; se pasan a galones con el mismo criterio de P-07. Los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido todavía no siguen el patrón «No tengo visibilidad de X; por seguridad hago Y hasta Z» y falta el de bloqueo_fuga (el de ciego ya existe desde 0.8.34): se cambian en el PR de HA y hub, no en el FSD"}
+  - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (FR-VIG-09)", nota: "las pruebas de FR-VIG-09, FR-ENE-06 y FR-ENE-07 están en este plan: TC-VIG-A6 (texto, implementada en CI), TC-VIG-A8 (hub), TC-VIG-A7 (field), TC-ENE-A3 (field), TC-ENE-A4 (host); el evento `ciego` tiene TC-SON-A6. Frases (19-dic): las 10 frases de la tabla del FSD ya están en ha/avisos_texto.yaml, sección frases_visibilidad (incluida la de bloqueo_fuga, fila 7), con su chequeo en CI. NO se cambiaron los textos de `eventos` de falla_sonda, falla_adc, falla_vref, bateria_critica y ciego: cada uno cubre varias filas de la tabla (falla_vref y falla_adc con la casa cerrada o abierta; falla_sonda con una o dos sondas; bateria_critica) y el evento no sabe cuál toca, así que pasarlos a una sola frase cambiaría su significado. Quedan para el PR de HA y hub de FR-VIG-09, que elige la frase por fila con lo que publica el nodo. Esos textos llevan además la hora y una explicación de qué hacer; la frase no. Pendiente también: falta el aviso de lectura nivel_invalido con la frase de la fila 9 (hoy sale por el texto de avisos_lectura). Aparte: filas viejas con litros ya pasadas a galones en #188"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (revisión propia)", nota: "preguntas abiertas de FR-VIG-09: (a) una frase de recuperación («Ya veo X; vuelvo a Y»), no pedida por el propietario; (b) la vía de respaldo cuando HA o la Pi están caídos (solo el vigilante externo avisa de eso, sin frase); (c) cola A-19: aplicar igual a seguridad, clima, tablero y sauna, con el H-NN que asigne Rafael"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (FR-ENE-07)", nota: "definir el umbral de la deriva de la batería (cuánto más rápido de lo que dice P45 avisa) y de dónde sale el consumo real (A-16, multímetro de Rafael); medir el drenado real con el sistema en vivo en la puesta en marcha (A-34)"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker

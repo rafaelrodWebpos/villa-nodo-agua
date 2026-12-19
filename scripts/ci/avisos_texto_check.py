@@ -34,6 +34,22 @@ for e, d in list(t.items()) + list(tl.items()):
     if "{hora}" not in (d or {}).get("texto", ""): err.append(f"{e}: el texto no lleva la {{hora}} (hora de RD)")
     if re.search(r"\bbar(es)?\b|\bkpa\b|\bmpa\b|°F|\butc\b", cuerpo, re.I): err.append(f"{e}: unidad o zona prohibida (°C y psi; hora de RD)")
     if re.search(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}|\d+\.\d+\.\d+\.\d+", cuerpo, re.I): err.append(f"{e}: dato de la casa en un repo público")
-print(f"{len(t)} textos + {len(tl)} de lectura; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
+# A-19 (P46, FR-VIG-09): las 10 frases de «No tengo visibilidad…»: la lista del yaml es igual a la tabla del FSD (§25)
+fv = doc.get("frases_visibilidad") or []
+i = fsd.find("| # | Causa | Lo que ya publica")
+tabla = {int(n): f for n, f in re.findall(r"^\| (\d+) \| .+? \| .+? \| «(.+?)» \|$", fsd[i:i + 8000], re.M)} if i >= 0 else {}
+if len(tabla) != 10: err.append(f"no pude leer la tabla de 10 frases del FSD §25 ({len(tabla)} encontradas)")
+if [r.get("id") for r in fv] != list(range(1, 11)): err.append(f"frases_visibilidad debe traer los números 1 a 10 en orden, trae {[r.get('id') for r in fv]}")
+for r in fv:
+    n, fr = r.get("id"), str(r.get("frase", ""))
+    for k in ("causa", "descripcion", "frase"):
+        if not r.get(k): err.append(f"frase {n}: falta {k}")
+    if n in tabla and fr != tabla[n]: err.append(f"frase {n}: no es igual a la fila {n} de la tabla del FSD")
+    if not re.match(r"^No (tengo visibilidad del? |sé si )", fr): err.append(f"frase {n}: debe empezar con «No tengo visibilidad de…» (o «No sé si…»)")
+    if fr.count(";") != 1 or " hasta " not in fr: err.append(f"frase {n}: debe ser «X; … hasta Z»")
+    if not fr.endswith(".") or fr.count(".") != 1: err.append(f"frase {n}: debe ser una sola frase que termine en punto")
+    if len(fr) > 260: err.append(f"frase {n}: demasiado larga ({len(fr)} caracteres)")
+    if re.search(r"\d|0x|\bbar(es)?\b|\bkpa\b|\bmpa\b|\bvoltios?\b|\bmA\b|g_ciego|litros?|\b_?[a-z]+_[a-z_]+\b|\{", fr, re.I): err.append(f"frase {n}: lleva un código, número, unidad prohibida o marcador")
+print(f"{len(t)} textos + {len(tl)} de lectura; {len(fv)} frases de visibilidad; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
 for x in err: print("::error title=avisos_texto::" + x)
 sys.exit(1 if err else 0)
