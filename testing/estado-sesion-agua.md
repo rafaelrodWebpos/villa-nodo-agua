@@ -1,5 +1,27 @@
 # Estado de la sesión AGUA (para retomar)
 
+## Al 19-dic-2026 (hora de RD) — estado guardado antes del /compact: P-07 (galones)
+
+**Nivel de riesgo:** CRÍTICO (firmware del nodo de agua, sin banco) · **Regla:** 4.1.
+
+**PR y rama:** #175 y #176 y #177 unidos; #180 unido (la CI compila el firmware en cada PR que toca código del nodo); **#178 abierto, SIN UNIR** (rama `contrato/p07-galones`: P-07 galones, CI verde, compilado en local con ESP-IDF v6.0.3 sin warnings); **#179 abierto** (procedimiento DAE: rearmar la columna 8; solo documento).
+
+**Decisiones:**
+- Calibración del medidor DAE = supuesto de fábrica (1 pulso = 1 galón); DAE-1 pendiente de la instalación (Rafael, 18-dic).
+- Nunca litros, solo galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (litros) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
+- Umbral de `nivel_atascado`: 50 gal (antes 200 L), 4 gal en el banco (antes 15 L).
+- #178 NO se une hasta el «autorizo» de Rafael. **Una sola auditoría reforzada**, al terminar la fase 2, sobre #178 y la fase 2 juntas, antes de instalar. Pedido ya escrito, sin lanzar: `testing/pedido-auditoria-p07.md`.
+- La línea DAE del protoboard está desmontada desde el 19-dic (no es falla).
+
+**Pendiente (próximo paso):**
+1. Fase 2 (PR aparte, DESPUÉS del /compact y cuando Rafael lo diga): `consumo_alerta_l` 20 L → `consumo_alerta_gal` 5 gal (rango 1–250), `consumo_diario_l` 50 L → `consumo_diario_gal` 13 gal (rango 3–500), campo `l` → `gal` en `consumo_casa_cerrada`, migración de la configuración guardada. Valores en `testing/p07-fase2-consumos.md` (rama de #178). Firmware crítico: autorización de Rafael para ese PR.
+2. PR de adaptación a aire y señal de vida: ya unido (#176). PR de ServerAlive: unido (#177).
+3. Banco: libre (broker apagado, candado libre); el MCP4728 quedó con A=1,8 V y B=2,133 V (no hay comando para ponerlos en 0; el próximo reinicio formal los repone).
+
+**Lo que NO está probado:** imagen de banco (solo producción compilada), flasheo, migración real de la NVS en un nodo, pruebas de banco de `test_med_pulsos`/`test_senales_reales`/`test_medidor_reposo` (solo compilan), calibración con agua (DAE-1).
+
+**TB-DIAG-NIV-05 (18-dic, con aire):** PASA, 10 galones contados, 8 en la ventana; el historial está en `test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json`.
+
 ## Al 18-dic-2026, 11:35 p. m. (hora de RD) — TC-DIAG-B1 / TB-DIAG-NIV-05: **PASA** (ruta del pulso con aire); lo vigente
 
 **Nivel de riesgo:** IMPORTANTE (TC-DIAG-B1) · **Regla:** 4.1. Historial: `test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json` (UTC; la corrida fue a las 11:19 p. m. RD).
