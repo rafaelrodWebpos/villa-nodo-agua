@@ -259,7 +259,7 @@ instalación, con la cubeta de C-INS-03.
    el plan:
    - TC-MED-A4: 1000 cierres con rebotes y el Wi-Fi caído a la mitad → 1000 exactos; persistencia
      tras `reiniciar` y tras un corte.
-   - TC-MED-A5: caudal 2271 L/h ± 5 % y 5 ± 1 publicaciones en 5 min; el medidor no mueve la válvula.
+   - TC-MED-A5: caudal 600 gal/h ± 5 % y 5 ± 1 publicaciones en 5 min; el medidor no mueve la válvula.
    - TC-MED-A6: el aviso de consumo con la casa cerrada sale de la cola cuando vuelve el broker.
    - TC-MED-A7: órdenes inválidas rechazadas.
    - TC-MED-A8: aviso de consumo diario.

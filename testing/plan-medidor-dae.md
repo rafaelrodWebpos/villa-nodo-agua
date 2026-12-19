@@ -17,7 +17,7 @@ Nivel de riesgo: **IMPORTANTE** (energía y medición) → CI + prueba corta de 
 
 | # | Pregunta | Por qué importa | Prueba |
 |---|---|---|---|
-| 1 | ¿Cuántos galones por pulso da? | `galones_por_pulso` de fábrica es 1,0; si es otro, los litros salen mal | DAE-1 (etiqueta) y DAE-3 (cubeta) |
+| 1 | ¿Cuántos galones por pulso da? | `galones_por_pulso` de fábrica es 1,0; si es otro, los galones salen mal | DAE-1 (etiqueta) y DAE-3 (cubeta) |
 | 2 | ¿Cuánto dura el cierre del reed al caudal máximo? | FR-MED-01 (P29) descarta cierres < 50 ms: si el reed cierra menos, el nodo pierde pulsos | DAE-3 |
 | 3 | ¿Rebota el reed? ¿Cuánto? | Rebotes > 50 ms contarían de más | DAE-3 y DAE-4 |
 | 4 | ¿Cuenta bien a caudal bajo (0,25 GPM)? | La fuga lenta de §6.7 se ve a caudal bajo | DAE-4 |

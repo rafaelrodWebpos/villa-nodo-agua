@@ -2,9 +2,9 @@
 
 | Archivo | Qué es |
 |---|---|
-| `vistas/agua.yaml` | Vista «Agua» del panel BETA 0.3: cisterna en % (umbral del 25 %, rojo por debajo), presión, consumo del día en galones y litros, válvula general y sensores de fuga |
+| `vistas/agua.yaml` | Vista «Agua» del panel BETA 0.3: cisterna en % (umbral del 25 %, rojo por debajo), presión, consumo del día en galones, válvula general y sensores de fuga |
 | `vistas/tiempo.yaml` | Vista «Tiempo»: estación exterior WS69 por el SDR |
-| `paquetes/agua.yaml` | Consumo del día desde el medidor del nodo: litros (`utility_meter` diario) y galones |
+| `paquetes/agua.yaml` | Consumo del día desde el medidor del nodo: galones (`utility_meter` diario) |
 | `paquetes/avisos_lectura.yaml` | Avisos de lectura no válida (FR-VIG-07): `nivel_invalido` y `presion_invalida` con dos publicaciones seguidas de `valido`=false; un solo aviso por episodio; usa ayudantes `input_number` e `input_boolean` y `script.agua_aviso` |
 | `paquetes/avisos_nodo.yaml` | Avisos al propietario por los eventos del nodo de agua (FR-VIG-02 a FR-VIG-06, con `flotador_pegado`) |
 | `paquetes/mantenimiento_agua.yaml` | Ventana de mantenimiento (P41): OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula con su resultado (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). Necesita `binary_sensor.agua_ventana_mantenimiento`, que sale del archivo de la casa con `scripts/casa/ha_agua.py` |
@@ -24,7 +24,7 @@ Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha
    `<dominio>.agua_<objeto>` (por ejemplo `sensor.agua_nivel_pct`, `valve.agua_valvula`,
    `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Solo vale al crear la entidad:
    si ya existían con otro ID, actualizar el firmware no las cambia; se borran o renombran una vez
-   en Ajustes → Entidades. HA en sistema métrico (el consumo en galones parte de litros).
+   en Ajustes → Entidades. El consumo del día se calcula en galones, sin pasar por litros.
    Nombre y zona de cada sonda: salen del archivo de la casa (D25; estructura en
    `casa/casa.ejemplo.yaml`, el real es privado). `python3 scripts/casa/ha_agua.py <casa.yaml>
    packages/agua_sondas.yaml` genera el paquete: nombre «Fuga · <zona>» y atributos `zona_id`,

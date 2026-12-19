@@ -925,7 +925,7 @@ tests:
     needs: [medidor-real, bench-operator-prompt, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       regla 4.10 y catálogo de largos de cable (Rafael, 13-dic): pieza y cable reales, una vez por tipo de señal;
-      medidor DAE real por optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-32): sin pulsos 2 min en reposo; cubeta de 5 galones → total_l + 18,93 ± 1,1 L; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
+      medidor DAE real por optoacoplador a 12 V (FSD 0.8.25, P42, C-HW-32): sin pulsos 2 min en reposo; cubeta de 5 galones → total_gal + 5 ± 0,3 gal; sin pulsos 2 min al cerrar la llave. La calibración fina es C-INS-03 (field). Sin reinicios. Ficha testing/fichas-piezas-en-camino.md §5
     impl: tests/bench/test_senales_reales.py::test_tc_med_b2_medidor_real (xfail por medidor-real)
     status: not_run
   - id: TC-BOM-B4
@@ -968,7 +968,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.34 (P46): parte de host de la frase humana. (a) La tabla de 10 frases por causa del FSD (§25) es igual, causa por causa, a los textos de ha/avisos_texto.yaml (una sola fuente para Telegram, tablets y troubleshooting);
-      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni litros (el agua, si aparece, en galones);
+      (b) cada frase sigue «No tengo visibilidad de X; por seguridad hago Y hasta Z», es una sola frase y no lleva códigos (g_ciego, 0x49, mA ni voltios), ni bar, ni otra unidad de volumen que no sea el galón;
       (c) con el hub simulado, cada caso de la tabla (valvula/state, evento ciego, falla_vref, falla_adc, falla_sonda, bloqueo_fuga, bateria_critica, nivel invalido) produce su frase en <= 1 min; con dos causas a la vez sale la de número menor;
       (d) una sola frase por episodio y otra en el episodio siguiente; solo devuelve frases, ninguna orden a la válvula ni a la bomba
     impl: null   # se escribe con el PR de HA y hub de FR-VIG-09 (después de la auditoría); extiende scripts/ci/avisos_texto_check.py
@@ -1187,9 +1187,9 @@ tests:
     verifies: [FR-VIG-08]
     needs: [hosted-ci]
     expect: >
-      parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 250 L de
+      parte de host del contrato de FR-VIG-08 (A-05), diagnostico/avisos_lectura.py. nivel_atascado con 66 gal de
       entrada y el nivel quieto 24 h solo si es con casa_cerrada=true o con el permiso de la bomba cortada,
-      contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 150 L,
+      contando solo esos tramos (no con la casa abierta y la bomba permitida, ni dentro de un periodo permitido de consumo con los 120 min de margen, ni sin esas señales, ni con 40 gal,
       ni con el nivel moviéndose más de 2 cm); nivel_deriva (mismo filtro de tramos; ni con la casa abierta y la bomba permitida, ni con una semana con menos de 24 h sin consumo) con 15 días de caída de 0,8 cm/día, también con un
       llenado a mitad (y no con 10 días ni con una semana sin caída), con ventana móvil de los últimos 14 días;
       un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
@@ -2935,7 +2935,7 @@ tests:
     ci_run: 46167626368
     evidence: CI host-tests (ctest), log del run 46167626368
     observed: >
-      FSD 0.8.11: 60/60 ms → 10 pulsos; 40 ms → 0; cierre con 5 rebotes de 3 ms → 1; 5 pulsos/s × 10 s → 50; 37,85 L y 56,78 L sin recalcular ni bajar; 2271 L/h con un pulso de 1 gal cada 6 s.
+      FSD 0.8.11: 60/60 ms → 10 pulsos; 40 ms → 0; cierre con 5 rebotes de 3 ms → 1; 5 pulsos/s × 10 s → 50; 10 gal y 15 gal sin recalcular ni bajar; 600 gal/h con un pulso de 1 gal cada 6 s.
   - id: TC-MED-A2
     shape: atomic
     kind: standard
@@ -2946,7 +2946,7 @@ tests:
     verifies: [FR-MED-05, FR-MED-06, FR-MED-08, FR-MED-09]
     needs: [hosted-ci]
     expect: >
-      casa_cerrada × periodo (sin, dentro, margen, vencido) × litros (19, 21): evento motivo=hora solo con true, fuera de periodo y 21 L, uno por episodio; 2,5 L/h durante 30 h → un evento motivo=diario al pasar de 50 L (hora 20) y ninguno más en 24 h; la suma de 24 h vuelve a 0 al reiniciar; una orden nueva no acorta el periodo y el reinicio lo borra, ninguno con false o dentro de periodos; una orden nueva solo alarga; nivel 100→112 cm sin pulsos → un medidor_falla, ninguno con pulsos o con el nivel en falla
+      casa_cerrada × periodo (sin, dentro, margen, vencido) × galones (19, 21): evento motivo=hora solo con true, fuera de periodo y 21 gal, uno por episodio; 2,5 gal/h durante 30 h → un evento motivo=diario al pasar de 50 gal (hora 20) y ninguno más en 24 h; la suma de 24 h vuelve a 0 al reiniciar; una orden nueva no acorta el periodo y el reinicio lo borra, ninguno con false o dentro de periodos; una orden nueva solo alarga; nivel 100→112 cm sin pulsos → un medidor_falla, ninguno con pulsos o con el nivel en falla
     impl: tests/host/test_medidor.c
     status: successful
     commit: 7a1a800
@@ -2954,7 +2954,7 @@ tests:
     ci_run: 46167626368
     evidence: CI host-tests (ctest), log del run 46167626368
     observed: >
-      FSD 0.8.11: casa_cerrada × periodo (sin, dentro, margen, vencido) × litros (19, 21): aviso de hora solo con true, fuera de periodo y 21 L; uno por episodio y otro tras una ventana sin pulsos; 2,5 L/h × 30 h → un aviso diario a la hora 20 solo con true y fuera de periodo; suma de 24 h en RAM; medidor_falla con 15 cm sin pulsos y no con pulsos ni con 9 cm.
+      FSD 0.8.11: casa_cerrada × periodo (sin, dentro, margen, vencido) × galones (19, 21): aviso de hora solo con true, fuera de periodo y 21 gal; uno por episodio y otro tras una ventana sin pulsos; 2,5 gal/h × 30 h → un aviso diario a la hora 20 solo con true y fuera de periodo; suma de 24 h en RAM; medidor_falla con 15 cm sin pulsos y no con pulsos ni con 9 cm.
   - id: TC-MED-A3
     shape: atomic
     kind: standard
@@ -3453,6 +3453,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-18, origen: "TC-VAL-B2 repetición (A-19, Rafael)", nota: "Eventos de los primeros segundos del arranque (falla_vref, falla_sonda, falla_adc, ciego/cierre por sondas) y el escaneo I2C: hoy salen en los primeros ~6 s y el UDP del nodo arranca a los ~11-28 s, así que se pierden (18-dic, TC-VAL-B2: el ciego se veía por val/est pero no su causa). Requisito: guardarlos en un búfer (RAM, y los de falla también en NVS) y publicarlos por UDP y por MQTT en cuanto haya conexión, con su edad; el aviso al dueño debe ser una frase simple y sin términos técnicos, la misma en Telegram, las tablets y el troubleshooting (p. ej. «la válvula se cerró porque no se pudo leer los sensores de agua: revisar la sonda 5 a 8»). Pruebas: host (búfer y reenvío al conectar, negativos de búfer lleno y reinicio) y banco corto (reset de la ES32-A y leer lo publicado). Mientras no exista, el banco usa scripts/bench/capturar_arranque.sh (serial). Número A-19 según el registro del propietario; H-?? (pendiente de número)"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (P44; comparación en testing/comparacion-fr-cai-time-clima.md)", nota: "subir fsd_inherits de clima 0.9.9 a 0.9.14 y pasar FR-CAI-A1…A4 y FR-TIME-A1/A2 a heredados (borrar el texto propio y apuntar a clima:FR-MQTT-10/11 y clima:FR-TIME-01/07/08). Hasta entonces quedan propios, con los ID, como equivalentes. Cambia la herencia de todo el plan (clima 0.9.10–0.9.14): necesita su revisión independiente"}
   - {date: 2026-12-19, origen: "FSD 0.8.34, ciego (P47)", nota: "el evento ciego sale sin campos: la causa (sondas, referencia o lector) la deduce el hub de falla_sonda, falla_vref y falla_adc; si se quiere la causa en el propio evento, es otro cambio de firmware. Un ciego que va y viene cada pocos segundos (falla suelta en el límite de 5 s) emitiría un evento por cada ida: no hay holgura de re-armado. Decisión de Rafael (19-dic): no poner tope ahora; se decide con datos de la prueba de banco. El cableado del evento en HA y hub va dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. No hay prueba de banco de FR-SON-06 todavía"}
+  - {date: 2026-12-19, origen: "P-07, litros que quedan en código y pruebas (PR #188)", nota: "PR de código y pruebas, riesgo MEDIO, para quitar los litros que no son valores viejos citados: consumo_max_l de diagnostico/procedimientos/AGU-NIV-06.yaml y su lectura en diagnostico/motor.py, el resto del motor del hub y los nombres de pruebas (test_avisos_lectura.py y otras de host). Decisión de Rafael (19-dic): SOLO DESPUÉS de la auditoría reforzada y de que se unan #178 y #182; no se empieza antes. Se conservan los litros que citan valores viejos de la migración de la NVS (v1/v2 a v3) y su prueba, y la lectura de total_l de historiales viejos"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (FR-VIG-09)", nota: "las pruebas de FR-VIG-09, FR-ENE-06 y FR-ENE-07 ya están en este plan como not_run con xfail (TC-VIG-A6 host, TC-VIG-A7 field, TC-ENE-A3 field, TC-ENE-A4 host; el evento `ciego` tiene TC-SON-A6); falta escribir su código (PR de HA y hub, y la puesta en marcha). Aparte: filas viejas del plan (TC-VIG-A5 y las de TC-MED de FSD 0.8.11) todavía citan litros en su texto; se pasan a galones con el mismo criterio de P-07. Los textos de ha/avisos_texto.yaml de falla_sonda, falla_adc, falla_vref, bateria_critica y nivel_invalido todavía no siguen el patrón «No tengo visibilidad de X; por seguridad hago Y hasta Z» y falta el de bloqueo_fuga (el de ciego ya existe desde 0.8.34): se cambian en el PR de HA y hub, no en el FSD"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-19 (revisión propia)", nota: "preguntas abiertas de FR-VIG-09: (a) una frase de recuperación («Ya veo X; vuelvo a Y»), no pedida por el propietario; (b) la vía de respaldo cuando HA o la Pi están caídos (solo el vigilante externo avisa de eso, sin frase); (c) cola A-19: aplicar igual a seguridad, clima, tablero y sauna, con el H-NN que asigne Rafael"}
   - {date: 2026-12-19, origen: "FSD 0.8.33, A-17 (FR-ENE-07)", nota: "definir el umbral de la deriva de la batería (cuánto más rápido de lo que dice P45 avisa) y de dónde sale el consumo real (A-16, multímetro de Rafael); medir el drenado real con el sistema en vivo en la puesta en marcha (A-34)"}

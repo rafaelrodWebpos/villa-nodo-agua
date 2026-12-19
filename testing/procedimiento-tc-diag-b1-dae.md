@@ -11,7 +11,7 @@ Rafael sopla aire por el medidor, sin cubeta, manguera ni llave, hasta que la es
 - **Calibración: supuesto de fábrica** (1 pulso = 1 galón; decisión de Rafael). No se mide. **DAE-1 (agua real) queda pendiente de la instalación** y no bloquea. El ±10 % de la cubeta (§4.2) queda fuera de esta variante.
 - **Pasos de Rafael con aire:** (1) pulsa Enter en cuanto salga el aviso, **antes de soplar** y en menos de 60 s; (2) espera 1 min sin tocar el medidor; (3) sopla hasta 5 galones, antes de los 8 min desde el Enter (5 pulsos = 5 galones; 4 quedan justos y 6 también pasan); (4) no toca nada hasta el final de los 10 min; (5) al aviso final pulsa Enter.
 - Los pulsos soplados **antes** del minuto de espera no cuentan como la tanda de la prueba.
-- Las secciones de abajo (cubeta, manguera, llave, litros) son de la variante con agua, que se hace en la instalación.
+- Las secciones de abajo (cubeta, manguera, llave, galones) son de la variante con agua, que se hace en la instalación.
 
 ## 0.1 Paso previo: rearmar la línea DAE (columna 8). **Desmontada desde el 19-dic-2026, ~7:10 a. m.**
 
