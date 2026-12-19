@@ -36,10 +36,10 @@ bool med_muestra(med_pulso_t *d, uint32_t t_ms, bool cerrado)
 
 double med_sumar(med_total_t *t, double galones_por_pulso)
 {
-    double l = galones_por_pulso > 0 ? galones_por_pulso * MED_L_POR_GAL : 0.0;
+    double g = galones_por_pulso > 0 ? galones_por_pulso : 0.0;
     t->pulsos++;
-    t->total_gal += galones_por_pulso > 0 ? galones_por_pulso : 0.0;
-    return l;
+    t->total_gal += g;
+    return g;
 }
 
 bool med_total_cargar(uint8_t ver, uint32_t pulsos, double total, med_total_t *t)
@@ -73,7 +73,7 @@ static void avanzar(med_consumo_t *c, uint32_t t_s)
     if (!c->inicio) { c->inicio = true; c->min_actual = m; return; }
     uint32_t pasos = m - c->min_actual;
     if (pasos > MED_MINUTOS) pasos = MED_MINUTOS;
-    for (uint32_t k = 1; k <= pasos; k++) c->l[(c->min_actual + k) % MED_MINUTOS] = 0.0f;
+    for (uint32_t k = 1; k <= pasos; k++) c->gal[(c->min_actual + k) % MED_MINUTOS] = 0.0f;
     c->min_actual = m;
 }
 
@@ -81,20 +81,20 @@ static float suma(const med_consumo_t *c, int minutos)
 {
     float s = 0.0f;
     if (minutos > MED_MINUTOS) minutos = MED_MINUTOS;
-    for (int k = 0; k < minutos; k++) s += c->l[(c->min_actual + MED_MINUTOS - (uint32_t)k) % MED_MINUTOS];
+    for (int k = 0; k < minutos; k++) s += c->gal[(c->min_actual + MED_MINUTOS - (uint32_t)k) % MED_MINUTOS];
     return s;
 }
 
-void med_consumo_pulso(med_consumo_t *c, uint32_t t_s, double litros, bool fuera)
+void med_consumo_pulso(med_consumo_t *c, uint32_t t_s, double galones, bool fuera)
 {
     avanzar(c, t_s);
     c->hay_pulso = true;
     c->ultimo_pulso_s = t_s;
-    if (fuera) c->l[c->min_actual % MED_MINUTOS] += (float)litros;
+    if (fuera) c->gal[c->min_actual % MED_MINUTOS] += (float)galones;
 }
 
 med_aviso_t med_consumo_evaluar(med_consumo_t *c, uint32_t t_s, bool casa_cerrada,
-                                int ventana_min, int alerta_l, int diario_l)
+                                int ventana_min, int alerta_gal, int diario_gal)
 {
     med_aviso_t a = {0};
     avanzar(c, t_s);
@@ -102,11 +102,11 @@ med_aviso_t med_consumo_evaluar(med_consumo_t *c, uint32_t t_s, bool casa_cerrad
     if (c->avisado_hora && (!c->hay_pulso || t_s - c->ultimo_pulso_s >= (uint32_t)ventana_min * 60u))
         c->avisado_hora = false;
     if (!casa_cerrada) return a;
-    float lh = suma(c, ventana_min);
-    if (!c->avisado_hora && lh > (float)alerta_l) { c->avisado_hora = true; a.hora = true; a.l_hora = lh; }
-    float ld = suma(c, MED_MINUTOS);                     /* FR-MED-09: una vez cada 24 h desde el aviso */
-    if (ld > (float)diario_l && (!c->avisado_dia || t_s - c->aviso_dia_s >= 86400u)) {
-        c->avisado_dia = true; c->aviso_dia_s = t_s; a.dia = true; a.l_dia = ld;
+    float gh = suma(c, ventana_min);
+    if (!c->avisado_hora && gh > (float)alerta_gal) { c->avisado_hora = true; a.hora = true; a.gal_hora = gh; }
+    float gd = suma(c, MED_MINUTOS);                     /* FR-MED-09: una vez cada 24 h desde el aviso */
+    if (gd > (float)diario_gal && (!c->avisado_dia || t_s - c->aviso_dia_s >= 86400u)) {
+        c->avisado_dia = true; c->aviso_dia_s = t_s; a.dia = true; a.gal_dia = gd;
     }
     return a;
 }

@@ -5,7 +5,7 @@
 # Campos:
 #   urgencia:   hoy | visita | info   (hoy = ir o llamar hoy; visita = revisar en la próxima visita; info = no pide acción)
 #   texto:      qué pasó (1 línea). Marcadores entre llaves, todos de los campos del evento (FSD §13.1):
-#               {hora} (hora de RD ya formateada por HA), {v}, {inactivas}, {hasta}, {motivo}, {l}, {ventana_min}
+#               {hora} (hora de RD ya formateada por HA), {v}, {inactivas}, {hasta}, {motivo}, {gal}, {ventana_min}
 #   que_hacer:  lo que hace el propietario
 #   mantenimiento: cuándo llamar
 # Unidades: °C y psi, nunca bar. Sin datos de ninguna casa.
@@ -98,7 +98,7 @@ eventos:
     mantenimiento: "No hace falta."
   consumo_casa_cerrada:
     urgencia: hoy
-    texto: "Sale agua con la casa cerrada: {l} L en {ventana_min} min, motivo {motivo} ({hora})."
+    texto: "Sale agua con la casa cerrada: {gal} gal en {ventana_min} min, motivo {motivo} ({hora})."
     que_hacer: "Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel."
     mantenimiento: "Llame si sigue o se repite: puede ser una fuga lenta."
   sondas_config:

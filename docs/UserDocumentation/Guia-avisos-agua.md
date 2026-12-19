@@ -20,7 +20,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 | 🔴 **falla de la referencia de medición** | La referencia de medición del nodo falló. Las lecturas no son confiables. | No toque el gabinete. Con la casa cerrada, el nodo cierra el agua por seguridad. | Llame: es una falla de placa. |
 | 🔴 **bomba bloqueada** | La bomba quedó bloqueada por cortes repetidos por seco. | Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo, y con agua. | Llame si no se resuelve con agua en la cisterna. |
 | 🔴 **batería crítica** | Batería crítica. Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. | Ahorre agua; se abre sola cuando vuelva la corriente. | Llame si pasa con luz de la red. |
-| 🔴 **consumo con la casa cerrada** | Sale agua con la casa cerrada: los litros que dice el aviso en los minutos que dice el aviso, con el motivo que dice el aviso. | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel. | Llame si sigue o se repite: puede ser una fuga lenta. |
+| 🔴 **consumo con la casa cerrada** | Sale agua con la casa cerrada: los galones que dice el aviso en los minutos que dice el aviso, con el motivo que dice el aviso. | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel. | Llame si sigue o se repite: puede ser una fuga lenta. |
 
 ## Avisos para la próxima visita
 

@@ -12,7 +12,7 @@ t = doc["eventos"]
 sec = fsd.split("**Avisos de lectura (A-03).**", 1)[1].split("### 13.2", 1)[0] if "**Avisos de lectura (A-03).**" in fsd else ""
 lectura_fsd = set(re.findall(r"^\| `([a-z_]+)` \|", sec, re.M))
 tl = doc.get("avisos_lectura") or {}
-MARCAS = {"hora", "v", "inactivas", "hasta", "motivo", "l", "ventana_min"}
+MARCAS = {"hora", "v", "inactivas", "hasta", "motivo", "gal", "ventana_min"}
 err = []
 if len(del_fsd) < 15: err.append(f"no pude leer la lista de eventos del FSD §13.1 ({len(del_fsd)} encontrados)")
 for e in sorted(del_fsd - set(t)): err.append(f"el evento {e} del FSD no tiene texto en ha/avisos_texto.yaml")

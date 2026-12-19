@@ -89,8 +89,8 @@ def test_tc_med_a4_conteo_y_persistencia(testbench, dut_slot, dut_mac, firmware,
 def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-MED-A5 · FR-MED-04, FR-MED-06, FR-MED-07 — con casa_cerrada=false, 5 min con un pulso cada
     6 s → 5 ± 1 `medidor`, caudal_gph ≈ 600 ± 5 %, total_gal creciente; con casa_cerrada=true y
-    permitir_consumo 30 min, 25 L a los 10 min → sin evento; tras `reiniciar` (sin periodo), con la
-    válvula abierta y el permiso PERMITIDA, 25 L → consumo_casa_cerrada y ni la válvula ni el
+    permitir_consumo 30 min, 7 gal a los 10 min → sin evento; tras `reiniciar` (sin periodo), con la
+    válvula abierta y el permiso PERMITIDA, 7 gal → consumo_casa_cerrada y ni la válvula ni el
     permiso cambian (FR-MED-07)."""
     tb = testbench
     nodo = _nodo(dut_mac)
@@ -109,7 +109,7 @@ def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, fir
             time.sleep(5)
             med = [json.loads(m["payload"]) for m in sub.mensajes() if m["topic"] == f"{base}/medidor"
                    and t_q < m["t"] and m["payload"]]
-            c.step("FR-MED-06: permitir_consumo 30 min; casa_cerrada=true; 25 L a los 10 min")
+            c.step("FR-MED-06: permitir_consumo 30 min; casa_cerrada=true; 7 gal a los 10 min")
             t_p = time.time()                          # el periodo antes que casa_cerrada: los 189 L de
             sub.publicar(f"{base}/medidor/set", json.dumps({"accion": "permitir_consumo", "min": 30}))
             time.sleep(2)                              # FR-MED-04 no deben disparar el aviso
@@ -118,7 +118,7 @@ def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, fir
             pulsos(tb, 7, 100, 2000)
             time.sleep(70)
             en_periodo = _consumo(sub.mensajes(), base, t_p)
-            c.step("FR-MED-07: reiniciar (sin periodo); abrir la válvula; 25 L")
+            c.step("FR-MED-07: reiniciar (sin periodo); abrir la válvula; 7 gal")
             t_r = _reiniciar(tb, dut_slot, reg)
             assert reg.esperar(re.escape(T11), 60, desde_ts=t_r), "sin OPERATIVO tras «reiniciar»"
             time.sleep(5)
@@ -154,7 +154,7 @@ def test_tc_med_a5_caudal_periodo_y_sin_efecto(testbench, dut_slot, dut_mac, fir
 
 @pytest.mark.necesita("bench-pulsos-medidor")
 def test_tc_med_a6_aviso_desde_la_cola(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
-    """TC-MED-A6 · FR-MED-05 — casa_cerrada=true; broker parado; 25 L en 10 min; broker arrancado
+    """TC-MED-A6 · FR-MED-05 — casa_cerrada=true; broker parado; 7 gal en 10 min; broker arrancado
     3 min después → un solo consumo_casa_cerrada desde la cola, con edad_s."""
     tb = testbench
     nodo = _nodo(dut_mac)
@@ -166,7 +166,7 @@ def test_tc_med_a6_aviso_desde_la_cola(testbench, dut_slot, dut_mac, firmware, r
             t0, reg = _a_operativo(tb, dut_slot, banco, c)
             time.sleep(5)
             _config(sub, base, "casa_cerrada", True)
-            c.step("Parar el broker; 7 pulsos (26,5 L) en 10 min")
+            c.step("Parar el broker; 7 pulsos (7 gal) en 10 min")
             banco.broker_off()
             t_q = time.time()
             pulsos(tb, 7, 100, 85_000)
@@ -190,7 +190,7 @@ def test_tc_med_a6_aviso_desde_la_cola(testbench, dut_slot, dut_mac, firmware, r
 @pytest.mark.necesita("bench-pulsos-medidor")
 def test_tc_med_a7_ordenes_invalidas(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
     """TC-MED-A7 · FR-MED-06 — permitir_consumo 30 min; luego min=0, min=721, {"accion":5} y 300 bytes
-    → cada una con orden_rechazada; el periodo no cambia (25 L después: sin evento ni nuevo
+    → cada una con orden_rechazada; el periodo no cambia (7 gal después: sin evento ni nuevo
     consumo_permitido) y uptime_s sigue creciendo."""
     tb = testbench
     nodo = _nodo(dut_mac)
@@ -231,8 +231,8 @@ def test_tc_med_a7_ordenes_invalidas(testbench, dut_slot, dut_mac, firmware, run
 
 @pytest.mark.necesita("bench-pulsos-medidor")
 def test_tc_med_a8_aviso_diario(testbench, dut_slot, dut_mac, firmware, run_dir, tmp_path):
-    """TC-MED-A8 · FR-MED-09 — casa_cerrada=true, consumo_alerta_l=1000, consumo_diario_l=10;
-    3 pulsos (11,4 L a 1,0 gal) → un consumo_casa_cerrada con motivo=diario, ninguno con motivo=hora."""
+    """TC-MED-A8 · FR-MED-09 — casa_cerrada=true, consumo_alerta_gal=250, consumo_diario_gal=3;
+    4 pulsos (4 gal a 1,0 gal por pulso) → un consumo_casa_cerrada con motivo=diario, ninguno con motivo=hora."""
     tb = testbench
     nodo = _nodo(dut_mac)
     base = f"sitio1/zona1/{nodo}"
@@ -242,21 +242,21 @@ def test_tc_med_a8_aviso_diario(testbench, dut_slot, dut_mac, firmware, run_dir,
         with _suscribir(tb, nodo) as sub:
             t0, reg = _a_operativo(tb, dut_slot, banco, c)
             time.sleep(5)
-            for p, v in (("casa_cerrada", True), ("consumo_alerta_l", 1000), ("consumo_diario_l", 10)):
+            for p, v in (("casa_cerrada", True), ("consumo_alerta_gal", 250), ("consumo_diario_gal", 3)):
                 _config(sub, base, p, v)
             t_p = time.time()
-            pulsos(tb, 3, 100, 2000)
+            pulsos(tb, 4, 100, 2000)
             time.sleep(70)
             msgs = sub.mensajes()
-            c.step("Restaurar consumo_alerta_l y consumo_diario_l de fábrica")
-            _config(sub, base, "consumo_alerta_l", 20)
-            _config(sub, base, "consumo_diario_l", 50)
+            c.step("Restaurar consumo_alerta_gal y consumo_diario_gal de fábrica")
+            _config(sub, base, "consumo_alerta_gal", 5)
+            _config(sub, base, "consumo_diario_gal", 13)
         ent = _ultimo_arranque(reg)
         _guardar(c, ent, msgs, t0)
         ev = _consumo(msgs, base, t_p)
         c.note("", "## Resultado", "", f"- eventos: {ev}")
         assert [e.get("motivo") for e in ev] == ["diario"], f"se esperaba un solo motivo=diario: {ev}"
-        c.passed("un consumo_casa_cerrada motivo=diario con 11,4 L")
+        c.passed("un consumo_casa_cerrada motivo=diario con 4 gal")
 
 
 @pytest.mark.necesita("bench-pulsos-medidor")
