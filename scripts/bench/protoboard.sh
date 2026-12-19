@@ -44,23 +44,34 @@ HORA="$(date -u +%Y%m%dT%H%M%SZ)"
 DIR="test-results/protoboard"; mkdir -p "$DIR"
 LOCAL="$DIR/$HORA-$PRUEBA-$(git rev-parse --short HEAD).log"
 CTL="${TMPDIR:-/tmp}/protoboard-ssh-%C"
-SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+# ServerAlive: si se pierde la Pi (red, corte, congelamiento del ssh -t) el ssh sale con error a los ~60 s
+# (15 s × 4) en vez de quedarse colgado, y la prueba se marca «NO SE PUDO MEDIR (código 255)».
+SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+# Registro «vivo»: lo que sale en pantalla se escribe al disco DURANTE la prueba (si el ssh se congela o muere,
+# queda lo que se alcanzó a ver). Si luego no se puede traer el registro de la Pi, este pasa a ser el registro.
+VIVO="${LOCAL%.log}-vivo.log"
+: > "$VIVO"
 
 scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py "$DESTINO:/tmp/protoboard_agua.py"
 ARGS=("$PRUEBA" --salida /tmp/protoboard_agua.log "$@")
 [ -n "$BASE" ] && ARGS+=(--base "$BASE")
 [ "$PRUEBA" = dae ] && ARGS+=(--salida-traza /tmp/protoboard_dae.txt)
 set +e
-ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")"
-RC=$?
+ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")" 2>&1 | tee -a "$VIVO"
+RC=${PIPESTATUS[0]}
 set -e
-scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_agua.log" "$LOCAL" || echo "AVISO: no se trajo el registro"
+sed -i 's/\r$//' "$VIVO"
+[ "$RC" = 255 ] && echo "AVISO: se perdió la conexión con la Pi (ssh código 255): la prueba no terminó; ver $VIVO"
+if ! scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_agua.log" "$LOCAL"; then
+  echo "AVISO: no se trajo el registro de la Pi; queda el registro vivo como registro"
+  cp "$VIVO" "$LOCAL"
+fi
 if [ "$PRUEBA" = dae ]; then
   scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_dae.txt" "${LOCAL%.log}-flancos.txt" || echo "AVISO: no se trajo la traza"
 fi
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
 # Ningún ID de nodo en la evidencia (Rafael, 12-dic-2026): agua-xxxxxx, como la MAC
-for f in "$LOCAL" "${LOCAL%.log}-flancos.txt"; do [ -f "$f" ] && python3 scripts/ci/ids_nodo.py --redactar "$f"; done
+for f in "$LOCAL" "$VIVO" "${LOCAL%.log}-flancos.txt"; do [ -f "$f" ] && python3 scripts/ci/ids_nodo.py --redactar "$f"; done
 [ -f "$LOCAL" ] && echo "registro: $LOCAL"
 case $RC in 0) echo "PASA";; 1) echo "FALLA";; *) echo "NO SE PUDO MEDIR (código $RC)";; esac
 exit $RC
