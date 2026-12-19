@@ -5,7 +5,7 @@ con el mismo formato que las guías de seguridad, tablero y piloto.
   python3 scripts/guias/generar_guia_avisos.py             # escribe la guía
   python3 scripts/guias/generar_guia_avisos.py --comprobar # CI: la guía del repo es la que sale del yaml (código 1 si no)
 
-Reglas: «hoy» → sección 🔴; «visita» → próxima visita; «info» → solo informan. Los marcadores {hora}, {v}, {l}…
+Reglas: «hoy» → sección 🔴; «visita» → próxima visita; «info» → solo informan. Los marcadores {hora}, {v}, {gal}…
 se cambian por una frase («el valor del aviso»). Sin «bar» ni datos de ninguna casa; presión en psi."""
 import pathlib
 import re
@@ -30,7 +30,7 @@ NOMBRES = {
     "nivel_invalido": "nivel inválido", "presion_invalida": "presión inválida", "nivel_atascado": "nivel atascado",
     "nivel_deriva": "nivel con deriva",
 }
-MARCAS = [("motivo {motivo}", "con el motivo que dice el aviso"), ("{l} L", "los litros que dice el aviso"),
+MARCAS = [("motivo {motivo}", "con el motivo que dice el aviso"), ("{gal} gal", "los galones que dice el aviso"),
           ("{ventana_min} min", "los minutos que dice el aviso"), ("hasta las {hasta}", "hasta la hora que dice el aviso"),
           ("ahora {v}", "ahora activado o desactivado"), ("{inactivas}", "las que dice el aviso"),
           ("{motivo}", "el que dice el aviso")]
