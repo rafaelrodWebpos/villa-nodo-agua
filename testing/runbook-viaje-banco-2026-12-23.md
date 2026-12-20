@@ -29,13 +29,18 @@ cd ~/villa/villa-nodo-agua && bash scripts/bench/autodiagnostico_banco.sh --rapi
 ```
 Debes ver: «Banco sano: bus y DAC estables (10 de 10)» y «código: 0». Si no coincide: haz solo la acción que diga la pantalla («Acción:») y repite una vez (el significado de cada código está en el cuerpo de `autodiagnostico_banco.sh`: 0 sano, 3 falla física, 4 software o reintento, 2 NO SE PUDO MEDIR). Si repite la misma señal, regla 4.11: se aparca con su motivo y el viaje sigue.
 
-### PASO A4 — Guardar lo corrido (laptop)
+### PASO A4 — Comprobar y guardar lo de la Pi antes de apagar (laptop → Pi, solo lectura)
 ```
-cd ~/villa/villa-nodo-agua && git status --short | grep -E "test-results/(banco|diagnostico|protoboard)" | head -20
+cd ~/villa/villa-nodo-agua && bash scripts/bench/preparar_viaje.sh; echo "código: $?"
 ```
-Debes ver: la lista de resultados nuevos que aún no están en el repo (puede estar vacía). Si no coincide: no se borra nada; avisa al PM qué archivos hay para decidir si se suben.
+Debes ver, según el código de la última línea:
+- **código: 0** → «LISTO PARA APAGAR: candado libre, árbol limpio, nada corriendo en la Pi y su /tmp guardado aquí (N archivos)», la línea «qué quedó corrido» y la ruta «estado: test-results/banco/<fecha UTC>-estado-previo-viaje.json». Qué hacer: seguir al PASO A5.
+- **código: 3** → «NO APAGAR TODAVÍA: …» con el motivo: el candado está tomado, hay cambios sin commit o hay una prueba corriendo en la Pi. Qué hacer: **no sigas al A5**. Si es el candado o la prueba, espera a que termine (o avisa al PM); si son cambios sin commit, súbelos o guárdalos y repite este paso. No hay que revisar cables.
+- **código: 2** → «NO SE PUDO MEDIR: …» con lo que falta: la Pi no respondió por ssh (carga la llave con `ssh-add -t 8h` y comprueba la red), no se pudo copiar un archivo de la Pi (no se borró nada) o falta el archivo `.env`. Qué hacer: **no sigas al A5**; arregla lo que dice y repite este paso una vez. Si vuelve a dar 2: regla 4.11, un solo intento de 15 min y se avisa al PM; sin fotos.
 
-### PASO A5 — Apagar el AP y el broker del banco (laptop → Pi)
+Solo se pasa al A5, A6 y A7 si salió **código: 0**. El script solo lee en la Pi: no borra, no escribe y no apaga nada. Los resultados nuevos que quedan en la laptop sin subir al repo los cuenta la línea «qué quedó corrido»; no se borra nada y el PM decide si se suben.
+
+### PASO A5 — Apagar el AP y el broker del banco (laptop → Pi; solo si el A4 salió con código 0)
 ```
 cd ~/villa/villa-nodo-agua && bash scripts/bench/dejar_operativo.sh --apagar
 ```
