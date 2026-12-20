@@ -6,6 +6,12 @@ Con Rafael en casa. Cada paso dice **dónde** se hace (laptop / Pi del banco / E
 Placa del nodo: **ES32-A** (SLOT2). Los comandos están copiados de los scripts del repo, no de memoria.
 **Nivel de riesgo:** CRÍTICO (TC-VAL-B2, cierre de válvula) e IMPORTANTE (TC-DIAG-B1, regresión) · **Regla:** 4.1, y 4.11 si falla una pieza del banco (un intento de 15 min y se aparca).
 
+## Estado real del banco (confirmado el 20-dic-2026; léelo antes de escribir un paso físico)
+- **No hay convertidor de nivel (HiLetgo) conectado.** El MCP4728 (el módulo rojo) está en el protoboard y se alimenta del VDD de 3,3 V de la Pi; el HiLetgo y el «tramo de 5 V» (`docs/Method/project/llegada-piezas.md` §1) son un plan, no el banco de hoy.
+- Pines impresos del MCP4728, tira de abajo: GND · A · B · C · D · **VCC** (se llama VCC, no VDD).
+- Ninguna frase de pantalla ni de este runbook puede nombrar una pieza que el banco no tenga ni una acción que no esté definida (por ejemplo, no hay una acción de «apagar y encender» un tramo).
+- Autodiagnóstico en vida real: `bash scripts/bench/autodiagnostico_banco.sh --rapido` (20-dic, 8:10 a. m.: sano, 10 de 10).
+
 ## Lo físico de un vistazo (lo que necesita a Rafael)
 | # | Cuándo | Dispositivo | Qué hace Rafael | Qué debe ver |
 |---|---|---|---|---|
