@@ -792,6 +792,24 @@ tests:
     status: successful
     commit: 418df8d
     date: 2026-12-20
+  - id: TC-CI-FSDPENDING
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    nivel: confort   # herramienta de CI: solo lee el plan
+    verifies: []   # herramienta de CI; no prueba el nodo
+    needs: [hosted-ci]
+    expect: >
+      scripts/ci/fsd_pending_check.py pasa con el plan real y rechaza, con una línea de error cada una: una entrada sin
+      date, origen o nota; una fecha que no es fecha; un origen vacío; una nota de menos de 30 caracteres; claves no
+      permitidas; una entrada repetida; la unidad de volumen prohibida; y un número sin asignar mal escrito (debe ser
+      «H-?? (pendiente de número)» o «CR-TB-?? (pendiente de número)»)
+    impl: "tests/host/test_fsd_pending.py"
+    status: successful
+    commit: 6b64552
+    date: 2026-12-20
   - id: TC-BANCO-OP1
     shape: atomic
     kind: standard
