@@ -12,6 +12,12 @@
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-06      # deriva a escala            (~31 min)
 #   scripts/bench/diagnostico.sh todo
 # Necesita el broker del banco y el nodo del SLOT2 publicando. Lee .env como protoboard.sh.
+# Códigos de salida (no cambian; aquí quedan escritos):
+#   0 = PASA (el verificador dio el código y la primera causa esperados)
+#   1 = FALLA (el verificador no los encontró: la prueba se midió y no pasó)
+#   3 = BLOQUEADO (el verificador no pudo decidir con lo grabado)
+#   2 = NO SE PUDO MEDIR (no se lanzó, la Pi no respondió, la corrida murió o el historial no es de esta corrida;
+#       nunca cuenta como PASA ni como FALLA del nodo)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
