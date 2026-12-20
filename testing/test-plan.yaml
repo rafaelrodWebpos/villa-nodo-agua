@@ -766,7 +766,8 @@ tests:
       scripts del banco usan ssh -q (sin la IP del banco en pantalla) y ninguna salida trae IP, MAC ni ID de nodo.
       Los avisos de TB-DIAG-NIV-05 salen como cinco pasos numerados, una acción por número, contados desde el Enter
       (0:00, 1:00, 8:00, 10:00) con el reloj «t = mm:ss desde tu Enter» cada 10 s y sin «antes de»; la misma falla
-      física dos veces seguidas da «aparcar, regla 4.11». La escritura de prueba y el reflejo en el nodo quedan
+      física dos veces seguidas da «aparcar, regla 4.11». El convertidor de nivel es opcional (--convertidor, apagado): sin él ninguna frase nombra
+      una pieza que el banco no tiene ni manda a apagar nada. La escritura de prueba y el reflejo en el nodo quedan
       fuera hasta confirmar con el banco que el canal D del MCP4728 no mueve nada
     impl: "tests/host/test_autodiagnostico_banco.py + tests/host/test_diagnostico_banco_operador.py + tests/host/test_diagnostico_sh.py + tests/host/test_protoboard_sh.py (CI, job host-tests) + tests/bench/autodiagnostico_banco.py + scripts/bench/{autodiagnostico_banco.sh,verificar_corrida.py,regla_411.py}"
     status: successful
