@@ -37,9 +37,8 @@ PIN_SDA, PIN_SCL = 2, 3     # BCM de SDA1 y SCL1 de la Pi
 
 ERR_NACK, ERR_BUS, ERR_TIEMPO = 121, 5, 110
 
-# Etiquetas IMPRESAS en los módulos del banco: la acción cita estas, no «el cable de la columna tal».
-# Cuando el banco tenga cables etiquetados con la hoja de cables (compartido/etiquetado-nodos-cables.md),
-# se pasan con --etiquetas archivo.json (misma forma) y reemplazan estas.
+# Lo IMPRESO en los módulos del banco (decisión de Rafael, 20-dic: no se etiquetan cables en el protoboard): cada
+# acción de «reasentar» dice qué módulo y qué pin impreso tocar, de modo que baste mirar la placa.
 ETIQUETAS = {
     "sda_dac": "el pin impreso «SDA» del MCP4728",
     "scl_dac": "el pin impreso «SCL» del MCP4728",
@@ -234,7 +233,6 @@ def main(argv=None):
     p.add_argument("--i2c", default="/dev/i2c-1")
     p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=DAC_DIR)
     p.add_argument("--esperadas", default="", help="otras direcciones montadas, p. ej. 0x20,0x21")
-    p.add_argument("--etiquetas", help="JSON con las etiquetas de cable que reemplazan las impresas")
     p.add_argument("--id-corrida", required=True)
     p.add_argument("--salida", required=True)
     a = p.parse_args(argv)
@@ -242,10 +240,6 @@ def main(argv=None):
         print("NO SE PUDO MEDIR: sin --rapido no hay nada que correr en esta versión (la escritura de prueba es el PR 2)")
         return 2
     inicio = int(time.time())
-    et = None
-    if a.etiquetas:
-        with open(a.etiquetas, encoding="utf-8") as f:
-            et = json.load(f)
     esperadas = [a.dac_addr] + [int(x, 0) for x in a.esperadas.split(",") if x.strip()]
     from protoboard_agua import BusI2C, Pines
     if not os.path.exists(a.i2c):
@@ -257,7 +251,7 @@ def main(argv=None):
             m = recolectar(bus, Pines(), esperadas, a.dac_addr)
         finally:
             bus.cerrar()
-        res = clasificar(m, et)
+        res = clasificar(m)
     print(res["frase"], flush=True)
     with open(a.salida, "w", encoding="utf-8") as f:
         json.dump(armar_salida(m, res, a.id_corrida, inicio), f, ensure_ascii=False)

@@ -31,6 +31,11 @@ MA_NORMAL = 12.0           # 1,8 V en el shunt: nivel válido a mitad de rango
 MA_ALTO = 21.0             # 3,15 V: > 20,5 mA (FR-NIV-02)
 
 
+def mmss(s):
+    s = int(s)
+    return f"{s // 60}:{s % 60:02d}"
+
+
 def v_de_ma(ma):
     return ma * SHUNT_OHM / 1000.0
 
@@ -54,6 +59,26 @@ class Grabacion:
         fin = time.monotonic() + s
         while time.monotonic() < fin:
             self.mqtt.bombear(0.5)
+
+    def guiado(self, total_s, pasos, cada_s=10):
+        """A-21 §6.2: después del Enter de Rafael, durante `total_s` s: dice cada paso a su hora (`pasos` =
+        [(segundo desde el Enter, texto)]) y pone en pantalla «t = mm:ss desde tu Enter» cada `cada_s` s.
+        Todo se cuenta desde el Enter; el MQTT sigue vivo mientras tanto."""
+        t0 = time.monotonic()
+        pend = sorted(pasos, key=lambda x: x[0])
+        reloj = 0
+        while True:
+            t = time.monotonic() - t0
+            if t >= total_s:
+                break
+            while pend and t >= pend[0][0]:
+                self.nota(pend.pop(0)[1])
+            if t >= reloj:
+                print(f"    t = {mmss(t)} desde tu Enter", flush=True)
+                reloj += cada_s
+            self.mqtt.bombear(0.5)
+        for _, texto in pend:          # un paso a la hora exacta del final sale al terminar
+            self.nota(texto)
 
     def operador(self, texto):
         """Paso físico: el operador lo hace y pulsa Enter (sesión ssh -t)."""
@@ -105,12 +130,22 @@ def caso_04(g):
     g.esperar(60)
 
 
+# A-21 §6.2: una acción por número, todo contado desde el Enter de Rafael, nada de «antes de» ni condiciones sueltas.
+PASO1_05 = ("PASO 1 de 5: pulsa Enter. No hay prisa: el script espera todo lo que tardes. Ese Enter es el segundo 0 "
+            "y todo lo demás se cuenta desde él. Qué debes ver: «t = mm:ss desde tu Enter» cada 10 s.")
+PASOS_05 = [
+    (0, "PASO 2 de 5: espera 60 segundos sin tocar el medidor (cuenta hasta 60). Qué debes ver: la esfera quieta."),
+    (60, "PASO 3 de 5: AHORA empieza a soplar aire por el medidor hasta que la esfera avance 5 galones. Tienes hasta "
+         "el minuto 8:00 desde tu Enter. Qué debes ver: la esfera avanza 5 galones y el total del medidor sube "
+         "5 galones (5 pulsos)."),
+    (480, "PASO 4 de 5: suelta y no toques nada hasta el minuto 10:00. Qué debes ver: la esfera quieta."),
+]
+
+
 def caso_05(g):
     g.lazo(MA_NORMAL); g.esperar(30)
-    g.operador("Pulsa Enter YA, antes de soplar (en menos de 60 s). Después espera 1 min sin tocar el medidor y "
-               "sopla aire por el medidor DAE hasta que la esfera avance 5 galones (antes de los 8 min). "
-               "Qué debes ver: la esfera avanza 5 galones y el total del medidor sube 5 galones (5 pulsos).")
-    g.esperar(600)
+    g.operador(PASO1_05)
+    g.guiado(600, PASOS_05)
 
 
 def caso_06(g):
@@ -123,7 +158,7 @@ def caso_06(g):
 CASOS = {"TB-DIAG-NIV-01": caso_01, "TB-DIAG-NIV-02": caso_02, "TB-DIAG-NIV-03": caso_03,
          "TB-DIAG-NIV-04": caso_04, "TB-DIAG-NIV-05": caso_05, "TB-DIAG-NIV-06": caso_06}
 DESHACER = {"TB-DIAG-NIV-04": "Vuelve a poner el cable SDA de la ADS1115 0x4A. Qué debes ver: el nivel válido otra vez.",
-            "TB-DIAG-NIV-05": "Ya no soples. Qué debes ver: la esfera quieta; pulsa Enter para terminar."}
+            "TB-DIAG-NIV-05": "PASO 5 de 5: pulsa Enter para terminar. Qué debes ver: la esfera quieta (ya pasaron los 10 minutos)."}
 
 
 def correr(caso, args):

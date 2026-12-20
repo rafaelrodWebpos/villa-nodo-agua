@@ -44,4 +44,6 @@ ssh "${SSHO[@]}" "$DESTINO" "rm -f $REMOTO" 2>/dev/null || true
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
 python3 scripts/bench/verificar_corrida.py json "$LOCAL" "$ID" || exit 2
 echo "resultado: $LOCAL"
+# Regla 4.11: la misma falla física dos veces seguidas → aparcar, no pedir una tercera acción
+python3 scripts/bench/regla_411.py "$LOCAL" || true
 exit "$RC"

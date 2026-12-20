@@ -25,6 +25,7 @@ def cargar(ruta, nombre):
 
 ad = cargar("tests/bench/autodiagnostico_banco.py", "ad")
 vc = cargar("scripts/bench/verificar_corrida.py", "vc")
+r411 = cargar("scripts/bench/regla_411.py", "r411")
 
 fallos = []
 
@@ -227,6 +228,20 @@ with tempfile.TemporaryDirectory() as t:
     check(not vc.verificar_log(log_v, "N")[0], "(p) registro viejo sin id debe rechazarse")
     check(vc.verificar_log(log_n, "N")[0], "(p) registro con el id debe aceptarse")
 
+# regla 4.11: la misma falla física dos veces seguidas → aparcar (no una tercera acción); otra falla o sano reinicia
+with tempfile.TemporaryDirectory() as t:
+    est = os.path.join(t, "e.json")
+    f1 = {"codigo": 3, "senal": "MCP4728"}
+    check(r411.evaluar(f1, est, ahora=1000) is None, "4.11: la 1.ª vez no aparca")
+    ap = r411.evaluar(f1, est, ahora=1100)
+    check(ap is not None and "regla 4.11" in ap and "MCP4728" in ap, f"4.11: la 2.ª vez seguida aparca: {ap}")
+    check(r411.evaluar({"codigo": 3, "senal": "SDA"}, est, ahora=1200) is None, "4.11: otra falla reinicia la cuenta")
+    check(r411.evaluar({"codigo": 3, "senal": "SDA"}, est, ahora=1300) is not None, "4.11: SDA dos veces aparca")
+    check(r411.evaluar({"codigo": 0, "senal": None}, est, ahora=1400) is None, "4.11: sano reinicia")
+    check(r411.evaluar(f1, est, ahora=1500) is None, "4.11: tras sano vuelve a contar desde 1")
+    check(r411.evaluar(f1, est, ahora=1500 + r411.VENTANA_S + 1) is None, "4.11: fuera de los 30 min no cuenta como seguida")
+    check(r411.evaluar({"codigo": 4, "senal": None}, est, ahora=9999) is None, "4.11: software/reintento nunca aparca")
+
 # ninguna salida trae IP, MAC ni ID de nodo
 for c in casos:
     check(not RE_RED.search(todo_res(c)), f"salida con datos de red: {todo_res(c)[:120]}")
@@ -240,6 +255,8 @@ for sh in ("diagnostico.sh", "protoboard.sh", "autodiagnostico_banco.sh"):
     check(re.search(r"SSHO=\(-q ", t) is not None, f"{sh}: ssh sin -q (mostraría la IP del banco)")
     check("verificar_corrida.py" in t, f"{sh}: no verifica que el resultado sea de esta corrida")
     check("--id-corrida" in t, f"{sh}: no pasa el id de la corrida")
+check("regla_411.py" in open(os.path.join(RAIZ, "scripts/bench/autodiagnostico_banco.sh"), encoding="utf-8").read(),
+      "autodiagnostico_banco.sh: debe aplicar la regla 4.11")
 check("ssh-add" in open(os.path.join(RAIZ, "scripts/bench/autodiagnostico_banco.sh"), encoding="utf-8").read(),
       "autodiagnostico_banco.sh: si la Pi no responde debe decir qué hacer (llave)")
 db = open(os.path.join(RAIZ, "tests/bench/diagnostico_banco.py"), encoding="utf-8").read()
