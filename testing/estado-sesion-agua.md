@@ -13,7 +13,7 @@
 
 **Pendiente, en orden (todo en `fsd_pending` de `testing/test-plan.yaml`):**
 1. Auditoría y «autorizo»; unir la cadena en orden.
-2. PR de código y pruebas con los litros que quedan (`consumo_max_l` de AGU-NIV-06, motor del hub, nombres de pruebas), riesgo MEDIO, **solo después de la auditoría y de unir #178 y #182**.
+2. ~~PR de código y pruebas con los litros que quedan~~ **Hecho:** #196 unido a main (19-dic); la entrada de `fsd_pending` se quitó con el PR de cierre.
 3. PR de HA y hub de FR-VIG-09 (frases con el patrón, texto de `bloqueo_fuga`, cableado de `ciego`).
 4. Subir la herencia de clima a 0.9.14 (ronda propia).
 5. Tras unir: reconstruir las copias de trabajo (`agua-banco`, `agua-tareas`, `seg-fsd-ota`, `seg-ota-pr1`, `villa-nodo-seguridad`) y avisar a paneles de HA o tablero que lean `sensor.agua_medidor_total` en litros.

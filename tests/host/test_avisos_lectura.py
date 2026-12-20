@@ -46,7 +46,7 @@ def atascado(h, ahora=None):
 class NivelAtascado(unittest.TestCase):
     QUIETO = staticmethod(lambda t: 150.0 + (0.3 if int(t / 600) % 2 else 0.0))
 
-    def test_a_casa_cerrada_todo_el_dia_con_250_l_avisa(self):
+    def test_a_casa_cerrada_todo_el_dia_con_65_gal_avisa(self):
         h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: True)
         ev = atascado(h)
         self.assertIsNotNone(ev)
@@ -57,7 +57,7 @@ class NivelAtascado(unittest.TestCase):
         h = historial(25, self.QUIETO, lambda t: 65 / 24, bomba=lambda t: "cortada")
         self.assertIsNotNone(atascado(h))
 
-    def test_casa_abierta_y_bomba_permitida_no_avisa_aunque_entren_250_l(self):
+    def test_casa_abierta_y_bomba_permitida_no_avisa_aunque_entren_65_gal(self):
         """El falso positivo que se quiso quitar: el flotador rellena a la par del gasto."""
         h = historial(25, self.QUIETO, lambda t: 65 / 24, cerrada=lambda t: False, bomba=lambda t: "permitida")
         self.assertIsNone(atascado(h))
@@ -66,7 +66,7 @@ class NivelAtascado(unittest.TestCase):
         self.assertIsNone(atascado(historial(25, self.QUIETO, lambda t: 65 / 24)))
 
     def test_solo_cuentan_los_tramos_sin_consumo(self):
-        """Casa cerrada solo la mitad del día: los litros de la otra mitad no suman."""
+        """Casa cerrada solo la mitad del día: los galones de la otra mitad no suman."""
         cerrada = lambda t: t < 12 * H
         h = historial(25, self.QUIETO, lambda t: 80 / 24, cerrada=cerrada, bomba=lambda t: "permitida")
         self.assertIsNone(atascado(h))                  # ~40 gal dentro de los tramos
@@ -85,7 +85,7 @@ class NivelAtascado(unittest.TestCase):
         self.assertIsNone(atascado(self._con_periodo(h, 0.5, 25 * 60)))
 
     def test_a5_solo_cuentan_las_horas_fuera_del_periodo(self):
-        """Periodo permitido las primeras 12 h: los litros de esas horas no suman."""
+        """Periodo permitido las primeras 12 h: los galones de esas horas no suman."""
         h = historial(25, self.QUIETO, lambda t: 80 / 24, cerrada=lambda t: True)
         self.assertIsNotNone(atascado(h))                                   # 80 gal en el día
         con = atascado(self._con_periodo(h, 0.0, 12 * 60))
@@ -126,7 +126,7 @@ class NivelAtascado(unittest.TestCase):
         for malo in (None, nan, inf, "30", -5, 50000, True):
             self.assertIsNone(al.muestra_consumo_permitido(0.0, malo), malo)
 
-    def test_b_150_l_no_avisa(self):
+    def test_b_40_gal_no_avisa(self):
         h = historial(25, self.QUIETO, lambda t: 40 / 24, cerrada=lambda t: True)
         self.assertIsNone(atascado(h))
 
