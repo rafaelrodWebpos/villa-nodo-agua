@@ -496,7 +496,7 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 | #207 | TC-DIAG-B1: nota por caso en el plan, sin cambiar el status | unido | `7a13db4` |
 | #208 | Runbook técnico del viaje del banco (23–28 dic) y estado real del banco | unido | `5245f4d` |
 | #209 | `scripts/bench/preparar_viaje.sh` (solo lectura en la Pi) + prueba de host | unido | `e3d4ab0` |
-| #210 | Runbook del viaje: el PASO A4 usa `preparar_viaje.sh` | abierto, lo revisa el PM | — |
+| #210 | Runbook del viaje: el PASO A4 usa `preparar_viaje.sh` | unido | `32d9314` |
 
 - **A-21 hecha y validada en el camino sano:** corrida real de Rafael a las 8:10 a. m.: «Banco sano: bus y DAC estables (10 de 10)», código 0, `test-results/banco/20261220T121019Z-autodiagnostico.json` (`id_corrida` de esa corrida, con el commit del #203). Las ramas de falla (3, 4 y 2) están probadas solo en host; no se provocan fallas a propósito.
 - **Hallazgo que corrigió el #203:** el banco NO tiene convertidor de nivel (Rafael lo confirmó); el MCP4728 se alimenta del VDD de 3,3 V de la Pi y no existe una acción de «apagar y encender» definida. Ninguna frase de pantalla nombra una pieza que el banco no tenga. Instrucciones para conectar el HiLetgo: no existen; no se escriben hasta que Rafael las pida.
@@ -504,7 +504,7 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Viaje del banco (23–28 dic):** runbook técnico en `testing/runbook-viaje-banco-2026-12-23.md` (la logística y la red del destino son del PM, P-17). `preparar_viaje.sh` códigos: 0 listo para apagar, 3 no apagar todavía, 2 NO SE PUDO MEDIR. No probado contra la Pi real (solo ssh y scp falsos); la primera corrida real es de Rafael. Dato pendiente de Rafael: la lista de fuentes y cables que viajan.
 - **Formato para Rafael (pedido del 20-dic):** un paso a la vez, un comando por bloque, sin texto mezclado, con «Debes ver».
 - **Clima 0.9.14:** en espera; se hace dentro de la próxima ronda de FSD de agua que ya necesite revisor (un solo revisor). La puerta 02 sigue con «0.9.9»; su enmienda se pide aparte, con fecha y motivo, a Rafael. FR-POR-10 sigue en `fsd_pending`, sin decidir.
-- **Comprobador de `fsd_pending` (punto 3 del 20-dic):** en cola, en Espera.
+- **Comprobador de `fsd_pending` (punto 3 del 20-dic):** hecho, #213 unido (`9e77d24`).
 
 ### Lista P-07 (valores en la unidad anterior que quedan en el código): **cerrada: compatibilidad permanente** (decisión del PM, 20-dic-2026; Rafael no pidió cambiar el código)
 Los puntos (a)–(f) son compatibilidad con datos guardados antes de P-07 (historiales, configuración y NVS del medidor) o guardas de prueba: quitarlos haría perder lo configurado o los historiales. No hay cambio de código pendiente; cualquier retoque futuro es código de un nodo crítico y pasa por auditoría y por el «autorizo» de Rafael.
@@ -517,8 +517,22 @@ Rafael ordenó una sola unidad de volumen (galones) en todo documento; el #206 c
 - (f) `tests/ha/test_vistas.py` línea 135: comprueba que `total_l` y `caudal_lh` NO aparezcan; es una guarda y debe quedarse.
 
 ### Pendiente (nada solo en el chat)
-- #210 sin unir (lo revisa el PM). 
-- Cableado de `ciego` en HA y hub (P07-4): espera auditoría; TC-VIG-A8 sigue xfail.
+- (Al 20-dic noche: el #210 está unido y P07-4 quedó unido en el #215; ver «Noche del 20-dic» al final.)
 - Regrabar la ES32-A (SLOT2) con la imagen de main (galones): lo deciden Rafael y HARNESS; hoy tiene `0.0.0-c6aa677-bench`.
 - DAE con agua real (DAE-1) y calibración de fábrica (1 pulso = 1 galón): en la instalación.
 - Escritura de prueba y reflejo en el nodo de A-21: fuera hasta confirmar con el banco que el canal D del MCP4728 no mueve nada.
+
+## Noche del 20-dic-2026 (hora de RD): lo unido hoy y lo que sigue abierto
+
+**Unido a main hoy** (el PM une, con el «autorizo» de Rafael por PR; regla §3.8): #201–#203 (A-21), #204, #205, #206 (P-07, texto), #207, #208, #209, #210, #211, #212, #213 (comprobador de `fsd_pending`), #214 (lista P-07 (a)–(f) cerrada como compatibilidad permanente) y **#215 (P07-4: hub y HA de la frase de visibilidad, FR-VIG-09; `4c9b569`)**. El #216 (brief del auditor de U-09) se cerró sin unir: la auditoría ya se hizo.
+
+**P07-4 (#215):** `diagnostico/frases_visibilidad.py` (el hub elige la frase), `ha/paquetes/frases_visibilidad.yaml` (HA solo reenvía a Telegram y a la tablet) y TC-VIG-A8 en host (ya no xfail). Auditado tres veces: U-09 (3 altos), U-17 (2 altos) y U-18 (0 críticos, 0 altos, 5 medios y 4 bajos). Los medios y bajos NO se corrigieron en código: son condiciones de instalación.
+
+**BLOQUEO: el hub NO se instala** (ni en el banco ni en la villa) **hasta que**:
+1. el nodo publique el fin de `falla_vref` (PR de firmware aparte, riesgo alto, con el «autorizo» de Rafael para ese PR; hoy solo log), y
+2. se cumplan las condiciones de `testing/condiciones-instalacion-hub-frases.md`: M1, M2, M4, N2, **U18-1…U18-6**, **B13, B14, B15 y B17**. Son correcciones del código del hub: se hacen con la pieza del hub, que pasa su propia puerta antes de instalar.
+Además, el proceso del hub en la Pi todavía no existe (hoy es una biblioteca de host). `fsd_pending` tiene 29 entradas (sin repetidas ni sin origen, las revisa la CI).
+
+**Sigue abierto / en espera:** ronda de FSD de agua (A-17 y A-19 juntas, tabla de frases: filas 5 y 6, dos o más sondas con la casa abierta, tópico `hub/frase` en §13.1, línea 315 del historial) con revisor que abre Rafael; clima 0.9.14 y la enmienda de la puerta 02 (línea 50, «0.9.9»); fin de `falla_vref` y de `ciego` publicado por el nodo (firmware); TC-VIG-A7 (puesta en marcha); TC-DIAG-B1 NIV-01…06 con `id_corrida`; regrabar la ES32-A con la imagen de main; DAE-1 con agua real; viaje del banco (23–28 dic, `preparar_viaje.sh` sin probar contra la Pi real); instrucciones del HiLetgo solo si Rafael las pide.
+
+**Aprendido hoy (para quien siga):** (1) el nodo publica `falla_vref` y `ciego` una sola vez, sin retenido y sin fin: nada que se infiera de `fuga/<n>` es fiable con la referencia caída; (2) cada auditoría encontró fallas nuevas en lo que la anterior pidió arreglar: pedir cada corrección con una prueba que falle con el código anterior y probar mutaciones; (3) regla §3.8: ninguna sesión une ningún PR sin el «autorizo» de Rafael para ese PR; (4) `gh pr edit` falla por Projects classic: se edita la descripción por REST (`gh api -X PATCH`).
