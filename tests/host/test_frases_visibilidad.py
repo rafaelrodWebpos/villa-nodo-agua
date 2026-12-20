@@ -21,18 +21,26 @@ def estado(*mensajes):
     return e
 
 
-CERRADA = ("evento", {"tipo": "casa_cerrada", "v": True})
-ABIERTA = ("evento", {"tipo": "casa_cerrada", "v": False})
+CERRADA = ("config/state", {"casa_cerrada": True})          # el valor vigente llega retenido (FR-CFG-A5)
+ABIERTA = ("config/state", {"casa_cerrada": False})
 
 
 def sonda(n, e):
     return (f"fuga/{n}", {"estado": e})
 
 
+def publica(e, previo=None, hasta=None):
+    """Primera salida del hub con el estado quieto, llamándolo con el reloj cada segundo."""
+    for t in range(0, (hasta or fv.ESTABILIZACION_S + 2)):
+        out, previo = fv.evaluar(e, previo, t)
+        if out:
+            return out
+    return None
+
+
 def sale(*mensajes):
     """Número de fila que manda con esos mensajes (y comprueba que la frase es la del yaml)."""
-    e = estado(*mensajes)
-    out, _ = fv.evaluar(e, None, 1000)
+    out = publica(estado(*mensajes))
     if out is None:
         return None
     assert out["frase"] == TABLA[out["id"]]["frase"] and out["causa"] == TABLA[out["id"]]["causa"]
@@ -66,6 +74,25 @@ class CasosDeLaTabla(unittest.TestCase):
         self.assertEqual(sale(CERRADA, ("evento", {"tipo": "falla_adc"}), ("nivel_invalido", {"v": True})), 5)
         self.assertEqual(sale(("nivel_invalido", {"v": True}), ("valvula/state", {"cerrada_por": "sondas"})), 9)
 
+    def test_arranque_solo_con_retenidos_sin_ningun_evento(self):       # A1 (U-09)
+        retenidos = [("config/state", {"casa_cerrada": True}), ("valvula/state", {"cerrada_por": "sondas"}),
+                     sonda(1, "abierta"), sonda(2, "abierta")]
+        self.assertEqual(sale(*retenidos), 1)                            # casa CERRADA conocida: «mantengo el agua cerrada»
+        self.assertEqual(sale(("config/state", {"casa_cerrada": True}), ("valvula/state", {"cerrada_por": "sondas"}),
+                              ("evento", {"tipo": "falla_vref"})), 3)
+        self.assertEqual(sale(("config/state", {"casa_cerrada": True}), ("valvula/state", {"cerrada_por": "sondas"}),
+                              ("evento", {"tipo": "falla_adc"})), 5)
+
+    def test_ciego_implica_casa_cerrada(self):                          # A1
+        self.assertEqual(sale(sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})), 1)
+
+    def test_la_casa_abierta_se_aprende_del_estado(self):
+        self.assertEqual(sale(CERRADA, ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 2)
+
+    def test_fila_7_necesita_las_dos_cosas(self):                        # B1 (U-09)
+        self.assertIsNone(sale(("valvula/state", {"bloqueo_fuga": True, "cerrada_por": "orden"})))
+        self.assertEqual(sale(("valvula/state", {"bloqueo_fuga": True, "cerrada_por": "fuga"})), 7)
+
     def test_negativos_sin_causa(self):
         self.assertIsNone(sale())                                                    # sin datos no se inventa nada
         self.assertIsNone(sale(CERRADA, sonda(1, "seca"), sonda(2, "mojada")))       # sondas con lectura
@@ -91,69 +118,110 @@ class CasosDeLaTabla(unittest.TestCase):
 
 
 class Episodios(unittest.TestCase):
-    def corre(self, pasos):
-        """pasos: [(t, tema, payload)]; devuelve las salidas en orden."""
+    def corre(self, pasos, fin=None):
+        """Línea de tiempo de 1 s: pasos [(t, tema, payload)]; `evaluar` se llama cada segundo. Devuelve las salidas."""
         e, prev, out = fv.vacio(), None, []
-        for t, tema, p in pasos:
-            e = fv.aplicar(e, tema, p)
+        for t in range(0, (fin or max(p[0] for p in pasos) + fv.TOPE_S + 5)):
+            for tt, tema, p in pasos:
+                if tt == t:
+                    e = fv.aplicar(e, tema, p)
             s, prev = fv.evaluar(e, prev, t)
             if s:
                 out.append(s)
         return out
 
-    def test_una_sola_frase_por_episodio(self):
-        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (102, *sonda(2, "abierta")),
-                          (103, "evento", {"tipo": "ciego"}), (104, *sonda(2, "abierta")),
-                          (160, "valvula/state", {"cerrada_por": "sondas"}), (220, *sonda(1, "abierta"))])
-        frases = [s for s in out if s["id"] is not None]
-        self.assertEqual([s["id"] for s in frases], [2, 1])          # 2 al caer la primera sonda; 1 al caer la segunda
-        self.assertEqual(len({s["episodio"] for s in frases}), 2)    # cada frase nueva con su propio `episodio`
+    def test_rafaga_de_reconexion_da_una_sola_frase_la_mas_grave(self):     # A2
+        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (101, "evento", {"tipo": "falla_adc"}),
+                          (102, *sonda(2, "abierta")), (102, "evento", {"tipo": "ciego"})])
+        self.assertEqual([s["id"] for s in out], [1])
 
     def test_llega_en_menos_de_un_minuto(self):
         out = self.corre([(100, *CERRADA), (200, *sonda(1, "abierta")), (200, *sonda(2, "abierta"))])
         self.assertEqual(out[-1]["id"], 1)
-        self.assertLessEqual(out[-1]["t"] - 200, 60)       # `t` es la hora de llegada del mensaje al hub
+        self.assertLessEqual(out[-1]["t"] - 200, 60)
+        self.assertGreaterEqual(out[-1]["t"] - 200, fv.ESTABILIZACION_S)
+
+    def test_el_episodio_nunca_se_repite(self):                            # A2
+        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (200, *sonda(2, "abierta")),
+                          (300, *sonda(1, "seca")), (300, *sonda(2, "seca")), (400, *sonda(1, "abierta"))])
+        eps = [s["episodio"] for s in out]
+        self.assertEqual(len(eps), len(set(eps)))
+        self.assertEqual(eps, sorted(eps))
+        _, prev = fv.evaluar(fv.vacio(), {"id": 3, "episodio": 5_000_000}, 1)
+        o, _ = fv.evaluar(estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta")),
+                          {"id": None, "episodio": 99_999_999_999_999, "candidato": 1, "desde": 0, "t0": 0}, 100)
+        self.assertEqual(o["episodio"], 100_000_000_000_000)             # aunque el reloj vaya atrás: estrictamente creciente
 
     def test_la_hora_del_nodo_no_cuenta(self):
         e = estado(CERRADA, ("fuga/1", {"estado": "abierta", "ts": 5}), ("fuga/2", {"estado": "abierta", "ts": 9}))
-        out, _ = fv.evaluar(e, None, 777)
-        self.assertEqual(out["t"], 777)
+        out = publica(e, None)
+        self.assertEqual(out["t"], fv.ESTABILIZACION_S)                    # reloj del hub, no el `ts` del nodo
 
-    def test_fin_de_ciego_se_infiere_y_el_episodio_nuevo_avisa(self):
+    def test_una_sola_frase_por_episodio_y_el_retenido_no_repite(self):
+        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (102, *sonda(2, "abierta")),
+                          (160, *sonda(1, "abierta")), (161, *sonda(2, "abierta")),      # el broker reentrega el retenido
+                          (220, "valvula/state", {"cerrada_por": "sondas"})])
+        self.assertEqual([s["id"] for s in out], [1])
+
+    def test_la_causa_nueva_reemplaza_a_la_anterior(self):
+        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (200, *sonda(2, "abierta"))])
+        self.assertEqual([s["id"] for s in out], [2, 1])
+
+    def test_fin_de_ciego_por_sondas_y_episodio_nuevo(self):
         out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (102, *sonda(2, "abierta")),
                           (103, "evento", {"tipo": "ciego"}),
                           (200, *sonda(1, "seca")), (201, *sonda(2, "mojada")),
                           (900, *sonda(1, "abierta")), (901, *sonda(2, "abierta"))])
-        ids = [s["id"] for s in out]
-        self.assertEqual(ids, [2, 1, 2, None, 2, 1])      # 1 sonda, 2 sondas, vuelve 1 (reemplaza), fin, episodio nuevo
-        self.assertIn(None, ids)                                       # el fin del episodio se publica (frase vacía)
-        fin = [s for s in out if s["id"] is None][0]
-        self.assertEqual(fin["frase"], "")
-        self.assertEqual(out[-1]["id"], 1)                             # episodio nuevo: frase nueva
-        self.assertGreater(out[-1]["episodio"], out[0]["episodio"])
+        self.assertEqual([s["id"] for s in out], [1, None, 1])
+        self.assertEqual(out[1]["frase"], "")
+        self.assertGreater(out[2]["episodio"], out[0]["episodio"])
 
-    def test_fin_de_la_referencia_con_lecturas_de_las_sondas(self):
-        out = self.corre([(100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}), (102, "evento", {"tipo": "ciego"}),
-                          (200, *sonda(1, "seca")), (201, *sonda(2, "seca"))])
-        self.assertEqual([s["id"] for s in out], [3, None])
+    def test_la_referencia_no_termina_con_la_republicacion_de_las_sondas(self):     # A3
+        pasos = [(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "sondas"}),
+                 (102, "evento", {"tipo": "falla_vref"}), (103, "evento", {"tipo": "ciego"})]
+        # corte de Wi-Fi: al reconectar el nodo republica todas las `fuga/<n>` (con la referencia caída siguen `seca`)
+        pasos += [(300, *sonda(n, "seca")) for n in range(1, 9)]
+        out = self.corre(pasos)
+        self.assertEqual([s["id"] for s in out], [3])                  # la frase se mantiene; no hay «fin» falso
+
+    def test_la_referencia_termina_con_una_senal_real_el_nodo_reabrio(self):
+        pasos = [(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "sondas"}), (102, "evento", {"tipo": "falla_vref"}),
+                 (300, "valvula/state", {"cerrada_por": "ninguno"})]
+        self.assertEqual([s["id"] for s in self.corre(pasos)], [3, None])
+
+    def test_la_referencia_con_la_casa_abierta_no_se_borra_sola(self):
+        out = self.corre([(100, *ABIERTA), (102, "evento", {"tipo": "falla_vref"}), (300, *sonda(1, "seca"))])
+        self.assertEqual([s["id"] for s in out], [4])
 
     def test_fin_del_lector_con_el_nivel_valido(self):
-        out = self.corre([(100, "evento", {"tipo": "falla_adc"}), (110, "nivel", {"valido": False}),
-                          (160, "nivel", {"valido": True})])
+        out = self.corre([(100, *ABIERTA), (101, "evento", {"tipo": "falla_adc"}), (110, "nivel", {"valido": False}),
+                          (200, "nivel", {"valido": True})])
         self.assertEqual([s["id"] for s in out], [6, None])
 
-    def test_la_causa_nueva_reemplaza_a_la_anterior(self):
-        out = self.corre([(100, *CERRADA), (101, *sonda(1, "abierta")), (102, "evento", {"tipo": "falla_adc"}),
-                          (103, *sonda(2, "abierta"))])
-        self.assertEqual([s["id"] for s in out], [2, 1])
+    def test_una_causa_que_oscila_se_publica_a_los_45_s(self):
+        pasos = []
+        for k in range(0, 40):                                          # abierta/seca cada 5 s: nunca está 12 s quieta
+            pasos.append((100 + 5 * k, *sonda(1, "abierta" if k % 2 == 0 else "seca")))
+        out = self.corre(pasos[:30], fin=100 + fv.TOPE_S + 15)
+        self.assertTrue(out)
+        self.assertLessEqual(out[0]["t"] - 100, 60)
 
-    def test_reentrega_del_retenido_no_repite(self):
-        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))
-        s1, prev = fv.evaluar(e, None, 100)
-        e = fv.aplicar(e, "fuga/1", {"estado": "abierta"})     # el broker reentrega el mismo estado retenido
-        s2, prev = fv.evaluar(e, prev, 400)
-        self.assertIsNotNone(s1)
-        self.assertIsNone(s2)
+    def test_un_parpadeo_viejo_no_acorta_la_ventana_de_la_causa_nueva(self):
+        out = self.corre([(100, *sonda(1, "abierta")), (101, *sonda(1, "seca")), (500, *sonda(1, "abierta"))])
+        self.assertEqual([s["id"] for s in out], [2])
+        self.assertGreaterEqual(out[0]["t"], 500 + fv.ESTABILIZACION_S)
+
+    def test_arranque_con_el_retenido_de_la_frase_no_repite_ni_deja_una_vieja(self):     # M2 (condición de instalación)
+        retenido = {"id": 1, "causa": "x", "frase": "y", "episodio": 1_800_000_000_000, "t": 1_800_000_000}
+        prev = fv.previo_desde_retenido(retenido)
+        self.assertEqual(prev["id"], 1)
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))     # la causa sigue: no repite
+        self.assertIsNone(publica(e, prev, hasta=60))
+                                                                          # la causa terminó con el hub caído: hay que decirlo
+        fin = publica(fv.vacio(), prev, hasta=60)
+        self.assertEqual(fin["id"], None)
+        self.assertGreater(fin["episodio"], retenido["episodio"] - 1)
+        self.assertIsNone(fv.previo_desde_retenido("basura"))
 
 
 class SoloFrases(unittest.TestCase):
@@ -177,8 +245,10 @@ class SoloFrases(unittest.TestCase):
     def test_la_salida_es_solo_texto_y_numeros(self):
         e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))
         out, prev = fv.evaluar(e, None, 5)
+        self.assertIsNone(out)
+        out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t"})
-        self.assertEqual(set(prev), {"id", "episodio"})
+        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual"})
 
 
 if __name__ == "__main__":

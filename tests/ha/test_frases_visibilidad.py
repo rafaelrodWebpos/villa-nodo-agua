@@ -60,18 +60,20 @@ class Ha:
                 self.mensajes.append(datos["mensaje"])
 
 
-def hub(*pasos):
-    """Salidas del hub (las que publicaría en hub/frase) para una secuencia [(t, tema, payload)]."""
+def hub(*pasos, fin=None):
+    """Salidas del hub (las que publicaría en hub/frase) con una línea de tiempo de 1 s: pasos [(t, tema, payload)]."""
     e, prev, out = fv.vacio(), None, []
-    for t, tema, p in pasos:
-        e = fv.aplicar(e, tema, p)
+    for t in range(0, (fin or max(p[0] for p in pasos) + fv.TOPE_S + 5)):
+        for tt, tema, p in pasos:
+            if tt == t:
+                e = fv.aplicar(e, tema, p)
         s, prev = fv.evaluar(e, prev, t)
         if s:
             out.append(s)
     return out
 
 
-CERRADA = ("evento", {"tipo": "casa_cerrada", "v": True})
+CERRADA = ("config/state", {"casa_cerrada": True})
 
 
 def test_reenvia_la_misma_frase_por_telegram_y_tablet():
@@ -91,23 +93,43 @@ def test_una_vez_por_episodio_aunque_el_broker_reentregue_el_retenido():
 
 
 def test_la_frase_que_reemplaza_sale_y_el_episodio_nuevo_tambien():
-    sal = hub((100, *CERRADA), (101, "fuga/1", {"estado": "abierta"}),
-              (102, "fuga/2", {"estado": "abierta"}), (200, "fuga/1", {"estado": "seca"}),
-              (201, "fuga/2", {"estado": "seca"}), (900, "fuga/1", {"estado": "abierta"}))
+    sal = hub((100, *CERRADA), (101, "fuga/1", {"estado": "abierta"}), (200, "fuga/2", {"estado": "abierta"}),
+              (300, "fuga/1", {"estado": "seca"}), (300, "fuga/2", {"estado": "seca"}), (900, "fuga/1", {"estado": "abierta"}))
     ha = Ha()
     for s in sal:
         ha.llega(s)
     t = fv.frases()
-    assert ha.mensajes == [t[2]["frase"], t[1]["frase"], t[2]["frase"], t[2]["frase"]]
+    assert ha.mensajes == [t[2]["frase"], t[1]["frase"], t[2]["frase"]]      # 2, la 1 la reemplaza, fin (vacío), 2 de nuevo
 
 
 def test_el_fin_del_episodio_vacia_la_tablet_y_no_manda_mensaje():
-    sal = hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}), (200, "fuga/1", {"estado": "seca"}))
-    assert sal[-1]["id"] is None
+    sal = hub((100, *CERRADA), (101, "valvula/state", {"cerrada_por": "sondas"}), (102, "evento", {"tipo": "falla_vref"}),
+              (300, "valvula/state", {"cerrada_por": "ninguno"}))
+    assert [x["id"] for x in sal] == [3, None]
     ha = Ha()
     for s in sal:
         ha.llega(s)
     assert len(ha.mensajes) == 1 and ha.estado["sensor.agua_frase_visibilidad"] == ""
+
+
+def test_rafaga_de_reconexion_telegram_y_tablet_acaban_con_la_misma_frase_la_mas_grave():     # A2 (U-09)
+    # al reconectar el nodo publica seguidas las `fuga/<n>` y los eventos: antes salían 2 o 3 frases en el mismo segundo
+    sal = hub((100, *CERRADA), (200, "fuga/1", {"estado": "abierta"}), (200, "evento", {"tipo": "falla_adc"}),
+              (200, "fuga/2", {"estado": "abierta"}), (201, "evento", {"tipo": "ciego"}))
+    ha = Ha()
+    for s in sal:
+        ha.llega(s)
+    grave = fv.frases()[1]["frase"]
+    assert ha.mensajes == [grave]
+    assert ha.estado["sensor.agua_frase_visibilidad"] == grave
+
+
+def test_dos_frases_seguidas_con_episodio_distinto_llegan_las_dos_en_orden():
+    a, b = {"id": 2, "frase": "una", "episodio": 1_800_000_000_100}, {"id": 1, "frase": "dos", "episodio": 1_800_000_000_101}
+    ha = Ha()
+    ha.llega(a)
+    ha.llega(b)
+    assert ha.mensajes == ["una", "dos"] and ha.estado["sensor.agua_frase_visibilidad"] == "dos"
 
 
 @pytest.mark.parametrize("topic,payload", [
@@ -140,3 +162,15 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     md = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     assert len(md) == 1
     assert PLANTILLA["sensor"][0]["unique_id"] == "agua_frase_visibilidad"
+    assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
+
+
+def test_la_tablet_muestra_desde_cuando_en_hora_de_rd():
+    vista = cargar(RAIZ / "ha/vistas/agua.yaml")
+    (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
+    env = _env_ha()
+    env.globals["state_attr"] = lambda e, a: 1_800_000_000_123          # 2027-01-15 08:00 UTC = 04:00 en hora de RD
+    r = env.from_string(md["content"]).render(states=lambda e: "No tengo visibilidad de algo; hago algo hasta algo.")
+    assert r.strip() == "No tengo visibilidad de algo; hago algo hasta algo. (desde las 04:00)"
+    assert env.from_string(md["content"]).render(states=lambda e: "unknown").strip() == ""
+    assert env.from_string(md["content"]).render(states=lambda e: "").strip() == ""

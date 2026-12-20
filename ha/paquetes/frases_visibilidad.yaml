@@ -1,7 +1,7 @@
 # Paquete de Home Assistant: la frase de visibilidad del nodo de agua (FSD FR-VIG-09, A-19, P46; P07-4).
 # El hub (diagnostico/frases_visibilidad.py) calcula la frase con lo que el nodo ya publica y la publica en
 # «<sitio>/<zona>/agua-<id>/hub/frase», retenida:
-#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época s>,"t":<época s>}
+#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>}
 # Al terminar el episodio publica {"id":null,"frase":"",…}. HA NO decide nada: solo reenvía esa misma frase.
 #   - Telegram: script.agua_aviso (script.villa_mensaje o, si falta, notificación de HA), una vez por `episodio`
 #     (el ayudante `agua_frase_episodio` evita repetirla cuando HA se reinicia y el broker reentrega el retenido).
@@ -16,7 +16,7 @@ input_number:
   agua_frase_episodio:
     name: Agua frase episodio
     min: 0
-    max: 9999999999
+    max: 9999999999999            # `episodio` va en milisegundos y nunca se repite
     step: 1
     mode: box
 
@@ -33,6 +33,8 @@ template:
       - name: Agua frase visibilidad
         unique_id: agua_frase_visibilidad
         state: "{{ trigger.payload_json.get('frase', '') | string | truncate(250, true, '') }}"
+        attributes:
+          episodio: "{{ trigger.payload_json.get('episodio', 0) }}"      # ms; la tablet muestra desde cuándo (hora de RD)
 
 automation:
   - id: agua_frase_visibilidad
