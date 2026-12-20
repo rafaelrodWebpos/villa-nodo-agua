@@ -44,7 +44,7 @@ static uint32_t seg(void);
 /* ---- Medidor testigo (§6.7): no toca la válvula ni la bomba (FR-MED-07) ---- */
 #define MED_ESPACIO "medidor"
 #define MED_CLAVE   "total"
-/* ver 1: total en litros (antes de P-07); ver 2: total en galones. Se lee cualquiera, se escribe la 2. */
+/* ver 1: total en la unidad anterior (antes de P-07); ver 2: total en galones. Se lee cualquiera, se escribe la 2. */
 typedef struct __attribute__((packed)) { uint8_t ver; uint32_t pulsos; double total; } med_blob_t;
 static SemaphoreHandle_t s_mmux;
 static med_pulso_t s_mp;
@@ -62,7 +62,7 @@ static cfg_t s_cfg;                             /* parámetros de campo vigentes
 static volatile bool s_cfg_nueva;               /* la tarea de protección la aplica en su paso */
 #define CFG_ESPACIO "config"
 #define CFG_CLAVE   "valores"
-#define CFG_VER 3                               /* 2: p_min_psi (antes p_min_bar, versión 1); 3: consumos en galones (P-07 fase 2; la 1 y la 2 en litros) */
+#define CFG_VER 3                               /* 2: p_min_psi (antes p_min_bar, versión 1); 3: consumos en galones (P-07 fase 2; la 1 y la 2 en la unidad anterior) */
 typedef struct { uint8_t ver, n; cfg_t c; } cfg_blob_t;       /* sin packed: c alineado */
 
 static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
@@ -265,7 +265,7 @@ static void med_leer(void)
     nvs_handle_t h; med_blob_t b; size_t n = sizeof b;
     if (nvs_open(MED_ESPACIO, NVS_READONLY, &h) != ESP_OK) return;
     if (nvs_get_blob(h, MED_CLAVE, &b, &n) == ESP_OK && n == sizeof b)
-        med_total_cargar(b.ver, b.pulsos, b.total, &s_mt);          /* ver 1 en litros → galones (P-07) */
+        med_total_cargar(b.ver, b.pulsos, b.total, &s_mt);          /* ver 1 en la unidad anterior → galones (P-07) */
     nvs_close(h);
 }
 

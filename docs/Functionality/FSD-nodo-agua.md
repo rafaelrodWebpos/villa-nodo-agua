@@ -80,7 +80,7 @@ change_history:
   - >-
     0.8.1 (2026-11-21): decisión del propietario: P28–P33 aceptados, y P34 nuevo. Con la
     casa cerrada, además del umbral por hora hay un **umbral diario** (`consumo_diario_l`,
-    50 L en 24 h fuera de riego y relleno; desde 0.8.32 `consumo_diario_gal`, 13 gal): mismo evento `consumo_casa_cerrada`, con
+    13 gal en 24 h fuera de riego y relleno; antes de 0.8.32 se llamaba `consumo_diario_l`): mismo evento `consumo_casa_cerrada`, con
     `motivo`=`diario` (FR-MED-09). Las fugas lentas solo se ven así, porque la boya rellena
     despacio y el medidor no cuenta bien por debajo de 0,25 GPM. §6.7 pasa a normativo.
     `bench-pulsos-medidor` es CR-TB-27.
@@ -314,22 +314,22 @@ change_history:
     un aviso con una sola publicación). §4.9 filas 5–6 y contrato. El nodo y su firmware no cambian. Sin 24 h.
     0.8.31 (2026-12-19) [user, 2026-12-18]: P-07, regla del propietario «nunca litros, solo galones» (cambio del contrato
     MQTT `medidor`, riesgo medio). El campo `total_l` pasa a `total_gal` y `caudal_lh` a `caudal_gph` (gal/h); el total
-    interno del nodo se acumula en galones (`galones_por_pulso` por pulso) y la NVS vieja (litros, ver 1) se lee como
-    galones al arrancar. HA anuncia `gal` y `gal/h` (sin `device_class`, para que HA métrico no lo vuelva a litros) y el
-    consumo del día se saca con un `utility_meter` en galones. Diagnóstico (`nivel_atascado`): ≥ 50 gal (antes 200 L) de
+    interno del nodo se acumula en galones (`galones_por_pulso` por pulso) y la NVS vieja (unidad anterior, ver 1) se lee como
+    galones al arrancar. HA anuncia `gal` y `gal/h` (sin `device_class`, para que HA métrico no lo convierta de unidad) y el
+    consumo del día se saca con un `utility_meter` en galones. Diagnóstico (`nivel_atascado`): ≥ 50 gal (antes 52,8 gal) de
     entrada; el motor sigue leyendo `total_l` de historiales viejos. Línea A8: `total_gal=<gal> caudal_gph=<gal/h>`.
     **No cambia todavía** (fase 2, pendiente de decisión del propietario): `consumo_alerta_l`, `consumo_diario_l` y los
-    avisos `consumo_casa_cerrada` (campo `l`), que siguen en litros. El 1,0 gal por pulso sigue siendo supuesto de fábrica.
+    avisos `consumo_casa_cerrada` (campo `l`), que siguen en la unidad anterior. El 1,0 gal por pulso sigue siendo supuesto de fábrica.
     0.8.32 (2026-12-19) [user, 2026-12-19]: P-07 fase 2, consumos de la casa cerrada en galones (firmware del nodo, riesgo alto).
-    `consumo_alerta_l` pasa a `consumo_alerta_gal` (5 gal de fábrica, antes 20 L; rango 1–250 gal, antes 5–1000 L) y
-    `consumo_diario_l` a `consumo_diario_gal` (13 gal, antes 50 L; rango 3–500 gal, antes 10–2000 L). El campo `l` del aviso
+    `consumo_alerta_l` pasa a `consumo_alerta_gal` (5 gal de fábrica, antes 5,3 gal; rango 1–250 gal, antes 1,3–264 gal) y
+    `consumo_diario_l` a `consumo_diario_gal` (13 gal, antes 13,2 gal; rango 3–500 gal, antes 2,6–528 gal). El campo `l` del aviso
     `consumo_casa_cerrada` pasa a `gal` (galones) y la línea de consola A9 trae `gal=`. La configuración guardada en la NVS
-    (bloque de versión 1 o 2, en litros) se convierte al arrancar (÷ 3,78541, redondeada a entero y recortada al rango nuevo) y
+    (bloque de versión 1 o 2, en la unidad anterior) se convierte al arrancar (÷ 3,78541, redondeada a entero y recortada al rango nuevo) y
     el bloque se escribe en la versión 3; un valor ya fuera del rango viejo (NVS corrupta) invalida el bloque y el nodo usa los
     de fábrica. Los nombres viejos `consumo_alerta_l` y `consumo_diario_l` en `config/set` ya no existen (`desconocido`). El
     aviso de HA y la guía del propietario dicen «gal». §4.4 P32 y P34, FR-MED-05, FR-MED-09, §13.1, §19 y las filas de prueba.
-    Se corrigieron además restos de la fase 1: §10 (umbral del hub 200 L → 50 gal), FR-MED-02 (el total suma galones, sin
-    factor a litros) y las filas de prueba de FR-MED-02, FR-MED-06, FR-LOC-06 y FR-VIG-08, más el texto de FR-VIG-08 (≥ 50 gal) y la
+    Se corrigieron además restos de la fase 1: §10 (umbral del hub 52,8 gal → 50 gal), FR-MED-02 (el total suma galones, sin
+    factor de unidad) y las filas de prueba de FR-MED-02, FR-MED-06, FR-LOC-06 y FR-VIG-08, más el texto de FR-VIG-08 (≥ 50 gal) y la
     fila 14 de §4.10, todo en galones. Solo texto: ningún firmware cambia (el hub ya usaba 50 gal). Sin 24 h.
     0.8.33 (2026-12-19) [user, 2026-12-17 y 2026-12-18]: solo documento (el nodo y su firmware no cambian). (1) A-17, respuestas
     A1–A3 del propietario del 17-dic: P43 (A1: la semana de casa abierta y `nivel_deriva` se deja como está; nota en FR-VIG-08),
@@ -1760,7 +1760,7 @@ la bomba), `binary_sensor` × 8 (fugas, `device_class: moisture`), `binary_senso
 (flotador, red), `sensor` (nivel cm y %, presión, corriente, Vbat, y el estado de la
 batería `ok`/`baja`/`critica` de P5 con `device_class: enum`, ambos del tópico `bateria`),
 `sensor` del medidor testigo (§6.7: total en gal, unidad `gal`, con
-`state_class: total_increasing` y sin `device_class` (con `water` HA métrico lo mostraría en litros, P-07); caudal en gal/h, también sin `device_class`), `button` (rearmar bomba, ejercicio) y `event` (§13.1; los avisos `bateria_baja` y
+`state_class: total_increasing` y sin `device_class` (con `water` HA métrico lo convertiría de unidad, P-07); caudal en gal/h, también sin `device_class`), `button` (rearmar bomba, ejercicio) y `event` (§13.1; los avisos `bateria_baja` y
 `bateria_critica` de FR-ENE-03). No se anuncia un % de batería: con LiFePO4 la tensión
 no da un % fiable [user, 2026-11-15].
 

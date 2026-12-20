@@ -13,7 +13,7 @@ deteccion:
   contra: medidor_gal
   dias_min: 14
   caida_min_cm_dia: 0.5
-  consumo_max_gal: 0.13   # 0.5 L de antes = 0.13 gal (P-07: el medidor_gal va en galones)
+  consumo_max_gal: 0.13   # equivalente del valor de antes (0,13 gal) (P-07: el medidor_gal va en galones)
 causas:
   - {id: fuga_cisterna, texto: "Fuga en la cisterna (pared, tubería o válvula de limpieza)"}
   - {id: cero_corrido, texto: "Cero del transductor corrido: hay que recalibrar"}

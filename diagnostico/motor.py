@@ -383,7 +383,7 @@ def desde_mqtt(mensajes, rango_cm):
             h.append({"t": t, "senal": "adc_0x4a", "valor": "falla"})
             adc_falla = True
         elif top == "medidor" and ("total_gal" in p or "total_l" in p):
-            # P-07: el contrato trae galones; un historial viejo (antes de P-07) traía litros en `total_l`
+            # P-07: el contrato trae galones; un historial viejo (antes de P-07) traía la unidad anterior en `total_l`
             gal = float(p["total_gal"]) if "total_gal" in p else float(p["total_l"]) / 3.78541
             h.append({"t": t, "senal": "medidor_gal", "valor": gal})
     return h

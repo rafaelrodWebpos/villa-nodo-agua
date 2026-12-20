@@ -129,7 +129,7 @@ def test_agua_paquete_usa_el_medidor(agua):
         assert eid in ids_del_paquete(p), eid
     vistos = ids_en(agua)
     assert "sensor.consumo_agua_hoy_gal" in vistos, "consumo del día en galones"
-    assert not [v for v in vistos if v.endswith("_l")], "ningún sensor en litros (regla del propietario, P-07)"
+    assert not [v for v in vistos if v.endswith("_l")], "ningún sensor con sufijo _l (regla del propietario, P-07)"
     assert "template" not in p and "3.78541" not in texto, "el total ya llega en galones: sin conversión en HA"
     c = (RAIZ / "components" / "ha_discovery" / "ha_discovery.c").read_text(encoding="utf-8")
     assert 'VJ("total_gal")' in c and "total_l\"" not in c and "caudal_lh" not in c

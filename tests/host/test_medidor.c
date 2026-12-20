@@ -189,9 +189,9 @@ static void orden(void)
     static char largo[301]; memset(largo, ' ', 300); memcpy(largo, ok, strlen(ok));
     OK(med_orden(largo, 300, &m) == MORD_PAYLOAD, "300 bytes aceptados");
     OK(!strcmp(med_orden_motivo(MORD_PAYLOAD), "payload") && !strcmp(med_orden_motivo(MORD_ACCION), "accion"), "motivos");
-    {   /* P-07: la NVS vieja (litros) se lee como galones; la nueva tal cual; lo raro se rechaza */
+    {   /* P-07: la NVS vieja (unidad anterior) se lee como galones; la nueva tal cual; lo raro se rechaza */
         med_total_t t = {0, 0};
-        OK(med_total_cargar(1, 20, 37.8541, &t) && t.pulsos == 20 && fabs(t.total_gal - 10.0) < 1e-4, "NVS ver 1: 37,85 L = %.4f gal", t.total_gal);
+        OK(med_total_cargar(1, 20, 37.8541, &t) && t.pulsos == 20 && fabs(t.total_gal - 10.0) < 1e-4, "NVS ver 1: 37,85 de la unidad anterior = %.4f gal", t.total_gal);
         OK(med_total_cargar(2, 20, 10.0, &t) && fabs(t.total_gal - 10.0) < 1e-9, "NVS ver 2 tal cual");
         t = (med_total_t){ 7, 3.0 };
         OK(!med_total_cargar(3, 1, 1.0, &t) && !med_total_cargar(2, 1, -1.0, &t) && t.pulsos == 7, "ver desconocida o total negativo: se rechaza");

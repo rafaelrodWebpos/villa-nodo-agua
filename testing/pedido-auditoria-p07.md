@@ -6,14 +6,14 @@
 - **Diff:** `git diff main...contrato/p07-galones` (PR #178; 27 archivos, +223 −183). Firmware: `components/medidor/medidor.c`, `components/medidor/include/medidor.h`, `components/ha_discovery/ha_discovery.c`, `main/proteccion_tarea.c` (38 líneas). El resto: HA, diagnóstico, FSD 0.8.31, pruebas y documentos.
 - **Fase 2** (PR #182, rama `contrato/p07-fase2-consumos`, apilada sobre #178; riesgo ALTO): `git diff contrato/p07-galones...contrato/p07-fase2-consumos`; `testing/p07-fase2-consumos.md` (valores en litros y en galones, migración de la configuración guardada: `components/configuracion` `cfg_migrar_v2` y `cfg_cargar` con las versiones 1 a 3, `main/proteccion_tarea.c` con `CFG_VER 3`). Lleva además la limpieza de los restos en litros del FSD (solo texto).
 - **Evento `ciego`** (PR #185, rama `firmware/ciego-evento`, apilada sobre #184 y por tanto sobre #182; riesgo ALTO): `git diff doc/fsd-0.8.33-a17-a19...firmware/ciego-evento` (13 archivos). Firmware: `components/proteccion/proteccion.c` y `include/proteccion.h` (`PEV_CIEGO`, `ciego_activo`: un evento por episodio de `g_ciego`, en el ciclo en que empieza), `main/proteccion_tarea.c` (publica `ciego`), `components/eventos/cola_eventos.c` (crítico). FSD 0.8.34: P47 y FR-SON-06. **No cambia ninguna fila de la válvula ni de la bomba**: el `aplicar_val(VEV_CIEGO)` (V24) queda igual.
-- **Contrato:** `medidor` pasa de `total_l`/`caudal_lh` a `total_gal`/`caudal_gph`; la NVS del medidor pasa de la versión 1 (litros) a la 2 (galones).
+- **Contrato:** `medidor` pasa de `total_l`/`caudal_lh` a `total_gal`/`caudal_gph`; la NVS del medidor pasa de la versión 1 (unidad anterior) a la 2 (galones).
 
 ## Riesgos que vi (y qué hice)
 1. **Migración de la NVS v1→v2** (`med_total_cargar`): la v1 se divide entre 3,78541; la v2 se guarda con el siguiente pulso (si reinicia antes, vuelve a convertir igual).
 2. **NVS corrupta:** se rechaza NaN, infinito, negativo, versión desconocida y totales > 1e9 (uno enorme no cabría en el JSON y dejaría mudo el tópico `medidor`). Cero se acepta. Con prueba de host.
 3. **Regresión de imagen:** un nodo con la v2 que vuelva a una imagen vieja la ignora y el total arranca en 0 (se pierde el total; no es riesgo de seguridad).
-4. **Alarmas:** el total y el caudal solo se publican; la fuga y el cierre no leen el medidor. Las alertas de consumo siguen en litros hasta la fase 2 (`med_sumar` devuelve litros).
-5. **Pérdida de datos entre unidades:** HA, el diagnóstico (`nivel_atascado` ≥ 50 gal, antes 200 L ≈ 52,8 gal: 5 % más bajo) y los historiales viejos (el motor sigue leyendo `total_l`).
+4. **Alarmas:** el total y el caudal solo se publican; la fuga y el cierre no leen el medidor. Las alertas de consumo siguen en la unidad anterior hasta la fase 2 (`med_sumar` devolvía esa unidad).
+5. **Pérdida de datos entre unidades:** HA, el diagnóstico (`nivel_atascado` ≥ 50 gal, antes 52,8 gal: 5 % más bajo) y los historiales viejos (el motor sigue leyendo `total_l`).
 6. **Fase 2 (cuando se haga):** renombrar claves de configuración guardadas (`consumo_alerta_l`, `consumo_diario_l`) puede perder lo configurado si no se migra; los avisos `consumo_casa_cerrada` cambian el campo `l` por `gal`.
 7. **Alcance:** firmware de un nodo crítico (agua). El PM pidió esta auditoría reforzada antes de instalar.
 

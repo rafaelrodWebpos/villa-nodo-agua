@@ -213,7 +213,7 @@ class Mqtt(unittest.TestCase):
         self.assertEqual(por("adc_0x4a"), [(5, "falla"), (20, "ok")])
         self.assertEqual(por("nivel_cm"), [(0, 250.0), (20, 125.0)])
         self.assertEqual(por("medidor_gal"), [(21, 3.3)])
-        # historial grabado antes de P-07: `total_l` en litros se pasa a galones
+        # historial grabado antes de P-07: `total_l` (unidad anterior) se pasa a galones
         vieja = desde_mqtt([{"t": 1, "topic": "medidor", "payload": {"total_l": 37.8541}}], 500)
         self.assertAlmostEqual(vieja[0]["valor"], 10.0, places=4)
 

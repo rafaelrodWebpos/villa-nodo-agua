@@ -52,7 +52,7 @@ static const had_def_t DEF[] = {
      "\"options\":[\"ok\",\"baja\",\"critica\"]", true},
     {"sensor", "medidor_total", "Medidor, total",                       /* §6.7, FR-MED-04 */
      "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("total_gal") "\",\"unit_of_measurement\":\"gal\","
-     "\"state_class\":\"total_increasing\"", true},      /* sin device_class: con water, HA métrico lo mostraría en litros (P-07: galones) */
+     "\"state_class\":\"total_increasing\"", true},      /* sin device_class: con water, HA métrico lo convertiría de unidad (P-07: galones) */
     {"sensor", "medidor_caudal", "Medidor, caudal",
      "\"state_topic\":\"~/medidor\",\"value_template\":\"" VJ("caudal_gph") "\",\"unit_of_measurement\":\"gal/h\","
      "\"state_class\":\"measurement\"", true},

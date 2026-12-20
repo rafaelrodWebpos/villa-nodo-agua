@@ -1,7 +1,7 @@
 # Paquete de Home Assistant: consumo del día del nodo de agua (vista ha/vistas/agua.yaml).
 #   Fuente: sensor.agua_medidor_total (discovery del firmware, FR-HA-A2; total en GALONES del medidor
 #   testigo, FR-MED-04, campo `total_gal`, P-07). El medidor de pulsos da 1 pulso por galón
-#   (galones_por_pulso = 1,0, P29, supuesto de fábrica). Todo va en galones, nunca en litros.
+#   (galones_por_pulso = 1,0, P29, supuesto de fábrica). Todo va en galones.
 # Prueba: tests/ha/test_vistas.py (CI, job ha-config), sin HA real.
 
 utility_meter:
