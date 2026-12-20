@@ -764,8 +764,11 @@ tests:
       lecturas no es falla (regla 7.2) y 8 de 10 sí; sin acción física da «software/reintento». Un resultado traído de
       la Pi que no trae el id de ESTA corrida es «NO SE PUDO MEDIR», nunca PASA (el PASA falso del 20-dic-2026); los
       scripts del banco usan ssh -q (sin la IP del banco en pantalla) y ninguna salida trae IP, MAC ni ID de nodo.
-      La escritura de prueba, el reflejo en el nodo y los avisos «PASO n de N» son el PR 2
-    impl: "tests/host/test_autodiagnostico_banco.py + tests/host/test_diagnostico_sh.py + tests/host/test_protoboard_sh.py (CI, job host-tests) + tests/bench/autodiagnostico_banco.py + scripts/bench/{autodiagnostico_banco.sh,verificar_corrida.py}"
+      Los avisos de TB-DIAG-NIV-05 salen como cinco pasos numerados, una acción por número, contados desde el Enter
+      (0:00, 1:00, 8:00, 10:00) con el reloj «t = mm:ss desde tu Enter» cada 10 s y sin «antes de»; la misma falla
+      física dos veces seguidas da «aparcar, regla 4.11». La escritura de prueba y el reflejo en el nodo quedan
+      fuera hasta confirmar con el banco que el canal D del MCP4728 no mueve nada
+    impl: "tests/host/test_autodiagnostico_banco.py + tests/host/test_diagnostico_banco_operador.py + tests/host/test_diagnostico_sh.py + tests/host/test_protoboard_sh.py (CI, job host-tests) + tests/bench/autodiagnostico_banco.py + scripts/bench/{autodiagnostico_banco.sh,verificar_corrida.py,regla_411.py}"
     status: successful
     commit: 56b5789
     date: 2026-12-20

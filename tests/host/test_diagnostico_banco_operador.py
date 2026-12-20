@@ -76,16 +76,25 @@ class Operador(unittest.TestCase):
 
 
 class TextosAire(unittest.TestCase):
-    def textos(self):
+    """A-21 §6.2: el caso 05 se dice como lista numerada en orden cronológico, una acción por número,
+    contada desde el Enter de Rafael; sin cubeta, llave ni litros; sin «antes de» ni condiciones sueltas."""
+
+    def secuencia(self):
         class G:
-            avisos = []
+            def __init__(self):
+                self.operador_txt, self.pasos, self.total = [], [], None
 
             def lazo(self, ma): pass
             def esperar(self, s): pass
-            def operador(self, t): self.avisos.append(t)
+            def operador(self, t): self.operador_txt.append(t)
+            def guiado(self, total, pasos): self.total, self.pasos = total, pasos
         g = G()
         db.caso_05(g)
-        return g.avisos + [db.DESHACER["TB-DIAG-NIV-05"]]
+        return g
+
+    def textos(self):
+        g = self.secuencia()
+        return g.operador_txt + [t for _, t in g.pasos] + [db.DESHACER["TB-DIAG-NIV-05"]]
 
     def test_sin_cubeta_ni_llave_ni_litros(self):
         for t in self.textos():
@@ -93,11 +102,57 @@ class TextosAire(unittest.TestCase):
             for malo in ("cubeta", "llave", "manguera", " l ", " l.", "litros"):
                 self.assertNotIn(malo, baja + " ")
 
-    def test_pide_aire_galones_y_enter_antes_de_soplar(self):
-        t = self.textos()[0]
-        self.assertIn("aire", t)
-        self.assertIn("galones", t)
-        self.assertIn("Enter", t)
+    def test_cinco_pasos_numerados_en_orden(self):
+        for n, t in enumerate(self.textos(), 1):
+            self.assertTrue(t.startswith(f"PASO {n} de 5:"), t)
+
+    def test_pide_aire_galones_y_enter_sin_prisa(self):
+        t = self.textos()
+        self.assertIn("Enter", t[0])
+        self.assertIn("No hay prisa", t[0])
+        self.assertIn("aire", t[2])
+        self.assertIn("galones", t[2])
+
+    def test_los_tiempos_se_cuentan_desde_el_enter(self):
+        g = self.secuencia()
+        self.assertEqual([t for t, _ in g.pasos], [0, 60, 480])
+        self.assertEqual(g.total, 600)
+        self.assertIn("60 segundos", g.pasos[0][1])
+        self.assertIn("minuto 8:00", g.pasos[1][1])
+        self.assertIn("minuto 10:00", g.pasos[2][1])
+
+    def test_sin_condiciones_sueltas(self):
+        for t in self.textos():
+            baja = t.lower()
+            self.assertNotIn("antes de", baja)
+            self.assertNotIn("en menos de", baja)
+
+
+class RelojGuiado(unittest.TestCase):
+    def test_dice_cada_paso_a_su_hora_y_el_reloj_cada_10_s(self):
+        impresos = []
+        db.print = lambda *a, **k: impresos.append(" ".join(map(str, a)))
+        try:
+            reloj = [0.0]
+            real = db.time.monotonic
+            db.time.monotonic = lambda: reloj[0]
+
+            class M:
+                def bombear(self, espera=0.0):
+                    reloj[0] += 0.5
+            g = db.Grabacion(M(), None, "b")
+            g.t0 = 0.0
+            g.guiado(30, [(0, "PASO A"), (12, "PASO B")], cada_s=10)
+        finally:
+            db.time.monotonic = real
+            db.print = lambda *a, **k: None
+        relojes = [x for x in impresos if "desde tu Enter" in x]
+        self.assertEqual(len(relojes), 3)                       # 0:00, 0:10, 0:20
+        self.assertIn("t = 0:00 desde tu Enter", relojes[0])
+        self.assertIn("t = 0:10 desde tu Enter", relojes[1])
+        notas = " | ".join(g.notas)
+        self.assertLess(notas.index("PASO A"), notas.index("PASO B"))
+        self.assertRegex(notas, r"\[ *1[2-3]\.\d s\] PASO B")          # a los 12 s
 
 
 if __name__ == "__main__":
