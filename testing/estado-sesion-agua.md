@@ -480,3 +480,44 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Banco:** el MCP4728 falló a ratos antes de que Rafael reasentara los cables (6:10 a. m.); después 5 lecturas y 6 escrituras seguidas sin fallo. `dac_cero` PASA y `dejar_operativo.sh --apagar` hechos a las 6:34; candado libre.
 - **Corrida de las 6:15 descartada:** el JSON `20261220T101516Z-…` era el archivo viejo del 18-dic que `diagnostico.sh` trajo de la Pi cuando la corrida nueva murió; el verificador dio un PASA falso. No es evidencia y no se sube. Arreglo propuesto en A-21 (borrar el archivo viejo antes de correr, id de corrida dentro del JSON, no verificar si no es de esa corrida; reloj «t = mm:ss desde tu Enter», lista numerada 0:00–10:00, Enter sin tope).
 - **Queda de A-20:** el DAE con agua real (DAE-1) en la instalación; calibración de fábrica (1 pulso = 1 galón).
+
+## 20-dic-2026, tarde (hora de RD, medida con `date`) — A-21 hecha; viaje del banco; lista de P-07 en espera
+
+**Números de PR medidos con `gh` a las 8:47 a. m. del 20-dic.** Todos de villa-nodo-agua, riesgo BAJO salvo donde se dice:
+
+| PR | Qué es | Estado | Merge |
+|---|---|---|---|
+| #201 | A-21 PR 1: autodiagnóstico del banco (solo lectura) y resultado de ESTA corrida | unido | `9b75153` |
+| #202 | A-21 PR 2: avisos «PASO n de N» con reloj y regla 4.11 | unido | `3a4696f` |
+| #203 | A-21 PR 3: convertidor de nivel opcional (`--convertidor`) y sin acciones de apagado | unido | `7c3a610` |
+| #204 | TC-VAL-B2: hash del firmware de la ES32-A (`0.0.0-c6aa677-bench`, imagen vieja) | unido | `b4c42d2` |
+| #205 | A-21: comentarios de códigos de salida de `diagnostico.sh` y de `regla_411` | unido | `3cac825` |
+| #206 | P-07: sin menciones de litros en documentos, comentarios y textos (solo texto) | unido | `1e01d7d` |
+| #207 | TC-DIAG-B1: nota por caso en el plan, sin cambiar el status | unido | `7a13db4` |
+| #208 | Runbook técnico del viaje del banco (23–28 dic) y estado real del banco | unido | `5245f4d` |
+| #209 | `scripts/bench/preparar_viaje.sh` (solo lectura en la Pi) + prueba de host | unido | `e3d4ab0` |
+| #210 | Runbook del viaje: el PASO A4 usa `preparar_viaje.sh` | abierto, lo revisa el PM | — |
+
+- **A-21 hecha y validada en el camino sano:** corrida real de Rafael a las 8:10 a. m.: «Banco sano: bus y DAC estables (10 de 10)», código 0, `test-results/banco/20261220T121019Z-autodiagnostico.json` (`id_corrida` de esa corrida, con el commit del #203). Las ramas de falla (3, 4 y 2) están probadas solo en host; no se provocan fallas a propósito.
+- **Hallazgo que corrigió el #203:** el banco NO tiene convertidor de nivel (Rafael lo confirmó); el MCP4728 se alimenta del VDD de 3,3 V de la Pi y no existe una acción de «apagar y encender» definida. Ninguna frase de pantalla nombra una pieza que el banco no tenga. Instrucciones para conectar el HiLetgo: no existen; no se escriben hasta que Rafael las pida.
+- **TC-DIAG-B1 sigue `not_run`/xfail.** Solo TB-DIAG-NIV-05 está respaldado (18-dic `1f9b1cc` y 20-dic `c940944`, ambos con aire). NIV-01, 02 y 06: sin respaldo (JSON del 17-dic sin `id_corrida` y con horas incompatibles; el «NIV-03» de esa tanda es copia de NIV-02). NIV-03: BLOQUEADO, depende de `fsd_pending` (el nodo no publica la corriente del lazo). NIV-04: nunca corrió.
+- **Viaje del banco (23–28 dic):** runbook técnico en `testing/runbook-viaje-banco-2026-12-23.md` (la logística y la red del destino son del PM, P-17). `preparar_viaje.sh` códigos: 0 listo para apagar, 3 no apagar todavía, 2 NO SE PUDO MEDIR. No probado contra la Pi real (solo ssh y scp falsos); la primera corrida real es de Rafael. Dato pendiente de Rafael: la lista de fuentes y cables que viajan.
+- **Formato para Rafael (pedido del 20-dic):** un paso a la vez, un comando por bloque, sin texto mezclado, con «Debes ver».
+- **Clima 0.9.14:** en espera; se hace dentro de la próxima ronda de FSD de agua que ya necesite revisor (un solo revisor). La puerta 02 sigue con «0.9.9»; su enmienda se pide aparte, con fecha y motivo, a Rafael. FR-POR-10 sigue en `fsd_pending`, sin decidir.
+- **Comprobador de `fsd_pending` (punto 3 del 20-dic):** en cola, en Espera.
+
+### Lista P-07 (litros que quedan en el código): **espera auditoría, no tocar**
+Rafael ordenó que ningún documento haga referencia a litros; el #206 cambió todo el texto. Lo siguiente es código o prueba de comportamiento y **requiere auditoría** antes de tocarse:
+- (a) `diagnostico/motor.py` líneas 385–387: lee `total_l` de historiales viejos y lo pasa a galones (compatibilidad; si se quita, se pierden historiales). Riesgo medio.
+- (b) Nombres viejos de las claves guardadas `consumo_alerta_l` y `consumo_diario_l`: los usan `tests/bench/test_conserva_config.py` y `tests/host/test_configuracion.c` (línea 108) como nombre que ya no debe existir; cambiarlos rompe la prueba de migración. Riesgo alto (firmware de un nodo crítico).
+- (c) `components/configuracion/configuracion.c`, constantes `V2_*` y `convertir_l`: migración de la versión 2 a la 3 (÷ 3,78541); si falla, el nodo pierde lo configurado. Riesgo alto.
+- (d) `components/medidor` y `main/proteccion_tarea.c`: la NVS del medidor versión 1 (unidad anterior) se pasa a galones al leer (`med_total_cargar`). Riesgo alto.
+- (e) `tests/host/test_medidor.c` y `tests/host/test_diagnostico.py`: usan el valor 37,8541 de la unidad anterior como dato de la prueba de compatibilidad; riesgo bajo, pero ligado a (d).
+- (f) `tests/ha/test_vistas.py` línea 135: comprueba que `total_l` y `caudal_lh` NO aparezcan; es una guarda y debe quedarse.
+
+### Pendiente (nada solo en el chat)
+- #210 sin unir (lo revisa el PM). 
+- Cableado de `ciego` en HA y hub (P07-4): espera auditoría; TC-VIG-A8 sigue xfail.
+- Regrabar la ES32-A (SLOT2) con la imagen de main (galones): lo deciden Rafael y HARNESS; hoy tiene `0.0.0-c6aa677-bench`.
+- DAE con agua real (DAE-1) y calibración de fábrica (1 pulso = 1 galón): en la instalación.
+- Escritura de prueba y reflejo en el nodo de A-21: fuera hasta confirmar con el banco que el canal D del MCP4728 no mueve nada.
