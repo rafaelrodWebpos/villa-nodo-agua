@@ -506,7 +506,8 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Clima 0.9.14:** en espera; se hace dentro de la próxima ronda de FSD de agua que ya necesite revisor (un solo revisor). La puerta 02 sigue con «0.9.9»; su enmienda se pide aparte, con fecha y motivo, a Rafael. FR-POR-10 sigue en `fsd_pending`, sin decidir.
 - **Comprobador de `fsd_pending` (punto 3 del 20-dic):** en cola, en Espera.
 
-### Lista P-07 (valores en la unidad anterior que quedan en el código): **espera auditoría, no tocar**
+### Lista P-07 (valores en la unidad anterior que quedan en el código): **cerrada: compatibilidad permanente** (decisión del PM, 20-dic-2026; Rafael no pidió cambiar el código)
+Los puntos (a)–(f) son compatibilidad con datos guardados antes de P-07 (historiales, configuración y NVS del medidor) o guardas de prueba: quitarlos haría perder lo configurado o los historiales. No hay cambio de código pendiente; cualquier retoque futuro es código de un nodo crítico y pasa por auditoría y por el «autorizo» de Rafael.
 Rafael ordenó una sola unidad de volumen (galones) en todo documento; el #206 cambió todo el texto. Lo siguiente es código o prueba de comportamiento y **requiere auditoría** antes de tocarse:
 - (a) `diagnostico/motor.py` líneas 385–387: lee `total_l` de historiales viejos y lo pasa a galones (compatibilidad; si se quita, se pierden historiales). Riesgo medio.
 - (b) Nombres viejos de las claves guardadas `consumo_alerta_l` y `consumo_diario_l`: los usan `tests/bench/test_conserva_config.py` y `tests/host/test_configuracion.c` (línea 108) como nombre que ya no debe existir; cambiarlos rompe la prueba de migración. Riesgo alto (firmware de un nodo crítico).
