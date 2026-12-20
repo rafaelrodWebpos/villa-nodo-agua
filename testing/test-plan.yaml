@@ -773,6 +773,25 @@ tests:
     status: successful
     commit: 56b5789
     date: 2026-12-20
+  - id: TC-BANCO-VIAJE
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    nivel: confort   # la prueba de host solo corre en la CI (regla 4.1); la herramienta de banco que prueba es IMPORTANTE
+    verifies: []   # herramienta de banco: no prueba el nodo; runbook testing/runbook-viaje-banco-2026-12-23.md
+    needs: [hosted-ci]
+    expect: >
+      scripts/bench/preparar_viaje.sh con ssh y scp falsos (solo lectura en la Pi): todo en orden sale 0, escribe
+      «qué quedó corrido» (último autodiagnóstico, diagnósticos por caso, resultados sin subir, hora de RD con su desfase)
+      y copia el /tmp de la Pi sin borrar nada; candado tomado, árbol con cambios o una prueba corriendo en la Pi salen 3
+      (NO APAGAR TODAVÍA); la Pi sin respuesta, un scp fallido o un .env ausente salen 2 (NO SE PUDO MEDIR) y nunca dicen
+      «listo»; ninguna orden a la Pi escribe, borra ni apaga; la salida no trae IP ni destino. No prueba la Pi real
+    impl: "tests/host/test_preparar_viaje.py"
+    status: successful
+    commit: 418df8d
+    date: 2026-12-20
   - id: TC-BANCO-OP1
     shape: atomic
     kind: standard

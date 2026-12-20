@@ -28,6 +28,7 @@ jobs:
         run: |
           python3 tests/host/test_autodiagnostico_banco.py
           python3 tests/host/test_diagnostico_sh.py
+          python3 tests/host/test_preparar_viaje.py
       - name: Consola del banco — relecturas y líneas viejas reenviadas (#89, portado del piloto)
         run: python3 tests/host/test_consola.py
       - name: H-62 límite de esperas del hook de la sesión de IA
