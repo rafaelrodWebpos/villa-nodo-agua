@@ -1,6 +1,6 @@
 # P-07 fase 2 — consumos de la casa cerrada en galones (HECHA en el PR de la rama `contrato/p07-fase2-consumos`, apilado sobre #178; FSD 0.8.32)
 
-Regla del propietario: nunca litros, solo galones. La fase 1 (#178) pasó el contrato `medidor`, HA y el diagnóstico. Esta fase pasa lo que sigue en la unidad anterior. **Hecha el 19-dic-2026; sin unir, sin flashear, sin banco.** Es cambio de firmware de un nodo crítico (agua): necesita la autorización de Rafael para ese PR y la auditoría reforzada de la puerta del nodo crítico antes de instalar.
+Regla del propietario: una sola unidad de volumen, galones. La fase 1 (#178) pasó el contrato `medidor`, HA y el diagnóstico. Esta fase pasa lo que sigue en la unidad anterior. **Hecha el 19-dic-2026; sin unir, sin flashear, sin banco.** Es cambio de firmware de un nodo crítico (agua): necesita la autorización de Rafael para ese PR y la auditoría reforzada de la puerta del nodo crítico antes de instalar.
 
 | Qué | Valor de hoy (unidad anterior) | Valor nuevo (galones) | Rango de hoy → nuevo |
 |---|---|---|---|
