@@ -18,9 +18,14 @@ exit "${FAKE_SSH_RC:-0}"
 """
 SCP = """#!/bin/bash
 echo "$@" >> "$FAKE_DIR/scp_args"
-[ "${FAKE_SCP_FALLA:-0}" = 1 ] && case "$*" in *protoboard_agua.log*) exit 1;; esac
-dest="${@: -1}"
-case "$dest" in *.log|*.txt) echo "registro de la Pi" > "$dest";; esac
+[ "${FAKE_SCP_FALLA:-0}" = 1 ] && case "$*" in *protoboard_agua-*.log*) exit 1;; esac
+dest="${@: -1}"; src="${@: -2:1}"
+# A-21 §6.1: el registro de la Pi lleva «id_corrida=<id>» (el id sale del nombre remoto); FAKE_SCP_VIEJO = uno viejo, sin id
+id="${src##*protoboard_agua-}"; id="${id%.log}"
+case "$dest" in
+  *.log) if [ "${FAKE_SCP_VIEJO:-0}" = 1 ]; then echo "registro viejo de la Pi" > "$dest"; else printf 'id_corrida=%s\nregistro de la Pi\n' "$id" > "$dest"; fi;;
+  *.txt) echo "traza de la Pi" > "$dest";;
+esac
 exit 0
 """
 
@@ -32,6 +37,7 @@ class ProtoboardSh(unittest.TestCase):
         (self.tmp / "scripts/ci").mkdir(parents=True)
         (self.tmp / "tests/bench").mkdir(parents=True)
         shutil.copy(RAIZ / "scripts/bench/protoboard.sh", self.tmp / "scripts/bench/")
+        shutil.copy(RAIZ / "scripts/bench/verificar_corrida.py", self.tmp / "scripts/bench/")
         (self.tmp / "scripts/ci/ids_nodo.py").write_text("")
         (self.tmp / "tests/bench/protoboard_agua.py").write_text("")
         (self.tmp / ".env").write_text("TESTBENCH_URL=http://banco.invalido:8080\n")
@@ -68,7 +74,8 @@ class ProtoboardSh(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("PASA", r.stdout)
         self.assertIn("linea 2 de la prueba", vivo[0].read_text())
-        self.assertEqual(reg[0].read_text().strip(), "registro de la Pi")
+        self.assertIn("registro de la Pi", reg[0].read_text())
+        self.assertTrue(reg[0].read_text().startswith("id_corrida="))
 
     def test_se_pierde_la_pi_sale_con_error_y_aviso(self):
         r, vivo, reg = self.correr(FAKE_SSH_RC="255")
@@ -81,6 +88,23 @@ class ProtoboardSh(unittest.TestCase):
         r, vivo, reg = self.correr(FAKE_SCP_FALLA="1")
         self.assertIn("queda el registro vivo", r.stdout)
         self.assertEqual(reg[0].read_text(), vivo[0].read_text())
+
+    def test_sin_registro_de_la_pi_no_hay_pasa(self):
+        r, _, _ = self.correr(FAKE_SCP_FALLA="1")
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("\nPASA", r.stdout)
+
+    def test_registro_viejo_de_la_pi_nunca_es_pasa(self):
+        """A-21 §6.1: el /tmp viejo de la Pi no puede dar PASA (el PASA falso del 20-dic-2026)."""
+        r, vivo, reg = self.correr(FAKE_SCP_VIEJO="1")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("NO SE PUDO MEDIR", r.stdout)
+        self.assertNotIn("\nPASA", r.stdout)
+        self.assertEqual(reg[0].read_text(), vivo[0].read_text())      # queda el registro vivo, no el viejo
+
+    def test_ssh_sin_aviso_de_conexion_compartida(self):
+        self.correr()
+        self.assertRegex((self.tmp / "ssh_args").read_text(), r"(^| )-q ")
 
     def test_el_codigo_de_la_prueba_se_conserva(self):
         r, _, _ = self.correr(FAKE_SSH_RC="1")

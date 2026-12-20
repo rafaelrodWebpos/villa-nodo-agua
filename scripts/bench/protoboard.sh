@@ -47,29 +47,37 @@ LOCAL="$DIR/$HORA-$PRUEBA-$(git rev-parse --short HEAD).log"
 CTL="${TMPDIR:-/tmp}/protoboard-ssh-%C"
 # ServerAlive: si se pierde la Pi (red, corte, congelamiento del ssh -t) el ssh sale con error a los ~60 s
 # (15 s × 4) en vez de quedarse colgado, y la prueba se marca «NO SE PUDO MEDIR (código 255)».
-SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 # Registro «vivo»: lo que sale en pantalla se escribe al disco DURANTE la prueba (si el ssh se congela o muere,
 # queda lo que se alcanzó a ver). Si luego no se puede traer el registro de la Pi, este pasa a ser el registro.
 VIVO="${LOCAL%.log}-vivo.log"
 : > "$VIVO"
 
 scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py "$DESTINO:/tmp/protoboard_agua.py"
-ARGS=("$PRUEBA" --salida /tmp/protoboard_agua.log "$@")
+# A-21 §6.1: id de ESTA corrida; el registro remoto lleva el id en el nombre y como primera línea
+ID="$(date -u +%s)-$(git rev-parse --short HEAD)"
+REMOTO="/tmp/protoboard_agua-$ID.log"
+ARGS=("$PRUEBA" --id-corrida "$ID" --salida "$REMOTO" "$@")
 [ -n "$BASE" ] && ARGS+=(--base "$BASE")
-[ "$PRUEBA" = dae ] && ARGS+=(--salida-traza /tmp/protoboard_dae.txt)
+[ "$PRUEBA" = dae ] && ARGS+=(--salida-traza "/tmp/protoboard_dae-$ID.txt")
 set +e
 ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")" 2>&1 | tee -a "$VIVO"
 RC=${PIPESTATUS[0]}
 set -e
 sed -i 's/\r$//' "$VIVO"
 [ "$RC" = 255 ] && echo "AVISO: se perdió la conexión con la Pi (ssh código 255): la prueba no terminó; ver $VIVO"
-if ! scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_agua.log" "$LOCAL"; then
+if ! scp -q "${SSHO[@]}" "$DESTINO:$REMOTO" "$LOCAL"; then
   echo "AVISO: no se trajo el registro de la Pi; queda el registro vivo como registro"
   cp "$VIVO" "$LOCAL"
+  [ "$RC" = 0 ] && RC=2          # sin el registro de ESTA corrida no hay PASA
+elif ! python3 scripts/bench/verificar_corrida.py log "$LOCAL" "$ID"; then
+  # A-21 §6.1: el registro traído no es de esta corrida (uno viejo de la Pi): nunca PASA
+  cp "$VIVO" "$LOCAL"; RC=2
 fi
 if [ "$PRUEBA" = dae ]; then
-  scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_dae.txt" "${LOCAL%.log}-flancos.txt" || echo "AVISO: no se trajo la traza"
+  scp -q "${SSHO[@]}" "$DESTINO:/tmp/protoboard_dae-$ID.txt" "${LOCAL%.log}-flancos.txt" || echo "AVISO: no se trajo la traza"
 fi
+ssh "${SSHO[@]}" "$DESTINO" "rm -f $REMOTO /tmp/protoboard_dae-$ID.txt" 2>/dev/null || true
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
 # Ningún ID de nodo en la evidencia (Rafael, 12-dic-2026): agua-xxxxxx, como la MAC
 for f in "$LOCAL" "$VIVO" "${LOCAL%.log}-flancos.txt"; do [ -f "$f" ] && python3 scripts/ci/ids_nodo.py --redactar "$f"; done
