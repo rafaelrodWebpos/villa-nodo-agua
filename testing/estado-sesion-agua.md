@@ -472,3 +472,11 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Sigue en espera (no empezar sin orden):** tarea 3, cableado de `ciego` en HA y hub (P07-4, espera la auditoría); PR de firmware de lo demás de P-07 no hay.
 
 - **20:10, 19-dic:** el #196 (P-07, litros restantes a galones) quedó **unido a main** con el «autorizo» de Rafael. Ya no queda ningún PR mío abierto. Sigo en espera: la tarea 3 (cableado de `ciego` en HA y hub) no empieza hasta que haya auditoría. Desde ahora el PM no edita este árbol; escribe por mensaje o con bloque.
+
+## 20-dic-2026, 6:34 a. m. — A-20 (tarea de AGUA): TB-DIAG-NIV-05 con aire PASA otra vez
+
+- **Resultado:** `PASA TB-DIAG-NIV-05: AGU-NIV-05, primera causa venteo_tapado` (corrida 6:22–6:33 a. m., herramienta c940944). Historial: `test-results/diagnostico/20261220T102236Z-TB-DIAG-NIV-05-c940944.json`. Frescura comprobada: modificado a las 6:33:14 (después del Enter de las 6:23); notas de aire/galones (sin «cubeta» ni «19 L»); medidor 0 → 5 pulsos (18,93 L = 5,0 gal, el nodo de banco todavía manda `total_l`); nivel 250,63 → 250,65 cm (0,02 cm); `uptime_s` continuo (1680 → 2340), sin reinicio ni `task_wdt`. Escáneres de IDs, IPs y MAC: sin hallazgos.
+- **Firmware grabado en SLOT2 (pendiente de TC-VAL-B2):** `0.0.0-c6aa677-bench`. Es una imagen VIEJA (litros, `total_l`); la de main con galones no está en el banco. Regrabarla es otra tarea (con Rafael y HARNESS), no se hizo.
+- **Banco:** el MCP4728 falló a ratos antes de que Rafael reasentara los cables (6:10 a. m.); después 5 lecturas y 6 escrituras seguidas sin fallo. `dac_cero` PASA y `dejar_operativo.sh --apagar` hechos a las 6:34; candado libre.
+- **Corrida de las 6:15 descartada:** el JSON `20261220T101516Z-…` era el archivo viejo del 18-dic que `diagnostico.sh` trajo de la Pi cuando la corrida nueva murió; el verificador dio un PASA falso. No es evidencia y no se sube. Arreglo propuesto en A-21 (borrar el archivo viejo antes de correr, id de corrida dentro del JSON, no verificar si no es de esa corrida; reloj «t = mm:ss desde tu Enter», lista numerada 0:00–10:00, Enter sin tope).
+- **Queda de A-20:** el DAE con agua real (DAE-1) en la instalación; calibración de fábrica (1 pulso = 1 galón).
