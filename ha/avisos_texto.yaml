@@ -146,8 +146,9 @@ avisos_lectura:
 # Telegram, las tablets y el troubleshooting; la tabla de 10 causas del FSD (§25) y esta lista deben ser iguales
 # (scripts/ci/avisos_texto_check.py lo comprueba). Cada frase: «No tengo visibilidad de X; por seguridad hago Y hasta Z».
 # Una sola frase, sin códigos ni voltios, sin bar, el agua en galones. Si hay dos causas a la vez sale la de número menor.
-# El hub o HA elige la fila con lo que publica el nodo (evento, `casa_cerrada`, `valvula/state`): todavía no lo hacen
-# (PR de HA y hub de FR-VIG-09); los textos de `eventos` de arriba no cambian.
+# El hub (diagnostico/frases_visibilidad.py) elige la fila con lo que publica el nodo (evento, `casa_cerrada`,
+# `valvula/state`, `fuga/<n>`…) y HA solo la reenvía (ha/paquetes/frases_visibilidad.yaml); los textos de `eventos`
+# de arriba no cambian.
 frases_visibilidad:
   - {id: 1, causa: dos_o_mas_sondas_sin_lectura, descripcion: "Dos o más sondas de fuga sin lectura, con la casa cerrada", frase: "No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura."}
   - {id: 2, causa: una_sonda_sin_lectura, descripcion: "Una sola sonda de fuga sin lectura", frase: "No tengo visibilidad de una sonda de fuga; sigo vigilando con las demás hasta que se revise su cable."}

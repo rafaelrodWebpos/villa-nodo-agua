@@ -6,16 +6,17 @@
 | `vistas/tiempo.yaml` | Vista «Tiempo»: estación exterior WS69 por el SDR |
 | `paquetes/agua.yaml` | Consumo del día desde el medidor del nodo: galones (`utility_meter` diario) |
 | `paquetes/avisos_lectura.yaml` | Avisos de lectura no válida (FR-VIG-07): `nivel_invalido` y `presion_invalida` con dos publicaciones seguidas de `valido`=false; un solo aviso por episodio; usa ayudantes `input_number` e `input_boolean` y `script.agua_aviso` |
+| `paquetes/frases_visibilidad.yaml` | Frase de visibilidad (FR-VIG-09, P07-4): reenvía por Telegram (`script.agua_aviso`) y a la tablet (`sensor.agua_frase_visibilidad`) la frase que calcula el hub (`diagnostico/frases_visibilidad.py`) y publica en `<base>/hub/frase`; una vez por episodio; no manda ninguna orden. Sin el hub corriendo en la Pi no sale ninguna frase. |
 | `paquetes/avisos_nodo.yaml` | Avisos al propietario por los eventos del nodo de agua (FR-VIG-02 a FR-VIG-06, con `flotador_pegado`) |
 | `paquetes/mantenimiento_agua.yaml` | Ventana de mantenimiento (P41): OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula con su resultado (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). Necesita `binary_sensor.agua_ventana_mantenimiento`, que sale del archivo de la casa con `scripts/casa/ha_agua.py` |
 | `paquetes/estacion_tiempo.yaml` | Sensores de la estación desde rtl_433 por MQTT, lluvia hoy/24 h/7 días, «lluvia próxima» y aviso de pila baja |
 
-Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha/test_avisos_lectura.py` (CI, job `ha-config`), sin HA real.
+Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py`, `tests/ha/test_avisos_lectura.py` y `tests/ha/test_frases_visibilidad.py` (CI, job `ha-config`), sin HA real.
 
 ## Instalación (nada de esto va al repositorio)
 
 1. Paquete: en `configuration.yaml`, `homeassistant: packages: !include_dir_named packages`, y copiar
-   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/avisos_lectura.yaml`, `paquetes/mantenimiento_agua.yaml` y
+   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/avisos_lectura.yaml`, `paquetes/frases_visibilidad.yaml`, `paquetes/mantenimiento_agua.yaml` y
    `paquetes/estacion_tiempo.yaml` a `packages/`, más el paquete de la casa que genera
    `python3 scripts/casa/ha_agua.py <casa.yaml> packages/agua_casa.yaml` (sondas y ventana).
 2. Vistas: en un panel en modo YAML, `views: [!include vistas/agua.yaml, !include vistas/tiempo.yaml]`;
