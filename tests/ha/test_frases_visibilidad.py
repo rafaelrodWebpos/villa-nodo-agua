@@ -165,12 +165,33 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
 
 
-def test_la_tablet_muestra_desde_cuando_en_hora_de_rd():
+def _tablet(frase, ahora, episodio=1_800_000_000_123):
     vista = cargar(RAIZ / "ha/vistas/agua.yaml")
     (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     env = _env_ha()
-    env.globals["state_attr"] = lambda e, a: 1_800_000_000_123          # 2027-01-15 08:00 UTC = 04:00 en hora de RD
-    r = env.from_string(md["content"]).render(states=lambda e: "No tengo visibilidad de algo; hago algo hasta algo.")
-    assert r.strip() == "No tengo visibilidad de algo; hago algo hasta algo. (desde las 04:00)"
-    assert env.from_string(md["content"]).render(states=lambda e: "unknown").strip() == ""
-    assert env.from_string(md["content"]).render(states=lambda e: "").strip() == ""
+    env.globals["state_attr"] = lambda e, a: episodio                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
+    env.globals["now"] = lambda: ahora
+    env.globals["as_timestamp"] = lambda x: x
+    return env.from_string(md["content"]).render(states=lambda e: frase).strip()
+
+
+T0 = 1_800_000_000
+F = "No tengo visibilidad de algo; hago algo hasta algo."
+
+
+def test_la_tablet_muestra_desde_cuando_en_hora_de_rd_de_12_horas():            # B8
+    assert _tablet(F, T0 + 60) == F + " (desde las 4:00 a. m.)"
+    assert _tablet(F, T0 + 86400) == F + " (desde el 15/01 a las 4:00 a. m.)"       # otro día: con la fecha
+    assert "p. m." in _tablet(F, T0 + 60, episodio=(T0 + 3600 * 12) * 1000)         # 4:00 p. m.
+    assert "12:" in _tablet(F, T0 + 60, episodio=(T0 + 3600 * 8) * 1000)            # 12:00 p. m. (mediodía), no «0:00»
+
+
+def test_la_tablet_dice_sin_confirmar_pasado_el_limite_de_edad():                 # N1, E9
+    assert _tablet(F, T0 + 3 * 86400 - 10).startswith(F)
+    r = _tablet(F, T0 + 4 * 86400)
+    assert r == "Sin confirmar desde el 15/01 a las 4:00 a. m.: " + F
+
+
+def test_la_tablet_vacia_sin_causa():
+    for estado in ("unknown", "unavailable", ""):
+        assert _tablet(estado, T0) == ""

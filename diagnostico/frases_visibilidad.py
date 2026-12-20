@@ -15,19 +15,26 @@ Reglas (FR-VIG-09):
     (FR-SON-06; solo log), así que el hub infiere solo lo que se puede probar: `ciego` por sondas termina cuando
     quedan menos de 2 sin lectura; el lector, con `nivel` válido; la referencia NO se da por terminada con la
     republicación de `fuga/<n>` (con la referencia caída el nodo clasifica con la nominal y las sondas siguen en
-    `seca`): lado seguro, la causa se mantiene y la tablet muestra desde cuándo (`episodio`) hasta una señal real
-    (`cerrada_por` pasa de `sondas` a otra cosa) o hasta que el nodo publique el fin (fsd_pending).
+    `seca`): lado seguro, la causa se mantiene y la tablet muestra desde cuándo (`episodio`; pasado un límite amplio,
+    «sin confirmar desde …»). Única señal de fin que se acepta: `cerrada_por` pasa de `sondas` a otra cosa **con la
+    casa cerrada** y sin movimiento manual (con la casa abierta el dueño abre aunque la referencia siga caída, y la
+    palanca pone `ninguno` sin que vuelva; la salida real es V08, V15 o V17, no hay reapertura automática desde
+    `sondas`). Al arrancar, `estado_desde_retenido` siembra la causa desde el `hub/frase` retenido: sin evidencia de
+    fin, una causa no se borra por un reinicio del hub. El arreglo de fondo es del nodo (publicar el fin de
+    `falla_vref`; fsd_pending): el hub no se instala sin él (testing/condiciones-instalacion-hub-frases.md).
   - Ventana de estabilización: una causa nueva se publica solo tras ESTABILIZACION_S segundos sin cambiar (una ráfaga de
     reconexión da una sola frase, la más grave) y, si no se estabiliza, a los TOPE_S. Hay que llamar a `evaluar` con un
-    reloj (cada ≤ 5 s), no solo al llegar un mensaje.
+    reloj (cada ≤ 5 s), no solo al llegar un mensaje. Con `mono` (time.monotonic) la ventana no depende de un salto
+    del reloj de pared, que solo se usa para `episodio` y `t`.
   - `episodio` = milisegundos, estrictamente creciente: nunca se repite, aunque dos frases salgan en el mismo segundo.
   - La hora de la frase es la de llegada del mensaje al hub, nunca la del nodo (FR-VIG-09 e).
 
 Qué mensajes lee `aplicar` (tema relativo al nodo, payload ya convertido de JSON):
   fuga/<n>        estado: abierta | corto | indeterminada = sin lectura; seca | mojada = con lectura; inactiva = no cuenta
   config/state    casa_cerrada (retenido: el hub sabe la casa cerrada desde el arranque, sin ningún evento)
-  evento          tipo: ciego (implica casa cerrada, FR-SON-06) | falla_vref | falla_adc (empiezan la causa), casa_cerrada (campo v)
-  nivel           valido (false = el lector no da el nivel; true cierra la causa del lector)
+  evento          tipo: ciego (implica casa cerrada, FR-SON-06) | falla_vref | falla_adc (empiezan la causa), casa_cerrada (campo v),
+                  movimiento_manual (la palanca: no es señal de fin)
+  nivel, presion  valido: con las DOS en false (retenidas) el lector está caído (entrada de `adc`); `nivel` válido cierra la causa
   valvula/state   cerrada_por, bloqueo_fuga
   bateria, red    estado de la batería y presencia de la red (batería crítica solo cuenta sin luz de la red)
   nivel_invalido  lo calcula HA (FR-VIG-07), llega como bool; lo manda quien llama con `aplicar(..., "nivel_invalido", {"v": bool})`
@@ -54,7 +61,8 @@ def frases(ruta=None):
 
 def vacio():
     """Estado inicial del hub: no sabe nada. Sin datos no hay causa (no se inventa una falla)."""
-    return {"casa_cerrada": None, "sondas": {}, "vref": False, "adc": False, "ciego": False,
+    return {"casa_cerrada": None, "sondas": {}, "vref": False, "vref_cerrada": None, "adc": False, "ciego": False,
+            "manual": False, "memo_fin": None, "nv": None, "pv": None,
             "bloqueo_fuga": False, "cerrada_por": "ninguno", "bateria": "ok", "red": "presente",
             "nivel_invalido": False}
 
@@ -81,25 +89,43 @@ def aplicar(estado, tema, payload):
         if t == "ciego":
             est["ciego"] = True
             est["casa_cerrada"] = True       # sin casa cerrada no hay `ciego` (FR-SON-06)
+            if est["vref"]:
+                est["vref_cerrada"] = True
         elif t == "falla_vref":
             est["vref"] = True
+            est["vref_cerrada"] = estado["casa_cerrada"]     # True | False | None: la fila 3 pide casa cerrada al EMPEZAR
         elif t == "falla_adc":
             est["adc"] = True
         elif t == "casa_cerrada" and isinstance(payload.get("v"), bool):
             est["casa_cerrada"] = payload["v"]
+        elif t == "movimiento_manual":
+            if est["memo_fin"]:              # el evento llegó después del estado: ese «fin» era la palanca, se deshace
+                est["vref"], est["ciego"] = est["memo_fin"]["vref"], est["memo_fin"]["ciego"]
+                est["memo_fin"] = None
+            else:
+                est["manual"] = True
     elif tema == "config/state":
         if isinstance(payload.get("casa_cerrada"), bool):
             est["casa_cerrada"] = payload["casa_cerrada"]
-    elif tema == "nivel":
-        if payload.get("valido") is True:
-            est["adc"] = False           # el lector volvió a dar el nivel: fin de la causa del lector
+    elif tema in ("nivel", "presion"):
+        v = payload.get("valido")
+        if isinstance(v, bool):
+            est["nv" if tema == "nivel" else "pv"] = v
+            if est["nv"] is False and est["pv"] is False:
+                est["adc"] = True            # evidencia retenida: el lector (convertidor de nivel y presión) no responde
+            elif tema == "nivel" and v:
+                est["adc"] = False           # el lector volvió a dar el nivel: fin de la causa del lector
     elif tema == "valvula/state":
+        est["memo_fin"] = None
         if isinstance(payload.get("cerrada_por"), str):
             if estado["cerrada_por"] == "sondas" and payload["cerrada_por"] != "sondas":
-                est["vref"] = False          # única señal real del fin de la referencia: el nodo reabrió (V14/V29)
-                if _sin_lectura(est) < 2:
-                    est["ciego"] = False
+                if estado["casa_cerrada"] is True and not estado["manual"]:
+                    est["memo_fin"] = {"vref": est["vref"], "ciego": est["ciego"]}
+                    est["vref"], est["vref_cerrada"] = False, None
+                    if _sin_lectura(est) < 2:
+                        est["ciego"] = False
             est["cerrada_por"] = payload["cerrada_por"]
+        est["manual"] = False
         if isinstance(payload.get("bloqueo_fuga"), bool):
             est["bloqueo_fuga"] = payload["bloqueo_fuga"]
     elif tema == "bateria":
@@ -122,7 +148,7 @@ def causa(estado):
     if n >= 1:
         return 2                      # ver fsd_pending: con ≥ 2 sondas y la casa abierta el FSD no tiene frase propia
     if estado["vref"]:
-        return 3 if cerrada else 4
+        return 3 if (cerrada and estado["vref_cerrada"] is not False) else 4
     if estado["adc"]:
         return 5 if cerrada else 6
     if estado["bloqueo_fuga"] and estado["cerrada_por"] == "fuga":
@@ -134,6 +160,21 @@ def causa(estado):
     if estado["cerrada_por"] not in _NO_ES_CIERRE or estado["ciego"]:
         return 10
     return None
+
+
+def estado_desde_retenido(estado, payload):
+    """Estado sembrado con el `hub/frase` retenido al arrancar: las causas que solo vienen en eventos no retenidos
+    (referencia, lector, ciego) no se pierden con el reinicio del hub (N2, U-17). Sin evidencia de fin no se borran."""
+    est = {**estado, "sondas": dict(estado["sondas"])}
+    if isinstance(payload, dict) and isinstance(payload.get("id"), int):
+        i = payload["id"]
+        if i in (3, 4):
+            est["vref"], est["vref_cerrada"] = True, (i == 3)
+        elif i in (5, 6):
+            est["adc"] = True
+        elif i == 1:
+            est["ciego"] = True
+    return est
 
 
 def previo_desde_retenido(payload):
@@ -148,29 +189,31 @@ _VACIO_PREVIO = {"id": None, "episodio": 0, "candidato": "-", "desde": None, "t0
 _TABLA = []
 
 
-def evaluar(estado, previo, ahora, tabla=None):
+def evaluar(estado, previo, ahora, tabla=None, mono=None):
     """(salida, previo_nuevo). `salida` es None si no hay nada que decir ahora; si no, un dict
     {"id", "causa", "frase", "episodio", "t"} con `id` = None y `frase` = "" cuando el episodio terminó.
-    `previo` lo guarda quien llama y lo devuelve en la vuelta siguiente (solo números y textos); llamar con un reloj."""
+    `previo` lo guarda quien llama y lo devuelve en la vuelta siguiente (solo números y textos); llamar con un reloj.
+    `ahora` = reloj de pared (para `episodio` y `t`); `mono` = time.monotonic() para la ventana (si falta, `ahora`)."""
     prev = {**_VACIO_PREVIO, **(previo or {})}
     if tabla is None:
         if not _TABLA:
             _TABLA.append(frases())
         tabla = _TABLA[0]
+    reloj = ahora if mono is None else mono
     fila = causa(estado)
     if fila == prev["id"]:                                # nada nuevo; `t0` se olvida tras ESTABILIZACION_S sin cambios
         prev["candidato"] = "-"
         if prev["igual"] is None:
-            prev["igual"] = ahora
-        if ahora - prev["igual"] >= ESTABILIZACION_S:
+            prev["igual"] = reloj
+        if reloj - prev["igual"] >= ESTABILIZACION_S:
             prev["t0"] = None
         return None, prev
     prev["igual"] = None
     if prev["t0"] is None:
-        prev["t0"] = ahora                                # primer cambio desde la última frase
+        prev["t0"] = reloj                                # primer cambio desde la última frase
     if fila != prev["candidato"]:                         # causa nueva: empieza la ventana de estabilización
-        prev["candidato"], prev["desde"] = fila, ahora
-    if ahora - prev["desde"] < ESTABILIZACION_S and ahora - prev["t0"] < TOPE_S:
+        prev["candidato"], prev["desde"] = fila, reloj
+    if reloj - prev["desde"] < ESTABILIZACION_S and reloj - prev["t0"] < TOPE_S:
         return None, prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
     prev.update({"id": fila, "episodio": ep, "candidato": "-", "t0": None, "igual": None})

@@ -211,17 +211,84 @@ class Episodios(unittest.TestCase):
         self.assertEqual([s["id"] for s in out], [2])
         self.assertGreaterEqual(out[0]["t"], 500 + fv.ESTABILIZACION_S)
 
-    def test_arranque_con_el_retenido_de_la_frase_no_repite_ni_deja_una_vieja(self):     # M2 (condición de instalación)
-        retenido = {"id": 1, "causa": "x", "frase": "y", "episodio": 1_800_000_000_000, "t": 1_800_000_000}
-        prev = fv.previo_desde_retenido(retenido)
-        self.assertEqual(prev["id"], 1)
-        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))     # la causa sigue: no repite
-        self.assertIsNone(publica(e, prev, hasta=60))
-                                                                          # la causa terminó con el hub caído: hay que decirlo
-        fin = publica(fv.vacio(), prev, hasta=60)
-        self.assertEqual(fin["id"], None)
-        self.assertGreater(fin["episodio"], retenido["episodio"] - 1)
+    def test_arranque_con_el_retenido_de_la_frase_no_repite_y_no_borra_la_causa(self):     # M2 y N2 (U-17)
+        def arranca(id_, *retenidos):
+            retenido = {"id": id_, "causa": "x", "frase": "y", "episodio": 1_800_000_000_000, "t": 1_800_000_000}
+            e = fv.estado_desde_retenido(estado(*retenidos), retenido)
+            return e, fv.previo_desde_retenido(retenido)
+
+        casos = {
+            "E2a referencia, agua cerrada por sondas": (3, CERRADA, ("valvula/state", {"cerrada_por": "sondas"})),
+            "E2b referencia, agua cerrada por orden": (3, CERRADA, ("valvula/state", {"cerrada_por": "orden"})),
+            "E2c referencia con la casa abierta": (4, ABIERTA),
+            "E3b lector caído, solo el retenido hub/frase (los eventos se perdieron)": (5, CERRADA),
+            "E3 lector caído (nivel y presión inválidos retenidos)": (5, CERRADA, ("nivel", {"valido": False}),
+                                                                     ("presion", {"valido": False})),
+        }
+        for nombre, (i, *ret) in casos.items():
+            e, prev = arranca(i, *ret)
+            self.assertIsNone(publica(e, prev, hasta=90), nombre)          # ni fin ni otra frase: la causa se mantiene
+            self.assertEqual(fv.causa(e), i, nombre)
+
+    def test_sin_sembrar_el_estado_el_reinicio_borraba_la_causa(self):                  # el fallo que corrige N2
+        retenido = {"id": 3, "episodio": 1_800_000_000_000}
+        e = estado(CERRADA, ("valvula/state", {"cerrada_por": "orden"}))
+        self.assertIsNone(fv.causa(e))                                      # sin sembrar el estado no hay causa
+        fin = publica(e, fv.previo_desde_retenido(retenido), hasta=60)
+        self.assertIsNone(fin["id"])                                        # (esto es lo que NO debe pasar en el hub)
+
+    def test_el_lector_sale_con_las_dos_lecturas_invalidas_retenidas(self):
+        self.assertEqual(sale(CERRADA, ("nivel", {"valido": False}), ("presion", {"valido": False})), 5)
+        self.assertEqual(sale(ABIERTA, ("nivel", {"valido": False}), ("presion", {"valido": False})), 6)
+        self.assertIsNone(sale(CERRADA, ("nivel", {"valido": False})))     # una sola lectura inválida es de HA (fila 9)
+        self.assertIsNone(sale(CERRADA, ("presion", {"valido": False})))
+
+    def test_con_evidencia_de_fin_el_arranque_si_publica_el_fin(self):
+        retenido = {"id": 1, "episodio": 1_800_000_000_000}
+        e = fv.estado_desde_retenido(estado(CERRADA, sonda(1, "seca"), sonda(2, "seca")), retenido)
+        e = fv.aplicar(e, "fuga/1", {"estado": "seca"})                     # las sondas dan lectura: fin de `ciego`
+        fin = publica(e, fv.previo_desde_retenido(retenido), hasta=60)
+        self.assertIsNone(fin["id"])
         self.assertIsNone(fv.previo_desde_retenido("basura"))
+
+    def test_la_casa_que_pasa_de_abierta_a_cerrada_no_vuelve_la_fila_3(self):          # N1, E7
+        out = self.corre([(100, *ABIERTA), (101, "evento", {"tipo": "falla_vref"}), (500, *CERRADA)])
+        self.assertEqual([s["id"] for s in out], [4])
+        out = self.corre([(100, *ABIERTA), (101, "evento", {"tipo": "falla_vref"}), (500, *CERRADA),
+                          (600, "evento", {"tipo": "falla_vref"})])          # un falla_vref NUEVO con la casa cerrada sí
+        self.assertEqual([s["id"] for s in out], [4, 3])
+
+    def test_un_ciego_nuevo_con_la_referencia_caida_vuelve_la_fila_3(self):
+        self.assertEqual(sale(ABIERTA, ("evento", {"tipo": "falla_vref"}), ("evento", {"tipo": "ciego"})), 3)
+
+    def test_abrir_con_la_casa_abierta_no_termina_la_referencia(self):                 # N3, E8
+        out = self.corre([(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "sondas"}),
+                          (102, "evento", {"tipo": "falla_vref"}), (103, "evento", {"tipo": "ciego"}),
+                          (200, *ABIERTA), (201, "valvula/state", {"cerrada_por": "ninguno"})])
+        self.assertEqual([s["id"] for s in out], [3, 4])                    # sigue: ahora como aviso (casa abierta)
+
+    def test_la_palanca_no_termina_la_referencia(self):                                  # N3, E10
+        base = [(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "sondas"}), (102, "evento", {"tipo": "falla_vref"})]
+        antes = base + [(200, "evento", {"tipo": "movimiento_manual"}), (201, "valvula/state", {"cerrada_por": "ninguno"})]
+        despues = base + [(200, "valvula/state", {"cerrada_por": "ninguno"}), (201, "evento", {"tipo": "movimiento_manual"})]
+        for pasos in (antes, despues):
+            self.assertEqual([s["id"] for s in self.corre(pasos)], [3])
+
+    def test_la_republicacion_del_estado_con_orden_no_termina_la_referencia(self):     # B7
+        out = self.corre([(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "orden"}),
+                          (102, "evento", {"tipo": "falla_vref"}), (300, "valvula/state", {"cerrada_por": "orden"}),
+                          (400, "valvula/state", {"cerrada_por": "ninguno"})])    # y tampoco el dueño que abre
+        self.assertEqual([s["id"] for s in out], [3])
+
+    def test_la_ventana_usa_el_reloj_monotonico_y_no_se_rompe_con_un_salto_del_reloj_de_pared(self):   # B9
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))
+        prev, out = None, None
+        for mono, pared in ((0, 1000), (5, 1005), (6, 10), (11, 15), (12, 16), (13, 17)):   # la pared salta atrás en 6
+            out, prev = fv.evaluar(e, prev, pared, mono=mono)
+            if out:
+                break
+        self.assertEqual(mono, 12)                                         # a los 12 s de reloj monotónico
+        self.assertEqual(out["episodio"], 16_000)
 
 
 class SoloFrases(unittest.TestCase):
