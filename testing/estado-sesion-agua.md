@@ -536,3 +536,15 @@ Además, el proceso del hub en la Pi todavía no existe (hoy es una biblioteca d
 **Sigue abierto / en espera:** ronda de FSD de agua (A-17 y A-19 juntas, tabla de frases: filas 5 y 6, dos o más sondas con la casa abierta, tópico `hub/frase` en §13.1, línea 315 del historial) con revisor que abre Rafael; clima 0.9.14 y la enmienda de la puerta 02 (línea 50, «0.9.9»); fin de `falla_vref` y de `ciego` publicado por el nodo (firmware); TC-VIG-A7 (puesta en marcha); TC-DIAG-B1 NIV-01…06 con `id_corrida`; regrabar la ES32-A con la imagen de main; DAE-1 con agua real; viaje del banco (23–28 dic, `preparar_viaje.sh` sin probar contra la Pi real); instrucciones del HiLetgo solo si Rafael las pide.
 
 **Aprendido hoy (para quien siga):** (1) el nodo publica `falla_vref` y `ciego` una sola vez, sin retenido y sin fin: nada que se infiera de `fuga/<n>` es fiable con la referencia caída; (2) cada auditoría encontró fallas nuevas en lo que la anterior pidió arreglar: pedir cada corrección con una prueba que falle con el código anterior y probar mutaciones; (3) regla §3.8: ninguna sesión une ningún PR sin el «autorizo» de Rafael para ese PR; (4) `gh pr edit` falla por Projects classic: se edita la descripción por REST (`gh api -X PATCH`).
+
+## Cierre del 20-dic-2026 (noche) — qué hacer al volver
+
+**Calendario:** Rafael no trabaja en el proyecto el lunes 21 ni el martes 22; el traslado a la montaña es el miércoles 23. Los viajes del banco (23–28 dic) los coordina el PM según lo que decida Rafael. Hoy no queda ningún PR mío abierto: todo lo de hoy está unido (#201–#215 y #217; el #216 se cerró sin unir). No se inició nada de firmware, hub ni banco al cierre. `main` en `44b5a40` al escribir esto.
+
+**Primer paso exacto de la próxima sesión:**
+1. `cd` al repo, `git checkout main && git pull --ff-only`, y `gh pr list --state open` (esperado: ninguno mío).
+2. Leer esta sección y «Noche del 20-dic» (arriba) y `testing/condiciones-instalacion-hub-frases.md`.
+3. **No empezar nada por iniciativa propia:** esperar la orden del PM (sesión «Villa Lago Status»). Responder «RECIBIDO + tarea» por `SendMessage` a esa sesión y pedir cuál de la lista de espera sigue. Candidatos, por orden de lo que desbloquea más: (a) el PR de firmware con el fin de `falla_vref` y de `ciego` (riesgo alto: toca un tópico de §13.1, así que va con una ronda de FSD con revisor que abre Rafael, y con el «autorizo» de Rafael para ese PR); (b) la pieza del hub con U18-1…U18-6, B13–B15 y B17 y su proceso en la Pi; (c) la ronda de FSD de agua (A-17 y A-19 juntas).
+4. Si el PM pide preparar el viaje del banco: el runbook es `testing/runbook-viaje-banco-2026-12-23.md`; el paso A4 lo corre Rafael con `scripts/bench/preparar_viaje.sh` (no probado contra la Pi real; códigos 0 listo para apagar, 3 no apagar todavía, 2 no se pudo medir). Antes de cualquier prueba en banco, avisar a HARNESS por el PM (candado).
+
+**Reglas que valen al volver:** §3.8 (ninguna sesión une ningún PR sin el «autorizo» de Rafael para ese PR; el PM une); riesgo alto = firmware de nodo, seguridad, hub; repo público: sin datos de la casa; galones y psi; un paso a la vez para Rafael, con «Debes ver».
