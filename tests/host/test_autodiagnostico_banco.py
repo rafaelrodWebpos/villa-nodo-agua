@@ -73,10 +73,15 @@ class PinesFalsos:
         return {2: s[0], 3: s[1]}
 
 
-def correr(dirs, lecturas, pines=None, esperadas=(0x60,)):
+ESCENARIOS = []      # (nombre, dirs, lecturas, pines, esperadas): se repiten con --convertidor
+
+
+def correr(dirs, lecturas, pines=None, esperadas=(0x60,), conv=False):
     dormidas = []
     m = ad.recolectar(BusFalso(dirs, lecturas), pines or PinesFalsos(), esperadas, 0x60, dormir=dormidas.append)
-    return ad.clasificar(m), m, dormidas
+    if not conv:
+        ESCENARIOS.append((dirs, lecturas, pines, esperadas))
+    return ad.clasificar(m, convertidor=conv), m, dormidas
 
 
 def todo_res(r):
@@ -95,12 +100,12 @@ casos.append(r)
 # (a) bus sin respuesta: ninguna dirección, líneas en alto
 r, *_ = correr({0x60: False, 0x20: False}, [121] * 10, esperadas=(0x60, 0x20))
 check(r["codigo"] == 3 and r["senal"] == "bus I²C", f"(a): {r}")
-check("pin impreso «SDA» del lado «LV» del convertidor" in r["accion"] and "«SCL»" in r["accion"], f"(a) accion: {r['accion']}")
+check("«SDA»" in r["accion"] and "«SCL»" in r["accion"] and "MCP4728" in r["accion"], f"(a) accion: {r['accion']}")
 casos.append(r)
 
 # (b) SDA en bajo
 r, *_ = correr(SANO, [BUENO] * 10, PinesFalsos(sda=0))
-check(r["codigo"] == 3 and r["senal"] == "SDA" and "convertidor de nivel" in r["accion"], f"(b): {r}")
+check(r["codigo"] == 3 and r["senal"] == "SDA" and r["accion"] == "reasienta el pin impreso «SDA» del MCP4728", f"(b): {r}")
 casos.append(r)
 
 # (c) SCL en bajo
@@ -110,12 +115,12 @@ casos.append(r)
 
 # (d) SDA y SCL en bajo
 r, *_ = correr(SANO, [BUENO] * 10, PinesFalsos(sda=0, scl=0))
-check(r["codigo"] == 3 and r["senal"] == "alimentación del tramo" and "GND" in r["accion"], f"(d): {r}")
+check(r["codigo"] == 3 and r["senal"] == "alimentación del MCP4728" and "«GND»" in r["accion"] and "«VCC»" in r["accion"], f"(d): {r}")
 casos.append(r)
 
 # (e) 0x60 ausente, otras presentes
 r, *_ = correr({0x60: False, 0x20: True}, [121] * 10, esperadas=(0x60, 0x20))
-check(r["codigo"] == 3 and r["senal"] == "MCP4728" and "«VDD»" in r["accion"] and "«GND»" in r["accion"], f"(e): {r}")
+check(r["codigo"] == 3 and r["senal"] == "MCP4728" and "«VCC»" in r["accion"] and "«GND»" in r["accion"], f"(e): {r}")
 casos.append(r)
 
 # (f) 0x60 presente con todo 0xFF, y sigue igual tras esperar 3 × 5 s
@@ -152,8 +157,8 @@ casos.append(r)
 
 # (j) mezcla 121 + 5: contacto flojo general (la falla de A-20), UNA acción que cita los pines impresos
 r, *_ = correr(SANO, [BUENO, 121, 5, BUENO, 121, 5, BUENO, BUENO, 121, 5])
-check(r["codigo"] == 3 and r["senal"] == "contacto del tramo del MCP4728", f"(j): {r}")
-check("sin retirar" in r["accion"] and "«SDA»" in r["accion"] and "«VDD»" in r["accion"], f"(j) accion: {r['accion']}")
+check(r["codigo"] == 3 and r["senal"] == "contacto de los pines del MCP4728", f"(j): {r}")
+check("sin retirar" in r["accion"] and "«SDA»" in r["accion"] and "«VCC»" in r["accion"], f"(j) accion: {r['accion']}")
 check("no es una prueba" in r["frase"], "(j) debe decir que es causa probable")
 casos.append(r)
 
@@ -241,6 +246,31 @@ with tempfile.TemporaryDirectory() as t:
     check(r411.evaluar(f1, est, ahora=1500) is None, "4.11: tras sano vuelve a contar desde 1")
     check(r411.evaluar(f1, est, ahora=1500 + r411.VENTANA_S + 1) is None, "4.11: fuera de los 30 min no cuenta como seguida")
     check(r411.evaluar({"codigo": 4, "senal": None}, est, ahora=9999) is None, "4.11: software/reintento nunca aparca")
+
+# --convertidor y su ausencia (PR 3): sin la bandera NINGUNA frase nombra una pieza que el banco no tiene ni manda
+# a apagar nada; con la bandera sí cita el convertidor donde corresponde
+PROHIBIDO_SIN_CONV = ("convertidor", "tramo", "«LV»", "«HV»", "apaga", "enciende", "apagar", "5 V")
+for c in casos:
+    if isinstance(c, dict) and "frase" in c:
+        for mala in PROHIBIDO_SIN_CONV:
+            check(mala not in (c["frase"] or "") and mala not in (c["accion"] or ""),
+                  f"sin --convertidor la pantalla dice «{mala}»: {c['frase']}")
+con_conv = []
+for dirs, lecturas, pines, esperadas in ESCENARIOS:
+    r, *_ = correr(dirs, lecturas, pines, esperadas, conv=True)
+    con_conv.append(r)
+    check("apaga" not in (r["frase"] or "").lower() and "enciende" not in (r["frase"] or "").lower(),
+          f"con --convertidor tampoco se manda a apagar: {r['frase']}")
+check(any("convertidor de nivel" in (r["accion"] or "") for r in con_conv), "con --convertidor debe citarlo")
+r, *_ = correr({0x60: False, 0x20: False}, [121] * 10, esperadas=(0x60, 0x20), conv=True)
+check("lado «LV» del convertidor" in r["accion"] and r["senal"] == "bus I²C", f"bus con convertidor: {r}")
+r, *_ = correr(SANO, [BUENO] * 10, PinesFalsos(sda=0, scl=0), conv=True)
+check(r["senal"] == "alimentación del tramo" and "«HV»" in r["accion"], f"alimentación con convertidor: {r}")
+r, *_ = correr(SANO, [BUENO] * 10, PinesFalsos(scl=0), conv=True)
+check(r["accion"] == "reasienta el pin impreso «SCL» del lado «LV» del convertidor de nivel", f"SCL con convertidor: {r}")
+# la bandera existe y está apagada por defecto
+src = open(os.path.join(RAIZ, "tests/bench/autodiagnostico_banco.py"), encoding="utf-8").read()
+check('"--convertidor", action="store_true"' in src, "falta la bandera --convertidor (apagada por defecto)")
 
 # ninguna salida trae IP, MAC ni ID de nodo
 for c in casos:

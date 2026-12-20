@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A-21 (tarea de AGUA) · PR 1: autodiagnóstico del banco, SOLO LECTURA. Una orden, sin tocar cables: dice en una
 # frase QUÉ señal falta del MCP4728/I²C de la Pi y cuál es la ÚNICA acción física mínima (o «software/reintento»).
-#   scripts/bench/autodiagnostico_banco.sh --rapido     # ≈ 25 s: niveles SDA/SCL, direcciones, 10 lecturas del MCP4728
+#   scripts/bench/autodiagnostico_banco.sh --rapido     # niveles SDA/SCL, direcciones, 10 lecturas del MCP4728 (duración: no medida)
+#   … --rapido --convertidor                            # SOLO si el banco tiene convertidor de nivel entre la Pi y el MCP4728
 # Códigos: 0 sano · 3 falla física (senal + accion) · 4 sin acción física (software/reintento) · 2 NO SE PUDO MEDIR.
 # Diseño: compartido/diseno-autodiagnostico-banco-a21.md (repo de la casa). No escribe en el MCP4728 ni en ningún pin
 # (la escritura de prueba es el PR 2). Mismo ssh con agente que protoboard.sh; no instala nada en la Pi (scp a /tmp).

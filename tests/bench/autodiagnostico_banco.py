@@ -39,10 +39,12 @@ ERR_NACK, ERR_BUS, ERR_TIEMPO = 121, 5, 110
 
 # Lo IMPRESO en los módulos del banco (decisión de Rafael, 20-dic: no se etiquetan cables en el protoboard): cada
 # acción de «reasentar» dice qué módulo y qué pin impreso tocar, de modo que baste mirar la placa.
+# El convertidor de nivel NO está confirmado en el banco actual (el runbook del 17-dic alimenta el MCP4728 del VDD de
+# 3,3 V de la Pi): sus etiquetas solo se usan con --convertidor y ninguna frase de pantalla lo nombra sin esa bandera.
 ETIQUETAS = {
     "sda_dac": "el pin impreso «SDA» del MCP4728",
     "scl_dac": "el pin impreso «SCL» del MCP4728",
-    "vdd_dac": "el pin impreso «VDD» (o «VCC») del MCP4728",
+    "vdd_dac": "el pin impreso «VCC» del MCP4728",
     "gnd_dac": "el pin impreso «GND» del MCP4728",
     "sda_conv": "el pin impreso «SDA» del lado «LV» del convertidor de nivel",
     "scl_conv": "el pin impreso «SCL» del lado «LV» del convertidor de nivel",
@@ -118,32 +120,42 @@ def _software(motivo):
                 f"No hay acción física: es software o reintento ({motivo}).")
 
 
-def clasificar(m, et=None):
+def clasificar(m, et=None, convertidor=False):
     """Árbol de fallas del MCP4728/I²C. `m` sale de recolectar(). Devuelve un dict con `codigo`, `senal`,
-    `causas` (la primera es la más probable), `accion` (UNA) y `frase`."""
+    `causas` (la primera es la más probable), `accion` (UNA) y `frase`.
+    `convertidor`: solo si el banco TIENE convertidor de nivel entre la Pi y el MCP4728 (--convertidor); sin él,
+    ninguna frase nombra esa pieza. Nada aquí manda a apagar nada: no hay una acción de apagado definida."""
     et = {**ETIQUETAS, **(et or {})}
     dac = m["dac"]
     niv = m.get("niveles")
+    sda, scl = et["sda_dac"], et["scl_dac"]
     # 2. líneas en reposo: una línea en bajo no se arregla con reintentos
     if niv and niv["sda"] == 0 and niv["scl"] == 0:
-        return _fisica("alimentación del tramo",
-                       ["convertidor de nivel sin 5 V o sin 3,3 V", "GND del tramo suelto"],
-                       f"reasienta {et['vcc_conv']} y {et['gnd_conv']}")
+        if convertidor:
+            return _fisica("alimentación del tramo",
+                           ["convertidor de nivel sin 5 V o sin 3,3 V", "GND del tramo suelto"],
+                           f"reasienta {et['vcc_conv']} y {et['gnd_conv']}")
+        return _fisica("alimentación del MCP4728",
+                       ["VCC o GND del MCP4728 flojo", "SDA y SCL en corto a GND"],
+                       f"reasienta {et['vdd_dac']} y {et['gnd_dac']}")
     if niv and (niv["sda"] == 0 or niv["scl"] == 0):
         linea = "SDA" if niv["sda"] == 0 else "SCL"
         k = "sda" if linea == "SDA" else "scl"
-        return _fisica(linea,
-                       ["un esclavo trabado reteniendo la línea", f"corto de {linea} a GND",
-                        "convertidor de nivel sin alimentar"],
-                       f"apaga y enciende la alimentación del tramo; si sigue en bajo, reasienta "
-                       f"{et[k + '_conv']}")
+        causas = ["un esclavo trabado reteniendo la línea", f"corto de {linea} a GND"]
+        if convertidor:
+            causas.append("convertidor de nivel sin alimentar")
+        return _fisica(linea, causas, f"reasienta {et[k + ('_conv' if convertidor else '_dac')]}")
     # 3. barrido de direcciones
     dirs = m["direcciones"]
     if dirs and not any(dirs.values()):
+        if convertidor:
+            return _fisica("bus I²C",
+                           ["SDA o SCL de la Pi sin llegar al convertidor de nivel",
+                            "lado de 5 V del convertidor sin alimentar"],
+                           f"reasienta {et['sda_conv']} y {et['scl_conv']}")
         return _fisica("bus I²C",
-                       ["SDA o SCL de la Pi sin llegar al convertidor de nivel",
-                        "lado de 5 V del convertidor sin alimentar"],
-                       f"reasienta {et['sda_conv']} y {et['scl_conv']}")
+                       ["SDA o SCL entre la Pi y el MCP4728 sin hacer contacto", "VCC o GND del MCP4728 flojo"],
+                       f"reasienta {sda} y {scl}, en el MCP4728 y en el otro extremo de esos dos cables en la Pi")
     if dirs and not dirs.get(dac, True):
         return _fisica("MCP4728",
                        ["VDD o GND del MCP4728 flojo", "SDA o SCL del MCP4728 flojo (los demás chips sí responden)",
@@ -187,20 +199,22 @@ def clasificar(m, et=None):
     if sda_bajo or scl_bajo:
         linea = "SDA" if sda_bajo and not scl_bajo else "SCL" if scl_bajo and not sda_bajo else "SDA y SCL"
         r = _fisica(linea, [f"{linea} se queda en bajo durante la falla"],
-                    f"reasienta {et['sda_conv'] if 'SDA' in linea else et['scl_conv']}")
+                    "reasienta " + (
+                        (et['sda_conv'] if 'SDA' in linea else et['scl_conv']) if convertidor
+                        else " y ".join(x for x, n in ((sda, "SDA"), (scl, "SCL")) if n in linea)))
     elif tiempo * 5 >= malas * 3:                # 110 domina (≥ 60 % de las malas)
         r = _fisica("SCL", ["SCL retenida (clock stretching o SCL pegada)"],
-                    f"reasienta {et['scl_conv']} y {et['scl_dac']}")
+                    f"reasienta {et['scl_conv'] + ' y ' if convertidor else ''}{scl}")
     elif nack and bus_e and min(nack, bus_e) * 5 >= malas:      # mezcla: contacto general flojo (A-20)
-        r = _fisica("contacto del tramo del MCP4728",
-                    ["contacto flojo en los cables del tramo del MCP4728 (la falla de A-20)"],
-                    f"presiona a fondo, sin retirar, {et['sda_dac']}, {et['scl_dac']}, {et['vdd_dac']} y "
-                    f"{et['gnd_dac']}, y {et['sda_conv']} y {et['scl_conv']}, uno por uno, y vuelve a correr "
-                    "esta orden")
+        extra = f", y {et['sda_conv']} y {et['scl_conv']}" if convertidor else ""
+        r = _fisica("contacto de los pines del MCP4728",
+                    ["contacto flojo en los cables del MCP4728 (la falla de A-20)"],
+                    f"presiona a fondo, sin retirar, {sda}, {scl}, {et['vdd_dac']} y {et['gnd_dac']}{extra}, "
+                    "uno por uno, y vuelve a correr esta orden")
     elif bus_e * 5 >= malas * 3:
         r = _fisica("SDA o SCL",
                     ["el bus falló a mitad de la trama: línea pegada, ruido o contacto flojo"],
-                    f"reasienta {et['sda_conv']} y {et['scl_conv']}")
+                    f"reasienta {et['sda_conv'] + ' y ' + et['scl_conv'] if convertidor else sda + ' y ' + scl}")
     else:
         r = _fisica("MCP4728", ["el chip no contestó a su dirección: alimentación, dirección o SDA flojo del lado del chip"],
                     f"reasienta {et['vdd_dac']} y {et['sda_dac']}")
@@ -232,6 +246,8 @@ def main(argv=None):
     p.add_argument("--rapido", action="store_true", help="solo lectura (la única forma en el PR 1)")
     p.add_argument("--i2c", default="/dev/i2c-1")
     p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=DAC_DIR)
+    p.add_argument("--convertidor", action="store_true",
+                   help="solo si el banco TIENE convertidor de nivel entre la Pi y el MCP4728 (apagado por defecto)")
     p.add_argument("--esperadas", default="", help="otras direcciones montadas, p. ej. 0x20,0x21")
     p.add_argument("--id-corrida", required=True)
     p.add_argument("--salida", required=True)
@@ -243,7 +259,7 @@ def main(argv=None):
     esperadas = [a.dac_addr] + [int(x, 0) for x in a.esperadas.split(",") if x.strip()]
     from protoboard_agua import BusI2C, Pines
     if not os.path.exists(a.i2c):
-        res = _software(f"no existe {a.i2c} (I²C apagado en la Pi; se avisa a AGUA, no se cambia la Pi sola)")
+        res = _software(f"no existe {a.i2c} (I²C desactivado en la Pi; se avisa a AGUA, no se cambia la Pi sola)")
         m = {"dac": a.dac_addr, "direcciones": {}, "niveles": None, "lecturas": [], "reintento_ff": []}
     else:
         bus = BusI2C(a.i2c)
@@ -251,7 +267,7 @@ def main(argv=None):
             m = recolectar(bus, Pines(), esperadas, a.dac_addr)
         finally:
             bus.cerrar()
-        res = clasificar(m)
+        res = clasificar(m, convertidor=a.convertidor)
     print(res["frase"], flush=True)
     with open(a.salida, "w", encoding="utf-8") as f:
         json.dump(armar_salida(m, res, a.id_corrida, inicio), f, ensure_ascii=False)
