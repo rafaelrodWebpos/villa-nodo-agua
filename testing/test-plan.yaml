@@ -799,8 +799,10 @@ tests:
       un final activo (el operador mueve la palanca de verdad hasta un extremo), V22 y V24 no cierran, por mucho que
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
     impl: "scripts/bench/protoboard.sh final_perdido (tests/bench/protoboard_agua.py::prueba_final_perdido; host: tests/host/test_protoboard_agua.py)"   # variante B (puente G→GPIO 6 de la ES32-A), causa (a): VDD de la Azul-2 cortado
-    status: not_run
-    xfail: {strict: true, reason: "escrita y probada en host (16-dic), sin correr en el banco: pide a Rafael el puente G→GPIO 6 y cortar el VDD de la Azul-2, y que A2 de la Azul-3 no dé «batería crítica sin red» (hoy flota: el nodo cierra por batería): canal B del MCP4728 a A2 con --vbat-dac B (12,8 V / 6 = 2,133 V), o plan B con el eliminador y un divisor 47 kΩ + 10 kΩ; la lógica ya está en la CI (TC-PROT-A1-final_perdido). Falta el control (b) de la palanca real"}
+    status: successful
+    evidence: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log   # corrida 4, 18-dic-2026 9:43 p. m. RD, herramienta 4f05b4e (nombre del log en UTC): «final_perdido: PASA»; valvula/state desconocida a −5 ms, falla_adc 0x49 a 3,2 s, primer cerrando (IN1=1) a 90,18 s con cerrada_por=sondas, falla_valvula a 120,2 s y 150,5 s con un solo reintento, estado final falla con el motor parado. Cubre (a) con V24 (sondas); falta en banco el control (b) con la palanca real (solo en host: TC-PROT-A1-final_perdido)
+    commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log (pendiente: anotarlo en la próxima corrida)
+    date: 2026-12-18
   - id: TC-MED-B1
     shape: atomic
     kind: standard

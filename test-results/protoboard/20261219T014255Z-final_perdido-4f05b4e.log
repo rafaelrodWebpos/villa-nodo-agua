@@ -1,0 +1,35 @@
+[    0.0 s] === final_perdido ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería)
+[    1.0 s] casa_cerrada = 1 (antes True)
+[    1.0 s] CONFIRMA: PASO 1 de 2 (ES32-A): poner el puente de G a GPIO 6. Pulsa Enter cuando estés listo (sin tope de tiempo)
+[   36.6 s] Enter recibido
+[   36.6 s] PASO: pon el puente G→GPIO 6 (ES32-A); espero valvula/state «abierta» (tope ninguno)
+[   36.8 s] CONFIRMA: PASO 2 de 2: mano en el cable de VDD de la Azul-2 (columna 40). Al pulsar Enter te pido quitar el puente G→GPIO 6 y, desde que lo quites, tienes 60 s para cortar VDD (parte de la medición). Pulsa Enter cuando estés listo (sin tope de tiempo)
+[   63.1 s] Enter recibido
+[   63.1 s] PASO: quita el puente (final perdido)
+[   67.3 s] final perdido a t=67.3 s (movimiento_manual)
+[   67.3 s] PASO: corta el VDD de la Azul-2 (tope 60 s desde la pérdida)
+[   70.6 s] causa a 3.2 s de la pérdida (falla_adc 0x49)
+evidencia: t_perdida=67.320 s (llegada de movimiento_manual menos su edad_s)
+evidencia: evento movimiento_manual llegó a 67.320 s, edad_s=0, hora del evento=67.320 s
+evidencia: evento falla_adc llegó a 70.556 s, edad_s=0, hora del evento=70.556 s
+evidencia: evento falla_sonda llegó a 70.670 s, edad_s=0, hora del evento=70.670 s
+evidencia: evento falla_sonda llegó a 70.670 s, edad_s=0, hora del evento=70.670 s
+evidencia: evento falla_sonda llegó a 70.670 s, edad_s=0, hora del evento=70.670 s
+evidencia: evento falla_sonda llegó a 70.670 s, edad_s=0, hora del evento=70.670 s
+evidencia: evento falla_valvula llegó a 187.515 s, edad_s=0, hora del evento=187.515 s
+evidencia: evento falla_valvula llegó a 217.855 s, edad_s=0, hora del evento=217.855 s
+evidencia: valvula/state desconocida (cerrada_por=ninguno) llegó a 67.315 s (-0.005 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=sondas) llegó a 157.500 s (+90.180 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=sondas) llegó a 187.515 s (+120.196 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=sondas) llegó a 187.835 s (+120.516 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=sondas) llegó a 217.855 s (+150.535 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 70.563 s (+3.244 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 157.500 s (+90.180 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 187.515 s (+120.196 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 187.729 s (+120.409 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 217.747 s (+150.428 s de t_perdida)
+evidencia: 2396 muestras; solo se anotan los cambios de IN1/IN2
+[  327.9 s] 2396 muestras; eventos ['movimiento_manual', 'falla_adc', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_valvula', 'falla_valvula']; estados ['desconocida', 'cerrando', 'falla', 'cerrando', 'falla']
+[  327.9 s] === resultado ===
+[  327.9 s] final_perdido: PASA
