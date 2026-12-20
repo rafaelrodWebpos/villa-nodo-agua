@@ -1,0 +1,142 @@
+"""FR-VIG-09 · ha/paquetes/frases_visibilidad.yaml: HA solo reenvía la frase que calcula el hub, sin HA real.
+
+Se simula la automatización como lo hace HA (condición, acciones con plantillas, ayudante input_number) y el
+sensor de la tablet. El plazo de ≤ 1 min y el mensaje en el teléfono son de la casa (field, TC-VIG-A7)."""
+import pathlib
+import sys
+
+import pytest
+import yaml
+
+RAIZ = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(RAIZ))
+from test_vistas import _env_ha, cargar, recorrer  # noqa: E402
+from diagnostico import frases_visibilidad as fv  # noqa: E402
+
+PAQ = cargar(RAIZ / "ha/paquetes/frases_visibilidad.yaml")
+(AUTO,) = PAQ["automation"]
+(PLANTILLA,) = PAQ["template"]
+TOPICO = "sitio1/zona1/agua-a1b2c3/hub/frase"
+
+
+class Disparo:
+    def __init__(self, topic, payload):
+        self.topic = topic
+        if payload is not None:
+            self.payload_json = payload
+
+
+class Ha:
+    def __init__(self):
+        self.env = _env_ha()
+        self.estado = {"input_number.agua_frase_episodio": "0"}
+        self.mensajes = []
+        self.acciones = []
+
+    def states(self, eid):
+        return self.estado.get(eid, "unknown")
+
+    def _r(self, t, ctx):
+        return self.env.from_string(str(t)).render(**ctx).strip()
+
+    def llega(self, payload, topic=TOPICO):
+        filtro = AUTO["triggers"][0]["topic"].split("/")           # como el broker: «+» = un nivel
+        if len(filtro) != len(topic.split("/")) or any(f not in ("+", t) for f, t in zip(filtro, topic.split("/"))):
+            return
+        ctx = {"trigger": Disparo(topic, payload), "states": self.states}
+        # sensor de la tablet (plantilla con disparador MQTT)
+        if self._r(PLANTILLA["conditions"][0]["value_template"], ctx) == "True":
+            self.estado["sensor.agua_frase_visibilidad"] = self._r(PLANTILLA["sensor"][0]["state"], ctx)
+        # automatización de reenvío
+        if self._r(AUTO["conditions"][0]["value_template"], ctx) != "True":
+            return
+        for a in AUTO["actions"]:
+            self.acciones.append(a["action"])
+            datos = {k: self._r(v, ctx) for k, v in (a.get("data") or {}).items()}
+            if a["action"] == "input_number.set_value":
+                self.estado[a["target"]["entity_id"]] = datos["value"]
+            elif a["action"] == "script.agua_aviso":
+                self.mensajes.append(datos["mensaje"])
+
+
+def hub(*pasos):
+    """Salidas del hub (las que publicaría en hub/frase) para una secuencia [(t, tema, payload)]."""
+    e, prev, out = fv.vacio(), None, []
+    for t, tema, p in pasos:
+        e = fv.aplicar(e, tema, p)
+        s, prev = fv.evaluar(e, prev, t)
+        if s:
+            out.append(s)
+    return out
+
+
+CERRADA = ("evento", {"tipo": "casa_cerrada", "v": True})
+
+
+def test_reenvia_la_misma_frase_por_telegram_y_tablet():
+    (s,) = hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}))
+    ha = Ha()
+    ha.llega(s)
+    assert ha.mensajes == [fv.frases()[3]["frase"]]
+    assert ha.estado["sensor.agua_frase_visibilidad"] == ha.mensajes[0]      # tablet = Telegram, palabra por palabra
+
+
+def test_una_vez_por_episodio_aunque_el_broker_reentregue_el_retenido():
+    (s,) = hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}))
+    ha = Ha()
+    for _ in range(3):
+        ha.llega(s)
+    assert len(ha.mensajes) == 1
+
+
+def test_la_frase_que_reemplaza_sale_y_el_episodio_nuevo_tambien():
+    sal = hub((100, *CERRADA), (101, "fuga/1", {"estado": "abierta"}),
+              (102, "fuga/2", {"estado": "abierta"}), (200, "fuga/1", {"estado": "seca"}),
+              (201, "fuga/2", {"estado": "seca"}), (900, "fuga/1", {"estado": "abierta"}))
+    ha = Ha()
+    for s in sal:
+        ha.llega(s)
+    t = fv.frases()
+    assert ha.mensajes == [t[2]["frase"], t[1]["frase"], t[2]["frase"], t[2]["frase"]]
+
+
+def test_el_fin_del_episodio_vacia_la_tablet_y_no_manda_mensaje():
+    sal = hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}), (200, "fuga/1", {"estado": "seca"}))
+    assert sal[-1]["id"] is None
+    ha = Ha()
+    for s in sal:
+        ha.llega(s)
+    assert len(ha.mensajes) == 1 and ha.estado["sensor.agua_frase_visibilidad"] == ""
+
+
+@pytest.mark.parametrize("topic,payload", [
+    ("sitio1/zona1/clima-a1b2c3/hub/frase", {"id": 3, "frase": "x", "episodio": 5}),     # otro nodo
+    ("sitio1/zona1/agua-a1b2c3/hub/otra", {"id": 3, "frase": "x", "episodio": 5}),        # otro tópico
+    (TOPICO, "texto que no es JSON"),
+    (TOPICO, None),
+    (TOPICO, {"id": 3, "frase": "x"}),                                                    # sin episodio
+    (TOPICO, {"id": 3, "frase": 7, "episodio": 5}),                                       # frase que no es texto
+    (TOPICO, {"id": None, "frase": "", "episodio": 5}),                                   # fin del episodio
+])
+def test_no_reenvia_lo_que_no_es_una_frase(topic, payload):
+    ha = Ha()
+    ha.llega(payload, topic)
+    assert ha.mensajes == []
+
+
+def test_el_paquete_solo_reenvia_sin_ordenes():
+    assert AUTO["triggers"][0]["topic"] == "+/+/+/hub/frase" and AUTO["mode"] == "queued"
+    assert [a["action"] for a in AUTO["actions"]] == ["input_number.set_value", "script.agua_aviso"]
+    texto = (RAIZ / "ha/paquetes/frases_visibilidad.yaml").read_text(encoding="utf-8")
+    cuerpo = "\n".join(l for l in texto.splitlines() if not l.lstrip().startswith("#"))
+    for prohibido in ("valve.", "valvula/set", "bomba/set", "cmd/", "switch.", "No tengo visibilidad"):
+        assert prohibido not in cuerpo, prohibido
+    assert "lit" + "ros" not in texto.lower()
+
+
+def test_la_tablet_muestra_el_sensor_del_paquete():
+    vista = cargar(RAIZ / "ha/vistas/agua.yaml")
+    md = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
+    assert len(md) == 1
+    assert PLANTILLA["sensor"][0]["unique_id"] == "agua_frase_visibilidad"

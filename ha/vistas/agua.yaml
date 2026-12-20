@@ -64,6 +64,8 @@ sections:
           action: none
       - type: markdown
         content: Se cierra sola si hay fuga con la casa cerrada.
+      - type: markdown               # FR-VIG-09: la misma frase que Telegram; vacía si no hay causa (la manda el hub)
+        content: "{{ states('sensor.agua_frase_visibilidad') if states('sensor.agua_frase_visibilidad') not in ['unknown', 'unavailable'] else '' }}"
       - type: tile                     # cerrar: contorno rojo (tile), nunca relleno; siempre confirma
         entity: valve.agua_valvula
         name: Cerrar el agua

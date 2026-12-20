@@ -1,0 +1,62 @@
+# Paquete de Home Assistant: la frase de visibilidad del nodo de agua (FSD FR-VIG-09, A-19, P46; P07-4).
+# El hub (diagnostico/frases_visibilidad.py) calcula la frase con lo que el nodo ya publica y la publica en
+# «<sitio>/<zona>/agua-<id>/hub/frase», retenida:
+#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época s>,"t":<época s>}
+# Al terminar el episodio publica {"id":null,"frase":"",…}. HA NO decide nada: solo reenvía esa misma frase.
+#   - Telegram: script.agua_aviso (script.villa_mensaje o, si falta, notificación de HA), una vez por `episodio`
+#     (el ayudante `agua_frase_episodio` evita repetirla cuando HA se reinicia y el broker reentrega el retenido).
+#   - Tablet y troubleshooting: sensor.agua_frase_visibilidad (la tarjeta de ha/vistas/agua.yaml); queda vacío
+#     cuando el episodio termina.
+# No manda ninguna orden a la válvula ni a la bomba. Con A = 1 el hub debe correr en la Pi antes de instalar:
+# sin hub no sale ninguna frase (el vigilante externo, FR-VIG-01, cubre el caso de la Pi caída).
+# El plazo de ≤ 1 min y el mensaje en el teléfono se prueban en la casa (field, TC-VIG-A7); la CI
+# (tests/ha/test_frases_visibilidad.py) simula la secuencia sin HA real.
+
+input_number:
+  agua_frase_episodio:
+    name: Agua frase episodio
+    min: 0
+    max: 9999999999
+    step: 1
+    mode: box
+
+template:
+  - triggers:
+      - trigger: mqtt
+        topic: "+/+/+/hub/frase"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping }}
+    sensor:
+      - name: Agua frase visibilidad
+        unique_id: agua_frase_visibilidad
+        state: "{{ trigger.payload_json.get('frase', '') | string | truncate(250, true, '') }}"
+
+automation:
+  - id: agua_frase_visibilidad
+    alias: Nodo de agua — frase de visibilidad (reenvío de la que calcula el hub)
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/hub/frase"
+        qos: 1
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('frase') is string and trigger.payload_json.get('frase') != ''
+             and trigger.payload_json.get('episodio') is number
+             and trigger.payload_json.get('episodio') | int(0) != states('input_number.agua_frase_episodio') | int(0) }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.agua_frase_episodio
+        data:
+          value: "{{ trigger.payload_json.get('episodio') | int(0) }}"
+      - action: script.agua_aviso
+        data:
+          mensaje: "{{ trigger.payload_json.get('frase') }}"
