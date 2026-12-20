@@ -24,7 +24,7 @@ Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha
    `<dominio>.agua_<objeto>` (por ejemplo `sensor.agua_nivel_pct`, `valve.agua_valvula`,
    `binary_sensor.agua_fuga_1`), y HA los usa al crear las entidades. Solo vale al crear la entidad:
    si ya existían con otro ID, actualizar el firmware no las cambia; se borran o renombran una vez
-   en Ajustes → Entidades. El consumo del día se calcula en galones, sin pasar por litros.
+   en Ajustes → Entidades. El consumo del día se calcula en galones, sin conversiones de unidad.
    Nombre y zona de cada sonda: salen del archivo de la casa (D25; estructura en
    `casa/casa.ejemplo.yaml`, el real es privado). `python3 scripts/casa/ha_agua.py <casa.yaml>
    packages/agua_sondas.yaml` genera el paquete: nombre «Fuga · <zona>» y atributos `zona_id`,
@@ -62,4 +62,4 @@ Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py` y `tests/ha
 El nodo cuenta los pulsos del medidor (1 pulso por galón con `galones_por_pulso` = 1,0, P29) y
 publica el total en galones (`medidor.total_gal`, FR-MED-04, P-07), anunciado como `sensor.agua_medidor_total`
 (unidad `gal`). `paquetes/agua.yaml` saca el consumo del día en galones con un `utility_meter` diario, sin
-`device_class`, para que HA en sistema métrico no lo muestre en litros.
+`device_class`, para que HA en sistema métrico no lo convierta a otra unidad.

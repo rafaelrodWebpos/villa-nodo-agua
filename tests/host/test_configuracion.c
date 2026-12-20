@@ -65,7 +65,7 @@ int main(void)
         OK(cfg_cargar(&g, 3, CFG_N_MIN, viejo) && g.v[CFG_EJERCICIO_DIAS] == 30 && g.v[CFG_CONSUMO_DIARIO_GAL] == 80
            && g.v[CFG_NIVEL_FLOTADOR_PCT] == 20, "blob de 19 (versión 3): conserva sus valores y toma el nuevo de fábrica");
         viejo[CFG_P_MIN_PSI] = 0.5;                                          /* versión 1: bar */
-        viejo[CFG_CONSUMO_ALERTA_GAL] = 20; viejo[CFG_CONSUMO_DIARIO_GAL] = 50;   /* en versión 1: litros */
+        viejo[CFG_CONSUMO_ALERTA_GAL] = 20; viejo[CFG_CONSUMO_DIARIO_GAL] = 50;   /* en versión 1: unidad anterior */
         OK(cfg_cargar(&g, 1, CFG_N_MIN, viejo) && g.v[CFG_P_MIN_PSI] == 7.5, "versión 1: p_min en bar → %g psi", g.v[CFG_P_MIN_PSI]);
         g = f;
         OK(!cfg_cargar(&g, 2, CFG_N_MIN - 1, viejo) && g.v[CFG_EJERCICIO_DIAS] == 35, "blob demasiado corto: no sirve y no toca");
@@ -77,18 +77,18 @@ int main(void)
         malo[CFG_NIVEL_FLOTADOR_PCT] = 40;
         OK(cfg_cargar(&g, 2, CFG_N, malo) && g.v[CFG_NIVEL_FLOTADOR_PCT] == 40, "blob completo de 20");
     }
-    /* P-07 fase 2: consumos en litros (versión 1 y 2) → galones; lo configurado no se pierde */
+    /* P-07 fase 2: consumos en la unidad anterior (versión 1 y 2) → galones; lo configurado no se pierde */
     {
         cfg_t f, g; cfg_fabrica(&f);
         double v[CFG_N]; for (int i = 0; i < CFG_N; i++) v[i] = f.v[i];
         v[CFG_CONSUMO_ALERTA_GAL] = 20; v[CFG_CONSUMO_DIARIO_GAL] = 50;                    /* fábrica vieja, en L */
         OK(cfg_cargar(&g, 2, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 5 && g.v[CFG_CONSUMO_DIARIO_GAL] == 13,
-           "versión 2: 20 L → %g gal, 50 L → %g gal", g.v[CFG_CONSUMO_ALERTA_GAL], g.v[CFG_CONSUMO_DIARIO_GAL]);
+           "versión 2: 20 → %g gal, 50 → %g gal (unidad anterior → galones)", g.v[CFG_CONSUMO_ALERTA_GAL], g.v[CFG_CONSUMO_DIARIO_GAL]);
         v[CFG_P_MIN_PSI] = 0.5;                                              /* en versión 1, bar */
         OK(cfg_cargar(&g, 1, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 5 && g.v[CFG_CONSUMO_DIARIO_GAL] == 13, "versión 1: igual");
         v[CFG_P_MIN_PSI] = f.v[CFG_P_MIN_PSI];
-        v[CFG_CONSUMO_ALERTA_GAL] = 80; v[CFG_CONSUMO_DIARIO_GAL] = 400;                   /* 80 L = 21,1; 400 L = 105,7 */
-        OK(cfg_cargar(&g, 2, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 21 && g.v[CFG_CONSUMO_DIARIO_GAL] == 106, "80 L → 21 gal, 400 L → 106 gal");
+        v[CFG_CONSUMO_ALERTA_GAL] = 80; v[CFG_CONSUMO_DIARIO_GAL] = 400;                   /* 80 → 21,1 gal; 400 → 105,7 gal */
+        OK(cfg_cargar(&g, 2, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 21 && g.v[CFG_CONSUMO_DIARIO_GAL] == 106, "80 → 21 gal, 400 → 106 gal (unidad anterior → galones)");
         v[CFG_CONSUMO_ALERTA_GAL] = 5; v[CFG_CONSUMO_DIARIO_GAL] = 10;                     /* mínimos viejos: 1,3 y 2,6 gal */
         OK(cfg_cargar(&g, 2, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 1 && g.v[CFG_CONSUMO_DIARIO_GAL] == 3 && cfg_valido(&g), "mínimos viejos: dentro del rango nuevo");
         v[CFG_CONSUMO_ALERTA_GAL] = 1000; v[CFG_CONSUMO_DIARIO_GAL] = 2000;               /* máximos viejos: 264 y 528 gal */
@@ -99,7 +99,7 @@ int main(void)
         OK(!cfg_cargar(&g, 2, CFG_N, v), "versión 2 con NaN: no sirve");
         v[CFG_CONSUMO_DIARIO_GAL] = 5000;
         v[CFG_P_MIN_PSI] = 0.5;                                              /* bar: la versión 1 sería válida salvo por el diario */
-        OK(!cfg_cargar(&g, 1, CFG_N, v), "versión 1 con diario 5000 L: no sirve");
+        OK(!cfg_cargar(&g, 1, CFG_N, v), "versión 1 con diario 5000 (unidad anterior): no sirve");
         v[CFG_P_MIN_PSI] = f.v[CFG_P_MIN_PSI];
         v[CFG_CONSUMO_DIARIO_GAL] = 600;                                                   /* en versión 3 (gal) 600 > 500 */
         OK(!cfg_cargar(&g, 3, CFG_N, v), "versión 3 con diario 600 gal: fuera de rango, no sirve");

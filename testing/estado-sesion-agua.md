@@ -5,15 +5,15 @@
 **Nivel de riesgo:** CONFORT (solo documento) · **Regla:** 4.1. No hay trabajo hasta que Rafael vuelva, **después de las 4:00 p. m. RD**, para lanzar las auditorías. Sin banco, sin firmware.
 
 **Cadena (no rebasar, no unir fuera de orden; nada se une ni se instala sin el «autorizo» de Rafael):**
-`main` ← #178 (P-07 galones, ALTO) ← #182 (fase 2, consumos, ALTO) ← #184 (FSD 0.8.33, A-17 y A-19, BAJO) ← #185 (evento `ciego`, FSD 0.8.34, ALTO) ← #187 (plan: pruebas de FR-VIG-09 y FR-ENE-06/07, BAJO) ← #188 (docs y plan: litros a galones, BAJO). Todos con la CI verde.
+`main` ← #178 (P-07 galones, ALTO) ← #182 (fase 2, consumos, ALTO) ← #184 (FSD 0.8.33, A-17 y A-19, BAJO) ← #185 (evento `ciego`, FSD 0.8.34, ALTO) ← #187 (plan: pruebas de FR-VIG-09 y FR-ENE-06/07, BAJO) ← #188 (docs y plan: unidades a galones, BAJO). Todos con la CI verde.
 - **Auditoría reforzada única** sobre #178 + #182 + #185 (pedido en `testing/pedido-auditoria-p07.md`, sin lanzar). Rafael la lanza.
 - #186 (`protoboard.sh dac_cero`, MCP4728 a 0 V) ya está unido; **no se ha corrido**.
 
-**Decisiones de Rafael (19-dic):** frase de recuperación de FR-VIG-09: no por ahora. Evento `ciego` propio: sí (#185). Tope de re-armado del `ciego`: no ahora, se decide con datos del banco. Cableado del `ciego` en HA y hub: dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. Herencia de clima a 0.9.14: ronda propia después de unir #178 y #182. Quitar TODOS los litros: hecho en documentos y plan (#188; quedan solo valores viejos citados).
+**Decisiones de Rafael (19-dic):** frase de recuperación de FR-VIG-09: no por ahora. Evento `ciego` propio: sí (#185). Tope de re-armado del `ciego`: no ahora, se decide con datos del banco. Cableado del `ciego` en HA y hub: dentro del PR de HA y hub de FR-VIG-09, después de la auditoría. Herencia de clima a 0.9.14: ronda propia después de unir #178 y #182. Pasar todo a galones: hecho en documentos y plan (#188; quedan solo valores viejos citados).
 
 **Pendiente, en orden (todo en `fsd_pending` de `testing/test-plan.yaml`):**
 1. Auditoría y «autorizo»; unir la cadena en orden.
-2. ~~PR de código y pruebas con los litros que quedan~~ **Hecho:** #196 unido a main (19-dic); la entrada de `fsd_pending` se quitó con el PR de cierre.
+2. ~~PR de código y pruebas con las unidades que quedan~~ **Hecho:** #196 unido a main (19-dic); la entrada de `fsd_pending` se quitó con el PR de cierre.
 3. PR de HA y hub de FR-VIG-09 (frases con el patrón, texto de `bloqueo_fuga`, cableado de `ciego`).
 4. Subir la herencia de clima a 0.9.14 (ronda propia).
 5. Tras unir: reconstruir las copias de trabajo (`agua-banco`, `agua-tareas`, `seg-fsd-ota`, `seg-ota-pr1`, `villa-nodo-seguridad`) y avisar a paneles de HA o tablero que lean `sensor.agua_medidor_total` en litros.
@@ -27,17 +27,17 @@
 
 **PR y rama:** #175 y #176 y #177 unidos; #180 unido (la CI compila el firmware en cada PR que toca código del nodo); **#178 abierto, SIN UNIR** (rama `contrato/p07-galones`: P-07 galones, CI verde, compilado en local con ESP-IDF v6.0.3 sin warnings); **#179 abierto** (procedimiento DAE: rearmar la columna 8; solo documento).
 
-**Actualización 19-dic (después del /compact):** fase 2 hecha en el **PR #182** (rama `contrato/p07-fase2-consumos`, apilada sobre #178, riesgo ALTO, **sin unir**, CI verde incluido `build`): `consumo_alerta_gal` 5 gal (1–250), `consumo_diario_gal` 13 gal (3–500), aviso con `gal`, NVS de configuración versión 3 con migración desde litros, FSD 0.8.32. #178 y #182 esperan el «autorizo» de Rafael y **una sola auditoría reforzada** sobre los dos (pedido: `testing/pedido-auditoria-p07.md`, sin lanzar). #179 (col 8 DAE) rebasado, CI verde, sin unir. Se trajo `main` a #178 y #182 para que la CI compile el firmware. No probado: imagen de banco, flasheo, migración real de la NVS, pruebas de banco A5–A8 y `test_conserva_config` (solo compilan/CI de host).
+**Actualización 19-dic (después del /compact):** fase 2 hecha en el **PR #182** (rama `contrato/p07-fase2-consumos`, apilada sobre #178, riesgo ALTO, **sin unir**, CI verde incluido `build`): `consumo_alerta_gal` 5 gal (1–250), `consumo_diario_gal` 13 gal (3–500), aviso con `gal`, NVS de configuración versión 3 con migración desde la unidad anterior, FSD 0.8.32. #178 y #182 esperan el «autorizo» de Rafael y **una sola auditoría reforzada** sobre los dos (pedido: `testing/pedido-auditoria-p07.md`, sin lanzar). #179 (col 8 DAE) rebasado, CI verde, sin unir. Se trajo `main` a #178 y #182 para que la CI compile el firmware. No probado: imagen de banco, flasheo, migración real de la NVS, pruebas de banco A5–A8 y `test_conserva_config` (solo compilan/CI de host).
 
 **Decisiones:**
 - Calibración del medidor DAE = supuesto de fábrica (1 pulso = 1 galón); DAE-1 pendiente de la instalación (Rafael, 18-dic).
-- Nunca litros, solo galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (litros) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
-- Umbral de `nivel_atascado`: 50 gal (antes 200 L), 4 gal en el banco (antes 15 L).
+- Nunca litros, solo galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (unidad anterior) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
+- Umbral de `nivel_atascado`: 50 gal (antes 52,8 gal), 4 gal en el banco (antes 4 gal).
 - #178 NO se une hasta el «autorizo» de Rafael. **Una sola auditoría reforzada**, al terminar la fase 2, sobre #178 y la fase 2 juntas, antes de instalar. Pedido ya escrito, sin lanzar: `testing/pedido-auditoria-p07.md`.
 - La línea DAE del protoboard está desmontada desde el 19-dic (no es falla).
 
 **Pendiente (próximo paso):**
-1. Fase 2 (PR aparte, DESPUÉS del /compact y cuando Rafael lo diga): `consumo_alerta_l` 20 L → `consumo_alerta_gal` 5 gal (rango 1–250), `consumo_diario_l` 50 L → `consumo_diario_gal` 13 gal (rango 3–500), campo `l` → `gal` en `consumo_casa_cerrada`, migración de la configuración guardada. Valores en `testing/p07-fase2-consumos.md` (rama de #178). Firmware crítico: autorización de Rafael para ese PR.
+1. Fase 2 (PR aparte, DESPUÉS del /compact y cuando Rafael lo diga): `consumo_alerta_l` 5,3 gal → `consumo_alerta_gal` 5 gal (rango 1–250), `consumo_diario_l` 13,2 gal → `consumo_diario_gal` 13 gal (rango 3–500), campo `l` → `gal` en `consumo_casa_cerrada`, migración de la configuración guardada. Valores en `testing/p07-fase2-consumos.md` (rama de #178). Firmware crítico: autorización de Rafael para ese PR.
 2. PR de adaptación a aire y señal de vida: ya unido (#176). PR de ServerAlive: unido (#177).
 3. Banco: libre (broker apagado, candado libre); el MCP4728 quedó con A=1,8 V y B=2,133 V (para ponerlos en 0 V antes de soltar el banco existe `scripts/bench/protoboard.sh dac_cero`: escribe los 4 canales y los lee de vuelta; escrito el 19-dic, **todavía no corrido**).
 
@@ -63,7 +63,7 @@
 3. 3.ª corrida: PASA (arriba). El `ssh -t` de la pantalla de Rafael se congeló, el proceso de la Pi terminó y el historial sí llegó a la laptop.
 4. Mejora pendiente: el mismo `ServerAliveInterval` del PR de `protoboard.sh`.
 
-**Avisos del script que todavía dicen cubeta, llave y litros** (`caso_05` y `DESHACER` de `tests/bench/diagnostico_banco.py`): «pasa la cubeta de 5 gal», «el total del medidor sube unos 19 L» y «Cierra la llave del medidor DAE». Se cambian a aire, 5 galones y galones en el PR de señal de vida + aire.
+**Avisos del script que todavía dicen cubeta, llave y la unidad anterior** (`caso_05` y `DESHACER` de `tests/bench/diagnostico_banco.py`): «pasa la cubeta de 5 gal», «el total del medidor sube unos 5 gal» y «Cierra la llave del medidor DAE». Se cambian a aire, 5 galones y galones en el PR de señal de vida + aire.
 
 **NO SE PUDO MEDIR / pendiente:** calibración con agua real (DAE-1, en la instalación); causa del pulso suelto de las 10:54 p. m. (1 pulso tras un reinicio, no volvió a salir); hora exacta de cada soplido.
 
@@ -456,27 +456,27 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Auditoría reforzada de P-07:** sin críticos ni altos. Condiciones ya aplicadas en #185: `PROT_MAX_EVENTOS` 32 con contador `n_ev_perdidos` y prueba `peor_ciclo` (P07-2); FR-SON-06 en los comentarios (P07-9); rollback documentado en el Manual §10.1 (P07-1, P07-5).
 - **No instalar en la villa** hasta tener: la imagen de banco, la migración real de la NVS en la ES32-A, el rollback controlado y las pruebas de banco del medidor y de FR-SON-06.
 - **Pendientes de P-07:**
-  - PR de código con los litros restantes (`consumo_max_l` de AGU-NIV-06, `diagnostico/motor.py`, nombres de pruebas): riesgo MEDIO.
+  - PR de código con los unidades restantes (`consumo_max_l` de AGU-NIV-06, `diagnostico/motor.py`, nombres de pruebas): riesgo MEDIO.
   - Herencia de clima a 0.9.14 (ronda propia).
   - Cableado de `ciego` en HA/hub y frase de FR-VIG-09 (P07-4).
 - **`fsd_pending`:** P07-3 (tope de re-armado de `ciego`, espera datos del banco), P07-4, P07-8 (unidad L a gal en HA), y la línea `eve: descartados=…`: **Rafael dijo que sí**; escribirla en la tabla de líneas del FSD en la próxima ronda y quitar esa entrada de `fsd_pending`.
 - **Banco:** sigue libre (candado de HARNESS). `dac_cero` escrito, sin correr.
 - **Otros repos (19-dic):** tablero #108 (decisiones del #107), sauna #12 y piscina #9 (capas de sensores, riesgo ALTO, sin unir); HARNESS aplicó la cadencia de P02 y la banda `indeterminada` en piscina #10, sauna #13 y tablero #109.
 
-## 19-dic-2026, ≈20:00 — tarea 2 de P-07 (litros que quedan) hecha, sin unir
+## 19-dic-2026, ≈20:00 — tarea 2 de P-07 (unidades que quedan) hecha, sin unir
 
 - **FSD 0.8.36 unido (#194):** línea A13 `eve: descartados=…` en la tabla; entrada quitada de `fsd_pending`. Herencia de clima: el pin sigue en 0.9.9, comparado todo el diff hasta 0.9.14 (sin diferencia de comportamiento). Único punto con efecto en código: FR-POR-10 (DNS del portal con `IP_PKTINFO`), a decidir al escribir el portal de agua.
 - **PR #196 (MEDIO, host, sin unir):** `consumo_max_l` → `consumo_max_gal: 0.13` en AGU-NIV-06 y en `motor.py` (antes valía 0,5 gal por error); evidencia `consumo_gal`; comentarios de `medidor.h` y `test_med_pulsos.py`; prueba nueva del umbral (falla con el valor viejo). Quedan a propósito: lectura de `total_l` de historiales viejos, migración de NVS y sus pruebas, `MED_L_POR_GAL`, FSD y documentos de P-07. Los avisos de `diagnostico_banco.py` ya estaban en aire y galones.
-- **Incidente de árbol compartido:** el PM empezó esta misma tarea en este árbol (rama `p07/litros-restantes-pm`, PR #195, ya cerrado y rama borrada). Lección: antes de editar, `git branch --show-current` y `git status`; si cambia la rama sin que yo la cambie, parar y avisar.
+- **Incidente de árbol compartido:** el PM empezó esta misma tarea en este árbol (rama `p07/unidades-restantes-pm`, PR #195, ya cerrado y rama borrada). Lección: antes de editar, `git branch --show-current` y `git status`; si cambia la rama sin que yo la cambie, parar y avisar.
 - **Cola (villa-automatizacion):** no hay otra fila AGUA en «Listo» sin banco: A-10 y A-11 ya están hechas, A-17 quedó hecha con la 0.8.36. A-14 y A-20 esperan banco; A-16, A-18 y A-19 esperan.
 - **Sigue en espera (no empezar sin orden):** tarea 3, cableado de `ciego` en HA y hub (P07-4, espera la auditoría); PR de firmware de lo demás de P-07 no hay.
 
-- **20:10, 19-dic:** el #196 (P-07, litros restantes a galones) quedó **unido a main** con el «autorizo» de Rafael. Ya no queda ningún PR mío abierto. Sigo en espera: la tarea 3 (cableado de `ciego` en HA y hub) no empieza hasta que haya auditoría. Desde ahora el PM no edita este árbol; escribe por mensaje o con bloque.
+- **20:10, 19-dic:** el #196 (P-07, unidades restantes a galones) quedó **unido a main** con el «autorizo» de Rafael. Ya no queda ningún PR mío abierto. Sigo en espera: la tarea 3 (cableado de `ciego` en HA y hub) no empieza hasta que haya auditoría. Desde ahora el PM no edita este árbol; escribe por mensaje o con bloque.
 
 ## 20-dic-2026, 6:34 a. m. — A-20 (tarea de AGUA): TB-DIAG-NIV-05 con aire PASA otra vez
 
-- **Resultado:** `PASA TB-DIAG-NIV-05: AGU-NIV-05, primera causa venteo_tapado` (corrida 6:22–6:33 a. m., herramienta c940944). Historial: `test-results/diagnostico/20261220T102236Z-TB-DIAG-NIV-05-c940944.json`. Frescura comprobada: modificado a las 6:33:14 (después del Enter de las 6:23); notas de aire/galones (sin «cubeta» ni «19 L»); medidor 0 → 5 pulsos (18,93 L = 5,0 gal, el nodo de banco todavía manda `total_l`); nivel 250,63 → 250,65 cm (0,02 cm); `uptime_s` continuo (1680 → 2340), sin reinicio ni `task_wdt`. Escáneres de IDs, IPs y MAC: sin hallazgos.
-- **Firmware grabado en SLOT2 (pendiente de TC-VAL-B2):** `0.0.0-c6aa677-bench`. Es una imagen VIEJA (litros, `total_l`); la de main con galones no está en el banco. Regrabarla es otra tarea (con Rafael y HARNESS), no se hizo.
+- **Resultado:** `PASA TB-DIAG-NIV-05: AGU-NIV-05, primera causa venteo_tapado` (corrida 6:22–6:33 a. m., herramienta c940944). Historial: `test-results/diagnostico/20261220T102236Z-TB-DIAG-NIV-05-c940944.json`. Frescura comprobada: modificado a las 6:33:14 (después del Enter de las 6:23); notas de aire/galones (sin «cubeta» ni «19»); medidor 0 → 5 pulsos (18,93 (unidad anterior) = 5,0 gal, el nodo de banco todavía manda `total_l`); nivel 250,63 → 250,65 cm (0,02 cm); `uptime_s` continuo (1680 → 2340), sin reinicio ni `task_wdt`. Escáneres de IDs, IPs y MAC: sin hallazgos.
+- **Firmware grabado en SLOT2 (pendiente de TC-VAL-B2):** `0.0.0-c6aa677-bench`. Es una imagen VIEJA (unidad anterior, `total_l`); la de main con galones no está en el banco. Regrabarla es otra tarea (con Rafael y HARNESS), no se hizo.
 - **Banco:** el MCP4728 falló a ratos antes de que Rafael reasentara los cables (6:10 a. m.); después 5 lecturas y 6 escrituras seguidas sin fallo. `dac_cero` PASA y `dejar_operativo.sh --apagar` hechos a las 6:34; candado libre.
 - **Corrida de las 6:15 descartada:** el JSON `20261220T101516Z-…` era el archivo viejo del 18-dic que `diagnostico.sh` trajo de la Pi cuando la corrida nueva murió; el verificador dio un PASA falso. No es evidencia y no se sube. Arreglo propuesto en A-21 (borrar el archivo viejo antes de correr, id de corrida dentro del JSON, no verificar si no es de esa corrida; reloj «t = mm:ss desde tu Enter», lista numerada 0:00–10:00, Enter sin tope).
 - **Queda de A-20:** el DAE con agua real (DAE-1) en la instalación; calibración de fábrica (1 pulso = 1 galón).

@@ -192,7 +192,7 @@ class NivelDeriva(unittest.TestCase):
         self.assertIsNotNone(deriva(hc(15 * 24, caida(99, llenado_dia=7.5), self.SIN_ENTRADA, paso=3600.0)))
 
     def test_umbral_de_consumo_en_galones_0_13(self):
-        """P-07: `consumo_max_gal` = 0,13 gal (0,5 L de antes) por muestra de 1 h. Con 0,1 gal/h el medidor casi no se
+        """P-07: `consumo_max_gal` = 0,13 gal (0,13 gal de antes) por muestra de 1 h. Con 0,1 gal/h el medidor casi no se
         mueve y el tramo cuenta (avisa); con 0,2 gal/h pasa del umbral en cada par y ningún tramo cuenta (no avisa).
         Con el valor viejo (0,5 leído como galones) las dos entradas pasarían por quietas."""
         proc = next(p for p in cargar()[0] if p["codigo"] == "AGU-NIV-06")

@@ -69,7 +69,7 @@ informe de la puesta en marcha.
 *(La OTA del nodo agua sigue apagada hasta la auditoría de seguridad S1–S7; este capítulo solo
 deja escrito lo que hay que saber antes de volver a una imagen anterior.)*
 
-### 10.1 Volver a una imagen anterior al paso de litros a galones (P-07)
+### 10.1 Volver a una imagen anterior al paso a galones (P-07)
 
 La imagen que mide el agua en galones guarda la configuración y el total del medidor con un
 formato nuevo (versión 3 de la configuración, versión 2 del medidor). Una imagen anterior no lo

@@ -826,7 +826,7 @@ tests:
     impl: "scripts/bench/protoboard.sh final_perdido (tests/bench/protoboard_agua.py::prueba_final_perdido; host: tests/host/test_protoboard_agua.py)"   # variante B (puente G→GPIO 6 de la ES32-A), causa (a): VDD de la Azul-2 cortado
     status: successful
     evidence: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log   # corrida 4, 18-dic-2026 9:43 p. m. RD, herramienta 4f05b4e (nombre del log en UTC): «final_perdido: PASA»; valvula/state desconocida a −5 ms, falla_adc 0x49 a 3,2 s, primer cerrando (IN1=1) a 90,18 s con cerrada_por=sondas, falla_valvula a 120,2 s y 150,5 s con un solo reintento, estado final falla con el motor parado. Cubre (a) con V24 (sondas); falta en banco el control (b) con la palanca real (solo en host: TC-PROT-A1-final_perdido)
-    commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log. Anotado el 20-dic-2026 (A-20): el firmware hoy en la ES32-A (SLOT2) es 0.0.0-c6aa677-bench, imagen VIEJA que reporta litros (total_l), no la de main con galones; NO se sabe si es la misma imagen de la corrida del 18-dic. Regrabarla con la de main lo deciden Rafael y HARNESS (no se regrabó)
+    commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log. Anotado el 20-dic-2026 (A-20): el firmware hoy en la ES32-A (SLOT2) es 0.0.0-c6aa677-bench, imagen VIEJA que reporta la unidad anterior (total_l), no la de main con galones; NO se sabe si es la misma imagen de la corrida del 18-dic. Regrabarla con la de main lo deciden Rafael y HARNESS (no se regrabó)
     date: 2026-12-18
   - id: TC-MED-B1
     shape: atomic
@@ -2551,8 +2551,8 @@ tests:
     needs: [bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, dut-board]
     expect: >
       FSD 0.8.24 (P39, P41; condición de Rafael del 13-dic para el #114): la imagen de antes de nivel_flotador_pct
-      configurada con ejercicio_dias=40 y consumo_diario_l=80 (L); la imagen nueva grabada encima sin borrar la NVS
-      → config/state con 40, consumo_diario_gal=21 (80 L migrados, P-07 fase 2) y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
+      configurada con ejercicio_dias=40 y consumo_diario_l=80 (unidad anterior); la imagen nueva grabada encima sin borrar la NVS
+      → config/state con 40, consumo_diario_gal=21 (valor 80 de la unidad anterior, migrado, P-07 fase 2) y nivel_flotador_pct=20; nivel_flotador_pct=40 sobrevive a un reinicio. Al final,
       NVS en blanco y PORTAL
     impl: tests/bench/test_conserva_config.py::test_tc_cfg_b1_conserva_config (scripts/bench/regresion_corta.sh)
     status: successful
@@ -2561,7 +2561,7 @@ tests:
     ci_run: 49138763955   # imagen de banco 0.0.0-7de661e-bench
     evidence: test-results/20261213T173743Z-b007834/
     observed: >
-      la imagen nueva grabada encima conserva ejercicio_dias=40 y convierte consumo_diario_l=80 L a consumo_diario_gal=21, toma nivel_flotador_pct=20
+      la imagen nueva grabada encima conserva ejercicio_dias=40 y convierte consumo_diario_l=80 (unidad anterior) a consumo_diario_gal=21, toma nivel_flotador_pct=20
       y nivel_flotador_pct=40 sobrevive al reinicio; la ES32-A queda en PORTAL. La 1.ª corrida
       (test-results/20261213T171355Z-78fd6d0/) dio los mismos valores pero falló al buscar T11 en la consola, que
       no alcanza el arranque durante la grabación; desde el #118, T11 se comprueba con el status MQTT

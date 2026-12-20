@@ -33,7 +33,7 @@ int cfg_json(char *buf, size_t cap, const cfg_t *c);
 bool cfg_valido(const cfg_t *c);
 /* Bloque de NVS de la versión 1 (p_min en bar) a la 2 (psi): × 14,5038, redondeado a 0,5 psi. */
 void cfg_migrar_v1(cfg_t *c);
-/* Bloque de NVS de la versión 2 (consumos en litros) a la 3 (galones, P-07 fase 2): ÷ 3,78541,
+/* Bloque de NVS de la versión 2 (consumos en la unidad anterior) a la 3 (galones, P-07 fase 2): ÷ 3,78541,
  * redondeado a entero y dentro del rango nuevo. false = un valor ya estaba fuera del rango viejo
  * (NVS corrupta): el bloque no sirve y se usan los de fábrica. */
 bool cfg_migrar_v2(cfg_t *c);

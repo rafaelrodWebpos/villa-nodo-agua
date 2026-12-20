@@ -20,10 +20,10 @@ const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_CICLADO_MAX]         = { "ciclado_max",         CFG_ENTERO,  6,   3,   30 },
     [CFG_CICLADO_VENTANA_MIN] = { "ciclado_ventana_min", CFG_ENTERO,  60,  10,  240 },
     [CFG_GALONES_POR_PULSO]   = { "galones_por_pulso",   CFG_DECIMAL, 1.0, 0.1, 100 },
-    [CFG_CONSUMO_ALERTA_GAL]  = { "consumo_alerta_gal",  CFG_ENTERO,  5,   1,   250 },    /* P-07 fase 2: antes 20 L, 5–1000 L */
+    [CFG_CONSUMO_ALERTA_GAL]  = { "consumo_alerta_gal",  CFG_ENTERO,  5,   1,   250 },    /* P-07 fase 2: antes 5,3 gal, 1,3–264 gal (equivalente del valor viejo) */
     [CFG_CONSUMO_VENTANA_MIN] = { "consumo_ventana_min", CFG_ENTERO,  60,  10,  1440 },
     [CFG_CONSUMO_MARGEN_MIN]  = { "consumo_margen_min",  CFG_ENTERO,  120, 0,   720 },
-    [CFG_CONSUMO_DIARIO_GAL]  = { "consumo_diario_gal",  CFG_ENTERO,  13,  3,   500 },    /* P-07 fase 2: antes 50 L, 10–2000 L */
+    [CFG_CONSUMO_DIARIO_GAL]  = { "consumo_diario_gal",  CFG_ENTERO,  13,  3,   500 },    /* P-07 fase 2: antes 13,2 gal, 2,6–528 gal (equivalente del valor viejo) */
     [CFG_NIVEL_FLOTADOR_PCT]  = { "nivel_flotador_pct",  CFG_ENTERO,  20,  15,  90 },   /* P39 */
 };
 
@@ -95,7 +95,7 @@ void cfg_migrar_v1(cfg_t *c)
     c->v[CFG_P_MIN_PSI] = round(c->v[CFG_P_MIN_PSI] * 14.5038 * 2.0) / 2.0;
 }
 
-/* Rangos de la versión 2 (litros), solo para validar lo guardado antes de convertirlo */
+/* Rangos de la versión 2 (unidad anterior a P-07, no galones), solo para validar lo guardado antes de convertirlo */
 #define V2_ALERTA_MIN 5
 #define V2_ALERTA_MAX 1000
 #define V2_DIARIO_MIN 10
@@ -133,7 +133,7 @@ bool cfg_cargar(cfg_t *c, int ver, int n, const double *v)
     if (!v || n < CFG_N_MIN || n > CFG_N || ver < 1 || ver > 3) return false;
     for (int i = 0; i < n; i++) t.v[i] = v[i];
     if (ver == 1) cfg_migrar_v1(&t);                 /* versión 1: p_min en bar */
-    if (ver <= 2 && !cfg_migrar_v2(&t)) return false;   /* versiones 1 y 2: consumos en litros (P-07 fase 2) */
+    if (ver <= 2 && !cfg_migrar_v2(&t)) return false;   /* versiones 1 y 2: consumos en la unidad anterior (P-07 fase 2) */
     if (!cfg_valido(&t)) return false;
     *c = t;
     return true;

@@ -2,9 +2,9 @@
 grabar encima una imagen nueva (decisión de Rafael del 13-dic, condición para unir el #114).
 
 La imagen vieja (FW_VIEJO, de antes de `nivel_flotador_pct`: 19 parámetros) se graba con la NVS en
-blanco, se aprovisiona y se le cambian `ejercicio_dias` (40) y `consumo_diario_l` (80 L) por config/set.
+blanco, se aprovisiona y se le cambian `ejercicio_dias` (40) y `consumo_diario_l` (80, unidad anterior) por config/set.
 Luego se graba encima la imagen nueva (--firmware-dir) sin borrar la NVS, como una actualización
-real: config/state debe traer 40 y `consumo_diario_gal` = 21 (los 80 L migrados a galones, P-07 fase 2; no los de fábrica 35 y 13) y `nivel_flotador_pct` = 20. Después,
+real: config/state debe traer 40 y `consumo_diario_gal` = 21 (el 80 de la unidad anterior, migrado a galones, P-07 fase 2; no los de fábrica 35 y 13) y `nivel_flotador_pct` = 20. Después,
 `nivel_flotador_pct` = 40 por config/set sobrevive a un reinicio. Al final la NVS se borra y la ES32-A
 (SLOT2) queda en PORTAL, como estaba (decisión de Rafael del 13-dic).
 
@@ -69,7 +69,7 @@ def test_tc_cfg_b1_conserva_config(testbench, dut_slot, dut_mac, firmware, run_d
                 with _suscribir(tb, nodo) as sub:
                     t0, reg = _a_operativo(tb, dut_slot, banco, c)
                     time.sleep(5)
-                    c.step("Imagen vieja: ejercicio_dias=40 y consumo_diario_l=80 (L) por config/set")
+                    c.step("Imagen vieja: ejercicio_dias=40 y consumo_diario_l=80 (unidad anterior) por config/set")
                     t1 = time.time()
                     sub.publicar(top, '{"param":"ejercicio_dias","v":40}'); time.sleep(ORDEN_S)
                     sub.publicar(top, '{"param":"consumo_diario_l","v":80}'); time.sleep(3)
@@ -113,5 +113,5 @@ def test_tc_cfg_b1_conserva_config(testbench, dut_slot, dut_mac, firmware, run_d
         assert cfg_40 and cfg_40.get("nivel_flotador_pct") == 40, f"config/set nivel_flotador_pct=40: {cfg_40}"
         assert ok4 and cfg_tras and ver(cfg_tras) == {"ejercicio_dias": 40, "consumo_diario_gal": 21, "nivel_flotador_pct": 40}, \
             f"tras reiniciar: {cfg_tras}"
-        c.passed("la imagen nueva conserva ejercicio_dias=40 y convierte consumo_diario_l=80 L a consumo_diario_gal=21, toma nivel_flotador_pct=20 "
+        c.passed("la imagen nueva conserva ejercicio_dias=40 y convierte consumo_diario_l=80 (unidad anterior) a consumo_diario_gal=21, toma nivel_flotador_pct=20 "
                  "de fábrica, y nivel_flotador_pct=40 sobrevive al reinicio; la ES32-A queda en PORTAL")
