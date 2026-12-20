@@ -754,7 +754,7 @@ tests:
     wave: 1
     phase: 2
     tier: host
-    nivel: importante
+    nivel: confort   # la prueba de host solo corre en la CI (regla 4.1); la herramienta de banco que prueba es IMPORTANTE
     verifies: []   # herramienta de banco (A-21, tarea de AGUA): no prueba el nodo; diseño en el repo de la casa (compartido/diseno-autodiagnostico-banco-a21.md)
     needs: [hosted-ci]
     expect: >
