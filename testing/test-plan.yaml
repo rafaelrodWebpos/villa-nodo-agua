@@ -826,7 +826,7 @@ tests:
     impl: "scripts/bench/protoboard.sh final_perdido (tests/bench/protoboard_agua.py::prueba_final_perdido; host: tests/host/test_protoboard_agua.py)"   # variante B (puente G→GPIO 6 de la ES32-A), causa (a): VDD de la Azul-2 cortado
     status: successful
     evidence: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log   # corrida 4, 18-dic-2026 9:43 p. m. RD, herramienta 4f05b4e (nombre del log en UTC): «final_perdido: PASA»; valvula/state desconocida a −5 ms, falla_adc 0x49 a 3,2 s, primer cerrando (IN1=1) a 90,18 s con cerrada_por=sondas, falla_valvula a 120,2 s y 150,5 s con un solo reintento, estado final falla con el motor parado. Cubre (a) con V24 (sondas); falta en banco el control (b) con la palanca real (solo en host: TC-PROT-A1-final_perdido)
-    commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log (pendiente: anotarlo en la próxima corrida)
+    commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log. Anotado el 20-dic-2026 (A-20): el firmware hoy en la ES32-A (SLOT2) es 0.0.0-c6aa677-bench, imagen VIEJA que reporta litros (total_l), no la de main con galones; NO se sabe si es la misma imagen de la corrida del 18-dic. Regrabarla con la de main lo deciden Rafael y HARNESS (no se regrabó)
     date: 2026-12-18
   - id: TC-MED-B1
     shape: atomic
