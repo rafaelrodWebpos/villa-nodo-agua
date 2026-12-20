@@ -767,7 +767,7 @@ tests:
       La escritura de prueba, el reflejo en el nodo y los avisos «PASO n de N» son el PR 2
     impl: "tests/host/test_autodiagnostico_banco.py + tests/host/test_diagnostico_sh.py + tests/host/test_protoboard_sh.py (CI, job host-tests) + tests/bench/autodiagnostico_banco.py + scripts/bench/{autodiagnostico_banco.sh,verificar_corrida.py}"
     status: successful
-    commit: PENDIENTE   # se pone el SHA al unir
+    commit: 56b5789
     date: 2026-12-20
   - id: TC-BANCO-OP1
     shape: atomic
