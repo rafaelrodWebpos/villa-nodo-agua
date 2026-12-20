@@ -16,7 +16,7 @@
 2. ~~PR de código y pruebas con las unidades que quedan~~ **Hecho:** #196 unido a main (19-dic); la entrada de `fsd_pending` se quitó con el PR de cierre.
 3. PR de HA y hub de FR-VIG-09 (frases con el patrón, texto de `bloqueo_fuga`, cableado de `ciego`).
 4. Subir la herencia de clima a 0.9.14 (ronda propia).
-5. Tras unir: reconstruir las copias de trabajo (`agua-banco`, `agua-tareas`, `seg-fsd-ota`, `seg-ota-pr1`, `villa-nodo-seguridad`) y avisar a paneles de HA o tablero que lean `sensor.agua_medidor_total` en litros.
+5. Tras unir: reconstruir las copias de trabajo (`agua-banco`, `agua-tareas`, `seg-fsd-ota`, `seg-ota-pr1`, `villa-nodo-seguridad`) y avisar a paneles de HA o tablero que lean `sensor.agua_medidor_total` en la unidad anterior.
 6. Pruebas de banco con agua real (DAE-1) y el MCP4728: `dac_cero` antes de soltar el banco.
 
 **Banco:** libre (broker apagado, candado libre). Presupuesto semanal: 77 % al 19-dic; se reinicia a las 4:00 p. m.
@@ -31,7 +31,7 @@
 
 **Decisiones:**
 - Calibración del medidor DAE = supuesto de fábrica (1 pulso = 1 galón); DAE-1 pendiente de la instalación (Rafael, 18-dic).
-- Nunca litros, solo galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (unidad anterior) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
+- Una sola unidad de volumen: galones (P-07). Contrato `medidor`: `total_gal`, `caudal_gph`; NVS v2 en galones, la v1 (unidad anterior) se convierte al leer; el motor del hub sigue leyendo `total_l` viejo.
 - Umbral de `nivel_atascado`: 50 gal (antes 52,8 gal), 4 gal en el banco (antes 4 gal).
 - #178 NO se une hasta el «autorizo» de Rafael. **Una sola auditoría reforzada**, al terminar la fase 2, sobre #178 y la fase 2 juntas, antes de instalar. Pedido ya escrito, sin lanzar: `testing/pedido-auditoria-p07.md`.
 - La línea DAE del protoboard está desmontada desde el 19-dic (no es falla).
@@ -492,7 +492,7 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 | #203 | A-21 PR 3: convertidor de nivel opcional (`--convertidor`) y sin acciones de apagado | unido | `7c3a610` |
 | #204 | TC-VAL-B2: hash del firmware de la ES32-A (`0.0.0-c6aa677-bench`, imagen vieja) | unido | `b4c42d2` |
 | #205 | A-21: comentarios de códigos de salida de `diagnostico.sh` y de `regla_411` | unido | `3cac825` |
-| #206 | P-07: sin menciones de litros en documentos, comentarios y textos (solo texto) | unido | `1e01d7d` |
+| #206 | P-07: unidad de volumen única (galones) en documentos, comentarios y textos (solo texto) | unido | `1e01d7d` |
 | #207 | TC-DIAG-B1: nota por caso en el plan, sin cambiar el status | unido | `7a13db4` |
 | #208 | Runbook técnico del viaje del banco (23–28 dic) y estado real del banco | unido | `5245f4d` |
 | #209 | `scripts/bench/preparar_viaje.sh` (solo lectura en la Pi) + prueba de host | unido | `e3d4ab0` |
@@ -506,8 +506,8 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Clima 0.9.14:** en espera; se hace dentro de la próxima ronda de FSD de agua que ya necesite revisor (un solo revisor). La puerta 02 sigue con «0.9.9»; su enmienda se pide aparte, con fecha y motivo, a Rafael. FR-POR-10 sigue en `fsd_pending`, sin decidir.
 - **Comprobador de `fsd_pending` (punto 3 del 20-dic):** en cola, en Espera.
 
-### Lista P-07 (litros que quedan en el código): **espera auditoría, no tocar**
-Rafael ordenó que ningún documento haga referencia a litros; el #206 cambió todo el texto. Lo siguiente es código o prueba de comportamiento y **requiere auditoría** antes de tocarse:
+### Lista P-07 (valores en la unidad anterior que quedan en el código): **espera auditoría, no tocar**
+Rafael ordenó una sola unidad de volumen (galones) en todo documento; el #206 cambió todo el texto. Lo siguiente es código o prueba de comportamiento y **requiere auditoría** antes de tocarse:
 - (a) `diagnostico/motor.py` líneas 385–387: lee `total_l` de historiales viejos y lo pasa a galones (compatibilidad; si se quita, se pierden historiales). Riesgo medio.
 - (b) Nombres viejos de las claves guardadas `consumo_alerta_l` y `consumo_diario_l`: los usan `tests/bench/test_conserva_config.py` y `tests/host/test_configuracion.c` (línea 108) como nombre que ya no debe existir; cambiarlos rompe la prueba de migración. Riesgo alto (firmware de un nodo crítico).
 - (c) `components/configuracion/configuracion.c`, constantes `V2_*` y `convertir_l`: migración de la versión 2 a la 3 (÷ 3,78541); si falla, el nodo pierde lo configurado. Riesgo alto.
