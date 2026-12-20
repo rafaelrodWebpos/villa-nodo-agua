@@ -24,6 +24,10 @@ jobs:
         run: python3 tests/host/test_grabado.py
       - name: TC-WDT-01 análisis de reinicios (banco frente a nodo)
         run: python3 tests/host/test_estabilidad.py
+      - name: A-21 autodiagnóstico del banco y resultado de ESTA corrida (árbol de fallas del MCP4728)
+        run: |
+          python3 tests/host/test_autodiagnostico_banco.py
+          python3 tests/host/test_diagnostico_sh.py
       - name: Consola del banco — relecturas y líneas viejas reenviadas (#89, portado del piloto)
         run: python3 tests/host/test_consola.py
       - name: H-62 límite de esperas del hook de la sesión de IA

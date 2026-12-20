@@ -38,18 +38,27 @@ HORA="$(date -u +%Y%m%dT%H%M%SZ)"
 DIR="test-results/diagnostico"; mkdir -p "$DIR"
 LOCAL="$DIR/$HORA-$CASO-$(git rev-parse --short HEAD).json"
 CTL="${TMPDIR:-/tmp}/diagnostico-ssh-%C"
-SSHO=(-o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+# A-21 §6.3: -q y LogLevel=QUIET: sin el aviso «Shared connection to <IP> closed» (mostraba la IP del banco en pantalla)
+SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+# A-21 §6.1: id de ESTA corrida y archivo remoto con ese id en el nombre: un JSON viejo de la Pi no se puede confundir con el nuevo
+ID="$(date -u +%s)-$(git rev-parse --short HEAD)"
+REMOTO="/tmp/diagnostico_banco-$ID.json"
 
 scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py tests/bench/diagnostico_banco.py "$DESTINO:/tmp/"
-ARGS=("$CASO" --base "$BASE" --salida /tmp/diagnostico_banco.json "$@")
+ARGS=("$CASO" --base "$BASE" --id-corrida "$ID" --salida "$REMOTO" "$@")
 set +e
 ssh -t "${SSHO[@]}" "$DESTINO" "cd /tmp && python3 /tmp/diagnostico_banco.py $(printf "%q " "${ARGS[@]}")"
 RC=$?
 set -e
-scp -q "${SSHO[@]}" "$DESTINO:/tmp/diagnostico_banco.json" "$LOCAL" || echo "AVISO: no se trajo el historial"
+if ! scp -q "${SSHO[@]}" "$DESTINO:$REMOTO" "$LOCAL"; then
+  echo "NO SE PUDO MEDIR: no se trajo el historial de esta corrida (la corrida no llegó a escribirlo)"; RC=2
+fi
+ssh "${SSHO[@]}" "$DESTINO" "rm -f $REMOTO" 2>/dev/null || true
 ssh "${SSHO[@]}" -O exit "$DESTINO" 2>/dev/null || true
 # Ningún ID de nodo en la evidencia (Rafael, 12-dic-2026): agua-xxxxxx, como la MAC
 [ -f "$LOCAL" ] && python3 scripts/ci/ids_nodo.py --redactar "$LOCAL"
-[ $RC -eq 0 ] || { echo "NO SE PUDO MEDIR (código $RC)"; exit $RC; }
+[ $RC -eq 0 ] || { echo "NO SE PUDO MEDIR (código $RC)"; exit 2; }
+# A-21 §6.1: solo vale si el archivo trae el id de esta corrida; si no, nunca PASA
+python3 scripts/bench/verificar_corrida.py json "$LOCAL" "$ID" || exit 2
 echo "historial: $LOCAL"
 python3 scripts/diagnostico/verificar_banco.py "$LOCAL"

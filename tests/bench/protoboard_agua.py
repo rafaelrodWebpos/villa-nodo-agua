@@ -1251,6 +1251,7 @@ def args_parser():
     p.add_argument("--i2c", default="/dev/i2c-1")
     p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=MCP4728_DIR)
     p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
+    p.add_argument("--id-corrida", help="A-21 §6.1: id de esta corrida; va como primera línea del registro («id_corrida=…»)")
     p.add_argument("--vbat-dac", choices=list("BCD"),
                    help="final_perdido: canal del MCP4728 cableado a A2 del 0x4A que simula la batería; sin él, A2 debe tener su fuente")
     p.add_argument("--canal-vref", default="C", help="vref_fija: canal del MCP4728 cableado (seguidor MCP6002) a A3 del 0x4A")
@@ -1400,6 +1401,8 @@ def main(argv=None):
             b.nota(f"  … y {len(f) - 20} más")
     if a.salida:
         with open(a.salida, "w") as fh:
+            if a.id_corrida:
+                fh.write(f"id_corrida={a.id_corrida}\n")
             fh.write("\n".join(b.log) + "\n")
     return codigo
 

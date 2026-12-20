@@ -748,6 +748,27 @@ tests:
     commit: 9aa23aa
     date: 2026-12-16
     ci_run: 49803880324   # ci.yml en main
+  - id: TC-BANCO-A21
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 2
+    tier: host
+    nivel: importante
+    verifies: []   # herramienta de banco (A-21, tarea de AGUA): no prueba el nodo; diseño en el repo de la casa (compartido/diseno-autodiagnostico-banco-a21.md)
+    needs: [hosted-ci]
+    expect: >
+      el autodiagnóstico del banco (solo lectura) con un bus I²C y pines falsos da, por cada falla del árbol de fallas
+      del MCP4728, la `senal` y la `accion` exactas (bus sin respuesta, SDA o SCL en bajo, 0x60 ausente, lecturas 0xFF
+      con espera de 3 × 5 s, intermitente por errno 121 / 5 / 110 y la mezcla 121 + 5 de A-20); un fallo suelto en 10
+      lecturas no es falla (regla 7.2) y 8 de 10 sí; sin acción física da «software/reintento». Un resultado traído de
+      la Pi que no trae el id de ESTA corrida es «NO SE PUDO MEDIR», nunca PASA (el PASA falso del 20-dic-2026); los
+      scripts del banco usan ssh -q (sin la IP del banco en pantalla) y ninguna salida trae IP, MAC ni ID de nodo.
+      La escritura de prueba, el reflejo en el nodo y los avisos «PASO n de N» son el PR 2
+    impl: "tests/host/test_autodiagnostico_banco.py + tests/host/test_diagnostico_sh.py + tests/host/test_protoboard_sh.py (CI, job host-tests) + tests/bench/autodiagnostico_banco.py + scripts/bench/{autodiagnostico_banco.sh,verificar_corrida.py}"
+    status: successful
+    commit: PENDIENTE   # se pone el SHA al unir
+    date: 2026-12-20
   - id: TC-BANCO-OP1
     shape: atomic
     kind: standard

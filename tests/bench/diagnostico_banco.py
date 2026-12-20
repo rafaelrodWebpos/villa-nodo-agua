@@ -138,7 +138,7 @@ def correr(caso, args):
     try:
         CASOS[caso](g)
         g.mqtt.bombear(1.0)
-        datos = {"caso": caso, "base": args.base, "mensajes": g.mensajes(), "notas": g.notas}
+        datos = {"caso": caso, "id_corrida": args.id_corrida, "base": args.base, "mensajes": g.mensajes(), "notas": g.notas}
     finally:
         g.lazo(MA_NORMAL)
         if caso in DESHACER:
@@ -158,6 +158,8 @@ def main(argv=None):
     p.add_argument("--dac-addr", type=lambda x: int(x, 0), default=MCP4728_DIR)
     p.add_argument("--canal-dac", default="A", help="canal del MCP4728 cableado a A0 del 0x4A")
     p.add_argument("--salida", required=True, help="archivo JSON con las grabaciones")
+    p.add_argument("--id-corrida", required=True,
+                   help="A-21 §6.1: id de esta corrida (hora de inicio + commit); viaja DENTRO del JSON para que la laptop rechace un archivo viejo")
     a = p.parse_args(argv)
     casos = sorted(CASOS) if a.caso == "todo" else [a.caso]
     out = []
