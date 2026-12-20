@@ -4,7 +4,10 @@ después de que Rafael hizo la acción, no se le pide una tercera: «aparcar, re
 
   python3 scripts/bench/regla_411.py <resultado.json> [estado.json]
 Imprime la frase de aparcar (y sale 3) si es la 2.ª vez seguida; si no, no imprime nada (sale 0).
-El estado vive en test-results/banco/.estado-411.json (local, no se sube)."""
+El estado vive en test-results/banco/.estado-411.json (local, no se sube).
+Es conservadora a propósito: no puede saber si Rafael hizo la acción entre dos corridas, así que cuenta dos
+corridas seguidas con la misma señal en 30 min como «ya se intentó la acción». Un caso sano, un código 4 u otra
+señal reinician la cuenta."""
 import json
 import os
 import sys
