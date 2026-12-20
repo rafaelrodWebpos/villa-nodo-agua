@@ -470,3 +470,5 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **Incidente de árbol compartido:** el PM empezó esta misma tarea en este árbol (rama `p07/litros-restantes-pm`, PR #195, ya cerrado y rama borrada). Lección: antes de editar, `git branch --show-current` y `git status`; si cambia la rama sin que yo la cambie, parar y avisar.
 - **Cola (villa-automatizacion):** no hay otra fila AGUA en «Listo» sin banco: A-10 y A-11 ya están hechas, A-17 quedó hecha con la 0.8.36. A-14 y A-20 esperan banco; A-16, A-18 y A-19 esperan.
 - **Sigue en espera (no empezar sin orden):** tarea 3, cableado de `ciego` en HA y hub (P07-4, espera la auditoría); PR de firmware de lo demás de P-07 no hay.
+
+- **20:10, 19-dic:** el #196 (P-07, litros restantes a galones) quedó **unido a main** con el «autorizo» de Rafael. Ya no queda ningún PR mío abierto. Sigo en espera: la tarea 3 (cableado de `ciego` en HA y hub) no empieza hasta que haya auditoría. Desde ahora el PM no edita este árbol; escribe por mensaje o con bloque.
