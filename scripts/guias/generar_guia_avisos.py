@@ -95,7 +95,7 @@ def generar():
                 out.append(f"| **{n}** | {q} | {h} | {m} |")
         out.append("")
     out.append("## Lo que dice el sistema cuando pierde visibilidad\n")
-    out.append("Cuando el sistema deja de ver algo y toma una medida de seguridad, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, sale la primera de esta lista.\n")
+    out.append("Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a verlo con el agua todavía cerrada, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, sale la primera de esta lista; la única excepción es el lector de medidas, que gana a la referencia porque lo cuenta todo.\n")
     out.append("| Cuando… | Dice |\n|---|---|")
     for r in d["frases_visibilidad"]:
         out.append(f"| {celda(r['descripcion'])} | «{celda(r['frase'])}» |")
