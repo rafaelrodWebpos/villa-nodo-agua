@@ -89,6 +89,14 @@ class TestAvisosTexto(unittest.TestCase):
                 self.assertEqual(rc, 1, out)
                 self.assertIn("frase 2:", out)
 
+    def test_frase_de_agua_abierta_distinta_o_que_falta_falla(self):          # P50
+        for cambio in (lambda f: f[6].pop("frase_agua_abierta"),
+                       lambda f: f[0].update(frase_agua_abierta="No tengo visibilidad de las sondas de fuga; mantengo el agua cerrada."),
+                       lambda f: f[8].update(frase_agua_abierta=f[0]["frase_agua_abierta"])):
+            rc, out = correr(lambda doc, cambio=cambio: cambio(doc["frases_visibilidad"]))
+            self.assertEqual(rc, 1, out)
+            self.assertIn("agua abierta", out)
+
     def test_faltan_o_sobran_frases_falla(self):
         rc, out = correr(lambda doc: doc["frases_visibilidad"].pop())
         self.assertEqual(rc, 1, out)

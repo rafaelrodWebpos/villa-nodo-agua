@@ -12,7 +12,7 @@ typedef struct { int niv, adc, sonda, vref, ciego, fuga; bool cerrado; uint32_t 
 static float g_v[ES_N_ADS][4];
 static uint32_t g_ciclo;
 static bool (*g_pierde)(int k, uint32_t ciclo);
-static bool g_antes;
+static bool g_antes, g_varia;                                  /* g_varia: el ciclo se corre hasta 19 ms, como en el nodo */
 static int g_lecturas[ES_N_ADS];
 static uint32_t g_nivel_malo = 0xFFFFFFFFu;                    /* ciclo con el transductor fuera de rango */
 
@@ -53,7 +53,7 @@ static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, ui
         prot_salida_t s;
         if (moja_ms && d == moja_ms) g_v[0][0] = 0.18f * 3.3f;
         if (d % 250 == 0) {
-            bool listas = g_antes ? medir_antes(m, t) : es_ads_medir(m, t, leer);
+            bool listas = g_antes ? medir_antes(m, t) : es_ads_medir(m, t + (g_varia ? g_ciclo * 7u % 20u : 0), leer);
             g_ciclo++;
             if (listas) {
                 if (r.primera < 0) r.primera = (int)d;
@@ -156,6 +156,30 @@ int main(int argc, char **argv)
         r = correr(rafaga, 20, 0, 10000, true);
         OK(r.fuga == 1 && r.cerrado && r.t_fuga - 10000u <= 1250u + 250u * (uint32_t)N, "fuga con %d perdidas en %d: a %u ms", N, DESDE, (unsigned)(r.t_fuga - 10000u));
     }
+    /* TC-FUG-A9 · FR-FUG-01: la sonda se moja con su convertidor cayéndose, en cualquier punto del corte, con la casa abierta */
+    const int CORTES[] = { 3, 4, 5, 6, 7, 8, 20, 40, 120 };
+    for (int j = 0; j < 2; j++) {
+        uint32_t agua = 0, vuelta = 0;
+        g_varia = j;
+        for (int i = 0; i < 9; i++) for (DESDE = 34; DESDE <= 44; DESDE++) for (uint32_t moja = 10000; moja < 10250; moja += 60) {
+            N = CORTES[i];
+            r = correr(rafaga, 60, 0, moja, false);
+            uint32_t fin = (uint32_t)(DESDE + N) * 250u;
+            OK(r.fuga >= 1 && r.cerrado, "fuga con un corte de %d ciclos en %d: no cierra", N, DESDE);
+            if (N <= 8 && r.t_cierre - moja > agua) agua = r.t_cierre - moja;
+            if (N > 8 && r.t_cierre > fin && r.t_cierre - fin > vuelta) vuelta = r.t_cierre - fin;
+        }
+        OK(agua <= 7000, "cortes de hasta 2 s: cierre a los %u ms del agua", (unsigned)agua);
+        OK(vuelta <= 5000, "cortes largos: cierre a los %u ms de volver", (unsigned)vuelta);
+        printf("fuga con el convertidor cayéndose: %u ms desde el agua, %u ms desde que vuelve\n", (unsigned)agua, (unsigned)vuelta);
+        int c2 = 0;
+        K = 2;
+        for (int d = 40; d < 44; d++) for (N = 3; N < 40; N++) { DESDE = d; if (correr(rafaga, 40, 0, 0, true).cerrado) { if (!c2 || N * 250 < c2) c2 = N * 250; break; } }
+        OK(c2 >= 2500 && c2 <= 4000, "corte del 0x4A que cierra: %d ms", c2);
+        printf("corte del 0x4A que cierra: %d ms\n", c2);
+        K = 0;
+    }
+    g_varia = false;
     printf("test_ads_sueltos%s: %d fallos\n", g_antes ? " (regla anterior)" : "", fallos);
     return fallos != 0;
 }

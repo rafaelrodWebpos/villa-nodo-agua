@@ -13,7 +13,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 
 | Aviso | Qué significa | Qué hacer | ¿Llamar a mantenimiento? |
 |---|---|---|---|
-| 🔴 **fuga** | Fuga: una sonda se mojó y el agua se cerró. | Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. | Llame si ve agua saliendo de una tubería o no sabe de dónde viene. |
+| 🔴 **fuga** | Fuga: una sonda se mojó; por seguridad el nodo cierra el agua. | Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. | Llame si ve agua saliendo de una tubería o no sabe de dónde viene. |
 | 🔴 **falla de la válvula** | La válvula del agua no llegó al extremo cuando se le ordenó. | Mire si la válvula quedó abierta o cerrada. No la fuerce; el nodo reintenta una vez solo. | Llame si sigue en falla. |
 | 🔴 **movimiento manual** | La válvula se movió sin orden del nodo. | Pregunte si alguien tocó la palanca. Si nadie, es un contacto con falla. | Llame si nadie la movió. |
 | 🔴 **falla del convertidor** | El nodo no puede leer nivel, presión o sondas. El agua se cierra y la bomba se corta mientras dure. | No toque el gabinete. | Llame: es una falla de cableado o de placa. |
@@ -53,7 +53,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 
 ## Lo que dice el sistema cuando pierde visibilidad
 
-Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a verlo con el agua todavía cerrada, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, sale la primera de esta lista; la única excepción es el lector de medidas, que gana a la referencia porque lo cuenta todo.
+Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a verlo con el agua todavía cerrada, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, la fuga va siempre primero; después sale la primera de esta lista, y el lector de medidas gana a la referencia porque lo cuenta todo. Si la válvula no está cerrada, la frase lo dice: «ojo: el agua puede estar abierta, revisa la válvula».
 
 | Cuando… | Dice |
 |---|---|
@@ -63,7 +63,7 @@ Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a ve
 | La referencia de medición de las sondas se cayó, casa abierta (solo avisa) | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
 | El lector de medidas no responde (nivel, presión y sondas), casa cerrada | «No tengo visibilidad del nivel, la presión ni las sondas; por seguridad cierro el agua y no vuelvo a arrancar la bomba sola hasta que vuelva la lectura.» |
 | El lector de medidas no responde, casa abierta | «No tengo visibilidad del nivel, la presión ni las sondas; por ahora no vuelvo a arrancar la bomba sola y la protege el flotador hasta que vuelva la lectura.» |
-| Fuga confirmada y agua cerrada | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
+| Fuga confirmada | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
 | Batería crítica sin luz de la red | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
 | El nivel de la cisterna no es válido (dos publicaciones seguidas) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
 | Cualquier otro cierre por seguridad que no sea una orden ni el ejercicio de la válvula y no tenga frase propia en esta lista | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
