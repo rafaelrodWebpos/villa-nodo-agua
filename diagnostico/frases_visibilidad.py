@@ -111,7 +111,7 @@ def aplicar(estado, tema, payload):
         return est
     if tema.startswith("fuga/"):
         n, e = tema[5:], payload.get("estado")
-        if n.isdigit() and isinstance(e, str):
+        if n.isdigit() and e in (*_SIN_LECTURA, *_CON_LECTURA, "inactiva"):
             est["sondas"][n] = e
             # Fin de `ciego` por sondas: quedan < 2 sin lectura. La referencia NO termina aquí (A3): con ella caída las
             # sondas siguen en `seca`, y el nodo republica todas las `fuga/<n>` al reconectar.
@@ -137,12 +137,15 @@ def aplicar(estado, tema, payload):
             est["vref"] = True
             est["vref_cerrada"] = estado["casa_cerrada"]     # True | False | None: la fila 3 pide casa cerrada al EMPEZAR
         elif t == "falla_adc":
-            est["adc"] = True
+            if payload.get("ads") not in ("0x48", "0x49"):   # esos solo leen sondas: salen por `fuga/<n>`
+                est["adc"] = True
         elif t == "casa_cerrada" and isinstance(payload.get("v"), bool):
             est["casa_cerrada"] = payload["v"]
         elif t == "movimiento_manual":
             if est["memo_fin"]:              # el evento llegó después del estado: ese «fin» era la palanca, se deshace
                 est.update(est["memo_fin"])
+                if est["sondas"] and _sin_lectura(est) < 2 and not est["vref"]:
+                    est["ciego"] = False     # las sondas ya volvieron: el evento atrasado no revive un `ciego` terminado
                 est["memo_fin"] = None
             else:
                 est["manual"] = True
@@ -160,9 +163,12 @@ def aplicar(estado, tema, payload):
         val = val if isinstance(val, str) else estado["valvula"]
         if (por, val) != (estado["cerrada_por"], estado["valvula"]):
             est["memo_fin"] = None           # una republicación igual no borra la memoria de la palanca (B13)
-        if (por == "ninguno" and estado["cerrada_por"] != "ninguno" and val in (None, "abriendo", "abierta")
-                and estado["casa_cerrada"] is True and not estado["manual"] and estado["vis_vref"] != "falla"):
-            est["memo_fin"] = {k: est[k] for k in ("vref", "vref_cerrada", "ciego")}
+        # `abriendo` solo lo pone el motor, y con la casa cerrada no abre si hay `g_ciego`: prueba el fin venga de donde venga
+        motor = val == "abriendo" and estado["valvula"] not in (None, "abriendo", "abierta")
+        otro = estado["cerrada_por"] != "ninguno" and val in (None, "abriendo", "abierta") and not estado["manual"]
+        if por == "ninguno" and estado["casa_cerrada"] is True and estado["vis_vref"] != "falla" and (motor or otro):
+            if not motor:                    # pudo ser la palanca, con el evento todavía por llegar
+                est["memo_fin"] = {k: est[k] for k in ("vref", "vref_cerrada", "ciego")}
             est["vref"], est["vref_cerrada"] = False, None
             if _sin_lectura(est) < 2:
                 est["ciego"] = False
@@ -226,8 +232,8 @@ def _id_del_retenido(payload):
 
 def estado_desde_retenido(estado, payload):
     """Estado sembrado con el `hub/frase` retenido al arrancar: la referencia y el lector no se pierden con el reinicio
-    del hub (N2, U-17), aunque otra causa los tapara (U18-4). Da lo mismo sembrar antes o después de aplicar los demás
-    retenidos (U18-6). Solo agrega causas: nunca borra una que ya llegó en un evento."""
+    del hub (N2, U-17), aunque otra causa los tapara (U18-4). Con los retenidos da lo mismo
+    sembrar antes o después (U18-6); con eventos en la cola hay que sembrar primero. Solo agrega causas: nunca borra una que ya llegó en un evento."""
     est = {**estado, "sondas": dict(estado["sondas"])}
     if not isinstance(payload, dict):
         return est
