@@ -567,3 +567,18 @@ Además, el proceso del hub en la Pi todavía no existe (hoy es una biblioteca d
 6. Las tres decisiones de §5 del plan (no frenan nada esta noche).
 
 **Al retomar:** `gh pr list --state open`; mirar si la revisión del #221 trajo hallazgos; esperar orden del PM.
+
+## Al 21-dic-2026, noche (hora de RD) — A-22: firmware en host; reemplaza la lista anterior
+
+- **#220 unido** (`de2336a`), con el «autorizo» de Rafael. Lo unió la sesión AGUA; desde ahora **une solo el PM** (regla 3.8).
+- **#221** (`agua/a22-hub-u18`, ALTO, sin unir): hub en host. Falta la revisión independiente.
+- **#222** (`agua/a22-nodo-visibilidad`, ALTO, sin unir, `45778a0`): el nodo publica `visibilidad` (fin de `falla_vref`). 122 pruebas de host y 27 mutaciones. Falta la ronda del FSD, la revisión, el «autorizo» y el banco en la montaña.
+- **Después:** que el hub lea `visibilidad` (pieza 4 del plan) y el proceso del hub en la Pi.
+
+**PARA LAS 9 PM (Rafael):**
+1. Llave del banco: PASO A1 de `testing/runbook-viaje-banco-2026-12-23.md`.
+2. Autodiagnóstico, cuando HARNESS suelte el banco: `bash scripts/bench/autodiagnostico_banco.sh --rapido; echo "código: $?"`. Debe ver «Banco sano» y «código: 0». Se repite el martes tras la última prueba.
+3. Confirmar para el FSD: el tópico retenido `visibilidad` y los 15 s de lecturas buenas antes de decir «ok».
+4. Decidir si las filas 5 y 6 (lector) ganan a la 3 y la 4 (§5 del plan; no frena nada hoy).
+5. Abrir las revisiones independientes del #221 y del #222; el «autorizo» va después, en el chat del PM.
+6. Lista de fuentes y cables que viajan.
