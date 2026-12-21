@@ -526,6 +526,149 @@ class OrdenDeLosRetenidos(unittest.TestCase):
         self.assertIsNone(fv.evaluar(e, prev, 1_800_000_101)[0])
 
 
+def vis(vref="ok", lector="ok", ciego=False):
+    return ("visibilidad", {"vref": vref, "lector": lector, "ciego": ciego, "ts": 1_800_000_000})
+
+
+def ev(tipo, edad=0, **mas):
+    return ("evento", {"tipo": tipo, **mas, "edad_s": edad})
+
+
+ADC = ev("falla_adc", ads="0x4a")
+
+
+class TopicoVisibilidad(unittest.TestCase):
+    """A-22: el nodo publica `visibilidad` retenido y el hub lo toma como verdad."""
+    def test_el_fin_llega_con_la_casa_abierta_o_cerrada(self):
+        for casa, ciego, fila in ((CERRADA, True, 3), (ABIERTA, False, 4)):
+            h = Reinicio()
+            h.llega(casa, vis(), segundos=60)
+            h.llega(vis("falla", ciego=ciego), ev("falla_vref"), segundos=60)
+            h.llega(vis("falla"), segundos=15)                              # ya lee bien, faltan los 15 s
+            h.llega(vis(), segundos=60)
+            self.assertEqual(h.ids(), [fila, None])
+            self.assertEqual(h.salidas[-1]["activas"], {"vref": False, "vref_cerrada": None, "adc": False})
+
+    def test_el_estado_basta_aunque_se_pierda_el_evento(self):
+        self.assertEqual(sale(CERRADA, vis("falla", ciego=True)), 3)
+        self.assertEqual(sale(ABIERTA, vis("falla")), 4)
+        self.assertEqual(sale(CERRADA, vis(lector="falla")), 5)
+        self.assertEqual(sale(ABIERTA, vis(lector="falla")), 6)
+        self.assertIsNone(sale(CERRADA, vis()))
+
+    def test_sin_dato_no_empieza_ni_termina_nada(self):                    # el nodo se reinicia con la falla
+        self.assertIsNone(sale(CERRADA, vis("sin_dato", "sin_dato")))
+        for antes, despues, ids in (("falla", "falla", [3]), ("falla", "ok", [3, None])):
+            h = Reinicio()
+            h.llega(CERRADA, vis(antes, ciego=True), segundos=60)
+            h.llega(vis("sin_dato", "sin_dato"), segundos=60)
+            self.assertEqual(h.ids(), [3])
+            h.llega(vis(despues, ciego=despues == "falla"), segundos=60)
+            self.assertEqual(h.ids(), ids)
+        self.assertEqual(sale(ABIERTA, vis(lector="falla"), vis("sin_dato", "sin_dato")), 6)
+
+    def test_mientras_diga_falla_ninguna_inferencia_la_termina(self):
+        e = estado(CERRADA, valv("cerrada", "sondas"), vis("falla", ciego=True), vis("falla"), valv("abierta", "ninguno"))
+        self.assertEqual(fv.causa(e), 3)                                    # abrieron antes de los 15 s
+        self.assertEqual(fv.causa(fv.aplicar(e, *vis())), None)
+        e = estado(ABIERTA, vis(lector="falla"), ("nivel", {"valido": True}))
+        self.assertEqual(fv.causa(e), 6)
+        self.assertIsNone(fv.causa(fv.aplicar(e, *vis())))
+
+    def test_un_cable_flojo_da_una_sola_frase(self):
+        h = Reinicio()
+        h.llega(CERRADA, vis(), segundos=60)
+        h.llega(vis("falla", ciego=True), ev("falla_vref"), ev("ciego"), segundos=6)
+        for _ in range(30):                                                 # `vref` sigue en falla; solo cambia `ciego`
+            h.llega(vis("falla"), segundos=3)
+            h.llega(vis("falla", ciego=True), ev("falla_vref"), ev("ciego"), segundos=6)
+        self.assertEqual(h.ids(), [3])
+        h.llega(vis(), segundos=60)
+        self.assertEqual(h.ids(), [3, None])
+
+    def test_un_evento_viejo_de_la_cola_no_revive_lo_que_ya_termino(self):  # sin red: falla y vuelve; al reconectar, estado y cola
+        self.assertIsNone(sale(CERRADA, vis(), ev("falla_vref", 300), ev("falla_adc", 300, ads="0x4a"), ev("ciego", 300)))
+        self.assertIsNone(sale(CERRADA, vis(), ev("falla_vref", fv.COLA_S), ev("falla_adc", fv.COLA_S, ads="0x4a")))
+        self.assertEqual(sale(CERRADA, vis("falla", ciego=True), ev("falla_vref", 300)), 3)       # si sigue, sigue
+
+    def test_un_evento_de_la_cola_con_sin_dato_si_cuenta(self):             # es de este arranque: la cola no sobrevive a otro
+        self.assertEqual(sale(CERRADA, vis("sin_dato", "sin_dato"), ev("falla_vref", 300)), 3)
+        self.assertEqual(sale(CERRADA, vis("sin_dato", "sin_dato"), ev("falla_adc", 300, ads="0x4a")), 5)
+
+    def test_un_evento_nuevo_empieza_aunque_el_retenido_diga_ok(self):       # el evento gana la carrera, o firmware anterior
+        self.assertEqual(sale(CERRADA, vis(), ev("falla_vref", 1)), 3)
+        self.assertEqual(sale(CERRADA, vis(), ("evento", {"tipo": "falla_vref"})), 3)
+        self.assertEqual(sale(CERRADA, vis(), ev("falla_adc", 1, ads="0x4a")), 5)
+        e = estado(CERRADA, vis(), ev("falla_vref", 1), valv("cerrada", "sondas"), valv("abierta", "ninguno"))
+        self.assertIsNone(fv.causa(e))                                      # y con `ok` viejo la inferencia sigue sirviendo
+        self.assertIsNone(sale(ABIERTA, vis(), ev("falla_adc", 1, ads="0x4a"), ("nivel", {"valido": True})))
+        for edad in ("300", None, True, [300]):                             # edad rara: se toma como nuevo (lado seguro)
+            self.assertEqual(sale(CERRADA, vis(), ("evento", {"tipo": "falla_vref", "edad_s": edad})), 3, edad)
+
+    def test_los_convertidores_de_las_sondas_no_son_el_lector(self):
+        for ads in ("0x48", "0x49"):
+            self.assertIsNone(sale(ABIERTA, vis(), ev("falla_adc", ads=ads)), ads)
+            self.assertEqual(sale(ABIERTA, ev("falla_adc", ads=ads)), 6, "sin el tópico, como antes")
+        self.assertEqual(sale(ABIERTA, vis("sin_dato", "sin_dato"), ADC), 6)
+
+    def test_el_evento_ciego_no_deja_nada_pegado(self):
+        e = estado(CERRADA, vis(), ev("ciego", 1))
+        self.assertIsNone(fv.causa(e))                                      # `visibilidad` dirá ciego=true en el mismo segundo
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), vis(ciego=True), ev("ciego"))
+        self.assertEqual(fv.causa(e), 1)
+        self.assertEqual(fv.activas(e), fv.activas(fv.vacio()))             # ciego por sondas no es la referencia
+        for m in (sonda(1, "seca"), sonda(2, "seca"), vis()):
+            e = fv.aplicar(e, *m)
+        self.assertIsNone(fv.causa(e))
+
+    def test_la_casa_que_se_cierra_con_la_referencia_caida(self):            # el nodo pasa a ciego: ya mantiene el agua cerrada
+        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA), 4)
+        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA, vis("falla")), 4)      # repetirlo no cambia cómo empezó
+        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA, vis("falla", ciego=True)), 3)
+
+    def test_la_palanca_vieja_no_revive_lo_que_el_nodo_dio_por_terminado(self):
+        e = estado(CERRADA, valv("cerrada", "sondas"), VREF, valv("abierta", "ninguno"), vis(), MANUAL)
+        self.assertIsNone(fv.causa(e))
+
+    def test_nodo_que_se_actualiza_con_una_causa_pegada(self):
+        h = Reinicio()
+        h.llega(ABIERTA, VREF, segundos=60)                                 # firmware sin el tópico: no hay fin
+        h.llega(vis("sin_dato", "sin_dato"), segundos=20)
+        self.assertEqual(h.ids(), [4])
+        h.llega(vis(), segundos=60)
+        self.assertEqual(h.ids(), [4, None])
+
+    def test_reinicio_del_hub_en_cualquier_orden(self):
+        F, L = vis("falla", ciego=True), vis("falla", "falla", True)
+        casos = {
+            "sigue la referencia": ([CERRADA, F, valv("cerrada", "sondas")], [], 3),
+            "volvió con el hub apagado": ([CERRADA, F, valv("cerrada", "orden")], [vis()], None),
+            "volvió con la casa abierta": ([ABIERTA, vis("falla")], [vis()], None),
+            "empezó con el hub apagado": ([CERRADA, vis()], [F], 3),
+            "el lector volvió con el transductor dañado": ([ABIERTA, vis(lector="falla"), ("nivel", {"valido": False})], [vis()], None),
+            "el lector sigue": ([ABIERTA, vis(lector="falla"), ("nivel", {"valido": False})], [], 6),
+            "todo caído, vuelve solo la referencia": ([CERRADA, L], [vis(lector="falla")], 5),
+            "nodo recién arrancado": ([CERRADA, F], [vis("sin_dato", "sin_dato")], 3),
+            "se cerró la casa con el hub apagado": ([ABIERTA, vis("falla")], [CERRADA, F], 3),
+        }
+        for nombre, (antes, apagado, espera) in casos.items():
+            for primero in (True, False):
+                for orden in (1, -1):
+                    h = Reinicio()
+                    h.llega(*antes, segundos=60)
+                    for tema, p in apagado:
+                        h.ret[tema] = p
+                    h.reinicia(primero, orden)
+                    self.assertEqual(fv.causa(h.e), espera, (nombre, primero, orden))
+
+    def test_mensajes_raros(self):
+        antes = estado(CERRADA, vis("falla", "falla", True))
+        for p in (None, "x", 5, [], {}, {"vref": 1, "lector": None, "ciego": "no"}, {"vref": "OK"}, {"vref": ["ok"]}):
+            self.assertEqual(fv.aplicar(antes, "visibilidad", p), antes, p)
+        e = fv.aplicar(antes, "visibilidad", {"vref": "ok"})                # un campo suelto no toca los otros
+        self.assertEqual((e["vref"], e["adc"], e["ciego"]), (False, True, True))
+
+
 class SoloFrases(unittest.TestCase):
     def test_sin_ordenes_ni_red(self):
         fuente = (RAIZ / "diagnostico/frases_visibilidad.py").read_text(encoding="utf-8")
