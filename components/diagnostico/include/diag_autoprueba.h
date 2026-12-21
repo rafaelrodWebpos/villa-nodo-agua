@@ -12,7 +12,7 @@
 #define DIAG_AP_N_ADS          3
 #define DIAG_AP_FALLOS_ADS     3        /* §7.2: falla solo tras 3 intentos fallidos seguidos */
 #define DIAG_AP_ESPERA_ARR_MS  60000u   /* la línea de arranque espera a que cada ADS se decida; un ADS
-                                           caído se reintenta cada 5 s (3 intentos ≈ 15 s; ×4) */
+                                           caído se decide en 3 intentos (~0,5 s) */
 #define DIAG_AP_PERIODO_MS     3600000u /* una línea por hora */
 
 typedef enum { DIAG_AP_NA = 0, DIAG_AP_OK, DIAG_AP_FALLA } diag_ap_estado_t;
