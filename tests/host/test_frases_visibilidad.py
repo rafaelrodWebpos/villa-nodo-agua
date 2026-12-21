@@ -374,6 +374,14 @@ class FinDeLaReferencia(unittest.TestCase):
         e = estado(CERRADA, valv("cerrada", "orden"), VREF, valv("abriendo", "ninguno"), MANUAL)
         self.assertFalse(e["vref"])                                        # abrió el motor: el evento atrasado no lo deshace
 
+    def test_un_abriendo_repetido_no_prueba_nada(self):                    # la referencia cayó con la válvula ya en marcha
+        e = estado(CERRADA, valv("cerrada", "ninguno"), valv("abriendo", "ninguno"), VREF, valv("abriendo", "ninguno"))
+        self.assertTrue(e["vref"])
+
+    def test_la_carrera_de_config_state_con_visibilidad(self):             # 28 (a): el nodo dice que sigue caída
+        e = estado(ABIERTA, valv("cerrada", "orden"), vis("falla", "ok"), CERRADA, valv("abriendo", "ninguno"))
+        self.assertTrue(e["vref"])
+
     def test_un_manual_atrasado_no_revive_un_ciego_terminado(self):                    # M3
         e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"}), valv("cerrada", "sondas"),
                    valv("abierta", "ninguno"), sonda(1, "seca"), sonda(2, "seca"), MANUAL)
