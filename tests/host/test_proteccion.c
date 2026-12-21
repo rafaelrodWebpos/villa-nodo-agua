@@ -1209,6 +1209,11 @@ static void visibilidad(void)
     x.pl.v_a3 = 2.5f; correr(&x, x.t + 4000); x.pl.v_a3 = 3.3f;
     t = vis_hasta(&x, PVIS_FALLA, x.t + 3000);
     OK(t == UINT32_MAX && VREF(x) == PVIS_OK, "corte de 4 s");
+    for (int i = 0; i < 30; i++) {                      /* 2 s mala y 2 s buena, desde ok */
+        x.pl.v_a3 = i % 2 ? 3.3f : 2.5f;
+        t = vis_hasta(&x, PVIS_FALLA, x.t + 2000);
+        OK(t == UINT32_MAX && VREF(x) == PVIS_OK, "cable flojo desde ok (%d)", i);
+    }
 
     /* (d) cable flojo tras una falla: ningún ok mientras no haya 15 s seguidos (2 s sí y 2 s no; una mala cada 14 s) */
     x.pl.v_a3 = 2.5f; correr(&x, x.t + 6000);
@@ -1255,6 +1260,22 @@ static void visibilidad(void)
     t = vis_hasta(&h, PVIS_OK, 45000);
     OK(t >= 40000 && t <= 40300, "20 s sin lecturas no cuentan como buenas: ok a los %u ms", t);
 
+    /* lo mismo desde falla y al borde de los 5 s: 2 y 4,5 s no reinician la cuenta; 6 y 20 s, sí. Un hueco nunca es falla */
+    static const uint32_t HUECO[] = { 2000, 4500, 6000, 20000 };
+    for (int i = 0; i < 4; i++) {
+        static sim_t g; sim_iniciar(&g, &LIMPIO, 1.0);
+        g.pl.v_a3 = 2.5f; correr(&g, 7000); OK(VREF(g) == PVIS_FALLA, "hueco: parte de falla");
+        g.pl.v_a3 = 3.3f; t0 = g.t;
+        correr(&g, t0 + 8000); g.pl.sin_medidas = true; correr(&g, g.t + HUECO[i]); g.pl.sin_medidas = false;
+        uint32_t base = HUECO[i] > 5000 ? g.t : t0;
+        t = vis_hasta(&g, PVIS_OK, base + 25000);
+        OK(t - base >= 15000 && t - base <= 15300, "hueco de %u ms: ok a los %u", HUECO[i], t - base);
+        g.pl.sin_medidas = true;
+        OK(vis_hasta(&g, PVIS_FALLA, g.t + 20000) == UINT32_MAX, "un hueco no es una falla");
+        g.pl.sin_medidas = false;
+        OK(vis_hasta(&g, PVIS_FALLA, g.t + 3000) == UINT32_MAX && VREF(g) == PVIS_OK, "ni al volver");
+    }
+
     /* (h) casa abierta: el fin también se ve, y la válvula no se mueve */
     static sim_t o; sim_iniciar(&o, &LIMPIO, 1.0);
     o.p.cfg.casa_cerrada = false;
@@ -1273,6 +1294,15 @@ static void visibilidad(void)
     w.base_ms = 0x100000000ull - 7000;
     correr(&w, 14900); OK(VREF(w) == PVIS_SIN_DATO, "desborde: ok antes de tiempo");
     correr(&w, 15500); OK(VREF(w) == PVIS_OK, "desborde: %d", VREF(w));
+    for (uint32_t d = 1000; d <= 24000; d += 1000) {    /* falla y vuelta con el desborde en cada segundo */
+        static sim_t z; sim_iniciar(&z, &LIMPIO, 1.0);
+        z.base_ms = 0x100000000ull - 16000 - d;
+        correr(&z, 16000); OK(VREF(z) == PVIS_OK, "desborde a %u: antes de la falla", d);
+        z.pl.v_a3 = 2.5f; t = vis_hasta(&z, PVIS_FALLA, 22000);
+        OK(t >= 21000 && t <= 21300, "desborde a %u: falla en %u", d, t);
+        z.pl.v_a3 = 3.3f; t = vis_hasta(&z, PVIS_OK, 40000);
+        OK(t >= 37000 && t <= 37300, "desborde a %u: ok en %u", d, t);
+    }
 }
 
 int main(int argc, char **argv)

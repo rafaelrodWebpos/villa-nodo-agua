@@ -197,6 +197,14 @@ target_include_directories(test_publicador_tarea PRIVATE ${CMAKE_CURRENT_SOURCE_
 target_compile_definitions(test_publicador_tarea PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ})
 target_link_libraries(test_publicador_tarea m)
 add_test(NAME TC-PUB-A1-tarea COMMAND test_publicador_tarea)
+# A-22: foto() de main/proteccion_tarea.c de verdad; las llamadas al hardware quedan sin resolver y no se usan
+add_executable(test_foto test_foto.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS})
+target_include_directories(test_foto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs_proteccion ${CMAKE_CURRENT_SOURCE_DIR}/stubs_publicador
+                           ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/../../main ${COMP_INC})
+target_compile_definitions(test_foto PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ})
+target_link_options(test_foto PRIVATE -Wl,--unresolved-symbols=ignore-all)
+target_link_libraries(test_foto m)
+add_test(NAME TC-PUB-A5-foto COMMAND test_foto)
 # FSD 0.8.24: TC-BOM-A3 · FR-BOM-11 (flotador pegado, P39); TC-NIV-A3 · FR-NIV-02 (3 lecturas, P40)
 add_test(NAME TC-BOM-A3 COMMAND test_proteccion flotador_pegado)
 add_test(NAME TC-NIV-A3 COMMAND test_proteccion nivel_filtro)
