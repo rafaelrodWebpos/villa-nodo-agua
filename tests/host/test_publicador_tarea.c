@@ -9,7 +9,7 @@ static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 typedef struct { char t[64], d[720]; int qos, retain; uint32_t ms; } msg_t;
-static msg_t g_m[4000];
+static msg_t g_m[20000];
 static int g_n, g_pasos;
 static uint32_t g_ms;
 static bool g_op;
@@ -19,9 +19,11 @@ static int g_nev;
 static jmp_buf g_salir;
 /* El cliente y el broker (TC-PUB-A6): lo publicado queda en `cola` hasta confirmarse y viaja por `hilo` en orden. Con la
  * red frenada no llega nada y cada segundo se reenvía el más viejo sin confirmar, como hace esp-mqtt. */
-static int g_cola[4000], g_ncola, g_hilo[8000], g_nhilo;
+static int g_cola[20000], g_ncola, g_hilo[40000], g_nhilo;
 static bool g_freno, g_pierde_hilo;
 static int g_rechaza;
+static bool g_rechazo_en_cola;                               /* da error, pero el mensaje quedó en la cola */
+static int g_goteo;                                          /* volvió el broker: lo viejo sale de uno en uno, uno por segundo */
 static msg_t g_ret[40];                                      /* lo que el broker tiene retenido */
 static int g_nret;
 static void entregar(const msg_t *m)
@@ -35,10 +37,16 @@ static void entregar(const msg_t *m)
 static void red_un_paso(void)
 {
     if (g_freno) {
-        if (g_ms % 1000 == 0 && g_ncola && g_nhilo < 8000) g_hilo[g_nhilo++] = g_cola[0];
+        if (g_ms % 1000 == 0 && g_ncola && g_nhilo < 40000) g_hilo[g_nhilo++] = g_cola[0];
         return;
     }
     for (int i = 0; i < g_nhilo && !g_pierde_hilo; i++) entregar(&g_m[g_hilo[i]]);
+    if (g_goteo) {
+        g_nhilo = 0;
+        g_ncola = g_goteo;                                   /* lo nuevo ya se confirmó; quedan los viejos */
+        if (g_ms % 1000 == 0) { entregar(&g_m[g_cola[0]]); memmove(g_cola, g_cola + 1, sizeof g_cola[0] * (size_t)--g_goteo); g_ncola = g_goteo; }
+        return;
+    }
     g_nhilo = g_ncola = 0;
 }
 int esp_mqtt_client_get_outbox_size(esp_mqtt_client_handle_t c) { (void)c; return g_ncola * 50; }
@@ -47,10 +55,11 @@ int64_t esp_timer_get_time(void) { return (int64_t)g_ms * 1000; }
 int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const char *d, int n, int qos, int retain)
 {
     (void)c; (void)n;
-    if (g_n == 4000) { fallos++; printf("FALLO: demasiados mensajes\n"); return -1; }
+    if (g_n == 20000) { fallos++; printf("FALLO: demasiados mensajes\n"); return -1; }
     msg_t *m = &g_m[g_n++];
     snprintf(m->t, sizeof m->t, "%s", t); snprintf(m->d, sizeof m->d, "%s", d);
     m->qos = qos; m->retain = retain; m->ms = g_ms;
+    if (g_rechazo_en_cola && qos) { g_rechazo_en_cola = false; g_cola[g_ncola++] = g_hilo[g_nhilo++] = g_n - 1; return -1; }
     if (g_rechaza > 0 && qos) { g_rechaza--; m->t[0] = '!'; return -1; }     /* no llega ni cuenta */
     g_hilo[g_nhilo++] = g_n - 1;
     if (qos) g_cola[g_ncola++] = g_n - 1;
@@ -180,6 +189,11 @@ int main(void)
         m = g_n; pasos(100);
         OK(cuantos(m, "visibilidad") == 0, "rechazo %d: sigue repitiendo", k);
     }
+    /* (d) dio error pero quedó en la cola, y cambia antes del reintento: el viejo se reenvía detrás del nuevo */
+    g_foto.ciego = false; g_foto.vis_lector = PVIS_FALLA; pasos(50);
+    g_freno = g_rechazo_en_cola = true; g_foto.ciego = true; pasos(2);
+    g_foto.ciego = false; pasos(30); g_freno = false; pasos(50);
+    OK(!g_rechazo_en_cola && !strcmp(retenido("visibilidad"), VIS("ok", "falla", "false")), "error con el mensaje en la cola: %s", retenido("visibilidad"));
     /* (e) el cliente borra el mensaje sin confirmar y no llegó; si lo borrado no era un estado, no se repite nada */
     g_freno = g_pierde_hilo = true; g_foto.vis_lector = PVIS_OK; m = g_n; pasos(300);
     g_ncola = 0; publicador_descartado(); g_freno = false; pasos(1); g_pierde_hilo = false; pasos(20);
@@ -196,6 +210,20 @@ int main(void)
         g_foto.ciego = false; g_op = true; publicador_entrar_operativo(); pasos(12); g_freno = false; pasos(50);
         OK(!strcmp(retenido("visibilidad"), VIS("ok", "ok", "false")) && cuantos(m, "visibilidad") == 1 + k, "caída %d: %s, %d", k, retenido("visibilidad"), cuantos(m, "visibilidad"));
     }
+    /* (g) cae solo el broker con N mensajes pendientes: salen de uno en uno detrás de lo nuevo; ≤ 5 s desde que se confirma el último */
+    for (int n = 2; n <= 20; n += 6) {
+        pasos(50); g_freno = true;
+        for (int i = 0; i < n; i++) { g_foto.ciego = !g_foto.ciego; pasos(1); }
+        g_op = false; pasos(20);
+        OK(g_ncola >= n, "pendientes: %d de %d", g_ncola, n);          /* con la batería, 2 por paso */
+        g_foto.vis_vref = n % 4 ? PVIS_FALLA : PVIS_OK; g_nhilo = 0; g_goteo = g_ncola; g_freno = false; m = g_n;
+        g_op = true; publicador_entrar_operativo();
+        while (g_goteo) pasos(1);
+        pasos(50);
+        char q[80]; snprintf(q, sizeof q, "{\"vref\":\"%s\",\"lector\":\"ok\",\"ciego\":%s}", n % 4 ? "falla" : "ok", g_foto.ciego ? "true" : "false");
+        OK(!strcmp(retenido("visibilidad"), q) && cuantos(m, "visibilidad") == 2, "broker caído con %d: %s, %d", n, retenido("visibilidad"), cuantos(m, "visibilidad"));
+    }
+    g_foto.vis_vref = PVIS_OK; pasos(20);
     /* (h) config/state: una vez al entrar y una por orden; dos órdenes con la red frenada dejan retenida la última */
     pasos(700); m = g_n; publicador_entrar_operativo(); pasos(50);
     OK(cuantos(m, "config/state") == 1 && strstr(retenido("config/state"), "\"casa_cerrada\":true"), "config al entrar: %d", cuantos(m, "config/state"));
