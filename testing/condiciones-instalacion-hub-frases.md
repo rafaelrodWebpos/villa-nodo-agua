@@ -2,7 +2,7 @@
 
 Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen **antes de instalar** el hub en la casa; la prueba en la villa es TC-VIG-A7.
 
-**0. BLOQUEO: el hub NO se instala hasta que el nodo publique el fin de `falla_vref`** (hoy solo log, `main/proteccion_tarea.c`). Es un PR de firmware aparte, de riesgo alto, con el «autorizo» de Rafael para ese PR. Sin él la frase de la referencia se queda pegada, tapa a las causas 7, 8 y 9 y, pasados 3 días, la tablet solo dice «sin confirmar desde …» (U-17, N1).
+**0. BLOQUEO: el hub NO se instala hasta que el nodo publique el fin de `falla_vref`** (hoy solo log, `main/proteccion_tarea.c`). Es un PR de firmware aparte, de riesgo alto, con el «autorizo» de Rafael para ese PR. Sin él la frase de la referencia se queda pegada, tapa a las causas 7, 8 y 9 y, pasados 7 días, la tablet solo dice «sin confirmar desde …» (U-17, N1).
 
 1. **El hub corre en la Pi** (decisión A = 1). Hoy `diagnostico/frases_visibilidad.py` es una biblioteca de host: falta el proceso que se suscribe al broker, llama a `aplicar` con cada mensaje del nodo y publica en `<base>/hub/frase` (retenido). Sin él no sale ninguna frase; el vigilante externo (FR-VIG-01) cubre la Pi caída.
 2. **Reloj (ventana de estabilización).** El proceso llama a `evaluar` con un reloj, **cada 5 s o menos**, además de en cada mensaje. Sin reloj, una causa nueva no se publica hasta el siguiente mensaje. Pasa `mono=time.monotonic()` para la ventana (un salto del reloj de la Pi al sincronizar la hora no la rompe) y la hora de pared solo para `episodio` y `t`. Peor caso del hub: 45 s de tope + 5 s de reloj = 50 s, y falta MQTT, HA y Telegram: medirlo en TC-VIG-A7.
@@ -22,6 +22,8 @@ Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen 
 **Estado (A-22, 21-dic-2026):** los puntos 13 a 21 (U18-1…U18-6, B13, B14 y B15) están corregidos en host, con sus pruebas; falta la revisión independiente. El 22 (B17) se mide en TC-VIG-A7. El bloqueo 0 sigue igual. El texto de abajo describe la falla de entonces.
 
 **Lo que el proceso del hub tiene que cumplir con este cambio:** leer su `hub/frase` retenido **antes** de publicar nada, y publicar **toda** salida de `evaluar`, también cuando solo cambian las `activas` (mismo `episodio`, sin mensaje nuevo).
+
+**`visibilidad` (A-22, 21-dic-2026):** el hub ya lee el tópico retenido del nodo (PR #222) y con él termina la causa de la referencia y la del lector. El proceso del hub tiene que suscribirse también a `visibilidad` (QoS 1) y leer su retenido al arrancar. Sin el tópico, el hub se comporta como antes. Si un nodo vuelve a un firmware sin él, hay que borrar ese retenido en el broker: un `falla` viejo dejaría la frase pegada. El bloqueo 0 sigue hasta que el nodo real lo publique y pase por el banco.
 
 El hub **NO se instala hasta cumplirlas**. Son correcciones del código del hub: se hacen con la pieza del hub, que pasa su propia puerta antes de instalar. Este PR (#215) no las cambia.
 
@@ -47,3 +49,4 @@ El hub **NO se instala hasta cumplir también estas**:
 25. **M2 · Abrir con el hub apagado.** Al arrancar, el hub no sabe el `cerrada_por` anterior, y la fila 3 puede quedar pegada con el agua abierta. Con la cola de eventos tampoco da lo mismo sembrar antes o después: hay que **sembrar primero**, luego la cola y luego los retenidos. Lo resuelve de fondo el tópico `visibilidad`: el hub se instala solo con un nodo que lo publique.
 26. **M4 · Batería.** Al volver la luz con la válvula en `cerrada`/`bateria` sale la fila 10, «no sé por qué cerré», y es falsa: el nodo reabre solo (V23). Mantener la 8 mientras `cerrada_por`=`bateria` o darle frase propia: FSD.
 27. **B4 · Broker sin retenidos.** Al reconectar, el proceso del hub vuelve a publicar su última salida.
+28. **Bajos de la revisión del #221, sin corregir:** (a) si el dueño abre y la casa se cierra casi a la vez, `config/state` llega antes que `abriendo` y la referencia caída se da por terminada; con `visibilidad` en `falla` no pasa. (b) Con el sensor de nivel dañado, una falla suelta del 0x4A deja la fila 6 pegada: aceptar `presion` válida como fin; con `visibilidad`, `lector`=`ok` la termina. (c) Eventos viejos de la cola sin `visibilidad`: el hub no mira `edad_s` (B1). (d) La memoria de la palanca (`memo_fin`) no caduca (B2). (e) Faltan pruebas de HA para el episodio que retrocede y para `qos: 1`.

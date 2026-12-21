@@ -19,8 +19,11 @@ Reglas (FR-VIG-09):
         abre mientras hay `g_ciego` (V08, V10, V14, V16, V23, V30). `estado` tiene que ser `abriendo` o `abierta`: con `cerrada` fue la palanca (V15).
         No la terminan: el paso a `fuga` (V17, U18-5), abrir con la casa abierta, ni la republicación de `fuga/<n>` (con
         la referencia caída el nodo clasifica con la nominal y las sondas siguen en `seca`).
-    Sin prueba de fin la causa se mantiene (lado seguro). El arreglo de fondo es del nodo (publicar el fin; fsd_pending):
-    el hub no se instala sin él (testing/condiciones-instalacion-hub-frases.md).
+    Sin prueba de fin la causa se mantiene (lado seguro).
+  - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
+    lector y `ok` la termina; mientras diga `falla`, ninguna inferencia de arriba la termina. `sin_dato` (nodo recién
+    arrancado) no empieza ni termina nada. Un evento nuevo empieza la causa aunque el retenido diga `ok` (puede ser de
+    un nodo que volvió a un firmware sin el tópico); uno viejo de la cola, no. Sin el tópico, todo sigue como arriba.
   - `hub/frase` lleva en `activas` las causas que solo llegan en eventos no retenidos, también las tapadas por otra de
     número menor (U18-4). Al arrancar, `estado_desde_retenido` las siembra. Si cambian sin que cambie la fila, `evaluar`
     devuelve la misma frase con el MISMO `episodio`: hay que publicarla (HA no repite el Telegram).
@@ -36,6 +39,7 @@ Qué mensajes lee `aplicar` (tema relativo al nodo, payload ya convertido de JSO
   config/state    casa_cerrada (retenido: el hub sabe la casa cerrada desde el arranque, sin ningún evento)
   evento          tipo: ciego (implica casa cerrada, FR-SON-06) | falla_vref | falla_adc (empiezan la causa), casa_cerrada (campo v),
                   movimiento_manual (la palanca: no es señal de fin)
+  visibilidad     vref y lector: ok | falla | sin_dato; ciego: bool (A-22; lo publica el nodo desde esa versión)
   nivel           valido: con true cierra la causa del lector; con false no empieza nada (U18-1). `presion` no se usa
   valvula/state   estado, cerrada_por, bloqueo_fuga
   bateria, red    estado de la batería y presencia de la red (batería crítica solo cuenta sin luz de la red)
@@ -49,6 +53,7 @@ _RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TEXTOS = os.path.join(_RAIZ, "ha", "avisos_texto.yaml")
 ESTABILIZACION_S = 12      # sin cambio de causa antes de publicar (cabe en el ≤ 1 min de FR-VIG-09 c)
 TOPE_S = 45                # si la causa no se estabiliza, se publica la que haya a los 45 s
+COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con más edad y `ok` ya publicado es de algo que terminó
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
 _CON_LECTURA = ("seca", "mojada")
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
@@ -66,11 +71,37 @@ def vacio():
     return {"casa_cerrada": None, "sondas": {}, "vref": False, "vref_cerrada": None, "adc": False, "ciego": False,
             "manual": False, "memo_fin": None, "nivel_valido": None,
             "bloqueo_fuga": False, "valvula": None, "cerrada_por": "ninguno", "bateria": "ok", "red": "presente",
-            "nivel_invalido": False}
+            "nivel_invalido": False, "vis_vref": None, "vis_lector": None, "vis_ciego": None}
 
 
 def _sin_lectura(est):
     return sum(1 for s in est["sondas"].values() if s in _SIN_LECTURA)
+
+
+def _evento_viejo(payload):
+    edad = payload.get("edad_s")
+    return type(edad) in (int, float) and edad >= COLA_S
+
+
+def _aplicar_visibilidad(est, payload):
+    """Cada campo por separado; uno que falta o viene mal no cambia nada."""
+    vref, lector, ciego = payload.get("vref"), payload.get("lector"), payload.get("ciego")
+    if isinstance(ciego, bool):
+        est["vis_ciego"] = est["ciego"] = ciego
+    if vref in ("ok", "falla", "sin_dato"):
+        est["vis_vref"] = vref
+        if vref != "sin_dato":
+            est["memo_fin"] = None                       # ya no hace falta inferir: la palanca no deshace nada
+        if vref == "ok":
+            est["vref"], est["vref_cerrada"] = False, None
+        elif vref == "falla" and not est["vref"]:
+            est["vref"], est["vref_cerrada"] = True, est["casa_cerrada"]
+    if est["vref"] and ciego is True:
+        est["vref_cerrada"] = True                       # g_ciego solo existe con la casa cerrada (FR-SON-06)
+    if lector in ("ok", "falla", "sin_dato"):
+        est["vis_lector"] = lector
+        if lector != "sin_dato":
+            est["adc"] = lector == "falla"
 
 
 def aplicar(estado, tema, payload):
@@ -86,13 +117,21 @@ def aplicar(estado, tema, payload):
             # sondas siguen en `seca`, y el nodo republica todas las `fuga/<n>` al reconectar.
             if _sin_lectura(est) < 2 and not est["vref"]:
                 est["ciego"] = False
+    elif tema == "visibilidad":
+        _aplicar_visibilidad(est, payload)
     elif tema == "evento":
         t = payload.get("tipo")
-        if t == "ciego":
+        if t == "ciego" and est["vis_ciego"] is not None:
+            pass                             # el retenido lo dice en el mismo segundo, y también dice cuándo termina
+        elif t == "ciego":
             est["ciego"] = True
             est["casa_cerrada"] = True       # sin casa cerrada no hay `ciego` (FR-SON-06)
             if est["vref"]:
                 est["vref_cerrada"] = True
+        elif t == "falla_vref" and est["vis_vref"] == "ok" and _evento_viejo(payload):
+            pass
+        elif t == "falla_adc" and est["vis_lector"] == "ok" and _evento_viejo(payload):
+            pass
         elif t == "falla_vref":
             est["vref"] = True
             est["vref_cerrada"] = estado["casa_cerrada"]     # True | False | None: la fila 3 pide casa cerrada al EMPEZAR
@@ -115,7 +154,7 @@ def aplicar(estado, tema, payload):
     elif tema == "nivel":
         if isinstance(payload.get("valido"), bool):
             est["nivel_valido"] = payload["valido"]
-            if payload["valido"]:
+            if payload["valido"] and est["vis_lector"] != "falla":
                 est["adc"] = False           # el lector volvió a dar el nivel: fin de la causa del lector
     elif tema == "valvula/state":
         por, val = payload.get("cerrada_por"), payload.get("estado")
@@ -126,7 +165,7 @@ def aplicar(estado, tema, payload):
         # `abriendo` solo lo pone el motor, y con la casa cerrada no abre si hay `g_ciego`: prueba el fin venga de donde venga
         motor = val == "abriendo" and estado["valvula"] not in (None, "abriendo", "abierta")
         otro = estado["cerrada_por"] != "ninguno" and val in (None, "abriendo", "abierta") and not estado["manual"]
-        if por == "ninguno" and estado["casa_cerrada"] is True and (motor or otro):
+        if por == "ninguno" and estado["casa_cerrada"] is True and estado["vis_vref"] != "falla" and (motor or otro):
             if not motor:                    # pudo ser la palanca, con el evento todavía por llegar
                 est["memo_fin"] = {k: est[k] for k in ("vref", "vref_cerrada", "ciego")}
             est["vref"], est["vref_cerrada"] = False, None
@@ -199,9 +238,9 @@ def estado_desde_retenido(estado, payload):
         return est
     i = _id_del_retenido(payload)
     a = _activas_del_retenido(payload) or {"vref": i in (3, 4), "vref_cerrada": i == 3, "adc": i in (5, 6)}
-    if a["vref"] and not est["vref"]:
+    if a["vref"] and not est["vref"] and est["vis_vref"] != "ok":
         est["vref"], est["vref_cerrada"] = True, a["vref_cerrada"]
-    if a["adc"] and est["nivel_valido"] is not True:     # con el nivel ya válido, el lector volvió
+    if a["adc"] and est["nivel_valido"] is not True and est["vis_lector"] != "ok":   # con el nivel ya válido, el lector volvió
         est["adc"] = True
     return est
 
