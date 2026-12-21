@@ -228,7 +228,7 @@ DIA = 86400
 SIN_CONFIRMAR = "Sin confirmar desde el 15/01 a las 4:00 a. m.: " + F
 
 
-@pytest.mark.parametrize("fila", range(1, 11))
+@pytest.mark.parametrize("fila", range(1, 12))
 def test_sin_confirmar_solo_en_las_filas_que_nacen_de_un_evento_y_a_los_7_dias(fila):     # N1, E9, U18-2
     con_edad = F + " (desde el 15/01 a las 4:00 a. m.)"
     for dias in (3, 4, 6.9):                                    # la casa pasa 4 días cerrada: nunca antes de 7

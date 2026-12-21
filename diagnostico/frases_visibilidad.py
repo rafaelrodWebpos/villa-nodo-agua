@@ -9,7 +9,10 @@ Fuente única de las frases: la lista `frases_visibilidad` de ha/avisos_texto.ya
 tabla del FSD; lo comprueba scripts/ci/avisos_texto_check.py). Aquí no hay ningún texto de frase.
 
 Reglas (FR-VIG-09):
-  - Con dos causas a la vez sale la de número menor.
+  - Con dos causas a la vez sale la de número menor, con una excepción (P48): si el nodo dice `lector`=`falla`, la 5 y la 6
+    ganan a la 3 y la 4, porque lo cuentan todo. Se mantiene con `sin_dato` y tras un reinicio del hub; la 1 y la 2 ganan igual.
+  - La 11 (P48) sale con el agua cerrada por `sondas` y la lectura de vuelta (`vref` y `lector` en `ok`, `ciego`=false). Es un
+    estado, no un evento: se rehace con los retenidos. Sin `visibilidad` no hay prueba de que volvió y sale la 10.
   - Una sola frase por episodio: la misma causa no repite; si la causa cambia, la frase nueva reemplaza a la anterior.
   - Cuando ya no hay ninguna causa, el episodio termina. El nodo no publica el fin de `ciego` ni el de `falla_vref`
     (FR-SON-06; solo log), así que el hub infiere solo lo que se puede probar:
@@ -71,7 +74,7 @@ def vacio():
     return {"casa_cerrada": None, "sondas": {}, "vref": False, "vref_cerrada": None, "adc": False, "ciego": False,
             "manual": False, "memo_fin": None, "nivel_valido": None,
             "bloqueo_fuga": False, "valvula": None, "cerrada_por": "ninguno", "bateria": "ok", "red": "presente",
-            "nivel_invalido": False, "vis_vref": None, "vis_lector": None, "vis_ciego": None}
+            "nivel_invalido": False, "lector_manda": False, "vis_vref": None, "vis_lector": None, "vis_ciego": None}
 
 
 def _sin_lectura(est):
@@ -101,7 +104,7 @@ def _aplicar_visibilidad(est, payload):
     if lector in ("ok", "falla", "sin_dato"):
         est["vis_lector"] = lector
         if lector != "sin_dato":
-            est["adc"] = lector == "falla"
+            est["adc"] = est["lector_manda"] = lector == "falla"
 
 
 def aplicar(estado, tema, payload):
@@ -182,14 +185,14 @@ def aplicar(estado, tema, payload):
 
 
 def causa(estado):
-    """Número de fila (1…10) de la causa que manda, o None si no hay ninguna. Gana la menor."""
+    """Número de fila (1…11) de la causa que manda, o None si no hay ninguna. Gana la menor, salvo el lector (P48)."""
     cerrada = estado["casa_cerrada"] is True
     n = _sin_lectura(estado)
     if cerrada and n >= 2:
         return 1
     if n >= 1:
         return 2                      # ver fsd_pending: con ≥ 2 sondas y la casa abierta el FSD no tiene frase propia
-    if estado["vref"]:
+    if estado["vref"] and not (estado["adc"] and estado["lector_manda"]):
         return 3 if (cerrada and estado["vref_cerrada"] is not False) else 4
     if estado["adc"]:
         return 5 if cerrada else 6
@@ -199,6 +202,9 @@ def causa(estado):
         return 8
     if estado["nivel_invalido"]:
         return 9
+    if (estado["cerrada_por"] == "sondas" and estado["vis_ciego"] is False
+            and estado["vis_vref"] == estado["vis_lector"] == "ok"):
+        return 11
     if estado["cerrada_por"] not in _NO_ES_CIERRE or estado["ciego"]:
         return 10
     return None
@@ -221,7 +227,7 @@ def _activas_del_retenido(payload):
 
 def _id_del_retenido(payload):
     i = payload.get("id")
-    return i if type(i) is int and 1 <= i <= 10 else None
+    return i if type(i) is int and 1 <= i <= 11 else None
 
 
 def estado_desde_retenido(estado, payload):
@@ -237,6 +243,8 @@ def estado_desde_retenido(estado, payload):
         est["vref"], est["vref_cerrada"] = True, a["vref_cerrada"]
     if a["adc"] and est["nivel_valido"] is not True and est["vis_lector"] != "ok":   # con el nivel ya válido, el lector volvió
         est["adc"] = True
+        if a["vref"] and i in (5, 6):                    # la 5 o la 6 ya le ganaban a la referencia: lo dijo `lector`
+            est["lector_manda"] = True
     return est
 
 

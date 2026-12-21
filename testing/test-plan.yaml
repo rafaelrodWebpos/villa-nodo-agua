@@ -1108,8 +1108,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.37 (P48): el hub con visibilidad: falla empieza y ok termina, con la casa abierta y con la cerrada; sin_dato no cambia nada; con lector=falla salen la 5 o la 6 aunque la referencia esté en falla, y la 1 y la 2 siguen ganando; con cerrada_por=sondas y la lectura de vuelta sale la 11, y la 2 si queda una sonda sin lectura; sin visibilidad nunca sale la 11
-    impl: null   # código y prueba en el PR #225 y en el de los puntos 3 y 4, sin unir
-    status: not_run
+    impl: diagnostico/frases_visibilidad.py, tests/host/test_frases_visibilidad.py   # clases TopicoVisibilidad y LectorYFrase11
+    status: implemented
   - id: TC-VIG-A7
     shape: workflow
     kind: standard

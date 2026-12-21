@@ -669,6 +669,100 @@ class TopicoVisibilidad(unittest.TestCase):
         self.assertEqual((e["vref"], e["adc"], e["ciego"]), (False, True, True))
 
 
+SONDAS = valv("cerrada", "sondas")
+
+
+class LectorYFrase11(unittest.TestCase):
+    """P48, puntos 3 y 4 de la ronda 0.8.37."""
+    def test_el_lector_caido_gana_a_la_referencia(self):
+        for casa, ciego, fila in ((CERRADA, True, 5), (ABIERTA, False, 6)):
+            for orden in (1, -1):
+                ms = [vis("falla", "falla", ciego), ev("falla_vref"), ADC][::orden]
+                self.assertEqual(sale(casa, *ms), fila, (fila, orden))
+            self.assertEqual(sale(casa, vis("falla", "ok", ciego)), {5: 3, 6: 4}[fila])
+
+    def test_las_sondas_siguen_ganando_al_lector(self):
+        L = vis("falla", "falla", True)
+        self.assertEqual(sale(CERRADA, L, sonda(1, "abierta"), sonda(2, "abierta")), 1)
+        self.assertEqual(sale(CERRADA, L, sonda(1, "abierta")), 2)
+
+    def test_sin_el_topico_la_referencia_sigue_ganando(self):               # un falla_adc suelto puede ser de las sondas
+        self.assertEqual(sale(CERRADA, VREF, ADC), 3)
+        self.assertEqual(sale(ABIERTA, VREF, ADC), 4)
+        self.assertEqual(sale(CERRADA, vis("falla", "ok", True), ADC), 3)
+
+    def test_sin_dato_no_cambia_la_frase_y_ok_devuelve_la_prioridad(self):
+        e = estado(CERRADA, vis("falla", "falla", True), vis("sin_dato", "sin_dato"))
+        self.assertEqual(fv.causa(e), 5)
+        e = fv.aplicar(e, *vis("falla", "ok", True))
+        self.assertEqual(fv.causa(e), 3)
+        self.assertEqual(fv.causa(fv.aplicar(e, *ADC)), 3)
+
+    def test_el_convertidor_se_cae_y_vuelve_una_frase_por_etapa(self):
+        h = Reinicio()
+        h.llega(CERRADA, vis(), valv("abierta", "ninguno"), segundos=60)
+        h.llega(vis(lector="falla"), ADC, segundos=4)                       # 2 s: el lector; 5 s: la referencia y el cierre
+        h.llega(vis("falla", "falla", True), ev("falla_vref"), ev("ciego"), SONDAS, segundos=60)
+        h.llega(vis("falla", "falla"), segundos=15)
+        h.llega(vis(), segundos=60)
+        self.assertEqual(h.ids(), [5, 11])
+        h.llega(valv("abriendo", "ninguno"), valv("abierta", "ninguno"), segundos=60)
+        self.assertEqual(h.ids(), [5, 11, None])
+
+    def test_reinicio_del_hub_con_el_nodo_recien_arrancado(self):
+        for antes, espera in ((vis("falla", "falla", True), 5), (vis("falla", "ok", True), 3)):
+            for primero in (True, False):
+                for orden in (1, -1):
+                    h = Reinicio()
+                    h.llega(CERRADA, antes, segundos=60)
+                    h.ret["visibilidad"] = vis("sin_dato", "sin_dato")[1]
+                    h.reinicia(primero, orden)
+                    self.assertEqual(fv.causa(h.e), espera, (espera, primero, orden))
+
+    def test_un_retenido_sin_la_referencia_no_da_la_prioridad(self):        # la 5 salió sin competir: no prueba nada
+        e = fv.estado_desde_retenido(fv.vacio(), {"id": 5, "activas": {"vref": False, "vref_cerrada": None, "adc": True}})
+        self.assertEqual(fv.causa(fv.aplicar(fv.aplicar(e, *CERRADA), *VREF)), 3)
+        e = fv.estado_desde_retenido(fv.vacio(), {"id": 3, "activas": {"vref": True, "vref_cerrada": True, "adc": True}})
+        self.assertEqual(fv.causa(fv.aplicar(e, *CERRADA)), 3)              # la referencia ganaba: nodo sin el tópico
+
+    def test_si_el_nivel_prueba_que_el_lector_volvio_queda_la_referencia(self):
+        e = estado(CERRADA, vis("falla", "falla", True), vis("sin_dato", "sin_dato"), ("nivel", {"valido": True}))
+        self.assertEqual(fv.causa(e), 3)
+
+    def test_la_11_sale_al_volver_la_lectura_con_el_agua_cerrada(self):
+        self.assertEqual(sale(CERRADA, SONDAS, vis()), 11)
+        self.assertEqual(sale(ABIERTA, SONDAS, vis()), 11)                  # abrieron la casa, pero nadie pidió abrir el agua
+        self.assertEqual(sale(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), SONDAS, vis(ciego=True),
+                              sonda(1, "seca"), sonda(2, "seca"), vis()), 11)
+
+    def test_la_11_no_sale_sin_todas_sus_pruebas(self):
+        self.assertEqual(sale(CERRADA, SONDAS), 10)                         # nodo sin el tópico
+        self.assertEqual(sale(CERRADA, SONDAS, vis("sin_dato", "sin_dato")), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, vis("ok", "sin_dato")), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, vis("sin_dato", "ok")), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, vis(ciego=True)), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, ("visibilidad", {"vref": "ok", "lector": "ok"})), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, vis(), sonda(3, "corto")), 2)
+        self.assertEqual(sale(CERRADA, SONDAS, vis(), ev("falla_vref", 1)), 3)
+        self.assertEqual(sale(CERRADA, SONDAS, vis("falla", "ok", True)), 3)
+
+    def test_la_11_solo_con_el_agua_cerrada_por_sondas(self):
+        for por, fila in (("ninguno", None), ("orden", None), ("ejercicio", None), ("bateria", 10), ("fuga", 10)):
+            self.assertEqual(sale(CERRADA, vis(), valv("cerrada", por)), fila, por)
+        self.assertEqual(sale(CERRADA, vis(), ("valvula/state", {"estado": "cerrada", "cerrada_por": "fuga", "bloqueo_fuga": True})), 7)
+
+    def test_la_11_aguanta_el_reinicio_del_hub_sin_repetirse(self):
+        for primero in (True, False):
+            for orden in (1, -1):
+                h = Reinicio()
+                h.llega(CERRADA, SONDAS, vis(), segundos=60)
+                self.assertEqual(h.ids(), [11])
+                h.reinicia(primero, orden)
+                h.pasa(120)
+                self.assertEqual(fv.causa(h.e), 11)
+                self.assertEqual(h.ids(), [11], (primero, orden))
+
+
 class SoloFrases(unittest.TestCase):
     def test_sin_ordenes_ni_red(self):
         fuente = (RAIZ / "diagnostico/frases_visibilidad.py").read_text(encoding="utf-8")
@@ -679,7 +773,7 @@ class SoloFrases(unittest.TestCase):
 
     def test_el_modulo_no_lleva_texto_de_frases(self):
         fuente = (RAIZ / "diagnostico/frases_visibilidad.py").read_text(encoding="utf-8")
-        for ini in ("No tengo visibilidad de las", "No tengo visibilidad del", "No tengo visibilidad de si"):
+        for ini in ("No tengo visibilidad de las", "No tengo visibilidad del", "No tengo visibilidad de si", "Ya puedo leer"):
             self.assertNotIn(ini, fuente)
 
     def test_las_11_frases_son_las_del_yaml(self):
