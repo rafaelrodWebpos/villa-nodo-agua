@@ -591,3 +591,15 @@ El revisor independiente dio OPEN a los dos (`bbca240` y `6edd744`) y dejó esto
 - **R3 · §4.11 fila 12:** falta «≤ 1 s con el bus trabado».
 - **R4 · TC-IO-A8:** agregar FR-NIV-02 y FR-FUG-01 a `verifies`.
 - **N7 · `main/proteccion_tarea.c`:** ninguna prueba de host detecta que se deje de pasar `repetida` al núcleo.
+
+## Pendientes de la revisión del #222, #225 y #227 (21-dic-2026): bloquean instalar, no unir
+
+**Nodo, PR de firmware aparte (riesgo alto):**
+- **M1 del #222 · Retenido viejo.** Con la red frenada unos segundos, el cliente MQTT reenvía un mensaje viejo después del nuevo y el broker se queda con el estado viejo hasta el próximo cambio o reconexión. Alcanza a todos los retenidos con QoS 1, también `valvula/state`. Arreglo propuesto: si al publicar quedaban mensajes sin confirmar, repetir una vez el estado vigente cuando la cola quede vacía. Hay que ajustar el contrato del FSD («repetirse sin cambio»).
+- **M2 del #222 · Se ignora el resultado de publicar.** Si falla por memoria, el cambio se pierde. No darlo por publicado y reintentar.
+
+**Hub, junto con la ronda siguiente del FSD (`diagnostico/frases_visibilidad.py`, líneas del `2c24c34`):**
+- **N1 del #227 · Una sonda floja tapa una fuga confirmada.** Con la 7 vigente y otra sonda 5 s mal y 5 s bien, la 7 no vuelve; si la 2 ya estaba, la 7 nunca sale. Al poner la fuga primero (ya decidido por Rafael) hay que cambiar `causa` y `_GRAVEDAD`: que las dos salgan de una sola lista.
+- **N2 · Frase vieja por el tope de 45 s.** Puede salir la 1, «mantengo el agua cerrada», con la casa y el agua ya abiertas, y corregirse a los 92 s. Contar solo las causas vistas en los últimos 12 a 15 s.
+- **N3 · Pruebas que faltan:** no reiniciar `peor` al abrir otra ventana, no borrar `t0` cuando el tope calla, el orden 7 a 10 de `_GRAVEDAD`, `falla` que no borra `memo_fin` y `sin_dato` que bloquea la inferencia de la válvula.
+- **N4 · `falla_vref` entre `ciego`=true y `config/state`:** sale la 4, «solo aviso», con el agua cerrada, y se queda. Con `vis_ciego`=true, tomar `vref_cerrada`=true.
