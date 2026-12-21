@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.36
+fsd_version: 0.8.37
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1038,9 +1038,9 @@ tests:
     verifies: [FR-VIG-09]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.34 (P46): parte de texto de la frase humana. (a) La lista `frases_visibilidad` de ha/avisos_texto.yaml (10 causas) es igual, fila por fila, a la tabla de 10 frases del FSD (§25): una sola fuente para Telegram, tablets y troubleshooting;
-      (b) cada frase empieza con «No tengo visibilidad de…» (la fila 7: «No tengo visibilidad de si la fuga ya se arregló…»), es una sola frase de la forma «X; … hasta Z», termina en punto, no lleva códigos, números, voltios, mA, bar ni litros, ni marcadores, y no pasa de 260 caracteres.
-      Falla con una frase distinta de la tabla, con un código, un número, litros, dos frases o sin el patrón, y con una lista que no tenga los números 1 a 10. La guía de avisos sale del mismo yaml (generar_guia_avisos.py --comprobar)
+      FSD 0.8.34 (P46): parte de texto de la frase humana. (a) La lista `frases_visibilidad` de ha/avisos_texto.yaml (11 causas) es igual, fila por fila, a la tabla de 11 frases del FSD (§25): una sola fuente para Telegram, tablets y troubleshooting;
+      (b) cada frase empieza con «No tengo visibilidad de…» (la 11, con «Ya puedo leer…», P48; la fila 7: «No tengo visibilidad de si la fuga ya se arregló…»), es una sola frase de la forma «X; … hasta Z», termina en punto, no lleva códigos, números, voltios, mA, bar ni litros, ni marcadores, y no pasa de 260 caracteres.
+      Falla con una frase distinta de la tabla, con un código, un número, litros, dos frases o sin el patrón, y con una lista que no tenga los números 1 a 11. La guía de avisos sale del mismo yaml (generar_guia_avisos.py --comprobar)
     impl: scripts/ci/avisos_texto_check.py, tests/host/test_avisos_texto.py   # CI job config-checks (paso «Textos de los avisos»)
     status: implemented
   - id: TC-VIG-A8
@@ -1058,6 +1058,58 @@ tests:
       A-22 (U18-1…U18-6): una causa tapada sobrevive al reinicio del hub (`activas`), los retenidos dan lo mismo en cualquier orden y el fin de la referencia solo sale con prueba
     impl: diagnostico/frases_visibilidad.py, ha/paquetes/frases_visibilidad.yaml, tests/host/test_frases_visibilidad.py, tests/ha/test_frases_visibilidad.py   # P07-4: el hub elige y HA reenvía (A=1)
     status: implemented
+  - id: TC-SON-A7
+    shape: atomic
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: bench
+    nivel: critico
+    verifies: [FR-IO-07, FR-PUB-01]
+    needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, bench-vref-lazos, nodo-io-montaje, dut-board]
+    expect: >
+      FSD 0.8.37 (P48): en OPERATIVO y con casa_cerrada=false, el banco baja A3 a 2,5 V durante 6 s y la devuelve a 3,3 V: visibilidad con vref=falla a 5 s ± 1 s y vref=ok a 15 s ± 1 s de volver, una vez cada uno. No debe: ok antes de 14 s, ok repetido, movimiento de la válvula
+    impl: null   # se escribe con el PR #222 unido; se corre en el banco de la montaña
+    status: not_run
+  - id: TC-SON-A8
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-IO-07]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.37 (P48): los casos host del contrato de FR-IO-07 (arranque sano, referencia mala 6 s, alternando 2 s y 2 s, una lectura mala cada 14 s, 2 s y 20 s sin lecturas, 0x4A caído e intermitente, casa abierta, desborde del reloj): falla con el evento, ok a los 15 s (+0,3 s) de la última lectura mala, sin_dato hasta decidir; la válvula se mueve igual que en la 0.8.36
+    impl: null   # código y prueba en el PR #222 (test_proteccion.c, caso visibilidad), sin unir
+    status: not_run
+  - id: TC-PUB-A5
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-IO-07, FR-PUB-01, FR-PUB-02]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.37 (P48): la tarea del publicador sobre un MQTT falso: visibilidad sale retenida, QoS 1, en <= 1 s por cada campo que cambia; un cambio sin red sale al reconectar, antes que la cola de eventos; sin cambios no se repite
+    impl: null   # código y prueba en el PR #222 (test_publicador_tarea.c), sin unir
+    status: not_run
+  - id: TC-VIG-A9
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-09, FR-IO-07]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.37 (P48): el hub con visibilidad: falla empieza y ok termina, con la casa abierta y con la cerrada; sin_dato no cambia nada; con lector=falla salen la 5 o la 6 aunque la referencia esté en falla, y la 1 y la 2 siguen ganando; con cerrada_por=sondas y la lectura de vuelta sale la 11, y la 2 si queda una sonda sin lectura; sin visibilidad nunca sale la 11
+    impl: null   # código y prueba en el PR #225 y en el de los puntos 3 y 4, sin unir
+    status: not_run
   - id: TC-VIG-A7
     shape: workflow
     kind: standard

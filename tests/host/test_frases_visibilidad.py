@@ -682,10 +682,10 @@ class SoloFrases(unittest.TestCase):
         for ini in ("No tengo visibilidad de las", "No tengo visibilidad del", "No tengo visibilidad de si"):
             self.assertNotIn(ini, fuente)
 
-    def test_las_10_frases_son_las_del_yaml(self):
-        self.assertEqual(sorted(TABLA), list(range(1, 11)))
-        for f in TABLA.values():
-            self.assertTrue(f["frase"].startswith("No tengo visibilidad de"))
+    def test_las_11_frases_son_las_del_yaml(self):
+        self.assertEqual(sorted(TABLA), list(range(1, 12)))
+        for i, f in TABLA.items():
+            self.assertTrue(f["frase"].startswith("Ya puedo leer" if i == 11 else "No tengo visibilidad de"))
 
     def test_la_salida_es_solo_texto_y_numeros(self):
         e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"))

@@ -15,7 +15,11 @@ Hechos de la red que se dan por ciertos y no se contradicen: la Pi y el Deco via
 ```
 export SSH_AUTH_SOCK=~/.ssh/agent.sock; ssh-add -l
 ```
-Debes ver: una línea con tu llave. Si no coincide: escribe `ssh-add -t 8h` (te pide tu contraseña) y repite el comando de arriba.
+Debes ver: una línea con tu llave. Si no coincide (después de reiniciar la laptop el agente ya no está corriendo), escribe esto, que te pide la frase de tu llave:
+```
+export SSH_AUTH_SOCK=~/.ssh/agent.sock; ssh-add -l >/dev/null 2>&1; [ $? -eq 2 ] && rm -f ~/.ssh/agent.sock && ssh-agent -a ~/.ssh/agent.sock >/dev/null; ssh-add -t 8h ~/.ssh/id_ed25519_banco
+```
+Debes ver: «Identity added». Repite el primer comando.
 
 ### PASO A2 — Árbol al día y banco libre (laptop)
 ```
@@ -69,7 +73,7 @@ Debes ver: la luz de actividad de la Pi parpadeando. Si no coincide: revisa que 
 ```
 cd ~/villa/villa-nodo-agua && export SSH_AUTH_SOCK=~/.ssh/agent.sock && ssh-add -l
 ```
-Debes ver: una línea con tu llave. Si no coincide: `ssh-add -t 8h` y repite.
+Debes ver: una línea con tu llave. Si no coincide: haz lo mismo que en el PASO A1 y repite.
 
 ### PASO B3 — ¿La laptop llega a la Pi? (laptop)
 ```
