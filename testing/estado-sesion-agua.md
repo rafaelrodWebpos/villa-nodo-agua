@@ -582,3 +582,12 @@ Además, el proceso del hub en la Pi todavía no existe (hoy es una biblioteca d
 4. Decidir si las filas 5 y 6 (lector) ganan a la 3 y la 4 (§5 del plan; no frena nada hoy).
 5. Abrir las revisiones independientes del #221 y del #222; el «autorizo» va después, en el chat del PM.
 6. Lista de fuentes y cables que viajan.
+
+## Bajos de la revisión del #226 y del #228 (21-dic-2026), para la ronda siguiente
+
+El revisor independiente dio OPEN a los dos (`bbca240` y `6edd744`) y dejó esto:
+- **R1 · Fuga justo cuando el 0x48 o el 0x49 se cae.** Mientras el nodo comprueba si volvió, descarta 2 lecturas buenas aunque digan «mojada». Con un corte de 0,75 a 2 s, el cierre llega entre 4,1 y 5,1 s después (con la 0.8.36, 5,6 s). Mejora posible: que una lectura mojada durante la comprobación cuente para la fuga. P2 y FR-FUG-01 tienen que decir qué pasa con 3 o más lecturas perdidas.
+- **R2 · P49 (4):** el corte del 0x4A que ya da `falla_vref` es «entre 2,5 y 4 s», no «unos 3,5 s»: depende de la variación del ciclo.
+- **R3 · §4.11 fila 12:** falta «≤ 1 s con el bus trabado».
+- **R4 · TC-IO-A8:** agregar FR-NIV-02 y FR-FUG-01 a `verifies`.
+- **N7 · `main/proteccion_tarea.c`:** ninguna prueba de host detecta que se deje de pasar `repetida` al núcleo.
