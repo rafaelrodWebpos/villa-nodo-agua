@@ -17,5 +17,7 @@ void publicador_iniciar(const publicador_ganchos_t *g, const char *base);
 void publicador_entrar_operativo(void);
 /* MQTT_EVENT_DATA: órdenes de §13.1 */
 void publicador_mensaje(const esp_mqtt_event_t *d);
+/* MQTT_EVENT_DELETED (FR-PUB-06): el cliente borró un mensaje sin confirmar */
+void publicador_descartado(void);
 /* FR-PUB-05: descartados por la cola llena */
 uint32_t publicador_perdidos(void);

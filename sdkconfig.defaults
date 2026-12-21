@@ -39,3 +39,6 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # H-100: reloj de FreeRTOS explícito (las esperas se comprueban contra él: ES_TICKS y tests/host)
 CONFIG_FREERTOS_HZ=100
+
+# FR-PUB-06 (P51): el cliente MQTT avisa cuando borra un mensaje sin confirmar (30 s)
+CONFIG_MQTT_REPORT_DELETED_MESSAGES=y
