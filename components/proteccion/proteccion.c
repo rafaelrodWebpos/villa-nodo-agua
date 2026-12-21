@@ -219,7 +219,8 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
      * sueltas se conservan el nivel y la validez anteriores (regla 7.2 del propietario) */
     float cm, pct;
     bool v = ok && bom_nivel(es_nivel_ma(e->v_nivel), p->cfg.rango_transductor_cm, p->cfg.altura_util_cm, &cm, &pct);
-    if (!p->niv_conocido) {                                    /* arranque: no válido hasta 3 iguales */
+    if (e->ads_repetida[2]) {                                  /* P49: repetida, no es otra lectura: no cuenta ni a favor ni en contra */
+    } else if (!p->niv_conocido) {                             /* arranque: no válido hasta 3 iguales */
         if (p->niv_seguidas && v != p->niv_cand) p->niv_seguidas = 0;
         p->niv_cand = v;
         if (++p->niv_seguidas >= PROT_NIVEL_LECTURAS) { p->nivel_valido = v; p->niv_conocido = true; p->niv_seguidas = 0; }

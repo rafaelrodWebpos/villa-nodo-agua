@@ -168,6 +168,12 @@ target_compile_definitions(test_es_ticks PRIVATE configTICK_RATE_HZ=${FREERTOS_H
 add_test(NAME TC-IO-A2-ticks COMMAND test_es_ticks)
 add_test(NAME TC-IO-A2-ticks-cero-no-compila
          COMMAND sh -c "! ${CMAKE_C_COMPILER} -fsyntax-only -DconfigTICK_RATE_HZ=${FREERTOS_HZ} -I${COMP}/es/include -I${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/es_ticks_cero.c 2>err.txt && grep -q 'H-100: espera de 2 ms = 0 ticks' err.txt")
+# Una lectura perdida de un ADS1115 no es una falla (P49, FR-IO-06): el lector real y el núcleo de protección juntos
+add_executable(test_ads_sueltos test_ads_sueltos.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS}
+               ${COMP}/ordenes/ordenes.c ${COMP}/configuracion/configuracion.c)
+target_include_directories(test_ads_sueltos PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include ${COMP}/ordenes/include ${COMP}/configuracion/include)
+target_link_libraries(test_ads_sueltos m)
+add_test(NAME TC-IO-A8 COMMAND test_ads_sueltos)
 add_executable(test_proteccion test_proteccion.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS}
                ${COMP}/ordenes/ordenes.c ${COMP}/configuracion/configuracion.c)
 target_include_directories(test_proteccion PRIVATE ${NUCLEOS_INC} ${COMP}/proteccion/include ${COMP}/ordenes/include ${COMP}/configuracion/include)

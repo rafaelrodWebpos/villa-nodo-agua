@@ -76,6 +76,7 @@ typedef struct {
     /* medidas analógicas: solo cuando hay_medidas (cada 250 ms) */
     bool hay_medidas;
     bool ads_ok[ES_N_ADS];
+    bool ads_repetida[ES_N_ADS];    /* P49: sus valores son la última lectura buena, no una nueva */
     float v_sonda[PROT_N_SONDAS];   /* V en el ADS */
     float v_nivel, v_presion, v_bat, v_ref;   /* v_ref: A3 del 0x4A (FSD 0.6.0) */
     bool hay_corriente;

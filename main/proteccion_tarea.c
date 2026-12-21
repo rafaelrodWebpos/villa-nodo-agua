@@ -26,14 +26,13 @@ static const char *TAG = "nodo";
 #define MEDIDAS_MS    250u      /* FR-FUG-01: una muestra de cada sonda cada 250 ms */
 #define PINZA_MS      1000u
 #define ANA_MS        60000u    /* A4: cada ciclo de medidas (FR-PUB-03) */
-#define ADS_REINTENTO_MS 5000u  /* un ADS caído se vuelve a probar cada 5 s */
 #define NVS_ESPACIO   "proteccion"
 #define NVS_CLAVE     "estado"
 
 static proteccion_ganchos_t s_g;
 static prot_t s_prot;
 static SemaphoreHandle_t s_mux;
-static struct { uint32_t seq; bool ads_ok[ES_N_ADS]; float v[12];
+static struct { uint32_t seq; bool ads_ok[ES_N_ADS], repetida[ES_N_ADS]; float v[12];
                 int fallos_seguidos[ES_N_ADS], intentos[ES_N_ADS]; } s_med;   /* 8 sondas + nivel, presión, Vbat, referencia; intentos para la autoprueba */
 _Static_assert(ES_N_ADS == DIAG_AP_N_ADS, "la autoprueba nombra los 3 ADS1115 de ES_ADS_DIRS");
 static struct { uint32_t seq; float i_rms; } s_pin;
@@ -366,38 +365,33 @@ static void nvs_escribir(const prot_persistente_t *p)
 }
 
 /* ---- Tarea de medidas: 3 ADS1115 cada 250 ms ---- */
+static bool leer_ads(int k, int canal, float *v)
+{
+    int16_t cu;
+    if (!es_hw_ads_leer(k, canal, &cu)) return false;
+    *v = es_ads_voltios(cu);
+    return true;
+}
+
 static void tarea_medidas(void *arg)
 {
     (void)arg;
-    bool ok[ES_N_ADS] = { true, true, true };
-    uint32_t reintento[ES_N_ADS] = { 0 };
-    int fallos[ES_N_ADS] = { 0 }, intentos[ES_N_ADS] = { 0 };   /* autoprueba: solo los intentos hechos */
+    es_ads_t ads[ES_N_ADS] = { 0 };
     TickType_t ultimo = xTaskGetTickCount();
     for (;;) {
-        float v[12] = { 0 };
-        uint32_t t = ms();
-        for (int k = 0; k < ES_N_ADS; k++) {
-            if (!ok[k] && t - reintento[k] < ADS_REINTENTO_MS) continue;
-            bool bien = true;
-            const int canales = 4;
-            for (int c = 0; c < canales && bien; c++) {
-                int16_t cu;
-                bien = es_hw_ads_leer(k, c, &cu);
-                if (bien) v[k < 2 ? k * 4 + c : 8 + c] = es_ads_voltios(cu);
-            }
-            ok[k] = bien;
-            if (!bien) reintento[k] = t;
-            fallos[k] = bien ? 0 : (fallos[k] < 1000 ? fallos[k] + 1 : fallos[k]);
-            if (intentos[k] < 1000) intentos[k]++;
-        }
+        bool listas = es_ads_medir(ads, ms(), leer_ads);
         xSemaphoreTake(s_mux, portMAX_DELAY);
-        memcpy(s_med.ads_ok, ok, sizeof ok);
-        memcpy(s_med.fallos_seguidos, fallos, sizeof fallos);
-        memcpy(s_med.intentos, intentos, sizeof intentos);
-        memcpy(s_med.v, v, sizeof v);
-        s_med.seq++;
+        for (int k = 0; k < ES_N_ADS; k++) {
+            s_med.ads_ok[k] = ads[k].ok;
+            s_med.repetida[k] = es_ads_repetida(&ads[k]);
+            s_med.fallos_seguidos[k] = ads[k].fallos;
+            s_med.intentos[k] = ads[k].intentos;
+            memcpy(&s_med.v[k * ES_ADS_CANALES], ads[k].v, sizeof ads[k].v);
+        }
+        if (listas) s_med.seq++;       /* al arrancar, sin una lectura de los tres (o su falla) no hay medidas */
         xSemaphoreGive(s_mux);
-        vTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS));
+        /* con el bus trabado el ciclo se pasa de 250 ms: no se recuperan de golpe los ciclos atrasados */
+        if (!xTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS))) ultimo = xTaskGetTickCount();
     }
 }
 
@@ -509,7 +503,7 @@ static void autoprueba(const prot_t *p, uint32_t t_ms, uint32_t t0_ms)
     static uint32_t ultima = 0;
     diag_ap_entrada_t a = { 0 };
     xSemaphoreTake(s_mux, portMAX_DELAY);
-    memcpy(a.ads_ultimo_ok, s_med.ads_ok, sizeof a.ads_ultimo_ok);
+    for (int k = 0; k < ES_N_ADS; k++) a.ads_ultimo_ok[k] = s_med.ads_ok[k] && s_med.fallos_seguidos[k] == 0;
     memcpy(a.ads_fallos_seguidos, s_med.fallos_seguidos, sizeof a.ads_fallos_seguidos);
     memcpy(a.ads_intentos, s_med.intentos, sizeof a.ads_intentos);
     xSemaphoreGive(s_mux);
@@ -564,6 +558,7 @@ static void tarea_proteccion(void *arg)
             seq_med = s_med.seq;
             e.hay_medidas = true;
             memcpy(e.ads_ok, s_med.ads_ok, sizeof e.ads_ok);
+            memcpy(e.ads_repetida, s_med.repetida, sizeof e.ads_repetida);
             memcpy(e.v_sonda, s_med.v, sizeof e.v_sonda);
             e.v_nivel = s_med.v[8]; e.v_presion = s_med.v[9]; e.v_bat = s_med.v[10]; e.v_ref = s_med.v[11];
         }
