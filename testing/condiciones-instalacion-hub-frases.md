@@ -7,7 +7,7 @@ Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen 
 1. **El hub corre en la Pi** (decisión A = 1). Hoy `diagnostico/frases_visibilidad.py` es una biblioteca de host: falta el proceso que se suscribe al broker, llama a `aplicar` con cada mensaje del nodo y publica en `<base>/hub/frase` (retenido). Sin él no sale ninguna frase; el vigilante externo (FR-VIG-01) cubre la Pi caída.
 2. **Reloj (ventana de estabilización).** El proceso llama a `evaluar` con un reloj, **cada 5 s o menos**, además de en cada mensaje. Sin reloj, una causa nueva no se publica hasta el siguiente mensaje. Pasa `mono=time.monotonic()` para la ventana (un salto del reloj de la Pi al sincronizar la hora no la rompe) y la hora de pared solo para `episodio` y `t`. Peor caso del hub: 45 s de tope + 5 s de reloj = 50 s, y falta MQTT, HA y Telegram: medirlo en TC-VIG-A7.
 3. **M1 · Sesión persistente.** El hub se suscribe con `clean_session=false`, QoS 1 y un client-id fijo, para que el broker le guarde los eventos no retenidos (`falla_vref`, `falla_adc`, `ciego`) mientras esté caído. Además lee los retenidos al arrancar: `config/state`, `valvula/state`, `fuga/<n>`, `nivel`, `bateria`, `red`.
-4. **M2 y N2 · Sembrar `previo` y el ESTADO.** Al arrancar, el hub lee su propio `hub/frase` retenido y arma `previo` con `previo_desde_retenido` y el estado con `estado_desde_retenido` (id 3 o 4 ⇒ referencia, 5 o 6 ⇒ lector, 1 ⇒ `ciego`). Sin esa siembra, un reinicio con la falla activa publicaría el fin. También lee `nivel` y `presion` retenidos: con las dos en `valido`=false el lector está caído.
+4. **M2 y N2 · Sembrar `previo` y el ESTADO.** Al arrancar, el hub lee su propio `hub/frase` retenido y arma `previo` con `previo_desde_retenido` y el estado con `estado_desde_retenido` (primero `activas`; en un retenido viejo sin ellas, id 3 o 4 ⇒ referencia, 5 o 6 ⇒ lector). `ciego` no se siembra. Sin esa siembra, un reinicio con la falla activa publicaría el fin. `nivel` y `presion` inválidos no significan «lector caído».
 5. **M4 · Un nodo de agua por casa.** El sensor `sensor.agua_frase_visibilidad` y el ayudante `agua_frase_episodio` son únicos. Con dos nodos de agua hay que generar un sensor y un ayudante por nodo desde `casa.yaml` (`scripts/casa/ha_agua.py`) antes de instalar el segundo.
 6. **ACL del broker.** Solo el hub puede publicar en `+/+/agua-*/hub/frase` (cualquier otro cliente haría salir un Telegram con su texto).
 7. **`script.agua_aviso`** vive en `ha/paquetes/mantenimiento_agua.yaml`: instalar los dos paquetes juntos.
@@ -15,9 +15,13 @@ Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen 
 9. **Se mide en TC-VIG-A7:** el plazo de ≤ 1 min (12 s de ventana más el viaje), el mensaje real en el teléfono y en la tablet, y qué publica el nodo en cada `fuga/<n>` cuando cae y vuelve la referencia.
 10. **N5 · Lo que la sesión persistente NO cubre:** lo que el hub ya consumió antes de reiniciarse (por eso la siembra del punto 4), el broker sin `persistence true` en mosquitto (un corte de luz de la Pi tumba broker y hub juntos: activar la persistencia) y los eventos que el nodo publicó con la Pi apagada. La vía de fondo es del nodo (retenido de diagnóstico o republicar los eventos vigentes), en `fsd_pending`.
 11. **N4 · Oscilación:** una sonda con el cable flojo puede dar un Telegram por minuto; se decide la histéresis o se confirma el filtro del nodo (en `fsd_pending`). Mientras tanto, revisar el cableado de las sondas antes de instalar.
-12. **Hora en la tablet:** «desde las 4:00 a. m.» (12 h, hora de RD, con la fecha si no es de hoy); pasados 3 días dice «Sin confirmar desde …». Medir en TC-VIG-A7 con HA real el filtro `timestamp_custom` y el ayudante de HA (guarda `1800000000123.0`).
+12. **Hora en la tablet:** «desde las 4:00 a. m.» (12 h, hora de RD, con la fecha si no es de hoy); pasados 7 días, y solo en las filas 3 a 6, dice «Sin confirmar desde …». Medir en TC-VIG-A7 con HA real el filtro `timestamp_custom` y el ayudante de HA (guarda `1800000000123.0`).
 
 ## Condiciones de la auditoría U-18 (sobre `8188e8f`)
+
+**Estado (A-22, 21-dic-2026):** los puntos 13 a 21 (U18-1…U18-6, B13, B14 y B15) están corregidos en host, con sus pruebas; falta la revisión independiente. El 22 (B17) se mide en TC-VIG-A7. El bloqueo 0 sigue igual. El texto de abajo describe la falla de entonces.
+
+**Lo que el proceso del hub tiene que cumplir con este cambio:** leer su `hub/frase` retenido **antes** de publicar nada, y publicar **toda** salida de `evaluar`, también cuando solo cambian las `activas` (mismo `episodio`, sin mensaje nuevo).
 
 El hub **NO se instala hasta cumplirlas**. Son correcciones del código del hub: se hacen con la pieza del hub, que pasa su propia puerta antes de instalar. Este PR (#215) no las cambia.
 
@@ -31,3 +35,15 @@ El hub **NO se instala hasta cumplirlas**. Son correcciones del código del hub:
 20. **B14 · Mutantes sin prueba.** M2: sembrar el id 3 o 4 sin `vref_cerrada` (con retenido 4 y luego casa cerrada sin evento nuevo, saldría la fila 3). M4: no sembrar `ciego` (la siembra no aporta nada que se pruebe). M15: `manual` que no se limpia con el estado siguiente (un fin legítimo días después se perdería). Una prueba para cada una.
 21. **B15.** Al deshacer el fin por la palanca, reponer también `vref_cerrada` (hoy queda en `None`; sin efecto mientras `cerrada_por`=`sondas` implique casa cerrada al empezar).
 22. **B17.** El plazo sigue en 45 s de tope + 5 s de reloj = 50 s, con poco margen frente al ≤ 1 min; medirlo en TC-VIG-A7.
+
+## Condiciones de la revisión independiente del #221 (21-dic-2026, sobre `2810dab`)
+
+Corregido en este PR, con pruebas: la referencia termina también al abrir desde `cerrada`/`ninguno` (M1), un `movimiento_manual` atrasado no revive un `ciego` terminado (M3), un convertidor de sondas no cuenta como el lector (M5) y un `estado` desconocido de una sonda se ignora (B3).
+
+El hub **NO se instala hasta cumplir también estas**:
+
+23. **A1 · «Agua cerrada» sin ser cierto.** Con una fuga y la válvula trabada en `falla`, o abierta con la palanca, la fila 7 dice «mantengo el agua cerrada»; pasa igual con la 1, la 3 y la 5. El texto con el agua abierta va en la ronda siguiente del FSD. Además, HA no avisa hoy de `fuga` ni de `falla_valvula` (`ha/paquetes/avisos_nodo.yaml`): sin eso, la frase es el único aviso.
+24. **A2 · Una sonda dañada tapa una fuga.** Con la sonda 1 sin lectura y la 2 mojada sale solo la fila 2 y nunca la 7; la 2 también tapa la 8. Cumple «gana la de número menor»: el cambio de regla es del FSD.
+25. **M2 · Abrir con el hub apagado.** Al arrancar, el hub no sabe el `cerrada_por` anterior, y la fila 3 puede quedar pegada con el agua abierta. Con la cola de eventos tampoco da lo mismo sembrar antes o después: hay que **sembrar primero**, luego la cola y luego los retenidos. Lo resuelve de fondo el tópico `visibilidad`: el hub se instala solo con un nodo que lo publique.
+26. **M4 · Batería.** Al volver la luz con la válvula en `cerrada`/`bateria` sale la fila 10, «no sé por qué cerré», y es falsa: el nodo reabre solo (V23). Mantener la 8 mientras `cerrada_por`=`bateria` o darle frase propia: FSD.
+27. **B4 · Broker sin retenidos.** Al reconectar, el proceso del hub vuelve a publicar su última salida.
