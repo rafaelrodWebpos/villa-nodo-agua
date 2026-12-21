@@ -52,20 +52,25 @@ es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_
 
 /* Una lectura perdida no es una falla: el ADS cae tras ES_ADS_FALLOS intentos fallidos seguidos, uno por ciclo de
  * medidas (250 ms), así que a los ~0,5 s; FR-IO-06 permite 2 s. Mientras tanto valen sus últimas lecturas buenas.
- * Caído, se vuelve a probar cada ES_ADS_REINTENTO_MS y una lectura buena lo levanta. Sin ninguna lectura buena
+ * Caído, se vuelve a probar cada ES_ADS_REINTENTO_MS y lo levantan ES_ADS_BUENAS lecturas buenas seguidas: con una sola,
+ * un convertidor que responde a ratos reiniciaría los 5 s de falla_vref y el nodo nunca se protegería. Sin ninguna lectura buena
  * desde el arranque no hay valor que dar: `decidido` = false. */
 #define ES_ADS_CANALES      4
 #define ES_ADS_FALLOS       3
 #define ES_ADS_REINTENTO_MS 1000u
+#define ES_ADS_BUENAS       3
 typedef struct {
     bool decidido, ok;              /* ok: vale lo que hay en `v`; decidido: ya hubo una lectura buena o cayó */
     int fallos, intentos;           /* seguidos sin respuesta, y hechos desde el arranque (saturan en 1000) */
+    int buenas;                     /* buenas seguidas con el ADS caído */
     uint32_t intento_ms;
     float v[ES_ADS_CANALES];        /* 0 con el ADS caído */
 } es_ads_t;
 typedef bool (*es_ads_leer_t)(int k, int canal, float *v);
 /* Un ciclo de medidas de los ES_N_ADS convertidores. true = los tres están decididos y se puede usar. */
 bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer);
+/* En este ciclo no hubo lectura: `v` es la última buena, repetida */
+bool es_ads_repetida(const es_ads_t *a);
 
 /* ---- Conversiones de los canales (P4, P5, P9, P18) ---- */
 #define ES_VREF_SONDAS_V 3.3f     /* referencia nominal de los lazos (FSD 0.6.0, §2.2) */

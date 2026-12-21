@@ -36,10 +36,13 @@ bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer)
             a->intento_ms = t_ms;
             if (a->intentos < 1000) a->intentos++;
             if (bien) {
-                a->fallos = 0;
-                a->ok = a->decidido = true;
-                memcpy(a->v, v, sizeof v);
+                if (!caido || ++a->buenas >= ES_ADS_BUENAS) {
+                    a->fallos = 0;
+                    a->ok = a->decidido = true;
+                    memcpy(a->v, v, sizeof v);
+                }
             } else {
+                a->buenas = 0;
                 if (a->fallos < 1000) a->fallos++;
                 if (a->fallos >= ES_ADS_FALLOS) { a->ok = false; a->decidido = true; memset(a->v, 0, sizeof a->v); }
             }
@@ -48,6 +51,8 @@ bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer)
     }
     return todos;
 }
+
+bool es_ads_repetida(const es_ads_t *a) { return a->ok && a->fallos > 0; }
 
 float es_sonda_fraccion(float v, float vref) { return v / vref; }
 

@@ -2959,7 +2959,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       Una o dos lecturas perdidas seguidas de cualquier ADS1115 (o de los tres a la vez, o al arrancar) no dan falla_adc, falla_sonda, falla_vref ni ciego, y no
-      cierran el agua con la casa cerrada; el tercer fallo seguido declara la falla en <= 2 s y protege igual que antes; caído, se prueba cada segundo; una fuga
+      cierran el agua con la casa cerrada; el tercer fallo seguido declara la falla en <= 2 s y protege igual que antes; caído, se prueba cada segundo y
+      lo levantan 3 lecturas buenas seguidas, así que uno que responde a ratos sí cierra; una lectura de nivel mala repetida cuenta una sola vez; una fuga
       se confirma aunque se pierdan 1 o 2 lecturas. Con la regla anterior (`test_ads_sueltos antes`) una sola lectura perdida del 0x48 o del 0x49 cerraba el agua
     impl: tests/host/test_ads_sueltos.c
     status: implemented

@@ -32,7 +32,7 @@ static const char *TAG = "nodo";
 static proteccion_ganchos_t s_g;
 static prot_t s_prot;
 static SemaphoreHandle_t s_mux;
-static struct { uint32_t seq; bool ads_ok[ES_N_ADS]; float v[12];
+static struct { uint32_t seq; bool ads_ok[ES_N_ADS], repetida[ES_N_ADS]; float v[12];
                 int fallos_seguidos[ES_N_ADS], intentos[ES_N_ADS]; } s_med;   /* 8 sondas + nivel, presión, Vbat, referencia; intentos para la autoprueba */
 _Static_assert(ES_N_ADS == DIAG_AP_N_ADS, "la autoprueba nombra los 3 ADS1115 de ES_ADS_DIRS");
 static struct { uint32_t seq; float i_rms; } s_pin;
@@ -382,13 +382,15 @@ static void tarea_medidas(void *arg)
         xSemaphoreTake(s_mux, portMAX_DELAY);
         for (int k = 0; k < ES_N_ADS; k++) {
             s_med.ads_ok[k] = ads[k].ok;
+            s_med.repetida[k] = es_ads_repetida(&ads[k]);
             s_med.fallos_seguidos[k] = ads[k].fallos;
             s_med.intentos[k] = ads[k].intentos;
             memcpy(&s_med.v[k * ES_ADS_CANALES], ads[k].v, sizeof ads[k].v);
         }
         if (listas) s_med.seq++;       /* al arrancar, sin una lectura de los tres (o su falla) no hay medidas */
         xSemaphoreGive(s_mux);
-        vTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS));
+        /* con el bus trabado el ciclo se pasa de 250 ms: no se recuperan de golpe los ciclos atrasados */
+        if (!xTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS))) ultimo = xTaskGetTickCount();
     }
 }
 
@@ -555,6 +557,7 @@ static void tarea_proteccion(void *arg)
             seq_med = s_med.seq;
             e.hay_medidas = true;
             memcpy(e.ads_ok, s_med.ads_ok, sizeof e.ads_ok);
+            memcpy(e.ads_repetida, s_med.repetida, sizeof e.ads_repetida);
             memcpy(e.v_sonda, s_med.v, sizeof e.v_sonda);
             e.v_nivel = s_med.v[8]; e.v_presion = s_med.v[9]; e.v_bat = s_med.v[10]; e.v_ref = s_med.v[11];
         }
