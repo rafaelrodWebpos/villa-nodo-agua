@@ -3,6 +3,7 @@
 Cada caso de la tabla del FSD con lo que el nodo ya publica; dos causas a la vez (gana la menor); una sola frase
 por episodio y otra en el episodio siguiente; la causa que cambia reemplaza; el fin de `ciego` se infiere;
 solo devuelve frases (ninguna orden); la frase es SIEMPRE la del yaml (fuente única)."""
+import json
 import pathlib
 import sys
 import unittest
@@ -30,10 +31,11 @@ def sonda(n, e):
 
 
 def publica(e, previo=None, hasta=None):
-    """Primera salida del hub con el estado quieto, llamándolo con el reloj cada segundo."""
+    """Primera FRASE nueva del hub (episodio nuevo) con el estado quieto, llamándolo con el reloj cada segundo."""
+    ep = (previo or {}).get("episodio", 0)
     for t in range(0, (hasta or fv.ESTABILIZACION_S + 2)):
         out, previo = fv.evaluar(e, previo, t)
-        if out:
+        if out and out["episodio"] != ep:
             return out
     return None
 
@@ -119,7 +121,16 @@ class CasosDeLaTabla(unittest.TestCase):
 
 class Episodios(unittest.TestCase):
     def corre(self, pasos, fin=None):
-        """Línea de tiempo de 1 s: pasos [(t, tema, payload)]; `evaluar` se llama cada segundo. Devuelve las salidas."""
+        """Línea de tiempo de 1 s: pasos [(t, tema, payload)]; `evaluar` se llama cada segundo. Devuelve las FRASES nuevas."""
+        todas, ep, frases = self.publicado(pasos, fin), 0, []
+        for s in todas:
+            if s["episodio"] != ep:
+                frases.append(s)
+            ep = s["episodio"]
+        return frases
+
+    def publicado(self, pasos, fin=None):
+        """Todo lo que el hub publica en `hub/frase`, también cuando solo cambian las `activas` (mismo episodio)."""
         e, prev, out = fv.vacio(), None, []
         for t in range(0, (fin or max(p[0] for p in pasos) + fv.TOPE_S + 5)):
             for tt, tema, p in pasos:
@@ -237,11 +248,14 @@ class Episodios(unittest.TestCase):
         fin = publica(e, fv.previo_desde_retenido(retenido), hasta=60)
         self.assertIsNone(fin["id"])                                        # (esto es lo que NO debe pasar en el hub)
 
-    def test_el_lector_sale_con_las_dos_lecturas_invalidas_retenidas(self):
-        self.assertEqual(sale(CERRADA, ("nivel", {"valido": False}), ("presion", {"valido": False})), 5)
-        self.assertEqual(sale(ABIERTA, ("nivel", {"valido": False}), ("presion", {"valido": False})), 6)
-        self.assertIsNone(sale(CERRADA, ("nivel", {"valido": False})))     # una sola lectura inválida es de HA (fila 9)
-        self.assertIsNone(sale(CERRADA, ("presion", {"valido": False})))
+    def test_las_lecturas_invalidas_no_empiezan_la_causa_del_lector(self):              # U18-1
+        malas = [("nivel", {"valido": False}), ("presion", {"valido": False})]
+        for casa in (CERRADA, ABIERTA):
+            self.assertIsNone(sale(casa, *malas))                          # antes: «por seguridad cierro el agua» con el agua abierta
+            self.assertIsNone(sale(casa, *malas * 5))                       # tampoco aunque se repitan cada 60 s
+            self.assertEqual(sale(casa, *malas, ("nivel_invalido", {"v": True})), 9)      # la que toca es la de HA
+        self.assertEqual(sale(CERRADA, ("evento", {"tipo": "falla_adc"}), *malas), 5)       # sí la mantienen
+        self.assertEqual(sale(ABIERTA, *malas, ("evento", {"tipo": "falla_adc"})), 6)       # el evento llega tarde
 
     def test_con_evidencia_de_fin_el_arranque_si_publica_el_fin(self):
         retenido = {"id": 1, "episodio": 1_800_000_000_000}
@@ -277,7 +291,7 @@ class Episodios(unittest.TestCase):
     def test_la_republicacion_del_estado_con_orden_no_termina_la_referencia(self):     # B7
         out = self.corre([(100, *CERRADA), (101, "valvula/state", {"cerrada_por": "orden"}),
                           (102, "evento", {"tipo": "falla_vref"}), (300, "valvula/state", {"cerrada_por": "orden"}),
-                          (400, "valvula/state", {"cerrada_por": "ninguno"})])    # y tampoco el dueño que abre
+                          (400, "evento", {"tipo": "falla_vref"})])                 # ni un evento QoS 1 repetido
         self.assertEqual([s["id"] for s in out], [3])
 
     def test_la_ventana_usa_el_reloj_monotonico_y_no_se_rompe_con_un_salto_del_reloj_de_pared(self):   # B9
@@ -289,6 +303,227 @@ class Episodios(unittest.TestCase):
                 break
         self.assertEqual(mono, 12)                                         # a los 12 s de reloj monotónico
         self.assertEqual(out["episodio"], 16_000)
+
+
+def valv(estado_, por, **mas):
+    return ("valvula/state", {"estado": estado_, "cerrada_por": por, **mas})
+
+
+VREF, MANUAL = ("evento", {"tipo": "falla_vref"}), ("evento", {"tipo": "movimiento_manual"})
+
+
+class Reinicio:
+    """Hub que se apaga y arranca con lo que quedó retenido en el broker (`hub/frase` y los estados del nodo)."""
+    def __init__(self):
+        self.t, self.e, self.prev, self.ret, self.frase, self.salidas = 0, fv.vacio(), None, {}, None, []
+
+    def pasa(self, segundos):
+        for _ in range(segundos):
+            s, self.prev = fv.evaluar(self.e, self.prev, self.t)
+            if s:
+                self.frase = json.loads(json.dumps(s))                       # como lo guarda el broker
+                self.salidas.append(s)
+            self.t += 1
+
+    def llega(self, *mensajes, segundos=1):
+        for tema, p in mensajes:
+            self.e = fv.aplicar(self.e, tema, p)
+            if tema != "evento":
+                self.ret[tema] = p                                          # los eventos no se retienen
+        self.pasa(segundos)
+
+    def reinicia(self, siembra_primero=True, orden=1):
+        e, ret = fv.vacio(), list(self.ret.items())[::orden]
+        if siembra_primero:
+            e = fv.estado_desde_retenido(e, self.frase)
+        for tema, p in ret:
+            e = fv.aplicar(e, tema, p)
+        if not siembra_primero:
+            e = fv.estado_desde_retenido(e, self.frase)
+        self.e, self.prev = e, fv.previo_desde_retenido(self.frase)
+
+    def ids(self):
+        out, ep = [], 0
+        for s in self.salidas:
+            if s["episodio"] != ep:
+                out.append(s["id"])
+            ep = s["episodio"]
+        return out
+
+
+class FinDeLaReferencia(unittest.TestCase):
+    def test_con_la_casa_cerrada_cualquier_paso_a_ninguno_termina(self):               # U18-3
+        for por in ("orden", "ejercicio", "bateria", "sondas", "fuga"):
+            for abre in ("abriendo", "abierta"):
+                h = Reinicio()
+                h.llega(CERRADA, valv("cerrada", por), VREF, segundos=60)
+                self.assertEqual(h.ids(), [3], por)
+                h.llega(valv("cerrada", por), segundos=60)                   # republicación al reconectar: no termina
+                self.assertEqual(h.ids(), [3], por)
+                h.llega(valv(abre, "ninguno"), segundos=60)
+                self.assertEqual(h.ids(), [3, None], (por, abre))
+
+    def test_negativos_no_terminan(self):
+        casos = {
+            "casa abierta": (ABIERTA, "orden", [valv("abriendo", "ninguno")]),
+            "casa desconocida": (None, "orden", [valv("abriendo", "ninguno")]),
+            "la palanca llegó a cerrada (V15)": (CERRADA, "sondas", [valv("cerrada", "ninguno")]),
+            "a medio camino": (CERRADA, "sondas", [valv("desconocida", "ninguno")]),
+            "de sondas a orden desde falla (V16)": (CERRADA, "sondas", [valv("cerrando", "orden")]),
+            "de sondas a bateria": (CERRADA, "sondas", [valv("cerrando", "bateria")]),
+            "ninguno de siempre": (CERRADA, "ninguno", [valv("abierta", "ninguno"), valv("abriendo", "ninguno")]),
+        }
+        for nombre, (casa, por, pasos) in casos.items():
+            e = estado(*([casa] if casa else []), valv("cerrada", por), VREF, *pasos)
+            self.assertTrue(e["vref"], nombre)
+
+    def test_el_paso_a_fuga_no_termina(self):                                          # U18-5, V17
+        h = Reinicio()
+        h.llega(CERRADA, valv("cerrada", "sondas", bloqueo_fuga=False), VREF, ("evento", {"tipo": "ciego"}), segundos=60)
+        h.llega(sonda(1, "mojada"), valv("cerrada", "fuga", bloqueo_fuga=True), segundos=60)
+        h.llega(valv("cerrada", "fuga", bloqueo_fuga=False), segundos=60)
+        self.assertEqual(h.ids(), [3])                                      # antes: 7 y luego 10 «no sé por qué cerré»
+
+    def test_la_palanca_con_una_republicacion_en_medio(self):                         # B13 y B15
+        for repeticiones in (0, 1, 3):                                     # sin red el estado llega ya en «abierta»
+            pasos = [CERRADA, valv("cerrada", "sondas"), VREF, valv("abierta", "ninguno")]
+            e = estado(*pasos, *[valv("abierta", "ninguno")] * repeticiones)
+            self.assertFalse(e["vref"])
+            e = fv.aplicar(e, *MANUAL)                                      # el evento llega tarde: era la palanca
+            self.assertEqual((e["vref"], e["vref_cerrada"], fv.causa(e)), (True, True, 3), repeticiones)
+
+    def test_al_deshacer_el_fin_vuelve_tambien_el_ciego(self):                        # B15
+        e = estado(CERRADA, valv("cerrada", "sondas"), ("evento", {"tipo": "ciego"}), valv("abierta", "ninguno"))
+        self.assertIsNone(fv.causa(e))
+        self.assertTrue(fv.aplicar(e, *MANUAL)["ciego"])
+
+    def test_la_palanca_de_dias_despues_no_revive_una_referencia_ya_terminada(self):
+        e = estado(CERRADA, valv("cerrada", "sondas"), VREF, valv("abriendo", "ninguno"), valv("abierta", "ninguno"),
+                   valv("abierta", "ninguno"), valv("desconocida", "ninguno"), MANUAL)
+        self.assertFalse(e["vref"])
+
+    def test_la_marca_de_la_palanca_solo_vale_para_el_estado_siguiente(self):        # B14, M15
+        e = estado(CERRADA, valv("cerrada", "sondas"), VREF, MANUAL, valv("desconocida", "sondas"),
+                   valv("cerrada", "sondas"), valv("abriendo", "ninguno"))
+        self.assertFalse(e["vref"])
+
+
+class CausasTapadas(unittest.TestCase):
+    def test_la_referencia_tapada_no_se_pierde_al_reiniciar(self):                    # U18-4
+        h = Reinicio()
+        h.llega(ABIERTA, sonda(1, "abierta"), VREF, segundos=60)
+        self.assertEqual(h.ids(), [2])                                      # gana la de número menor
+        h.reinicia()
+        h.llega(sonda(1, "seca"), segundos=60)
+        self.assertEqual(h.ids(), [2, 4])                                   # antes: el fin, con la referencia caída
+
+    def test_la_causa_que_llega_ya_tapada_se_publica_con_el_mismo_episodio(self):
+        h = Reinicio()
+        h.llega(ABIERTA, sonda(1, "abierta"), segundos=60)
+        antes = h.frase
+        h.llega(VREF, segundos=60)                                          # tapada: ninguna frase nueva
+        self.assertEqual(h.ids(), [2])
+        self.assertEqual({k: h.frase[k] for k in ("id", "frase", "episodio")}, {k: antes[k] for k in ("id", "frase", "episodio")})
+        self.assertEqual(h.frase["activas"], {"vref": True, "vref_cerrada": False, "adc": False})
+        n = len(h.salidas)
+        h.pasa(600)
+        self.assertEqual(len(h.salidas), n)                                 # quieto: no vuelve a publicar
+
+    def test_reinicio_dentro_de_la_ventana_de_estabilizacion(self):
+        for s in (1, 5, fv.ESTABILIZACION_S - 1):
+            h = Reinicio()
+            h.llega(CERRADA, valv("cerrada", "orden"), VREF, segundos=s)     # aún no salió ninguna frase
+            self.assertEqual(h.ids(), [])
+            h.reinicia()
+            h.pasa(60)
+            self.assertEqual(h.ids(), [3], s)
+
+    def test_un_reinicio_sin_cambios_no_publica_nada(self):
+        h = Reinicio()
+        h.llega(CERRADA, valv("cerrada", "orden"), VREF, segundos=60)
+        n = len(h.salidas)
+        for _ in range(3):
+            h.reinicia()
+            h.pasa(60)
+        self.assertEqual(len(h.salidas), n)
+
+    def test_referencia_intermitente_tapada_por_una_sonda(self):
+        h = Reinicio()
+        h.llega(CERRADA, valv("cerrada", "orden"), sonda(1, "abierta"), segundos=60)
+        for _ in range(6):                                                  # va y viene cada pocos segundos
+            h.llega(VREF, segundos=4)
+            h.llega(valv("abriendo", "ninguno"), valv("cerrada", "orden"), segundos=4)
+            h.reinicia()
+        self.assertEqual(h.ids(), [2])                                      # ninguna frase de más
+        h.llega(VREF, segundos=2)
+        h.reinicia()
+        h.llega(sonda(1, "seca"), segundos=60)
+        self.assertEqual(h.ids(), [2, 3])
+
+    def test_el_reloj_que_salta_no_afecta_a_las_activas(self):
+        e, prev = estado(CERRADA, VREF), None
+        out, prev = fv.evaluar(e, prev, 1_800_000_000, mono=5)
+        self.assertEqual((out["id"], out["episodio"], out["activas"]["vref"]), (None, 0, True))
+        out, prev = fv.evaluar(e, prev, 1_000, mono=6)                      # la Pi arranca con la hora vieja
+        self.assertIsNone(out)
+        out, prev = fv.evaluar(e, prev, 1_800_000_020, mono=17)
+        self.assertEqual(out["id"], 3)
+
+
+class OrdenDeLosRetenidos(unittest.TestCase):
+    CASOS = {
+        "ciego por sondas ya arreglado": ([CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})],
+                                          [ABIERTA, sonda(1, "seca"), sonda(2, "seca"), valv("abierta", "ninguno")], None),
+        "ciego por sondas vigente": ([CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})], [], 1),
+        "referencia, casa cerrada": ([CERRADA, valv("cerrada", "sondas"), VREF], [], 3),
+        "referencia, casa abierta": ([ABIERTA, VREF], [], 4),
+        "referencia de casa abierta que luego se cierra": ([ABIERTA, VREF], [CERRADA], 4),
+        "lector caído": ([CERRADA, ("evento", {"tipo": "falla_adc"}), ("nivel", {"valido": False})], [], 5),
+        "lector que volvió con el hub apagado": ([CERRADA, ("evento", {"tipo": "falla_adc"}), ("nivel", {"valido": False})],
+                                                  [("nivel", {"valido": True})], None),
+    }
+
+    def test_la_causa_es_la_misma_en_cualquier_orden(self):                            # U18-6
+        for nombre, (antes, apagado, espera) in self.CASOS.items():
+            for primero in (True, False):
+                for orden in (1, -1):
+                    h = Reinicio()
+                    h.llega(*antes, segundos=60)
+                    for tema, p in apagado:                                 # el nodo publica con el hub apagado
+                        h.ret[tema] = p
+                    h.reinicia(primero, orden)
+                    self.assertEqual(fv.causa(h.e), espera, (nombre, primero, orden))
+
+    def test_la_siembra_conserva_si_la_casa_estaba_cerrada(self):                     # B14, M2
+        for id_, vc in ((3, True), (4, False)):
+            for ret in ({"id": id_, "episodio": 7},                          # retenido de la versión anterior
+                        {"id": id_, "episodio": 7, "activas": {"vref": True, "vref_cerrada": vc, "adc": False}}):
+                e = fv.estado_desde_retenido(fv.vacio(), ret)
+                self.assertEqual((e["vref"], e["vref_cerrada"]), (True, vc))
+                self.assertEqual(fv.causa(fv.aplicar(e, *CERRADA)), id_)       # la 4 no pasa a la 3 sin un evento nuevo
+
+    def test_la_siembra_no_pisa_un_evento_que_ya_llego(self):
+        e = fv.estado_desde_retenido(estado(CERRADA, VREF), {"id": None, "episodio": 7, "activas": {
+            "vref": False, "vref_cerrada": None, "adc": False}})
+        self.assertEqual(fv.causa(e), 3)
+        e = fv.estado_desde_retenido(estado(CERRADA, VREF), {"id": 4, "episodio": 7})
+        self.assertEqual(fv.causa(e), 3)
+
+    def test_retenido_roto(self):
+        rotos = [None, "x", 5, [], {}, {"id": 99, "episodio": 7}, {"id": True, "episodio": 7}, {"id": "3", "episodio": 7},
+                 {"id": 0, "episodio": 7, "activas": "x"}, {"id": None, "episodio": 7, "activas": {"vref": 1, "adc": 0}},
+                 {"id": None, "episodio": 7, "activas": {"vref": True, "vref_cerrada": "si", "adc": False}}]
+        for x in rotos:
+            e = fv.estado_desde_retenido(fv.vacio(), x)
+            self.assertEqual(e, fv.vacio(), x)
+            self.assertIsNone(publica(e, fv.previo_desde_retenido(x), hasta=60), x)      # ni excepción ni frase
+
+    def test_retenido_de_la_version_anterior_se_actualiza_sin_frase_nueva(self):
+        viejo = {"id": 3, "causa": "x", "frase": "y", "episodio": 1_800_000_000_000, "t": 1}
+        e, prev = fv.estado_desde_retenido(estado(CERRADA), viejo), fv.previo_desde_retenido(viejo)
+        out, prev = fv.evaluar(e, prev, 1_800_000_100)
+        self.assertEqual((out["id"], out["episodio"], out["activas"]["vref"]), (3, viejo["episodio"], True))
+        self.assertIsNone(fv.evaluar(e, prev, 1_800_000_101)[0])
 
 
 class SoloFrases(unittest.TestCase):
@@ -314,8 +549,9 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t"})
-        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "activas"})
+        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual", "activas"})
+        json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
 if __name__ == "__main__":

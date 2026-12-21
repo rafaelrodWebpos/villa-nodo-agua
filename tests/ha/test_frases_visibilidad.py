@@ -47,6 +47,7 @@ class Ha:
         ctx = {"trigger": Disparo(topic, payload), "states": self.states}
         # sensor de la tablet (plantilla con disparador MQTT)
         if self._r(PLANTILLA["conditions"][0]["value_template"], ctx) == "True":
+            self.atributos = {k: self._r(v, ctx) for k, v in PLANTILLA["sensor"][0]["attributes"].items()}
             self.estado["sensor.agua_frase_visibilidad"] = self._r(PLANTILLA["sensor"][0]["state"], ctx)
         # automatización de reenvío
         if self._r(AUTO["conditions"][0]["value_template"], ctx) != "True":
@@ -61,7 +62,17 @@ class Ha:
 
 
 def hub(*pasos, fin=None):
-    """Salidas del hub (las que publicaría en hub/frase) con una línea de tiempo de 1 s: pasos [(t, tema, payload)]."""
+    """Solo las frases nuevas del hub (episodio nuevo); `publicado` da todo lo que sale en hub/frase."""
+    out, ep = [], 0
+    for s in publicado(*pasos, fin=fin):
+        if s["episodio"] != ep:
+            out.append(s)
+        ep = s["episodio"]
+    return out
+
+
+def publicado(*pasos, fin=None):
+    """Lo que el hub publica en hub/frase con una línea de tiempo de 1 s: pasos [(t, tema, payload)]."""
     e, prev, out = fv.vacio(), None, []
     for t in range(0, (fin or max(p[0] for p in pasos) + fv.TOPE_S + 5)):
         for tt, tema, p in pasos:
@@ -132,6 +143,33 @@ def test_dos_frases_seguidas_con_episodio_distinto_llegan_las_dos_en_orden():
     assert ha.mensajes == ["una", "dos"] and ha.estado["sensor.agua_frase_visibilidad"] == "dos"
 
 
+def test_cuando_solo_cambian_las_activas_no_sale_otro_mensaje():                  # U18-4
+    sal = publicado((100, "config/state", {"casa_cerrada": False}), (101, "fuga/1", {"estado": "abierta"}),
+                    (200, "evento", {"tipo": "falla_vref"}), (300, "evento", {"tipo": "falla_adc"}),
+                    (400, "nivel", {"valido": True}))
+    assert len(sal) == 4 and len({s["episodio"] for s in sal}) == 1             # la frase y tres cambios de `activas`
+    ha = Ha()
+    for s in sal:
+        ha.llega(s)
+        assert ha.estado["sensor.agua_frase_visibilidad"] == fv.frases()[2]["frase"]
+    assert ha.mensajes == [fv.frases()[2]["frase"]]
+
+
+def test_las_activas_antes_de_la_primera_frase_no_mandan_nada():
+    sal = publicado((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}), fin=105)
+    assert [(s["id"], s["frase"], s["episodio"]) for s in sal] == [(None, "", 0)]
+    ha = Ha()
+    ha.llega(sal[0])
+    assert ha.mensajes == [] and ha.estado["sensor.agua_frase_visibilidad"] == "" and ha.atributos["fila"] == "0"
+
+
+def test_el_sensor_lleva_la_fila_para_la_tablet():                              # U18-2
+    ha = Ha()
+    for s in hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"})):
+        ha.llega(s)
+    assert ha.atributos["fila"] == "3"
+
+
 @pytest.mark.parametrize("topic,payload", [
     ("sitio1/zona1/clima-a1b2c3/hub/frase", {"id": 3, "frase": "x", "episodio": 5}),     # otro nodo
     ("sitio1/zona1/agua-a1b2c3/hub/otra", {"id": 3, "frase": "x", "episodio": 5}),        # otro tópico
@@ -165,11 +203,11 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
 
 
-def _tablet(frase, ahora, episodio=1_800_000_000_123):
+def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3):
     vista = cargar(RAIZ / "ha/vistas/agua.yaml")
     (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     env = _env_ha()
-    env.globals["state_attr"] = lambda e, a: episodio                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
+    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
     env.globals["now"] = lambda: ahora
     env.globals["as_timestamp"] = lambda x: x
     return env.from_string(md["content"]).render(states=lambda e: frase).strip()
@@ -186,10 +224,22 @@ def test_la_tablet_muestra_desde_cuando_en_hora_de_rd_de_12_horas():            
     assert "12:" in _tablet(F, T0 + 60, episodio=(T0 + 3600 * 8) * 1000)            # 12:00 p. m. (mediodía), no «0:00»
 
 
-def test_la_tablet_dice_sin_confirmar_pasado_el_limite_de_edad():                 # N1, E9
-    assert _tablet(F, T0 + 3 * 86400 - 10).startswith(F)
-    r = _tablet(F, T0 + 4 * 86400)
-    assert r == "Sin confirmar desde el 15/01 a las 4:00 a. m.: " + F
+DIA = 86400
+SIN_CONFIRMAR = "Sin confirmar desde el 15/01 a las 4:00 a. m.: " + F
+
+
+@pytest.mark.parametrize("fila", range(1, 11))
+def test_sin_confirmar_solo_en_las_filas_que_nacen_de_un_evento_y_a_los_7_dias(fila):     # N1, E9, U18-2
+    con_edad = F + " (desde el 15/01 a las 4:00 a. m.)"
+    for dias in (3, 4, 6.9):                                    # la casa pasa 4 días cerrada: nunca antes de 7
+        assert _tablet(F, T0 + dias * DIA, fila=fila) == con_edad
+    for dias in (7.1, 30):
+        assert _tablet(F, T0 + dias * DIA, fila=fila) == (SIN_CONFIRMAR if fila in (3, 4, 5, 6) else con_edad)
+
+
+def test_sin_la_fila_la_tablet_muestra_la_frase_con_su_edad():
+    for fila in (None, "", "unknown", 0):                       # sensor restaurado de la versión anterior
+        assert _tablet(F, T0 + 30 * DIA, fila=fila) == F + " (desde el 15/01 a las 4:00 a. m.)"
 
 
 def test_la_tablet_vacia_sin_causa():

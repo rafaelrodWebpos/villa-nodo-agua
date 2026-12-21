@@ -19,6 +19,10 @@ Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen 
 
 ## Condiciones de la auditoría U-18 (sobre `8188e8f`)
 
+**Estado (A-22, 21-dic-2026):** los puntos 13 a 21 (U18-1…U18-6, B13, B14 y B15) están corregidos en host, con sus pruebas; falta la revisión independiente. El 22 (B17) se mide en TC-VIG-A7. El bloqueo 0 sigue igual. El texto de abajo describe la falla de entonces.
+
+**Lo que el proceso del hub tiene que cumplir con este cambio:** leer su `hub/frase` retenido **antes** de publicar nada, y publicar **toda** salida de `evaluar`, también cuando solo cambian las `activas` (mismo `episodio`, sin mensaje nuevo). En el punto 4, `ciego` ya no se siembra (se rehace con `fuga/<n>`) y `nivel` y `presion` inválidos ya no significan «lector caído». En el punto 12, «Sin confirmar desde …» sale a los 7 días y solo en las filas 3 a 6.
+
 El hub **NO se instala hasta cumplirlas**. Son correcciones del código del hub: se hacen con la pieza del hub, que pasa su propia puerta antes de instalar. Este PR (#215) no las cambia.
 
 13. **U18-1 · El lector.** `nivel` y `presion` con `valido`=false solo **mantienen** la causa del lector (cuando ya vino de `falla_adc` o de la siembra con id 5 o 6); nunca la **empiezan**. Hoy, con la casa cerrada y sin ningún evento, las dos en `valido`=false dan la fila 5 («por seguridad cierro el agua») con el agua abierta, y el nodo no cierra. La fila que toca es la 9, que calcula HA. Rehacer `test_el_lector_sale_con_las_dos_lecturas_invalidas_retenidas` como **negativo**.
