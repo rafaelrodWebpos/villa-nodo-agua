@@ -501,7 +501,7 @@ Al 12-dic-2026, 9:00 p. m. (hora de RD):
 - **A-21 hecha y validada en el camino sano:** corrida real de Rafael a las 8:10 a. m.: «Banco sano: bus y DAC estables (10 de 10)», código 0, `test-results/banco/20261220T121019Z-autodiagnostico.json` (`id_corrida` de esa corrida, con el commit del #203). Las ramas de falla (3, 4 y 2) están probadas solo en host; no se provocan fallas a propósito.
 - **Hallazgo que corrigió el #203:** el banco NO tiene convertidor de nivel (Rafael lo confirmó); el MCP4728 se alimenta del VDD de 3,3 V de la Pi y no existe una acción de «apagar y encender» definida. Ninguna frase de pantalla nombra una pieza que el banco no tenga. Instrucciones para conectar el HiLetgo: no existen; no se escriben hasta que Rafael las pida.
 - **TC-DIAG-B1 sigue `not_run`/xfail.** Solo TB-DIAG-NIV-05 está respaldado (18-dic `1f9b1cc` y 20-dic `c940944`, ambos con aire). NIV-01, 02 y 06: sin respaldo (JSON del 17-dic sin `id_corrida` y con horas incompatibles; el «NIV-03» de esa tanda es copia de NIV-02). NIV-03: BLOQUEADO, depende de `fsd_pending` (el nodo no publica la corriente del lazo). NIV-04: nunca corrió.
-- **Viaje del banco (23–28 dic):** runbook técnico en `testing/runbook-viaje-banco-2026-12-23.md` (la logística y la red del destino son del PM, P-17). `preparar_viaje.sh` códigos: 0 listo para apagar, 3 no apagar todavía, 2 NO SE PUDO MEDIR. No probado contra la Pi real (solo ssh y scp falsos); la primera corrida real es de Rafael. Dato pendiente de Rafael: la lista de fuentes y cables que viajan.
+- **Viaje del banco (23–28 dic):** runbook técnico en `testing/runbook-viaje-banco-2026-12-23.md` (la logística y la red del destino son del PM, P-17). `preparar_viaje.sh` códigos: 0 listo para apagar, 3 no apagar todavía, 2 NO SE PUDO MEDIR. No probado contra la Pi real (solo ssh y scp falsos); la primera corrida real es de Rafael. Fuentes y cables: viajan todos (Rafael, 21-dic).
 - **Formato para Rafael (pedido del 20-dic):** un paso a la vez, un comando por bloque, sin texto mezclado, con «Debes ver».
 - **Clima 0.9.14:** en espera; se hace dentro de la próxima ronda de FSD de agua que ya necesite revisor (un solo revisor). La puerta 02 sigue con «0.9.9»; su enmienda se pide aparte, con fecha y motivo, a Rafael. FR-POR-10 sigue en `fsd_pending`, sin decidir.
 - **Comprobador de `fsd_pending` (punto 3 del 20-dic):** hecho, #213 unido (`9e77d24`).
@@ -582,3 +582,24 @@ Además, el proceso del hub en la Pi todavía no existe (hoy es una biblioteca d
 4. Decidir si las filas 5 y 6 (lector) ganan a la 3 y la 4 (§5 del plan; no frena nada hoy).
 5. Abrir las revisiones independientes del #221 y del #222; el «autorizo» va después, en el chat del PM.
 6. Lista de fuentes y cables que viajan.
+
+## Bajos de la revisión del #226 y del #228 (21-dic-2026), para la ronda siguiente
+
+El revisor independiente dio OPEN a los dos (`bbca240` y `6edd744`) y dejó esto:
+- **R1 · Fuga justo cuando el 0x48 o el 0x49 se cae.** Mientras el nodo comprueba si volvió, descarta 2 lecturas buenas aunque digan «mojada». Con un corte de 0,75 a 2 s, el cierre llega entre 4,1 y 5,1 s después (con la 0.8.36, 5,6 s). Mejora posible: que una lectura mojada durante la comprobación cuente para la fuga. P2 y FR-FUG-01 tienen que decir qué pasa con 3 o más lecturas perdidas.
+- **R2 · P49 (4):** el corte del 0x4A que ya da `falla_vref` es «entre 2,5 y 4 s», no «unos 3,5 s»: depende de la variación del ciclo.
+- **R3 · §4.11 fila 12:** falta «≤ 1 s con el bus trabado».
+- **R4 · TC-IO-A8:** agregar FR-NIV-02 y FR-FUG-01 a `verifies`.
+- **N7 · `main/proteccion_tarea.c`:** ninguna prueba de host detecta que se deje de pasar `repetida` al núcleo.
+
+## Pendientes de la revisión del #222, #225 y #227 (21-dic-2026): bloquean instalar, no unir
+
+**Nodo, PR de firmware aparte (riesgo alto):**
+- **M1 del #222 · Retenido viejo.** Con la red frenada unos segundos, el cliente MQTT reenvía un mensaje viejo después del nuevo y el broker se queda con el estado viejo hasta el próximo cambio o reconexión. Alcanza a todos los retenidos con QoS 1, también `valvula/state`. Arreglo propuesto: si al publicar quedaban mensajes sin confirmar, repetir una vez el estado vigente cuando la cola quede vacía. Hay que ajustar el contrato del FSD («repetirse sin cambio»).
+- **M2 del #222 · Se ignora el resultado de publicar.** Si falla por memoria, el cambio se pierde. No darlo por publicado y reintentar.
+
+**Hub, junto con la ronda siguiente del FSD (`diagnostico/frases_visibilidad.py`, líneas del `2c24c34`):**
+- **N1 del #227 · Una sonda floja tapa una fuga confirmada.** Con la 7 vigente y otra sonda 5 s mal y 5 s bien, la 7 no vuelve; si la 2 ya estaba, la 7 nunca sale. Al poner la fuga primero (ya decidido por Rafael) hay que cambiar `causa` y `_GRAVEDAD`: que las dos salgan de una sola lista.
+- **N2 · Frase vieja por el tope de 45 s.** Puede salir la 1, «mantengo el agua cerrada», con la casa y el agua ya abiertas, y corregirse a los 92 s. Contar solo las causas vistas en los últimos 12 a 15 s.
+- **N3 · Pruebas que faltan:** no reiniciar `peor` al abrir otra ventana, no borrar `t0` cuando el tope calla, el orden 7 a 10 de `_GRAVEDAD`, `falla` que no borra `memo_fin` y `sin_dato` que bloquea la inferencia de la válvula.
+- **N4 · `falla_vref` entre `ciego`=true y `config/state`:** sale la 4, «solo aviso», con el agua cerrada, y se queda. Con `vis_ciego`=true, tomar `vref_cerrada`=true.
