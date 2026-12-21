@@ -7,7 +7,7 @@ Hechos de la red que se dan por ciertos y no se contradicen: la Pi y el Deco via
 
 **Cómo se usa:** un paso a la vez. Cada paso dice en qué dispositivo se hace, trae un solo comando en su bloque, lo que **debes ver** y qué hacer si no coincide. Todo lo físico se decide por software: el autodiagnóstico dice qué señal falta; no se piden fotos ni se etiquetan cables. La **ES32-A** (SLOT2) tiene un solo USB-C: no se mueve ningún cable USB.
 
-**Dato pendiente de Rafael:** lista de las fuentes y cables que viajan con el banco (qué fuente alimenta qué). Mientras no esté, este documento no inventa esa lista.
+**Fuentes y cables (Rafael, 21-dic-2026):** todo viaja a la montaña con el banco. No se deja ninguna fuente ni ningún cable.
 
 ## A. Antes de salir (en casa)
 
@@ -58,7 +58,7 @@ Debes ver: que la sesión se cierre sola. Si pide contraseña de `sudo`, la escr
 
 ### PASO A7 — Desconectar la corriente (físico, banco)
 1. Con la Pi apagada (A6), desenchufa su alimentación.
-2. Quita la corriente de las fuentes del banco que viajan (la lista es **dato pendiente de Rafael**).
+2. Quita la corriente de todas las fuentes del banco y guárdalas con sus cables: viajan todas.
 Debes ver: ninguna luz encendida en la Pi ni en la **ES32-A**. No se desconecta ni se mueve ningún cable de datos: el protoboard viaja armado. Si algo se afloja en el viaje, lo dirá el autodiagnóstico en la llegada (paso B4).
 
 ## B. Al llegar al destino
