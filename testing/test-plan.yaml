@@ -1146,7 +1146,7 @@ tests:
     verifies: [FR-FUG-01, FR-IO-06]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P52), casa abierta: con el ADS1115 caído o contestando a ratos (2 s sí y 2 s no, 1 de cada 5, la mitad al azar) y la sonda mojada, un evento fuga y un solo arranque del motor en <= 60 s; seca, con una lectura seca cada 4 buenas o con un valor viejo, nada; con el bloqueo quitado y la sonda aún mojada, vuelve a cerrar
+      FSD 0.8.38 (P52), casa abierta: con el ADS1115 caído o contestando a ratos (2 s sí y 2 s no, 1 de cada 5, la mitad al azar) y la sonda mojada, un evento fuga y un solo arranque del motor en <= 60 s; seca, con una lectura seca cada 4 buenas (con 2 s sí y 2 s no) o con un valor viejo, nada; con el bloqueo quitado y la sonda aún mojada, vuelve a cerrar
     impl: "tests/host/test_ads_sueltos.c (ctest TC-IO-A8)"
     status: implemented
   - id: TC-VIG-A10
@@ -1172,7 +1172,7 @@ tests:
     verifies: [FR-VIG-10]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; al arrancar HA, uno por lo que siga vigente en valvula/state y no se avisó; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
+      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: null   # PR del hub y de HA
     status: not_run
   - id: TC-VIG-A9
@@ -3703,7 +3703,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "revisión del PR 221 (A1, A2, M4)", nota: "RESUELTO en la FSD 0.8.38 (P50, FR-VIG-10); falta el código del hub y de HA. DECIDIDO (Rafael, 21-dic, por medio del PM), para la ronda siguiente y antes de instalar el hub: (1) la frase de fuga (7) gana a las de falta de lectura; (2) HA manda por Telegram los eventos fuga y falla_valvula; (3) la frase 8 se mantiene mientras cerrada_por=bateria, hasta que el nodo reabra (V23)."}
   - {date: 2026-12-21, origen: "2.ª revisión de la 0.8.37 (N8)", nota: "Hub: si sin_dato dura más de 12 s con el agua cerrada por sondas, sale la 10 y después otra vez la 11. En un reinicio normal dura unos 4 s. Decidir si la 11 se mantiene durante sin_dato."}
   - {date: 2026-12-21, origen: "revisión del PR 228 (R1)", nota: "Mientras se comprueba si un ADS1115 volvió (3 lecturas buenas seguidas) el nodo descarta 2 lecturas aunque digan mojada. RESUELTO en la FSD 0.8.38 (P52, decidido por Rafael el 21-dic por medio del PM): esas lecturas cuentan para la fuga; falta el PR de firmware, riesgo alto."}
-  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
+  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). Decidir si se rechaza. Firmware, riesgo alto. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
