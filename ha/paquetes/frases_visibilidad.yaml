@@ -1,7 +1,9 @@
 # Paquete de Home Assistant: la frase de visibilidad del nodo de agua (FSD FR-VIG-09, A-19, P46; P07-4).
 # El hub (diagnostico/frases_visibilidad.py) calcula la frase con lo que el nodo ya publica y la publica en
 # «<sitio>/<zona>/agua-<id>/hub/frase», retenida:
-#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>}
+#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>,"activas":{…}}
+# `activas` es la memoria del hub para sus reinicios: HA no la usa. Si solo cambia ella, el hub publica otra vez con el
+# mismo `episodio` y no sale otro mensaje (U18-4).
 # Al terminar el episodio publica {"id":null,"frase":"",…}. HA NO decide nada: solo reenvía esa misma frase.
 #   - Telegram: script.agua_aviso (script.villa_mensaje o, si falta, notificación de HA), una vez por `episodio`
 #     (el ayudante `agua_frase_episodio` evita repetirla cuando HA se reinicia y el broker reentrega el retenido).
@@ -35,6 +37,7 @@ template:
         state: "{{ trigger.payload_json.get('frase', '') | string | truncate(250, true, '') }}"
         attributes:
           episodio: "{{ trigger.payload_json.get('episodio', 0) }}"      # ms; la tablet muestra desde cuándo (hora de RD)
+          fila: "{{ trigger.payload_json.get('id') | int(0) }}"           # fila de la tabla; 0 = sin causa (U18-2)
 
 automation:
   - id: agua_frase_visibilidad
