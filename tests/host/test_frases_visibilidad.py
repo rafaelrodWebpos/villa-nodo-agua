@@ -643,7 +643,7 @@ class TopicoVisibilidad(unittest.TestCase):
     def test_los_convertidores_de_las_sondas_no_son_el_lector(self):
         for ads in ("0x48", "0x49"):
             self.assertIsNone(sale(ABIERTA, vis(), ev("falla_adc", ads=ads)), ads)
-            self.assertEqual(sale(ABIERTA, ev("falla_adc", ads=ads)), 6, "sin el tópico, como antes")
+            self.assertIsNone(sale(ABIERTA, ev("falla_adc", ads=ads)), ads)     # tampoco sin el tópico (M5)
         self.assertEqual(sale(ABIERTA, vis("sin_dato", "sin_dato"), ADC), 6)
 
     def test_el_evento_ciego_no_deja_nada_pegado(self):
