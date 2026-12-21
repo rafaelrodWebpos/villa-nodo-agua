@@ -34,11 +34,12 @@ static const char *s_accion_val = "", *s_accion_bom = "";
 static prot_foto_t s_pub;                      /* lo último publicado */
 static bool s_hay_pub;
 /* FR-PUB-06: tópicos de estado, un bit cada uno. Solo los toca la tarea; s_descarte lo pone la del cliente MQTT */
-enum { T_VAL, T_BOM, T_SONDA, T_FLOT = T_SONDA + 8, T_RED, T_BAT, T_VIS, N_T };
+enum { T_VAL, T_BOM, T_SONDA, T_FLOT = T_SONDA + 8, T_RED, T_BAT, T_VIS, T_CONF, N_T };
 #define REINTENTO_MS 500u      /* publicación no aceptada: dentro del 1 s de FR-PUB-01 */
 static uint32_t s_sin_conf;                    /* publicados desde la última vez que no quedaba nada pendiente */
 static uint32_t s_repetir;                     /* publicados con otro suyo sin confirmar: el viejo puede llegar después */
 static uint32_t s_rechazados, s_t_rechazo;     /* no aceptados: se reintentan */
+static volatile bool s_forzar_conf;            /* config/set aceptado: lo pone la tarea del cliente MQTT */
 static volatile bool s_descarte;               /* el cliente borró un mensaje sin confirmar */
 
 static const char *NOMBRE_VAL[] = { "arranque", "desconocida", "abierta", "cerrada", "cerrando", "abriendo", "falla" };
@@ -156,6 +157,14 @@ static void pub_medidas(const prot_foto_t *f, bool bateria)   /* FR-PUB-03; al e
     if (med_json(j, sizeof j, &ml) > 0) publicar("medidor", j, 0, true);
 }
 
+static void pub_config(void)                     /* config/state completo, retain (§13.1) */
+{
+    cfg_t c;
+    config_actual(&c);
+    char j[720];
+    if (cfg_json(j, sizeof j, &c) > 0) publicar_estado(T_CONF, "config/state", j);
+}
+
 static void pub_uno(const prot_foto_t *f, int i)
 {
     if (i == T_VAL) pub_valvula(f);
@@ -164,7 +173,8 @@ static void pub_uno(const prot_foto_t *f, int i)
     else if (i == T_FLOT) pub_digital(T_FLOT, "flotador", f->flotador_agua ? "agua" : "sin_agua");
     else if (i == T_RED) pub_digital(T_RED, "red", f->red_presente ? "presente" : "ausente");
     else if (i == T_BAT) pub_bateria(f);
-    else pub_visibilidad(f);
+    else if (i == T_VIS) pub_visibilidad(f);
+    else pub_config();
 }
 
 /* FR-PUB-01: los tópicos que cambiaron desde lo último publicado */
@@ -189,6 +199,7 @@ static void pub_estados(const prot_foto_t *f, bool todo)
     uint32_t m = por_repetir();
     m |= todo || !s_hay_pub ? (1u << N_T) - 1u : cambios(f, &s_pub);
     s_forzar_val = s_forzar_bom = false;
+    if (s_forzar_conf) { s_forzar_conf = false; m |= 1u << T_CONF; }   /* se borra antes de leer la configuración */
     for (int i = 0; i < N_T; i++) if (m & 1u << i) pub_uno(f, i);
     s_pub = *f;
     s_hay_pub = true;
@@ -210,14 +221,6 @@ static void rechazo(const char *orden, const char *accion, const char *motivo)
     pub_evento(&ev);
 }
 
-static void pub_config(void)                     /* config/state completo, retain (§13.1) */
-{
-    cfg_t c;
-    config_actual(&c);
-    char j[720];
-    if (cfg_json(j, sizeof j, &c) > 0) publicar("config/state", j, 1, true);
-}
-
 /* config/set (§16): FR-CFG-A1…A5 */
 static void orden_config(const char *p, size_t n)
 {
@@ -231,7 +234,7 @@ static void orden_config(const char *p, size_t n)
     if (!ord_limite_admitir(&s_lim, ORDL_LIMITADA, seg_ahora())) { rechazo("config/set", param, "ocupado"); return; }   /* FR-ORD-05 */
     if (!config_guardar_y_aplicar(&c)) { rechazo("config/set", param, "payload"); return; }
     ESP_LOGI(TAG, "ord: config/set %s -> ok", param);                                     /* A6 */
-    pub_config();
+    s_forzar_conf = true;                                         /* FR-PUB-06: lo publica la tarea, en ≤ 100 ms */
     if (id == CFG_CASA_CERRADA && c.v[id] != antes) {                                     /* FR-CFG-A5 */
         cev_t ev = { .tipo = "casa_cerrada", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };
         ev.ts_valido = s_g.hora && s_g.hora(&ev.ts);
@@ -254,7 +257,6 @@ static void tarea(void *arg)
             s_entrar = false;
             pub_estados(&f, true);
             pub_medidas(&f, false);
-            pub_config();
             bool inactivas[8];                                       /* FR-CFG-A3: una vez tras guardar el portal */
             if (nodo_sondas_pendiente(inactivas)) {
                 cev_t ev = { .tipo = "sondas_config", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };

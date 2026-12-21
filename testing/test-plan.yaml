@@ -1107,7 +1107,7 @@ tests:
     verifies: [FR-PUB-06, FR-IO-07]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P51): la tarea del publicador sobre un MQTT falso con confirmaciones, reenvíos, rechazos y descartes: el último retenido de cada tópico de estado es el vigente en <= 5 s; una sola repetición, ninguna con la red sana; los eventos no se repiten
+      FSD 0.8.38 (P51): la tarea del publicador sobre un MQTT falso con confirmaciones, reenvíos, rechazos y descartes: el último retenido de cada tópico de estado es el vigente en <= 5 s; también config/state y tras caer el Wi-Fi o solo el broker; una sola repetición, ninguna con la red sana; los eventos no se repiten
     impl: "tests/host/test_publicador_tarea.c (ctest TC-PUB-A1-tarea)"
     status: not_run
   - id: TC-PUB-A7
@@ -1133,9 +1133,22 @@ tests:
     verifies: [FR-FUG-01, FR-FUG-02]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P49): una sonda se moja con su ADS1115 cayéndose: IN1 en <= 7 s desde el agua con cortes de 0,75 a 2 s, y en <= 5 s desde que el convertidor vuelve con cortes de 5, 10 y 30 s
+      FSD 0.8.38 (P49): una sonda se moja con su ADS1115 cayéndose: IN1 en <= 8 s desde el agua con cortes de 0,75 a 2 s, y en <= 6 s desde que el convertidor vuelve con cortes de 5, 10 y 30 s
     impl: "tests/host/test_ads_sueltos.c (ctest TC-IO-A8)"
     status: implemented
+  - id: TC-FUG-A10
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-FUG-01, FR-IO-06]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.38 (P52), casa abierta: con el ADS1115 caído o contestando a ratos (2 s sí y 2 s no, 1 de cada 5, la mitad al azar) y la sonda mojada, un evento fuga y un solo arranque del motor en <= 60 s; seca, con una lectura seca cada 4 buenas o con un valor viejo, nada; con el bloqueo quitado y la sonda aún mojada, vuelve a cerrar
+    impl: null   # PR de firmware aparte, riesgo alto
+    status: not_run
   - id: TC-VIG-A10
     shape: workflow
     kind: standard
@@ -1146,7 +1159,7 @@ tests:
     verifies: [FR-VIG-09]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P50): la 7 gana a todas y sale con cualquier cerrada_por; con la válvula sin cerrar salen las frases de agua abierta; la 8 dura hasta que el nodo reabra; con ciego=true la referencia es la 3; con las causas cambiando sale una vista en los últimos 15 s
+      FSD 0.8.38 (P50): la 7 gana a todas y sale con cualquier cerrada_por; con la válvula sin cerrar salen las frases de agua abierta; en cerrando esperan la 1, la 3 y la 7 (45 s como mucho); la 8 dura hasta que el nodo reabra, o hasta que vuelva la luz si la válvula no está cerrada; con ciego=true valen la 1, la 3 y la 5; con las causas cambiando sale una vista en los últimos 15 s, con la válvula y la casa del momento de enviar
     impl: null   # PR del hub
     status: not_run
   - id: TC-VIG-A11
@@ -1159,7 +1172,7 @@ tests:
     verifies: [FR-VIG-10]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
+      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; al arrancar HA, uno por lo que siga vigente en valvula/state y no se avisó; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: null   # PR del hub y de HA
     status: not_run
   - id: TC-VIG-A9
@@ -1182,11 +1195,11 @@ tests:
     phase: S2
     tier: field
     nivel: critico
-    verifies: [FR-VIG-09]
+    verifies: [FR-VIG-09, FR-VIG-10]
     needs: [field-site]
     expect: >
       FSD 0.8.34 (P46): en la puesta en marcha, con el sistema en vivo, provocar uno por uno los casos de la tabla de FR-VIG-09 que se puedan provocar sin riesgo (dos sondas sin lectura con la casa cerrada, una sola sonda, referencia caída, lector sin respuesta; los demás se publican desde otro cliente MQTT):
-      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con la casa abierta, las frases dicen que solo avisan
+      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con la casa abierta, las frases dicen que solo avisan. FSD 0.8.38: además, un aviso de fuga y uno de falla_valvula en el teléfono, con el hub apagado
     impl: null
     status: not_run
     xfail: {strict: true, reason: "se hace en la puesta en marcha en la villa (A-34), después de TC-VIG-A6 y del cableado de HA y hub"}
@@ -3689,7 +3702,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "revisión de la 0.8.37 (M7)", nota: "Las frases 1, 3, 5 y 7 dicen que el agua está cerrada o que se cierra sin mirar valvula/state: con la palanca abierta, la válvula en falla o el dueño abriendo en los 15 s en que vref sigue en falla, no es cierto. RESUELTO en la FSD 0.8.38 (P50; la 8 lleva el mismo cambio); falta el código del hub. DECIDIDO (Rafael, 21-dic, por medio del PM): con el agua abierta dirán «ojo: el agua puede estar abierta, revisa la válvula»; la 5 se redacta igual. Va en la ronda siguiente."}
   - {date: 2026-12-21, origen: "revisión del PR 221 (A1, A2, M4)", nota: "RESUELTO en la FSD 0.8.38 (P50, FR-VIG-10); falta el código del hub y de HA. DECIDIDO (Rafael, 21-dic, por medio del PM), para la ronda siguiente y antes de instalar el hub: (1) la frase de fuga (7) gana a las de falta de lectura; (2) HA manda por Telegram los eventos fuga y falla_valvula; (3) la frase 8 se mantiene mientras cerrada_por=bateria, hasta que el nodo reabra (V23)."}
   - {date: 2026-12-21, origen: "2.ª revisión de la 0.8.37 (N8)", nota: "Hub: si sin_dato dura más de 12 s con el agua cerrada por sondas, sale la 10 y después otra vez la 11. En un reinicio normal dura unos 4 s. Decidir si la 11 se mantiene durante sin_dato."}
-  - {date: 2026-12-21, origen: "revisión del PR 228 (R1)", nota: "Mientras se comprueba si un ADS1115 volvió (3 lecturas buenas seguidas) el nodo descarta 2 lecturas aunque digan mojada. Mejora posible: que una lectura mojada durante la comprobación cuente para la fuga (cerraría unos 2 s antes). Firmware, riesgo alto; no se decide en la 0.8.38."}
+  - {date: 2026-12-21, origen: "revisión del PR 228 (R1)", nota: "Mientras se comprueba si un ADS1115 volvió (3 lecturas buenas seguidas) el nodo descarta 2 lecturas aunque digan mojada. RESUELTO en la FSD 0.8.38 (P52, decidido por Rafael el 21-dic por medio del PM): esas lecturas cuentan para la fuga; falta el PR de firmware, riesgo alto."}
   - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}

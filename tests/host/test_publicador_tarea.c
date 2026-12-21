@@ -8,7 +8,7 @@
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-typedef struct { char t[64], d[200]; int qos, retain; uint32_t ms; } msg_t;
+typedef struct { char t[64], d[720]; int qos, retain; uint32_t ms; } msg_t;
 static msg_t g_m[4000];
 static int g_n, g_pasos;
 static uint32_t g_ms;
@@ -65,8 +65,9 @@ bool proteccion_respuesta(prot_resp_t *r, uint32_t e) { (void)r; (void)e; return
 bool proteccion_orden(int o) { (void)o; return true; }
 void medidor_lectura(med_lectura_t *l) { memset(l, 0, sizeof *l); }
 med_resultado_t medidor_permitir(int m, int *h) { (void)m; (void)h; return MED_EVENTO; }
-void config_actual(cfg_t *c) { cfg_fabrica(c); }
-bool config_guardar_y_aplicar(const cfg_t *c) { (void)c; return true; }
+static cfg_t g_cfg;
+void config_actual(cfg_t *c) { *c = g_cfg; }
+bool config_guardar_y_aplicar(const cfg_t *c) { g_cfg = *c; return true; }
 bool nodo_sondas_pendiente(bool i[8]) { (void)i; return false; }
 void nodo_sondas_hecho(void) {}
 
@@ -88,11 +89,18 @@ static const char *retenido(const char *suf)
     return "";
 }
 #define VIS(v, l, c) "{\"vref\":\"" v "\",\"lector\":\"" l "\",\"ciego\":" c "}"
+static void config_set(const char *p)
+{
+    esp_mqtt_event_t d; memset(&d, 0, sizeof d);
+    d.topic = (char *)"s/z/n/config/set"; d.topic_len = 16; d.data = (char *)p; d.data_len = d.total_data_len = (int)strlen(p);
+    publicador_mensaje(&d);
+}
 static void evento(const char *tipo) { cev_t e = { .tipo = tipo }; g_ev[g_nev++] = e; }
 
 int main(void)
 {
     const publicador_ganchos_t g = { cliente, operativo, NULL };
+    cfg_fabrica(&g_cfg);
     publicador_iniciar(&g, "s/z/n");
     pasos(20);
     OK(g_n == 0, "sin red no sale nada (%d)", g_n);
@@ -188,6 +196,18 @@ int main(void)
         g_foto.ciego = false; g_op = true; publicador_entrar_operativo(); pasos(12); g_freno = false; pasos(50);
         OK(!strcmp(retenido("visibilidad"), VIS("ok", "ok", "false")) && cuantos(m, "visibilidad") == 1 + k, "caída %d: %s, %d", k, retenido("visibilidad"), cuantos(m, "visibilidad"));
     }
+    /* (h) config/state: una vez al entrar y una por orden; dos órdenes con la red frenada dejan retenida la última */
+    pasos(700); m = g_n; publicador_entrar_operativo(); pasos(50);
+    OK(cuantos(m, "config/state") == 1 && strstr(retenido("config/state"), "\"casa_cerrada\":true"), "config al entrar: %d", cuantos(m, "config/state"));
+    m = g_n; config_set("{\"param\":\"casa_cerrada\",\"v\":false}"); uint32_t t0 = g_ms; pasos(50);
+    v = buscar(m, "config/state");
+    OK(v >= 0 && cuantos(m, "config/state") == 1 && g_m[v].ms - t0 <= 1000 && cuantos(m, "evento") == 1, "config/set: %d, eventos %d", cuantos(m, "config/state"), cuantos(m, "evento"));
+    pasos(700); g_freno = true; m = g_n;
+    config_set("{\"param\":\"casa_cerrada\",\"v\":true}"); pasos(120); config_set("{\"param\":\"casa_cerrada\",\"v\":false}"); pasos(20);
+    OK(cuantos(m, "config/state") == 2, "config frenada: %d", cuantos(m, "config/state"));
+    g_freno = false; pasos(50);
+    OK(strstr(retenido("config/state"), "\"casa_cerrada\":false"), "config/state viejo retenido");
+    OK(cuantos(m, "config/state") == 3, "config: %d publicaciones", cuantos(m, "config/state"));
     printf("publicador_tarea: %d fallos\n", fallos);
     return fallos != 0;
 }
