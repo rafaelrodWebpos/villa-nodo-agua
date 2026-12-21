@@ -1186,8 +1186,8 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
   ninguna lectura buena de ese convertidor, lo que se confirme con otras 4 muestras cuenta como fuga nueva, porque la sonda pudo secarse sin que nadie
   lo viera y la válvula abrirse con la palanca (V15). Mientras sea la misma fuga, la alarma local (FR-LOC-01 y 02) sigue sin cortes y
   sin empezar de nuevo entre lecturas; si el convertidor muere del todo, a los 60 s queda la indicación de sonda en falla. Límite
-  conocido: con la válvula trabada y un convertidor casi muerto (una lectura buena por minuto) puede haber hasta unos 13 intentos
-  del motor por hora, cada uno con su evento; es el lado seguro. Con la casa
+  conocido: con la válvula trabada y un convertidor que calla más de 60 s entre lecturas puede haber hasta unos 55 intentos del motor por
+  hora (unos 13 si solo da una lectura suelta por minuto), cada uno con su evento; es el lado seguro. Con la casa
   cerrada y 2 o más sondas activas en ese convertidor, `g_ciego` cierra antes (FR-SON-05).
 - **FR-FUG-02** [Must] [user] D4 (P2): con una fuga confirmada y la válvula en ABIERTA,
   el nodo deberá activar IN1 (cerrar) en ≤ 500 ms, sin ninguna condición de red.
