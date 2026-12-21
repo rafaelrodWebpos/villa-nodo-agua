@@ -603,3 +603,17 @@ El revisor independiente dio OPEN a los dos (`bbca240` y `6edd744`) y dejó esto
 - **N2 · Frase vieja por el tope de 45 s.** Puede salir la 1, «mantengo el agua cerrada», con la casa y el agua ya abiertas, y corregirse a los 92 s. Contar solo las causas vistas en los últimos 12 a 15 s.
 - **N3 · Pruebas que faltan:** no reiniciar `peor` al abrir otra ventana, no borrar `t0` cuando el tope calla, el orden 7 a 10 de `_GRAVEDAD`, `falla` que no borra `memo_fin` y `sin_dato` que bloquea la inferencia de la válvula.
 - **N4 · `falla_vref` entre `ciego`=true y `config/state`:** sale la 4, «solo aviso», con el agua cerrada, y se queda. Con `vis_ciego`=true, tomar `vref_cerrada`=true.
+
+## FSD 0.8.38 en SHUT (21-dic-2026, noche)
+
+El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alto. El PR vuelve a borrador. **Esperan a Rafael (por el PM):** M1, M5 y los plazos de FR-FUG-01.
+
+- **M1 (reproducido por el revisor).** Fila 8: cierre por batería, alguien abre con la palanca y vuelve la luz: `cerrada_por` sigue en `bateria` y la frase no termina. Propuesta: mantenerla solo con `estado` `cerrada` o `cerrando`; con otro, solo mientras `bateria`=`critica` y `red`=`ausente`.
+- **M2.** En `cerrando`, la 1, la 3 y la 7 dicen «mantengo el agua cerrada». Propuesta: esperan a `cerrada` o `falla`; si a los 45 s sigue `cerrando`, sale la de agua abierta.
+- **M3.** FR-PUB-06 (b) debe cubrir lo pendiente de antes de reconectar y la publicación con error que quedó en la cola. Partir (f) en caída de Wi-Fi (la cola se borra) y del broker (se conserva). Corregir la fila 5 de §4.12. El #231 ya lo hace y lo prueba.
+- **M4.** Una `fuga` publicada con HA reiniciándose se pierde. Propuesta para FR-VIG-10: al arrancar o reconectar, HA avisa también por el retenido `valvula/state` (`bloqueo_fuga`=true o `estado`=`falla`) si ese episodio no se avisó.
+- **M5 (reproducido por el revisor).** Con la casa abierta y un convertidor que contesta a ratos (2 s sí, 2 s no; o 1 de cada 5), una sonda mojada no cierra nunca; solo sale `falla_adc`. Viene de la regla de P49, ya en main.
+- **M6.** Regla (i): la variante de agua abierta y el estado de la casa se toman en el momento de enviar.
+- **Bajos.** El peor caso es 6,7 s desde el agua y 4,25 s desde que vuelve: proponen ≤ 8 s y ≤ 6 s. La prueba no cubre cortes de 2,25 a 4,75 s. La regla (k) debe cubrir las filas 1 y 5. `config/state` queda fuera de FR-PUB-06 y decide entre las frases 3/4 y 5/6. Un reenvío puede duplicar el aviso de FR-VIG-10. Falta `arranque` en la lista de estados. TC-VIG-A7 no lista FR-VIG-10.
+
+**#231 (firmware, FR-PUB-06):** borrador, sin revisión independiente; lleva dentro el #230. **Hub y HA (P50, FR-VIG-10, N1 a N4):** sin empezar; rama local `agua/a22-hub-p50` sin cambios. **Próximo paso:** con las respuestas, corregir el FSD y volver al mismo revisor con el diff desde `7d04e0c`; luego revisar el #231 y hacer el hub.
