@@ -183,8 +183,9 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         p->vref_falla = false;
         emitir(s, PEV_FALLA_VREF, 0, 0, 0, 0);
     }
-    vis_lectura(&p->vis_vref, p->vref_falla, !nominal, e->t_ms);
-    vis_lectura(&p->vis_lector, !p->ads_ok[2], p->ads_ok[2], e->t_ms);   /* 0x4A: nivel, presión y referencia */
+    bool nueva = p->ads_ok[2] && !e->ads_repetida[2];         /* P49: una lectura perdida no es buena: la cuenta empieza de nuevo */
+    vis_lectura(&p->vis_vref, p->vref_falla, !nominal && nueva, e->t_ms);
+    vis_lectura(&p->vis_lector, !p->ads_ok[2], nueva, e->t_ms);   /* 0x4A: nivel, presión y referencia */
     /* Sondas: clase (FR-SON-01) y falla (FR-SON-02); las inactivas no cuentan (FR-SON-03) */
     for (int i = 0; i < PROT_N_SONDAS; i++) {
         if (!p->cfg.sonda_activa[i]) {

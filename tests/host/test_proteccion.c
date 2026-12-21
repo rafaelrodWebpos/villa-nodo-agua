@@ -24,6 +24,7 @@ typedef struct {
     float presion_psi, vbat, i_a;
     float vref_real, v_a3;      /* referencia real de los lazos y lo que lee A3 */
     bool transductor_ok;
+    int rep2;                   /* P49: de cada rep2 ciclos, el 0x4A solo lee uno; el resto repite (0 = lee siempre) */
     bool flotador_agua, red, boton;
     bool sin_finales;           /* final perdido: borne de 12 V de los optos suelto, ningún final llega */
     bool nvs_falla;             /* FR-LOC-07 */
@@ -76,6 +77,7 @@ static void paso(sim_t *x)
     if (x->t % 250 == 0 && !pl->sin_medidas) {
         e.hay_medidas = true;
         for (int k = 0; k < 3; k++) e.ads_ok[k] = pl->ads_ok[k];
+        e.ads_repetida[2] = pl->ads_ok[2] && pl->rep2 && x->t / 250 % (uint32_t)pl->rep2;
         for (int i = 0; i < 8; i++) e.v_sonda[i] = F_SONDA[pl->sonda[i]] * pl->vref_real;
         e.v_ref = pl->v_a3;
         float cm = pl->nivel_pct_real / 100.0f * 200.0f;                /* altura útil 200 cm */
@@ -1258,6 +1260,13 @@ static void visibilidad(void)
     o.p.cfg.casa_cerrada = false;
     o.pl.v_a3 = 2.5f; correr(&o, 8000); OK(VREF(o) == PVIS_FALLA, "falla con la casa abierta");
     o.pl.v_a3 = 3.3f; correr(&o, 24000); OK(VREF(o) == PVIS_OK && !o.motor_movido_ms, "fin con la casa abierta");
+    /* P49: el 0x4A pierde 2 de cada 3 lecturas o 1 cada 14 s: `ok` no cambia, pero tras una falla no vuelve hasta 15 s completas */
+    o.pl.rep2 = 3; correr(&o, o.t + 30000); OK(VREF(o) == PVIS_OK && LECTOR(o) == PVIS_OK, "las repetidas no son una falla");
+    o.pl.ads_ok[2] = false; correr(&o, o.t + 6000); o.pl.ads_ok[2] = true;
+    correr(&o, o.t + 60000); OK(VREF(o) == PVIS_FALLA && LECTOR(o) == PVIS_FALLA, "ok con lecturas repetidas: %d %d", VREF(o), LECTOR(o));
+    for (int i = 0; i < 4; i++) { o.pl.rep2 = 0; correr(&o, o.t + 14000); o.pl.rep2 = 1000000; correr(&o, o.t + 250); }
+    OK(VREF(o) == PVIS_FALLA && LECTOR(o) == PVIS_FALLA, "ok con una perdida cada 14 s: %d %d", VREF(o), LECTOR(o));
+    o.pl.rep2 = 0; correr(&o, o.t + 15500); OK(VREF(o) == PVIS_OK && LECTOR(o) == PVIS_OK, "15 s completas");
 
     /* (i) el reloj de ms se desborda a mitad de la cuenta */
     static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0);
