@@ -15,6 +15,7 @@
 #define PROT_N_SONDAS 8
 #define PROT_PERIODO_MS 10u            /* paso de la tarea (FR-VAL-05: ≤ 100 ms con el antirrebote) */
 #define PROT_FALLA_SONDA_MS 5000u      /* FR-SON-02 */
+#define PROT_FUGA_OLVIDO_MS 60000u     /* P52: sin ninguna lectura buena tanto tiempo, lo mojado que venga es otra fuga */
 #define PROT_FALLA_VREF_MS 5000u       /* FR-SON-04 (FSD 0.7.1) */
 /* A-22: `ok` de `visibilidad` solo tras 3 × PROT_FALLA_VREF_MS seguidos de lecturas buenas. Solo cambia lo que se
  * publica: g_ciego, la válvula, el LED y los eventos siguen con sus propias reglas. */
@@ -174,6 +175,7 @@ typedef struct {
     int clase[PROT_N_SONDAS];           /* son_clase_t o -1 (ADS en falla) */
     bool mojada[PROT_N_SONDAS], confirmada[PROT_N_SONDAS];
     bool fuga_dicha[PROT_N_SONDAS];     /* P52: ya se dio la fuga de esta sonda y no ha habido una lectura buena sin agua */
+    uint32_t buena_ms[2];               /* última lectura buena del 0x48 y del 0x49 */
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
     uint32_t falla_desde_ms[PROT_N_SONDAS];
     bool ads_ok[ES_N_ADS];
