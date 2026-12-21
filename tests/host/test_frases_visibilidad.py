@@ -33,7 +33,7 @@ def sonda(n, e):
 def publica(e, previo=None, hasta=None):
     """Primera FRASE nueva del hub (episodio nuevo) con el estado quieto, llamándolo con el reloj cada segundo."""
     ep = (previo or {}).get("episodio", 0)
-    for t in range(0, (hasta or fv.ESTABILIZACION_S + 2)):
+    for t in range(0, (hasta or fv.LECTURA_S + 2)):
         out, previo = fv.evaluar(e, previo, t)
         if out and out["episodio"] != ep:
             return out
@@ -64,11 +64,11 @@ class CasosDeLaTabla(unittest.TestCase):
         self.assertEqual(sale(("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}),
                               ("valvula/state", {"cerrada_por": "bateria"})), 8)
         self.assertEqual(sale(("nivel_invalido", {"v": True})), 9)
-        self.assertEqual(sale(("valvula/state", {"cerrada_por": "sondas"})), 10)
+        self.assertEqual(sale(("valvula/state", {"estado": "cerrada", "cerrada_por": "sondas"})), 10)
 
     def test_ciego_solo_con_el_evento_no_se_queda_callado(self):
         # el evento llegó pero el hub aún no conoce las sondas: nunca silencio ante una pérdida de visibilidad
-        self.assertEqual(sale(CERRADA, ("evento", {"tipo": "ciego"})), 10)
+        self.assertEqual(sale(CERRADA, valv("cerrada", "orden"), ("evento", {"tipo": "ciego"})), 10)
 
     def test_dos_causas_sale_la_menor(self):
         self.assertEqual(sale(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "falla_adc"}),
@@ -750,6 +750,54 @@ class LectorYFrase11(unittest.TestCase):
         for por, fila in (("ninguno", None), ("orden", None), ("ejercicio", None), ("bateria", 10), ("fuga", 10)):
             self.assertEqual(sale(CERRADA, vis(), valv("cerrada", por)), fila, por)
         self.assertEqual(sale(CERRADA, vis(), ("valvula/state", {"estado": "cerrada", "cerrada_por": "fuga", "bloqueo_fuga": True})), 7)
+
+    def test_la_10_y_la_11_solo_con_la_valvula_cerrada(self):               # A1: dirían «agua cerrada» sin ser cierto
+        for val in ("abierta", "abriendo", "cerrando", "desconocida", "falla"):
+            for por in ("sondas", "bateria"):
+                self.assertIsNone(sale(CERRADA, vis(), valv(val, por)), (val, por))
+                self.assertIsNone(sale(CERRADA, valv(val, por)), (val, por))
+            self.assertIsNone(sale(CERRADA, valv(val, "sondas"), ("evento", {"tipo": "ciego"})), val)
+        self.assertIsNone(sale(CERRADA, vis(), ("valvula/state", {"cerrada_por": "sondas"})))
+
+    def test_la_palanca_quita_la_11(self):
+        h = Reinicio()
+        h.llega(CERRADA, SONDAS, vis(), segundos=60)
+        h.llega(valv("abierta", "sondas"), segundos=60)
+        self.assertEqual(h.ids(), [11, None])
+
+    def test_la_11_pide_15_s_seguidos_y_no_tiene_tope(self):
+        for bien, sale_11 in ((14, False), (17, True)):
+            h = Reinicio()
+            h.llega(CERRADA, vis(), SONDAS, sonda(1, "abierta"), sonda(2, "abierta"), segundos=60)
+            for _ in range(9):                                              # 5 min de cable flojo
+                h.llega(sonda(1, "seca"), sonda(2, "seca"), segundos=bien)
+                h.llega(sonda(1, "abierta"), sonda(2, "abierta"), segundos=25)
+            self.assertEqual(11 in h.ids(), sale_11, bien)
+            if not sale_11:
+                self.assertEqual(h.ids(), [1])
+
+    def test_la_11_no_sale_por_el_tope_con_parpadeo_rapido(self):
+        h = Reinicio()
+        h.llega(CERRADA, vis(), SONDAS, sonda(1, "abierta"), sonda(2, "abierta"), segundos=60)
+        for _ in range(30):
+            h.llega(sonda(1, "seca"), sonda(2, "seca"), segundos=5)
+            h.llega(sonda(1, "abierta"), sonda(2, "abierta"), segundos=5)
+        self.assertEqual(h.ids(), [1])
+
+    def test_la_11_sale_a_los_15_s(self):
+        for e, sale_a in ((estado(CERRADA, SONDAS, vis()), 15), (estado(CERRADA, SONDAS), 12)):    # la 10 sigue a los 12 s
+            previo = None
+            for t in range(sale_a + 1):
+                out, previo = fv.evaluar(e, previo, t)
+                self.assertEqual(bool(out), t == sale_a, (sale_a, t))
+
+    def test_un_ciego_de_la_cola_no_cuenta_si_el_retenido_dice_que_no(self):
+        self.assertIsNone(sale(CERRADA, vis(), valv("cerrada", "orden"), ("evento", {"tipo": "ciego"})))
+
+    def test_eventos_con_ok_retenido_por_edad(self):                        # FR-VIG-09 (g)
+        for edad, fila in ((None, 3), (9, 3), (10, None), (600, None)):
+            p = {"tipo": "falla_vref"} if edad is None else {"tipo": "falla_vref", "edad_s": edad}
+            self.assertEqual(sale(CERRADA, vis(), ("evento", p)), fila, edad)
 
     def test_la_11_aguanta_el_reinicio_del_hub_sin_repetirse(self):
         for primero in (True, False):

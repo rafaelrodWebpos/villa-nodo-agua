@@ -13,6 +13,8 @@ Reglas (FR-VIG-09):
     ganan a la 3 y la 4, porque lo cuentan todo. Se mantiene con `sin_dato` y tras un reinicio del hub; la 1 y la 2 ganan igual.
   - La 11 (P48) sale con el agua cerrada por `sondas` y la lectura de vuelta (`vref` y `lector` en `ok`, `ciego`=false). Es un
     estado, no un evento: se rehace con los retenidos. Sin `visibilidad` no hay prueba de que volvió y sale la 10.
+    Pide LECTURA_S seguidos, sin tope; mientras, sigue la frase que había.
+  - La 10 y la 11 solo salen con `estado`=`cerrada`: con la palanca abierta o la válvula en `falla` no son ciertas.
   - Una sola frase por episodio: la misma causa no repite; si la causa cambia, la frase nueva reemplaza a la anterior.
   - Cuando ya no hay ninguna causa, el episodio termina. El nodo no publica el fin de `ciego` ni el de `falla_vref`
     (FR-SON-06; solo log), así que el hub infiere solo lo que se puede probar:
@@ -55,6 +57,7 @@ import yaml
 _RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TEXTOS = os.path.join(_RAIZ, "ha", "avisos_texto.yaml")
 ESTABILIZACION_S = 12      # sin cambio de causa antes de publicar (cabe en el ≤ 1 min de FR-VIG-09 c)
+LECTURA_S = 15             # la 11 («ya puedo leer») pide 15 s seguidos y no tiene tope: un cable flojo no la repite (P48)
 TOPE_S = 45                # si la causa no se estabiliza, se publica la que haya a los 45 s
 COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con más edad y `ok` ya publicado es de algo que terminó
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
@@ -202,6 +205,8 @@ def causa(estado):
         return 8
     if estado["nivel_invalido"]:
         return 9
+    if estado["valvula"] != "cerrada":
+        return None                   # la 10 y la 11 dicen que el agua está cerrada: en falla, abierta o moviéndose, no
     if (estado["cerrada_por"] == "sondas" and estado["vis_ciego"] is False
             and estado["vis_vref"] == estado["vis_lector"] == "ok"):
         return 11
@@ -295,7 +300,8 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["t0"] = reloj                                # primer cambio desde la última frase
     if fila != prev["candidato"]:                         # causa nueva: empieza la ventana de estabilización
         prev["candidato"], prev["desde"] = fila, reloj
-    if reloj - prev["desde"] < ESTABILIZACION_S and reloj - prev["t0"] < TOPE_S:
+    quieta = reloj - prev["desde"]
+    if quieta < LECTURA_S if fila == 11 else (quieta < ESTABILIZACION_S and reloj - prev["t0"] < TOPE_S):
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
     prev.update({"id": fila, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
