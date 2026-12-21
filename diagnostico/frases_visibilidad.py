@@ -136,9 +136,8 @@ def aplicar(estado, tema, payload):
                 est["vref_cerrada"] = True
         elif t == "falla_vref" and est["vis_vref"] == "ok" and _evento_viejo(payload):
             pass
-        elif t == "falla_adc" and est["vis_lector"] is not None and (
-                payload.get("ads") != "0x4a" or (est["vis_lector"] == "ok" and _evento_viejo(payload))):
-            pass                             # los otros convertidores solo leen sondas: salen por `fuga/<n>`
+        elif t == "falla_adc" and est["vis_lector"] == "ok" and _evento_viejo(payload):
+            pass
         elif t == "falla_vref":
             est["vref"] = True
             est["vref_cerrada"] = estado["casa_cerrada"]     # True | False | None: la fila 3 pide casa cerrada al EMPEZAR
