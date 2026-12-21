@@ -332,7 +332,7 @@ def _env_ha():
 
 def aviso(topic, payload):
     """Evalúa la automatización como HA: condición y luego las variables en orden. None si no avisa."""
-    (auto,) = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"]
+    auto = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"][0]
     env = _env_ha()
     ahora = type("Ahora", (), {"timestamp": lambda self: AHORA})()
     ctx = {"trigger": DisparoMqtt(topic, payload), "now": lambda: ahora}
@@ -382,7 +382,7 @@ def test_no_avisa_de_otros_eventos_ni_nodos():
 
 
 def test_avisos_por_el_canal_de_mensajes_uno_por_evento():
-    (auto,) = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"]
+    auto = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"][0]
     assert auto["mode"] == "queued"
     assert auto["triggers"][0]["topic"] == "+/+/+/evento" and auto["triggers"][0]["qos"] == 1
     (rama,) = auto["actions"]

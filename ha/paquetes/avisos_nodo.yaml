@@ -7,6 +7,11 @@
 # La hora del evento es `ts` si viene; si no, la hora de llegada menos `edad_s` (FR-PUB-04).
 # Canal: script.villa_mensaje (Telegram, de HARNESS); mientras no exista, el aviso queda en las
 # notificaciones de HA y dice que no salió por Telegram (mismo gancho que la estación del tiempo).
+# FR-VIG-10: `fuga` y `falla_valvula` salen aparte, abajo, y no dependen del hub. El evento se puede perder (el nodo se
+# reinicia, o el cliente MQTT borra lo pendiente): si `valvula/state` lleva 30 s con `bloqueo_fuga`=true o `estado`=`falla`
+# y ese episodio no se avisó, sale el mismo texto con «no sé a qué hora». Cada uno lleva su episodio y su memoria, en
+# ayudantes que HA guarda aunque se reinicie. Los textos son los de ha/avisos_texto.yaml (lo comprueba la CI).
+# Un nodo de agua por casa (como la frase del hub). `script.agua_aviso` está en mantenimiento_agua.yaml.
 # El plazo de ≤ 1 min y el aviso en el teléfono se prueban en la puesta en marcha (nivel field);
 # aquí, la CI (tests/ha/test_vistas.py) comprueba el filtro y el texto de cada aviso.
 
@@ -54,3 +59,179 @@ automation:
             data:
               title: Nodo de agua
               message: "{{ mensaje }} (No salió por Telegram: falta script.villa_mensaje.)"
+
+  - id: agua_aviso_fuga_y_valvula
+    alias: Nodo de agua — aviso de fuga y de válvula trabada (evento)
+    mode: queued
+    max: 20
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/evento"
+        qos: 1
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('tipo') in ['fuga', 'falla_valvula'] }}
+    variables:
+      p: "{{ trigger.payload_json }}"
+      x: "{{ 'fuga' if p.tipo == 'fuga' else 'falla' }}"
+      ahora: "{{ now().timestamp() }}"
+      t_evento: "{{ p.ts if p.get('ts') is number else ahora | float(0) - (p.get('edad_s', 0) | float(0)) }}"
+      clave: "{{ p.get('sonda', '-') }}/{{ p.get('ts', '-') }}/"
+      vistos: "{{ states('input_text.agua_aviso_' ~ x ~ '_vistos') }}"
+      # el mismo evento en los últimos 60 s (reenvío de MQTT)
+      repetido: >-
+        {% set ns = namespace(si=false) %}
+        {%- for v in vistos.split(';') if v.startswith(clave) and ahora | float(0) - (v.split('/')[2] | float(0)) <= 60 -%}
+          {% set ns.si = true %}
+        {%- endfor -%}
+        {{ ns.si }}
+      # ya lo dijo el aviso por estado: el evento llegó tarde
+      dicho: "{{ t_evento | float(0) <= states('input_number.agua_aviso_' ~ x ~ '_estado_ts') | float(0) }}"
+      hora: "{{ t_evento | timestamp_custom('%d/%m %H:%M') }}"
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ not (repetido | bool or dicho | bool) }}"
+        then:
+          - action: script.agua_aviso
+            data:
+              mensaje: >-
+                {%- if x == 'fuga' -%}
+                  Fuga: una sonda se mojó ({{ hora }}); por seguridad el nodo cierra el agua.
+                {%- else -%}
+                  La válvula del agua no llegó al extremo cuando se le ordenó ({{ hora }}).
+                {%- endif -%}
+          # después de mandar: si el envío falla, el aviso por estado lo vuelve a intentar
+          - action: input_text.set_value
+            target:
+              entity_id: "input_text.agua_aviso_{{ x }}_vistos"
+            data:
+              value: "{{ (vistos.split(';') | select('search', '/') | list + [clave ~ (ahora | int(0))])[-5:] | join(';') }}"
+          # cuenta para el episodio de ahora o, si el estado todavía no llegó, para el que empiece en 60 s: nunca para dos
+          - if:
+              - condition: template
+                value_template: "{{ states('binary_sensor.agua_aviso_' ~ x ~ '_estado') == 'on' }}"
+            then:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: "input_boolean.agua_aviso_{{ x }}_dado"
+            else:
+              - action: input_number.set_value
+                target:
+                  entity_id: "input_number.agua_aviso_{{ x }}_ts"
+                data:
+                  value: "{{ t_evento | int(0) }}"
+
+  - id: agua_aviso_por_estado
+    alias: Nodo de agua — aviso de fuga y de válvula trabada (si el evento no llegó)
+    mode: queued
+    max: 20
+    triggers:
+      - {trigger: state, entity_id: binary_sensor.agua_aviso_fuga_estado, to: "on", for: "00:00:30", id: fuga}
+      - {trigger: state, entity_id: binary_sensor.agua_aviso_falla_estado, to: "on", for: "00:00:30", id: falla}
+      - {trigger: state, entity_id: binary_sensor.agua_aviso_fuga_estado, to: "off", id: fuga}
+      - {trigger: state, entity_id: binary_sensor.agua_aviso_falla_estado, to: "off", id: falla}
+      - {trigger: homeassistant, event: start, id: arranque}      # HA repone el sensor ya en «on»: no hay cambio que lo dispare
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id == 'arranque' }}"
+        then:
+          - delay: "00:00:30"
+          - action: script.agua_aviso_estado
+            data: {x: fuga}
+          - action: script.agua_aviso_estado
+            data: {x: falla}
+        else:
+          - action: script.agua_aviso_estado
+            data:
+              x: "{{ trigger.id }}"
+
+# Lo que dice `valvula/state`. Con disparador MQTT el valor se guarda si cae el broker y HA lo repone al arrancar.
+template:
+  - triggers:
+      - trigger: mqtt
+        topic: "+/+/+/valvula/state"
+        qos: 1
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('estado') is string and trigger.payload_json.get('bloqueo_fuga') is boolean }}
+    binary_sensor:
+      - name: Agua aviso fuga estado
+        unique_id: agua_aviso_fuga_estado
+        state: "{{ trigger.payload_json.bloqueo_fuga }}"
+      - name: Agua aviso falla estado
+        unique_id: agua_aviso_falla_estado
+        state: "{{ trigger.payload_json.estado == 'falla' }}"
+
+script:
+  agua_aviso_estado:
+    alias: Nodo de agua — avisa por el estado, una vez por episodio
+    mode: queued
+    max: 10
+    fields:
+      x: {description: fuga o falla, required: true}
+    variables:
+      sensor: "binary_sensor.agua_aviso_{{ x }}_estado"
+      desde: "{{ states[sensor].last_changed | as_timestamp if states[sensor] else 0 }}"
+      ahora: "{{ now().timestamp() }}"
+      encendido: "{{ states(sensor) == 'on' and ahora | float(0) - desde | float(0) >= 29 }}"
+      dado: "{{ states('input_boolean.agua_aviso_' ~ x ~ '_dado') == 'on' }}"
+      # el evento llegó un instante antes que el estado
+      con_evento: "{{ states('input_number.agua_aviso_' ~ x ~ '_ts') | float(0) >= desde | float(0) - 60 }}"
+    sequence:
+      - if:
+          - condition: template
+            value_template: "{{ states(sensor) == 'off' }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: "input_boolean.agua_aviso_{{ x }}_dado"
+      - if:
+          - condition: template
+            value_template: "{{ encendido | bool and not dado | bool }}"
+        then:
+          - if:
+              - condition: template
+                value_template: "{{ not con_evento | bool }}"
+            then:
+              - action: script.agua_aviso
+                data:
+                  mensaje: >-
+                    {%- if x == 'fuga' -%}
+                      Fuga: una sonda se mojó (no sé a qué hora); por seguridad el nodo cierra el agua.
+                    {%- else -%}
+                      La válvula del agua no llegó al extremo cuando se le ordenó (no sé a qué hora).
+                    {%- endif -%}
+              - action: input_number.set_value
+                target:
+                  entity_id: "input_number.agua_aviso_{{ x }}_estado_ts"
+                data:
+                  value: "{{ ahora | int(0) }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.agua_aviso_{{ x }}_ts"
+            data:
+              value: 0
+          - action: input_boolean.turn_on
+            target:
+              entity_id: "input_boolean.agua_aviso_{{ x }}_dado"
+
+# Memoria de los avisos. Sin `initial`: HA repone el último valor al arrancar.
+input_boolean:
+  agua_aviso_fuga_dado: {name: Agua aviso de fuga ya dado}
+  agua_aviso_falla_dado: {name: Agua aviso de válvula ya dado}
+input_number:
+  agua_aviso_fuga_ts: {name: Agua hora del evento de fuga sin episodio, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_falla_ts: {name: Agua hora del evento de válvula sin episodio, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_fuga_estado_ts: {name: Agua hora del último aviso de fuga por estado, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_falla_estado_ts: {name: Agua hora del último aviso de válvula por estado, min: 0, max: 9999999999, step: 1, mode: box}
+input_text:
+  agua_aviso_fuga_vistos: {name: Agua últimos eventos de fuga, max: 255}
+  agua_aviso_falla_vistos: {name: Agua últimos eventos de válvula, max: 255}

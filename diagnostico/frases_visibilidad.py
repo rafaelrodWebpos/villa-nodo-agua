@@ -297,10 +297,10 @@ def _salida(prev, act, tabla, ahora):
             "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act}
 
 
-def _la_mas_grave_vista(vistas, reloj, estado):
-    """Regla (i): de las causas de los últimos VISTA_S, la más prioritaria que no contradiga la casa ni la válvula de ahora."""
+def _la_mas_grave_vista(vistas, estado):
+    """Regla (i): de las causas de los últimos VISTA_S (`vistas`), la más prioritaria que no contradiga la casa ni la válvula de ahora."""
     cerrada = _casa_cerrada(estado)
-    filas = [f for f, t in vistas.items() if reloj - t <= VISTA_S and f != 11
+    filas = [f for f in vistas if f != 11
              and not (f in (1, 3, 5) and not cerrada) and not (f in (4, 6) and cerrada)
              and not (f == 10 and estado["valvula"] != "cerrada")]
     return min(filas, key=_GRAVEDAD.index, default=None)
@@ -346,7 +346,7 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         if ab is not None and reloj - prev["desde"] >= (LECTURA_S if fila == 11 else ESTABILIZACION_S):
             sale = fila
     if sale == "-" and prev["t0"] is not None and reloj - prev["t0"] >= TOPE_S:      # no se estabiliza (regla i)
-        grave = _la_mas_grave_vista(prev["vistas"], reloj, estado)
+        grave = _la_mas_grave_vista(prev["vistas"], estado)
         ab = _abierta(grave, estado, tabla, vencida)
         if grave is not None and ab is not None:          # el fin y la 11 nunca salen por el tope
             prev["t0"] = None

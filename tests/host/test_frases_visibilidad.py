@@ -1100,9 +1100,33 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
         h = Reinicio()
         for k in range(30):
             h.llega(CERRADA, valv("cerrada" if k % 2 == 0 else "abierta", "sondas"), segundos=5)
-        for s in h.salidas:
-            self.assertIn(s["id"], (None, 10))
-        self.assertNotIn(None, h.ids())
+            for s in h.salidas:
+                if s["id"] == 10 and s["t"] >= h.t - 5:
+                    self.assertEqual(h.e["valvula"], "cerrada")
+        self.assertEqual(set(h.ids()), {10})
+
+    def test_el_tope_no_saca_una_causa_de_la_otra_casa(self):
+        h = Reinicio()
+        for k in range(20):                                                  # hasta los 40 s la 1 y la 2; después se abre la casa
+            casa = (CERRADA, valv("cerrada", "orden"), sonda(1, "abierta"), sonda(2, "seca" if k % 2 else "abierta")) if k < 10 else (
+                ABIERTA, valv("abierta", "ninguno"), sonda(2, "seca"), sonda(1, "abierta" if k % 2 else "seca"))
+            h.llega(*casa, segundos=4)
+        self.assertEqual(h.ids()[0], 2)
+        h = Reinicio()
+        for k in range(20):                                                  # lo mismo con la 6 y la 9 al cerrar la casa
+            lector = "falla" if k < 10 and k % 2 else "ok"
+            h.llega(ABIERTA if k < 10 else CERRADA, vis("ok", lector), ("nivel_invalido", {"v": k % 2 == 0}), segundos=4)
+        self.assertEqual(h.ids()[0], 9)
+
+    def test_cerrando_otra_vez_empieza_a_contar_de_nuevo(self):
+        h = Reinicio()
+        h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=10)
+        h.llega(valv("abierta", "ninguno", bloqueo_fuga=False), segundos=60)
+        h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+        self.assertEqual(h.ids(), [])
+
+    def test_la_bateria_con_el_motor_cerrando_y_la_luz_de_vuelta(self):
+        self.assertEqual(sale(LUZ, valv("cerrando", "bateria")), 8)
 
     def test_reinicio_con_la_frase_de_agua_abierta(self):
         h = Reinicio()

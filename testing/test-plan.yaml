@@ -1160,8 +1160,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.38 (P50): la 7 gana a todas y sale con cualquier cerrada_por; con la válvula sin cerrar salen las frases de agua abierta; en cerrando esperan la 1, la 3 y la 7 (45 s como mucho); la 8 dura hasta que el nodo reabra, o hasta que vuelva la luz si la válvula no está cerrada; con ciego=true valen la 1, la 3 y la 5; con las causas cambiando sale una vista en los últimos 15 s, con la válvula y la casa del momento de enviar
-    impl: null   # PR del hub
-    status: not_run
+    impl: "tests/host/test_frases_visibilidad.py (FugaPrimeroYAguaAbierta)"
+    status: implemented
   - id: TC-VIG-A11
     shape: workflow
     kind: standard
@@ -1173,8 +1173,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
-    impl: null   # PR del hub y de HA
-    status: not_run
+    impl: "tests/ha/test_avisos_criticos.py"
+    status: implemented
   - id: TC-VIG-A9
     shape: workflow
     kind: standard
