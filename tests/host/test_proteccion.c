@@ -27,6 +27,7 @@ typedef struct {
     bool flotador_agua, red, boton;
     bool sin_finales;           /* final perdido: borne de 12 V de los optos suelto, ningún final llega */
     bool nvs_falla;             /* FR-LOC-07 */
+    bool sin_medidas;           /* la tarea de medidas no entrega lecturas nuevas */
     bool hora_valida; int hora_local; uint32_t ahora_s;
 } planta_t;
 
@@ -72,7 +73,7 @@ static void paso(sim_t *x)
                          .ahora_s = pl->ahora_s + (uint32_t)(dh * 3600),
                          .orden = x->orden, .nvs_falla = pl->nvs_falla };
     x->orden = PORD_NINGUNA;
-    if (x->t % 250 == 0) {
+    if (x->t % 250 == 0 && !pl->sin_medidas) {
         e.hay_medidas = true;
         for (int k = 0; k < 3; k++) e.ads_ok[k] = pl->ads_ok[k];
         for (int i = 0; i < 8; i++) e.v_sonda[i] = F_SONDA[pl->sonda[i]] * pl->vref_real;
@@ -1170,6 +1171,101 @@ static void eje_reinicio(void)
        cuantos(&x, PEV_VAL, 14));
 }
 
+/* A-22: `visibilidad`. Corre hasta `hasta` y devuelve el primer instante en que vis_vref llega a `est` (UINT32_MAX si no) */
+static uint32_t vis_hasta(sim_t *x, prot_vis_estado_t est, uint32_t hasta)
+{
+    uint32_t t = UINT32_MAX;
+    while (x->t < hasta) { paso(x); if (x->p.vis_vref.estado == est && t == UINT32_MAX) t = x->t; }
+    return t;
+}
+#define VREF(x) ((x).p.vis_vref.estado)
+#define LECTOR(x) ((x).p.vis_lector.estado)
+
+static void visibilidad(void)
+{
+    /* (a) arranque sano: sin_dato hasta 15 s de lecturas buenas, luego ok y nada más */
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    uint32_t t = vis_hasta(&x, PVIS_FALLA, 14900);
+    OK(t == UINT32_MAX && VREF(x) == PVIS_SIN_DATO && LECTOR(x) == PVIS_SIN_DATO, "arranque: %d %d", VREF(x), LECTOR(x));
+    correr(&x, 15500);
+    OK(VREF(x) == PVIS_OK && LECTOR(x) == PVIS_OK, "ok tras 15 s: %d %d", VREF(x), LECTOR(x));
+
+    /* (b) falla a los 5 s, como el evento; el fin, a los 15 s seguidos, aunque g_ciego termine con la primera lectura buena */
+    correr(&x, 20000);
+    x.pl.v_a3 = 2.5f;
+    uint32_t t0 = x.t;
+    t = vis_hasta(&x, PVIS_FALLA, t0 + 10000);
+    OK(t - t0 >= 5000 && t - t0 <= 5300 && t - cuando(&x, PEV_FALLA_VREF, 1, t0) <= 10, "falla a los %u ms", t - t0);
+    OK(LECTOR(x) == PVIS_OK, "el lector responde aunque la referencia falle");
+    x.pl.v_a3 = 3.3f; t0 = x.t;
+    correr(&x, t0 + 1000);
+    OK(!x.p.vref_falla && !prot_g_ciego(&x.p) && VREF(x) == PVIS_FALLA, "el nodo ya ve; lo publicado espera");
+    t = vis_hasta(&x, PVIS_OK, t0 + 40000);
+    OK(t - t0 >= 15000 && t - t0 <= 15300 && VREF(x) == PVIS_OK, "ok a los %u ms", t - t0);
+
+    /* (c) un corte de menos de 5 s con todo bien no es falla, y no quita el ok */
+    x.pl.v_a3 = 2.5f; correr(&x, x.t + 4000); x.pl.v_a3 = 3.3f;
+    t = vis_hasta(&x, PVIS_FALLA, x.t + 3000);
+    OK(t == UINT32_MAX && VREF(x) == PVIS_OK, "corte de 4 s");
+
+    /* (d) cable flojo tras una falla: ningún ok mientras no haya 15 s seguidos (2 s sí y 2 s no; una mala cada 14 s) */
+    x.pl.v_a3 = 2.5f; correr(&x, x.t + 6000);
+    for (int i = 0; i < 30; i++) {
+        x.pl.v_a3 = i % 2 ? 2.5f : 3.3f;
+        OK(vis_hasta(&x, PVIS_OK, x.t + 2000) == UINT32_MAX, "ok con el cable flojo (%d)", i);
+    }
+    for (int i = 0; i < 5; i++) {
+        x.pl.v_a3 = 3.3f; OK(vis_hasta(&x, PVIS_OK, x.t + 14000) == UINT32_MAX, "ok con una lectura mala cada 14 s (%d)", i);
+        x.pl.v_a3 = 2.5f; OK(vis_hasta(&x, PVIS_OK, x.t + (i ? 250 : 2000)) == UINT32_MAX, "ok durante una lectura mala (%d)", i);
+    }
+    x.pl.v_a3 = 3.3f; t0 = x.t;
+    t = vis_hasta(&x, PVIS_OK, t0 + 20000);
+    OK(t - t0 >= 15000 && t - t0 <= 15300, "arreglado el cable, ok a los %u ms", t - t0);
+
+    /* (e) reinicio con la falla: sin_dato → falla. Reinicio con la referencia ya buena: sin_dato → ok, nunca falla */
+    static sim_t f; sim_iniciar(&f, &LIMPIO, 1.0);
+    f.pl.v_a3 = 0.0f;
+    correr(&f, 4900); OK(VREF(f) == PVIS_SIN_DATO, "antes de 5 s no se sabe");
+    correr(&f, 5500); OK(VREF(f) == PVIS_FALLA && LECTOR(f) == PVIS_SIN_DATO, "arranque con la falla: %d %d", VREF(f), LECTOR(f));
+
+    /* (f) cae el convertidor 0x4A: el lector ya, la referencia a los 5 s; vuelven a los 15 s. Con otro, nada */
+    static sim_t a; sim_iniciar(&a, &LIMPIO, 1.0);
+    correr(&a, 16000);
+    a.pl.ads_ok[0] = false; correr(&a, a.t + 6000);
+    OK(LECTOR(a) == PVIS_OK && VREF(a) == PVIS_OK, "el 0x48 no es el lector");
+    a.pl.ads_ok[0] = true; a.pl.ads_ok[2] = false; correr(&a, a.t + 300);
+    OK(LECTOR(a) == PVIS_FALLA && VREF(a) == PVIS_OK, "lector en falla con falla_adc");
+    correr(&a, a.t + 5000); OK(VREF(a) == PVIS_FALLA, "la referencia, a los 5 s");
+    for (int i = 0; i < 6; i++) {                       /* responde una vez de cada varias */
+        a.pl.ads_ok[2] = true; correr(&a, a.t + 250); a.pl.ads_ok[2] = false; correr(&a, a.t + 5000);
+        OK(LECTOR(a) == PVIS_FALLA, "lector intermitente (%d)", i);
+    }
+    a.pl.ads_ok[2] = true; correr(&a, a.t + 14000);
+    OK(LECTOR(a) == PVIS_FALLA && VREF(a) == PVIS_FALLA, "todavía no hay 15 s");
+    correr(&a, a.t + 1500); OK(LECTOR(a) == PVIS_OK && VREF(a) == PVIS_OK, "vuelven los dos");
+
+    /* (g) lecturas que se demoran: 2 s sin ellas no reinician la cuenta; más de 5 s, sí */
+    static sim_t l; sim_iniciar(&l, &LIMPIO, 1.0);
+    correr(&l, 8000); l.pl.sin_medidas = true; correr(&l, 10000); l.pl.sin_medidas = false;
+    correr(&l, 15500); OK(VREF(l) == PVIS_OK, "un hueco corto no reinicia la cuenta");
+    static sim_t h; sim_iniciar(&h, &LIMPIO, 1.0);
+    correr(&h, 5000); h.pl.sin_medidas = true; correr(&h, 25000); h.pl.sin_medidas = false;
+    t = vis_hasta(&h, PVIS_OK, 45000);
+    OK(t >= 40000 && t <= 40300, "20 s sin lecturas no cuentan como buenas: ok a los %u ms", t);
+
+    /* (h) casa abierta: el fin también se ve, y la válvula no se mueve */
+    static sim_t o; sim_iniciar(&o, &LIMPIO, 1.0);
+    o.p.cfg.casa_cerrada = false;
+    o.pl.v_a3 = 2.5f; correr(&o, 8000); OK(VREF(o) == PVIS_FALLA, "falla con la casa abierta");
+    o.pl.v_a3 = 3.3f; correr(&o, 24000); OK(VREF(o) == PVIS_OK && !o.motor_movido_ms, "fin con la casa abierta");
+
+    /* (i) el reloj de ms se desborda a mitad de la cuenta */
+    static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0);
+    w.base_ms = 0x100000000ull - 7000;
+    correr(&w, 14900); OK(VREF(w) == PVIS_SIN_DATO, "desborde: ok antes de tiempo");
+    correr(&w, 15500); OK(VREF(w) == PVIS_OK, "desborde: %d", VREF(w));
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -1192,6 +1288,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "vref")) vref();
     else if (!strcmp(c, "ciego")) ciego();
     else if (!strcmp(c, "falla_vref")) falla_vref();
+    else if (!strcmp(c, "visibilidad")) visibilidad();
     else if (!strcmp(c, "ciego_evento")) ciego_evento();
     else if (!strcmp(c, "peor_ciclo")) peor_ciclo();
     else if (!strcmp(c, "rearme_reinicio")) rearme_reinicio();

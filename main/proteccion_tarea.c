@@ -240,6 +240,7 @@ static void foto(prot_t *p)                     /* en la tarea de protección, t
     f.bateria_conocida = p->bateria_conocida; f.bateria = p->bateria; f.vbat = p->vbat;
     f.nivel_valido = p->nivel_valido; f.nivel_cm = p->nivel_cm; f.nivel_pct = p->nivel_pct;
     f.presion_valida = p->presion_valida; f.presion_psi = p->presion_psi; f.i_rms = p->i_rms;
+    f.vis_vref = p->vis_vref.estado; f.vis_lector = p->vis_lector.estado; f.ciego = p->ciego_activo;
     xSemaphoreTake(s_mux, portMAX_DELAY);
     s_foto = f;
     xSemaphoreGive(s_mux);
