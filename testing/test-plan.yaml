@@ -1081,7 +1081,7 @@ tests:
     verifies: [FR-IO-07]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.37 (P48): los casos host del contrato de FR-IO-07 (casos (a) a (i), cada uno desde su estado inicial): falla con el evento, ok a los 15 s (+0,3 s) de la última lectura mala, sin_dato hasta decidir; la válvula se mueve igual que en la 0.8.36
+      FSD 0.8.37 (P48): los casos host del contrato de FR-IO-07 (casos (a) a (k), cada uno desde su estado inicial): falla con el evento, ok a los 15 s (+0,3 s) de la última lectura mala, sin_dato hasta decidir; la válvula se mueve igual que en la 0.8.36
     impl: null   # código y prueba en el PR #222 (test_proteccion.c, caso visibilidad), sin unir
     status: not_run
   - id: TC-PUB-A5
@@ -3605,7 +3605,9 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-20, origen: "auditoría U-18 (U18 B13, B14, B15, B17), P07-4", nota: "HECHO en host B13, B14 y B15 (A-22, 21-dic), falta la revisión independiente; B17 se mide en TC-VIG-A7. Hub, pruebas y detalles: borrar memo_fin solo si el cerrada_por nuevo es distinto (B13); pruebas para los mutantes sembrar el id 3 o 4 sin vref_cerrada, no sembrar ciego y manual que no se limpia (B14); reponer vref_cerrada al deshacer el fin por la palanca (B15); plazo de 50 s en el peor caso, medirlo en TC-VIG-A7 (B17)."}
   - {date: 2026-12-20, origen: "P07-4, tabla de frases de FR-VIG-09", nota: "La tabla no tiene frase para dos o más sondas de fuga sin lectura con la casa abierta (la fila 1 es solo con la casa cerrada y la fila 2 dice «una sonda»). El hub usa la fila 2 en ese caso para no quedar callado; decidir si la tabla lleva una fila propia o si la fila 2 cambia de redacción."}
   - {date: 2026-12-21, origen: "revisión de la 0.8.37 (M6)", nota: "PRIORIDAD ALTA. La tarea de medidas no está en el watchdog: si se cuelga sin reiniciar el nodo, visibilidad, nivel y fuga/<n> conservan el último valor y tampoco se detectan fugas, sin ningún aviso. Propuesta: que la tarea de protección declare la falla (lado seguro) si pasan más de 5 s sin medidas nuevas, y meter la tarea de medidas en el watchdog. Firmware, riesgo alto."}
-  - {date: 2026-12-21, origen: "revisión de la 0.8.37 (M7)", nota: "Las frases 1, 3 y 7 dicen «mantengo el agua cerrada» sin mirar valvula/state: con la palanca abierta, la válvula en falla o el dueño abriendo en los 15 s en que vref sigue en falla, no es cierto. Falta decidir el texto con el agua abierta; es redacción para el propietario."}
+  - {date: 2026-12-21, origen: "revisión de la 0.8.37 (M7)", nota: "Las frases 1, 3, 5 y 7 dicen que el agua está cerrada o que se cierra sin mirar valvula/state: con la palanca abierta, la válvula en falla o el dueño abriendo en los 15 s en que vref sigue en falla, no es cierto. DECIDIDO (Rafael, 21-dic, por medio del PM): con el agua abierta dirán «ojo: el agua puede estar abierta, revisa la válvula»; la 5 se redacta igual. Va en la ronda siguiente."}
+  - {date: 2026-12-21, origen: "revisión del PR 221 (A1, A2, M4)", nota: "DECIDIDO (Rafael, 21-dic, por medio del PM), para la ronda siguiente y antes de instalar el hub: (1) la frase de fuga (7) gana a las de falta de lectura; (2) HA manda por Telegram los eventos fuga y falla_valvula; (3) la frase 8 se mantiene mientras cerrada_por=bateria, hasta que el nodo reabra (V23)."}
+  - {date: 2026-12-21, origen: "2.ª revisión de la 0.8.37 (N8)", nota: "Hub: si sin_dato dura más de 12 s con el agua cerrada por sondas, sale la 10 y después otra vez la 11. En un reinicio normal dura unos 4 s. Decidir si la 11 se mantiene durante sin_dato."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
