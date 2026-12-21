@@ -1,5 +1,5 @@
 /* A-22 · TC-PUB-A5 · FR-IO-07: el enlace entre el núcleo y el publicador, `foto()` de main/proteccion_tarea.c de verdad.
- * Y el paso de las lecturas a la protección (P52). Solo se corren esas funciones; el resto del archivo se compila y su hardware queda sin resolver a propósito. */
+ * Solo se corren foto() y proteccion_foto(); el resto del archivo se compila y su hardware queda sin resolver a propósito. */
 #include "../../main/proteccion_tarea.c"
 
 int64_t esp_timer_get_time(void) { return 0; }
@@ -18,7 +18,7 @@ int main(void)
         proteccion_foto(&f);
         OK(f.vis_vref == (int)E[i] && f.vis_lector == (int)E[j] && f.ciego == (bool)c, "foto(%d, %d, %d) = %d, %d, %d", i, j, c, f.vis_vref, f.vis_lector, f.ciego);
     }
-    /* Cada marca de cada convertidor llega a la protección, por separado */
+    /* P52: cada marca de cada convertidor llega a la protección, por separado: dejar_medidas() y tomar_medidas() */
     uint32_t seq = 0;
     for (int b = 0; b < 1 << (3 * ES_N_ADS); b++) {
         es_ads_t a[ES_N_ADS] = { 0 };
