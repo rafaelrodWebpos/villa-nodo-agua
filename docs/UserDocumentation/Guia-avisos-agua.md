@@ -53,7 +53,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 
 ## Lo que dice el sistema cuando pierde visibilidad
 
-Cuando el sistema deja de ver algo y toma una medida de seguridad, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, sale la primera de esta lista.
+Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a verlo con el agua todavía cerrada, el mensaje es una sola frase, igual por Telegram, en las tablets y en el diagnóstico. Si hay dos causas a la vez, sale la primera de esta lista; la única excepción es el lector de medidas, que gana a la referencia porque lo cuenta todo.
 
 | Cuando… | Dice |
 |---|---|
@@ -66,7 +66,8 @@ Cuando el sistema deja de ver algo y toma una medida de seguridad, el mensaje es
 | Fuga confirmada y agua cerrada | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
 | Batería crítica sin luz de la red | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
 | El nivel de la cisterna no es válido (dos publicaciones seguidas) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
-| Cualquier otro cierre por seguridad que no sea una orden ni el ejercicio de la válvula y no tenga frase propia arriba | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
+| Cualquier otro cierre por seguridad que no sea una orden ni el ejercicio de la válvula y no tenga frase propia en esta lista | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
+| Las sondas vuelven a leer bien y el agua sigue cerrada | «Ya puedo leer las sondas de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 
 ## Si no llega ningún aviso
 - Si el panel de Home Assistant no muestra el estado del agua o el nodo figura «sin conexión», es probable que haya caído la red, el servidor o la corriente. **El nodo sigue protegiendo solo** y cuando vuelva la conexión manda lo que pasó (con la hora en que ocurrió).
