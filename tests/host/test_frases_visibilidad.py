@@ -377,7 +377,10 @@ class FinDeLaReferencia(unittest.TestCase):
     def test_un_manual_atrasado_no_revive_un_ciego_terminado(self):                    # M3
         e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"}), valv("cerrada", "sondas"),
                    valv("abierta", "ninguno"), sonda(1, "seca"), sonda(2, "seca"), MANUAL)
+        self.assertFalse(e["ciego"])
         self.assertIsNone(fv.causa(e))
+        e = estado(CERRADA, sonda(1, "seca"), valv("cerrada", "sondas"), VREF, ("evento", {"tipo": "ciego"}), valv("abierta", "ninguno"), MANUAL)
+        self.assertTrue(e["ciego"] and e["vref"])                           # con la referencia caída sí se repone
 
     def test_un_convertidor_de_sondas_no_es_el_lector(self):                           # M5
         for ads, fila in (("0x48", None), ("0x49", None), ("0x4a", 6)):
@@ -436,11 +439,14 @@ class FinDeLaReferencia(unittest.TestCase):
         e = estado(CERRADA, valv("cerrada", "sondas"), VREF, valv("abriendo", "ninguno"), valv("abierta", "ninguno"),
                    valv("abierta", "ninguno"), valv("desconocida", "ninguno"), MANUAL)
         self.assertFalse(e["vref"])
+        e = estado(CERRADA, valv("cerrada", "sondas"), VREF, valv("abierta", "ninguno"), valv("desconocida", "ninguno"), MANUAL)
+        self.assertFalse(e["vref"])                                        # sin haber visto `abriendo`
 
     def test_la_marca_de_la_palanca_solo_vale_para_el_estado_siguiente(self):        # B14, M15
         e = estado(CERRADA, valv("cerrada", "sondas"), VREF, MANUAL, valv("desconocida", "sondas"),
-                   valv("cerrada", "sondas"), valv("abriendo", "ninguno"))
-        self.assertFalse(e["vref"])
+                   valv("cerrada", "sondas"))
+        for abre in ("abriendo", "abierta"):
+            self.assertFalse(fv.aplicar(e, *valv(abre, "ninguno"))["vref"], abre)
 
 
 class CausasTapadas(unittest.TestCase):
