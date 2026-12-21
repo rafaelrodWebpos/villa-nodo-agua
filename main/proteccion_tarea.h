@@ -33,6 +33,7 @@ typedef struct {
     bool nivel_valido; float nivel_cm, nivel_pct;
     bool presion_valida; float presion_psi;
     float i_rms;
+    int vis_vref, vis_lector; bool ciego;   /* A-22: prot_vis_estado_t y g_ciego */
 } prot_foto_t;
 void proteccion_foto(prot_foto_t *f);
 

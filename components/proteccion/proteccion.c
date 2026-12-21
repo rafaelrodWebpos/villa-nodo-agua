@@ -151,6 +151,16 @@ static bom_accion_t aplicar_bom(prot_t *p, const prot_entrada_t *e, bom_evento_t
 
 static bool clase_falla(int c) { return c == -1 || c == SON_ABIERTA || c == SON_CORTO || c == SON_INDETERMINADA; }
 
+/* A-22: una lectura para `visibilidad`. `falla`: declarada con la regla de su evento; `bien`: esta lectura es buena */
+static void vis_lectura(prot_vis_t *v, bool falla, bool bien, uint32_t t_ms)
+{
+    if (!bien) v->contando = false;
+    else if (!v->contando || t_ms - v->ultima_ms > PROT_VIS_HUECO_MS) { v->contando = true; v->desde_ms = t_ms; }
+    v->ultima_ms = t_ms;
+    if (falla) v->estado = PVIS_FALLA;
+    else if (v->contando && t_ms - v->desde_ms >= PROT_VIS_OK_MS) v->estado = PVIS_OK;
+}
+
 static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     for (int k = 0; k < ES_N_ADS; k++) {                      /* FR-IO-06 */
@@ -173,6 +183,9 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         p->vref_falla = false;
         emitir(s, PEV_FALLA_VREF, 0, 0, 0, 0);
     }
+    bool nueva = p->ads_ok[2] && !e->ads_repetida[2];         /* P49: una lectura perdida no es buena: la cuenta empieza de nuevo */
+    vis_lectura(&p->vis_vref, p->vref_falla, !nominal && nueva, e->t_ms);
+    vis_lectura(&p->vis_lector, !p->ads_ok[2], nueva, e->t_ms);   /* 0x4A: nivel, presión y referencia */
     /* Sondas: clase (FR-SON-01) y falla (FR-SON-02); las inactivas no cuentan (FR-SON-03) */
     for (int i = 0; i < PROT_N_SONDAS; i++) {
         if (!p->cfg.sonda_activa[i]) {

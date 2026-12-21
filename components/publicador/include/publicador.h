@@ -45,6 +45,8 @@ int pub_valvula_json(char *buf, size_t cap, const char *estado, bool bloqueo_fug
 int pub_bomba_json(char *buf, size_t cap, const char *permiso, const char *motivo, int intentos_24h, bool calibrada, pub_ts_t ts);
 /* fuga/<n>, flotador, red: {"estado":…} */
 int pub_estado_json(char *buf, size_t cap, const char *estado, pub_ts_t ts);
+/* visibilidad (A-22): vref y lector: ok | falla | sin_dato; ciego = g_ciego vigente */
+int pub_visibilidad_json(char *buf, size_t cap, const char *vref, const char *lector, bool ciego, pub_ts_t ts);
 /* nivel (con pct), presion, corriente_bomba: v solo si valido; con_valido = el tópico lleva "valido" */
 int pub_medida_json(char *buf, size_t cap, float v, const char *unidad, bool con_pct, float pct,
                     bool con_valido, bool valido, pub_ts_t ts);

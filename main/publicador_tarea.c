@@ -39,6 +39,7 @@ static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejerc
 static const char *NOMBRE_PERMISO[] = { "permitida", "cortada", "bloqueada" };
 static const char *NOMBRE_MOTIVO[] = { NULL, "seco", "nivel", "flotador", "orden" };
 static const char *NOMBRE_BAT[] = { "ok", "baja", "critica" };
+static const char *NOMBRE_VIS[] = { "sin_dato", "ok", "falla" };
 
 static void topico(char t[TOP + 32], const char *suf)
 {
@@ -98,6 +99,13 @@ static void pub_bateria(const prot_foto_t *f)
         publicar("bateria", j, 1, true);
 }
 
+static void pub_visibilidad(const prot_foto_t *f)         /* A-22: el fin de falla_vref se ve aquí, no en un evento */
+{
+    char j[100];
+    if (pub_visibilidad_json(j, sizeof j, NOMBRE_VIS[f->vis_vref], NOMBRE_VIS[f->vis_lector], f->ciego, ts()) > 0)
+        publicar("visibilidad", j, 1, true);
+}
+
 static void pub_medidas(const prot_foto_t *f)             /* FR-PUB-03 */
 {
     char j[160];
@@ -128,6 +136,7 @@ static void pub_estados(const prot_foto_t *f, bool todo)
     if (!hay || f->flotador_agua != a->flotador_agua) pub_digital("flotador", f->flotador_agua ? "agua" : "sin_agua");
     if (!hay || f->red_presente != a->red_presente) pub_digital("red", f->red_presente ? "presente" : "ausente");
     if (!hay ? f->bateria_conocida : f->bateria_conocida && (f->bateria != a->bateria || !a->bateria_conocida)) pub_bateria(f);
+    if (!hay || f->vis_vref != a->vis_vref || f->vis_lector != a->vis_lector || f->ciego != a->ciego) pub_visibilidad(f);
     s_pub = *f;
     s_hay_pub = true;
 }

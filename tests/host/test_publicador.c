@@ -71,6 +71,12 @@ static void estados(void)
     IGUAL(b, "{\"permiso\":\"permitida\",\"intentos_24h\":0,\"calibrada\":false,\"ts\":1800000000}");
     pub_estado_json(b, sizeof b, "mojada", sin);
     IGUAL(b, "{\"estado\":\"mojada\"}");
+    pub_visibilidad_json(b, sizeof b, "falla", "ok", true, con);
+    IGUAL(b, "{\"vref\":\"falla\",\"lector\":\"ok\",\"ciego\":true,\"ts\":1800000000}");
+    pub_visibilidad_json(b, sizeof b, "sin_dato", "sin_dato", false, sin);
+    IGUAL(b, "{\"vref\":\"sin_dato\",\"lector\":\"sin_dato\",\"ciego\":false}");
+    ESPERA(pub_visibilidad_json(b, 100, "sin_dato", "sin_dato", false, (pub_ts_t){ true, UINT32_MAX }) > 0, "el más largo cabe en el búfer del nodo");
+    ESPERA(pub_visibilidad_json(b, 30, "falla", "falla", true, con) == -1 && b[0] == 0, "visibilidad que no cabe");
     pub_medida_json(b, sizeof b, 250.0f, "cm", true, 62.5f, true, true, sin);
     IGUAL(b, "{\"v\":250.00,\"u\":\"cm\",\"pct\":62.5,\"valido\":true}");
     pub_medida_json(b, sizeof b, 0, "cm", true, 0, true, false, sin);

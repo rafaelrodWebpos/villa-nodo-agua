@@ -108,6 +108,18 @@ int pub_estado_json(char *buf, size_t cap, const char *estado, pub_ts_t t)
     return fin(&e);
 }
 
+int pub_visibilidad_json(char *buf, size_t cap, const char *vref, const char *lector, bool ciego, pub_ts_t t)
+{
+    esc_t e = {buf, cap, 0, cap == 0};
+    poner(&e, "{\"vref\":");
+    cadena(&e, vref);
+    poner(&e, ",\"lector\":");
+    cadena(&e, lector);
+    poner(&e, ",\"ciego\":%s", ciego ? "true" : "false");
+    ts(&e, t);
+    return fin(&e);
+}
+
 int pub_medida_json(char *buf, size_t cap, float v, const char *unidad, bool con_pct, float pct,
                     bool con_valido, bool valido, pub_ts_t t)
 {

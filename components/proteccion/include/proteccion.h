@@ -16,6 +16,10 @@
 #define PROT_PERIODO_MS 10u            /* paso de la tarea (FR-VAL-05: ≤ 100 ms con el antirrebote) */
 #define PROT_FALLA_SONDA_MS 5000u      /* FR-SON-02 */
 #define PROT_FALLA_VREF_MS 5000u       /* FR-SON-04 (FSD 0.7.1) */
+/* A-22: `ok` de `visibilidad` solo tras 3 × PROT_FALLA_VREF_MS seguidos de lecturas buenas. Solo cambia lo que se
+ * publica: g_ciego, la válvula, el LED y los eventos siguen con sus propias reglas. */
+#define PROT_VIS_OK_MS 15000u
+#define PROT_VIS_HUECO_MS 5000u        /* 20 lecturas perdidas: sin lecturas no hay prueba, la cuenta empieza de nuevo */
 #define PROT_CIEGO_MIN_SONDAS 2        /* FR-SON-05: N = 2 (H-93) */
 #define PROT_FLOTADOR_FALLA_S 600u     /* FR-BOM-10: 10 min */
 #define PROT_FLOTADOR_PEGADO_S 600u    /* FR-BOM-11: 10 min (P39) */
@@ -130,6 +134,14 @@ typedef struct {
                                  * sin_agua | nivel_bajo | bloqueada */
 } prot_salida_t;
 
+/* A-22: lo que se publica de la referencia y del lector. SIN_DATO: desde el arranque hasta poder decidir */
+typedef enum { PVIS_SIN_DATO, PVIS_OK, PVIS_FALLA } prot_vis_estado_t;
+typedef struct {
+    prot_vis_estado_t estado;
+    bool contando;                      /* hay lecturas buenas seguidas desde `desde_ms` */
+    uint32_t desde_ms, ultima_ms;
+} prot_vis_t;
+
 typedef struct {
     prot_config_t cfg;
     val_t val;
@@ -151,6 +163,7 @@ typedef struct {
     bool vref_nominal;
     float vref;
     bool vref_falla;                    /* FR-SON-04: nominal durante PROT_FALLA_VREF_MS */
+    prot_vis_t vis_vref, vis_lector;    /* A-22: tópico `visibilidad` */
     bool ciego_activo;                  /* g_ciego en el ciclo anterior: el evento `ciego` sale al empezar (FR-SON-06) */
     bool est_hecho;                     /* A11 ya escrita al menos una vez */
     int est_cp, est_bl, est_n;          /* último A11 escrito */
