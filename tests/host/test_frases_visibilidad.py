@@ -473,7 +473,7 @@ class CausasTapadas(unittest.TestCase):
         h.llega(VREF, segundos=60)                                          # tapada: ninguna frase nueva
         self.assertEqual(h.ids(), [2])
         self.assertEqual({k: h.frase[k] for k in ("id", "frase", "episodio")}, {k: antes[k] for k in ("id", "frase", "episodio")})
-        self.assertEqual(h.frase["activas"], {"vref": True, "vref_cerrada": False, "adc": False})
+        self.assertEqual(h.frase["activas"], {"vref": True, "vref_cerrada": False, "adc": False, "lector_manda": False})
         n = len(h.salidas)
         h.pasa(600)
         self.assertEqual(len(h.salidas), n)                                 # quieto: no vuelve a publicar
@@ -596,7 +596,7 @@ class TopicoVisibilidad(unittest.TestCase):
             h.llega(vis("falla"), segundos=15)                              # ya lee bien, faltan los 15 s
             h.llega(vis(), segundos=60)
             self.assertEqual(h.ids(), [fila, None])
-            self.assertEqual(h.salidas[-1]["activas"], {"vref": False, "vref_cerrada": None, "adc": False})
+            self.assertEqual(h.salidas[-1]["activas"], {"vref": False, "vref_cerrada": None, "adc": False, "lector_manda": False})
 
     def test_el_estado_basta_aunque_se_pierda_el_evento(self):
         self.assertEqual(sale(CERRADA, vis("falla", ciego=True)), 3)
@@ -721,6 +721,9 @@ class TopicoVisibilidad(unittest.TestCase):
 SONDAS = valv("cerrada", "sondas")
 
 
+SECA = sonda(1, "seca")
+
+
 class LectorYFrase11(unittest.TestCase):
     """P48, puntos 3 y 4 de la ronda 0.8.37."""
     def test_el_lector_caido_gana_a_la_referencia(self):
@@ -749,7 +752,7 @@ class LectorYFrase11(unittest.TestCase):
 
     def test_el_convertidor_se_cae_y_vuelve_una_frase_por_etapa(self):
         h = Reinicio()
-        h.llega(CERRADA, vis(), valv("abierta", "ninguno"), segundos=60)
+        h.llega(CERRADA, SECA, vis(), valv("abierta", "ninguno"), segundos=60)
         h.llega(vis(lector="falla"), ADC, segundos=4)                       # 2 s: el lector; 5 s: la referencia y el cierre
         h.llega(vis("falla", "falla", True), ev("falla_vref"), ev("ciego"), SONDAS, segundos=60)
         h.llega(vis("falla", "falla"), segundos=15)
@@ -779,18 +782,29 @@ class LectorYFrase11(unittest.TestCase):
         self.assertEqual(fv.causa(e), 3)
 
     def test_la_11_sale_al_volver_la_lectura_con_el_agua_cerrada(self):
-        self.assertEqual(sale(CERRADA, SONDAS, vis()), 11)
-        self.assertEqual(sale(ABIERTA, SONDAS, vis()), 11)                  # abrieron la casa, pero nadie pidió abrir el agua
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, vis()), 11)
+        self.assertEqual(sale(ABIERTA, SECA, SONDAS, vis()), 11)                  # abrieron la casa, pero nadie pidió abrir el agua
         self.assertEqual(sale(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), SONDAS, vis(ciego=True),
                               sonda(1, "seca"), sonda(2, "seca"), vis()), 11)
 
+    def test_la_11_no_tapa_una_fuga_sin_resolver(self):                    # A1 de la revisión del #227: V07 y luego V24
+        h = Reinicio()
+        h.llega(CERRADA, vis(), sonda(1, "mojada"), sonda(2, "seca"), valv("falla", "fuga", bloqueo_fuga=True), segundos=60)
+        h.llega(sonda(1, "abierta"), sonda(2, "abierta"), vis(ciego=True), valv("cerrada", "sondas", bloqueo_fuga=True), segundos=60)
+        h.llega(sonda(1, "seca"), sonda(2, "seca"), vis(), segundos=60)
+        self.assertEqual(h.ids(), [7, 1, 10])
+        h.llega(valv("cerrada", "sondas", bloqueo_fuga=False), segundos=60)
+        self.assertEqual(h.ids(), [7, 1, 10, 11])
+
     def test_la_11_no_sale_sin_todas_sus_pruebas(self):
-        self.assertEqual(sale(CERRADA, SONDAS), 10)                         # nodo sin el tópico
-        self.assertEqual(sale(CERRADA, SONDAS, vis("sin_dato", "sin_dato")), 10)
-        self.assertEqual(sale(CERRADA, SONDAS, vis("ok", "sin_dato")), 10)
-        self.assertEqual(sale(CERRADA, SONDAS, vis("sin_dato", "ok")), 10)
-        self.assertEqual(sale(CERRADA, SONDAS, vis(ciego=True)), 10)
-        self.assertEqual(sale(CERRADA, SONDAS, ("visibilidad", {"vref": "ok", "lector": "ok"})), 10)
+        self.assertEqual(sale(CERRADA, SONDAS, vis()), 10)                  # no se conoce ninguna sonda
+        self.assertEqual(sale(CERRADA, sonda(1, "inactiva"), SONDAS, vis()), 10)
+        self.assertEqual(sale(CERRADA, SECA, SONDAS), 10)                         # nodo sin el tópico
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, vis("sin_dato", "sin_dato")), 10)
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, vis("ok", "sin_dato")), 10)
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, vis("sin_dato", "ok")), 10)
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, vis(ciego=True)), 10)
+        self.assertEqual(sale(CERRADA, SECA, SONDAS, ("visibilidad", {"vref": "ok", "lector": "ok"})), 10)
         self.assertEqual(sale(CERRADA, SONDAS, vis(), sonda(3, "corto")), 2)
         self.assertEqual(sale(CERRADA, SONDAS, vis(), ev("falla_vref", 1)), 3)
         self.assertEqual(sale(CERRADA, SONDAS, vis("falla", "ok", True)), 3)
@@ -810,7 +824,7 @@ class LectorYFrase11(unittest.TestCase):
 
     def test_la_palanca_quita_la_11(self):
         h = Reinicio()
-        h.llega(CERRADA, SONDAS, vis(), segundos=60)
+        h.llega(CERRADA, SECA, SONDAS, vis(), segundos=60)
         h.llega(valv("abierta", "sondas"), segundos=60)
         self.assertEqual(h.ids(), [11, None])
 
@@ -833,8 +847,75 @@ class LectorYFrase11(unittest.TestCase):
             h.llega(sonda(1, "abierta"), sonda(2, "abierta"), segundos=5)
         self.assertEqual(h.ids(), [1])
 
+    def test_parpadeo_mensaje_a_mensaje_una_sola_frase(self):              # M2: la 2 dura milisegundos entre un `fuga` y el otro
+        for mal, bien in ((6, 5), (5, 6), (3, 3), (10, 11)):
+            h = Reinicio()
+            h.llega(CERRADA, SONDAS, vis(), sonda(1, "abierta"), sonda(2, "abierta"), segundos=60)
+            for _ in range(30):
+                for e_, seg in (("seca", bien), ("abierta", mal)):
+                    h.llega(sonda(1, e_), segundos=1)
+                    h.llega(sonda(2, e_), segundos=seg - 1)
+            self.assertEqual(h.ids(), [1], (mal, bien))
+
+    def test_el_tope_vale_aunque_en_ese_momento_toque_la_11(self):         # M3: la 2 no espera a los 15 s de la 11
+        for antes, valvula in ((vis("falla", "ok", True), SONDAS), (vis(), SONDAS)):
+            for mal in range(3, 11):
+                for bien in range(3, 15):
+                    e, previo, t, primera = estado(CERRADA, SECA, valvula, antes), None, 0, None
+                    while t < 60:
+                        _, previo = fv.evaluar(e, previo, t); t += 1
+                    e, t0 = fv.aplicar(e, *vis()), t
+                    while t < t0 + 120 and primera is None:
+                        e = fv.aplicar(e, *sonda(3, "abierta" if (t - t0) % (mal + bien) < mal else "seca"))
+                        out, previo = fv.evaluar(e, previo, t)
+                        if out and out["id"] == 2:
+                            primera = t - t0
+                        t += 1
+                    self.assertTrue(bien >= fv.ESTABILIZACION_S or (primera is not None and primera <= 47), (mal, bien, primera))
+
+    def test_el_tope_publica_la_mas_grave_y_nunca_el_fin(self):
+        e2, nada, previo, ids = estado(CERRADA, sonda(1, "abierta")), estado(CERRADA, sonda(1, "seca")), None, []
+        for t in range(200):
+            out, previo = fv.evaluar(e2 if t % 10 < 5 else nada, previo, t)
+            if out:
+                ids.append(out["id"])
+        self.assertEqual(ids, [2])
+
+    def _alterna(self, a, b, desde=None, segundos=200):
+        previo, ids, ep = desde, [], (desde or {}).get("episodio", 0)
+        for t in range(segundos):
+            out, previo = fv.evaluar(a if t % 10 < 5 else b, previo, t)
+            if out and out["episodio"] != ep:                               # frase nueva, no solo `activas`
+                ids.append(out["id"])
+                ep = out["episodio"]
+        return ids
+
+    def test_en_el_tope_el_lector_gana_a_la_referencia(self):              # P48: 5 y 6 van antes que 3 y 4
+        refe = estado(CERRADA, SECA, vis("falla", "ok", True))
+        lector = estado(CERRADA, SECA, vis("falla", "falla", True))
+        self.assertEqual((fv.causa(refe), fv.causa(lector)), (3, 5))
+        self.assertEqual(self._alterna(refe, lector), [5])
+        self.assertEqual(self._alterna(lector, refe), [5])
+
+    def test_la_11_no_sale_por_el_tope_aunque_sea_la_unica_vista(self):
+        once, nada = estado(CERRADA, SECA, SONDAS, vis()), estado(CERRADA, SECA, vis())
+        self.assertEqual((fv.causa(once), fv.causa(nada)), (11, None))
+        self.assertEqual(self._alterna(once, nada), [])
+
+    def test_la_11_es_solo_del_cierre_por_sondas(self):
+        self.assertEqual(sale(CERRADA, SECA, valv("cerrada", "bateria"), vis()), 10)
+
+    def test_la_prioridad_del_lector_tapada_aguanta_el_reinicio(self):     # B2
+        for primero in (True, False):
+            h = Reinicio()
+            h.llega(CERRADA, sonda(1, "abierta"), sonda(2, "seca"), vis("falla", "falla", True), segundos=60)
+            h.ret["visibilidad"] = vis("sin_dato", "sin_dato")[1]
+            h.reinicia(primero)
+            h.llega(sonda(1, "seca"), segundos=60)
+            self.assertEqual(h.ids(), [2, 5], primero)
+
     def test_la_11_sale_a_los_15_s(self):
-        for e, sale_a in ((estado(CERRADA, SONDAS, vis()), 15), (estado(CERRADA, SONDAS), 12)):    # la 10 sigue a los 12 s
+        for e, sale_a in ((estado(CERRADA, SECA, SONDAS, vis()), 15), (estado(CERRADA, SONDAS), 12)):    # la 10 sigue a los 12 s
             previo = None
             for t in range(sale_a + 1):
                 out, previo = fv.evaluar(e, previo, t)
@@ -844,7 +925,7 @@ class LectorYFrase11(unittest.TestCase):
         self.assertIsNone(sale(CERRADA, vis(), valv("cerrada", "orden"), ("evento", {"tipo": "ciego"})))
 
     def test_eventos_con_ok_retenido_por_edad(self):                        # FR-VIG-09 (g)
-        for edad, fila in ((None, 3), (9, 3), (10, None), (600, None)):
+        for edad, fila in ((None, 3), (9, 3), (9.9, 3), (10, None), (10.5, None), (600, None)):
             p = {"tipo": "falla_vref"} if edad is None else {"tipo": "falla_vref", "edad_s": edad}
             self.assertEqual(sale(CERRADA, vis(), ("evento", p)), fila, edad)
 
@@ -852,7 +933,7 @@ class LectorYFrase11(unittest.TestCase):
         for primero in (True, False):
             for orden in (1, -1):
                 h = Reinicio()
-                h.llega(CERRADA, SONDAS, vis(), segundos=60)
+                h.llega(CERRADA, SECA, SONDAS, vis(), segundos=60)
                 self.assertEqual(h.ids(), [11])
                 h.reinicia(primero, orden)
                 h.pasa(120)
@@ -884,7 +965,7 @@ class SoloFrases(unittest.TestCase):
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "activas"})
-        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual", "activas"})
+        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual", "peor", "activas"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 

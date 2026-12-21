@@ -33,7 +33,7 @@ Reglas (FR-VIG-09):
     número menor (U18-4). Al arrancar, `estado_desde_retenido` las siembra. Si cambian sin que cambie la fila, `evaluar`
     devuelve la misma frase con el MISMO `episodio`: hay que publicarla (HA no repite el Telegram).
   - Ventana de estabilización: una causa nueva se publica solo tras ESTABILIZACION_S segundos sin cambiar (una ráfaga de
-    reconexión da una sola frase, la más grave) y, si no se estabiliza, a los TOPE_S. Hay que llamar a `evaluar` con un
+    reconexión da una sola frase, la más grave) y, si no se estabiliza, a los TOPE_S sale la más grave vista en ese rato. Hay que llamar a `evaluar` con un
     reloj (cada ≤ 5 s), no solo al llegar un mensaje. Con `mono` (time.monotonic) la ventana no depende de un salto
     del reloj de pared, que solo se usa para `episodio` y `t`.
   - `episodio` = milisegundos, estrictamente creciente: nunca se repite, aunque dos frases salgan en el mismo segundo.
@@ -58,10 +58,11 @@ _RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TEXTOS = os.path.join(_RAIZ, "ha", "avisos_texto.yaml")
 ESTABILIZACION_S = 12      # sin cambio de causa antes de publicar (cabe en el ≤ 1 min de FR-VIG-09 c)
 LECTURA_S = 15             # la 11 («ya puedo leer») pide 15 s seguidos y no tiene tope: un cable flojo no la repite (P48)
-TOPE_S = 45                # si la causa no se estabiliza, se publica la que haya a los 45 s
+TOPE_S = 45                # si la causa no se estabiliza, a los 45 s se publica la más grave vista
 COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con más edad y `ok` ya publicado es de algo que terminó
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
 _CON_LECTURA = ("seca", "mojada")
+_GRAVEDAD = (1, 2, 5, 6, 3, 4, 7, 8, 9, 10, 11, None)       # el orden de `causa`, con la excepción del lector (P48)
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
 
@@ -213,8 +214,9 @@ def causa(estado):
     if estado["valvula"] != "cerrada":
         return None                   # la 10 y la 11 dicen que el agua está cerrada: en falla, abierta o moviéndose, no
     if (estado["cerrada_por"] == "sondas" and estado["vis_ciego"] is False
-            and estado["vis_vref"] == estado["vis_lector"] == "ok"):
-        return 11
+            and estado["vis_vref"] == estado["vis_lector"] == "ok" and not estado["bloqueo_fuga"]
+            and any(x in _CON_LECTURA for x in estado["sondas"].values())):
+        return 11                     # con `bloqueo_fuga` hubo una fuga sin resolver: «pida abrirla» no sería cierto
     if estado["cerrada_por"] not in _NO_ES_CIERRE or estado["ciego"]:
         return 10
     return None
@@ -223,7 +225,7 @@ def causa(estado):
 def activas(estado):
     """Causas que solo llegan en eventos no retenidos; van en `hub/frase` para sembrarlas tras un reinicio (U18-4).
     `ciego` no va: la fila 1 se rehace con los `fuga/<n>` retenidos y sembrarlo depende del orden de llegada (U18-6)."""
-    return {k: estado[k] for k in ("vref", "vref_cerrada", "adc")}
+    return {k: estado[k] for k in ("vref", "vref_cerrada", "adc", "lector_manda")}
 
 
 def _activas_del_retenido(payload):
@@ -231,7 +233,7 @@ def _activas_del_retenido(payload):
     a = payload.get("activas")
     if (isinstance(a, dict) and isinstance(a.get("vref"), bool) and isinstance(a.get("adc"), bool)
             and (a.get("vref_cerrada") is None or isinstance(a["vref_cerrada"], bool))):
-        return {k: a.get(k) for k in ("vref", "vref_cerrada", "adc")}
+        return {**{k: a.get(k) for k in ("vref", "vref_cerrada", "adc")}, "lector_manda": a.get("lector_manda") is True}
     return None
 
 
@@ -253,7 +255,7 @@ def estado_desde_retenido(estado, payload):
         est["vref"], est["vref_cerrada"] = True, a["vref_cerrada"]
     if a["adc"] and est["nivel_valido"] is not True and est["vis_lector"] != "ok":   # con el nivel ya válido, el lector volvió
         est["adc"] = True
-        if a["vref"] and i in (5, 6):                    # la 5 o la 6 ya le ganaban a la referencia: lo dijo `lector`
+        if a.get("lector_manda"):                         # el lector ya le ganaba a la referencia (P48)
             est["lector_manda"] = True
     return est
 
@@ -266,7 +268,7 @@ def previo_desde_retenido(payload):
     return None
 
 
-_VACIO_PREVIO = {"id": None, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
+_VACIO_PREVIO = {"id": None, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None, "peor": None,
                  "activas": activas(vacio())}
 _TABLA = []
 
@@ -293,21 +295,28 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
     fila, act = causa(estado), activas(estado)
     cambio = act != prev["activas"]
     prev["activas"] = act
-    if fila == prev["id"]:                                # nada nuevo; `t0` se olvida tras ESTABILIZACION_S sin cambios
+    if fila == prev["id"]:                                # nada nuevo; la ventana se olvida tras ESTABILIZACION_S sin cambios
         prev["candidato"] = "-"
         if prev["igual"] is None:
             prev["igual"] = reloj
         if reloj - prev["igual"] >= ESTABILIZACION_S:
             prev["t0"] = None
-        return (_salida(prev, act, tabla, ahora) if cambio else None), prev
-    prev["igual"] = None
-    if prev["t0"] is None:
-        prev["t0"] = reloj                                # primer cambio desde la última frase
-    if fila != prev["candidato"]:                         # causa nueva: empieza la ventana de estabilización
-        prev["candidato"], prev["desde"] = fila, reloj
-    quieta = reloj - prev["desde"]
-    if quieta < LECTURA_S if fila == 11 else (quieta < ESTABILIZACION_S and reloj - prev["t0"] < TOPE_S):
+        sale = "-"
+    else:
+        prev["igual"] = None
+        if prev["t0"] is None:
+            prev["t0"], prev["peor"] = reloj, fila        # primer cambio desde la última frase
+        if fila != prev["candidato"]:                     # causa nueva: empieza la ventana de estabilización
+            prev["candidato"], prev["desde"] = fila, reloj
+        sale = fila if reloj - prev["desde"] >= (LECTURA_S if fila == 11 else ESTABILIZACION_S) else "-"
+    if prev["t0"] is not None:
+        prev["peor"] = min(prev["peor"], fila, key=_GRAVEDAD.index)
+        if sale == "-" and reloj - prev["t0"] >= TOPE_S:  # no se estabiliza: la más grave vista, no la que pase en ese instante
+            sale, prev["t0"] = prev["peor"], None
+            if sale in (prev["id"], 11):                  # la 11 nunca sale por el tope
+                sale = "-"
+    if sale == "-":
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
-    prev.update({"id": fila, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
+    prev.update({"id": sale, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
     return _salida(prev, act, tabla, ahora), prev
