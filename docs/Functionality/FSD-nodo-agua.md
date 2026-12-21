@@ -365,7 +365,8 @@ change_history:
     lectura y el agua sigue cerrada. Cambian FR-PUB-01, FR-SON-06 y FR-VIG-09; `hub/frase` queda escrito en §13.1. Modos de falla
     en §4.11 (AGU-MF-20 a 36). `g_ciego`, la válvula, la bomba, el LED y los eventos del nodo no cambian por (1)–(4).
     (5) [user, 2026-12-21] P49, FR-IO-06: un ADS1115 se declara caído tras 3 intentos fallidos seguidos, no con el primero; con la
-    casa cerrada, una sola lectura perdida del 0x48 o del 0x49 cerraba el agua. (6) Las frases 10 y 11 exigen la válvula en
+    casa cerrada, una sola lectura perdida del 0x48 o del 0x49 cerraba el agua. Caído, lo levantan 3 lecturas buenas seguidas, y se
+    dice qué cuenta una lectura repetida. (6) Las frases 10 y 11 exigen la válvula en
     `cerrada`, y la 11 espera 15 s seguidos con todas las sondas activas con lectura. (7) P47 y P48 llevan su Estado.
 ```
 
@@ -722,7 +723,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | D17 | Parámetros por MQTT con rangos fijos en el firmware; ninguno apaga una protección | aceptada [user] | §16 |
 | D18 | La protección es local y no depende de la red | aceptada [user] | §2.1, §5, §6 |
 | P1 | Pines y direcciones de §2.2 | aceptado [user] | C-HW-24, C-HW-30 |
-| P2 | Muestreo de sondas cada 250 ms; mojada **confirmada** tras 4 muestras seguidas (1 s); orden de cierre ≤ 500 ms después de confirmar (≤ 1,5 s desde el agua) | aceptado [user] | FR-FUG-01/02 |
+| P2 | Muestreo de sondas cada 250 ms; mojada **confirmada** tras 4 muestras seguidas (1 s); orden de cierre ≤ 500 ms después de confirmar (≤ 1,5 s desde el agua; hasta 2 s si en ese momento se pierden 1 o 2 lecturas, P49) | aceptado [user] | FR-FUG-01/02 |
 | P3 | Tiempo máximo de carrera = `t_carrera_max_s`, 30 s de fábrica (rango 5–120 s) | aceptado [user] | FR-VAL-04 |
 | P4 | Bandas del lazo (fracción de la referencia): corto ≤ 0,05; mojada (0,05–0,40]; seca (0,40–0,60]; indeterminada (0,60–0,90]; abierta > 0,90. Cada banda incluye su borde superior, para que en la duda gane la protección [user, 2026-11-15] | aceptado [user] | FR-SON-01 |
 | P5 | Batería LiFePO4 4S: «baja» < 12,4 V, «crítica» < 12,0 V, histéresis 0,2 V; divisor 1:6 | aceptado [user] | FR-ENE-* |
@@ -771,7 +772,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P46 | **A-19 · Todo estado degradado o «ciego» se explica al propietario en español simple.** Cuando el nodo pierde visibilidad de algo (sonda, referencia, lectura, batería, nivel) y toma una medida de seguridad, el propietario recibe **una frase corta**: «No tengo visibilidad de X; por seguridad hago Y hasta Z.», por Telegram, en las tablets y en troubleshooting. Sin tecnicismos ni códigos en la frase; el detalle técnico va aparte. Agua en galones | aceptado [user] 2026-12-18 | FR-VIG-09, §25 |
 | P47 | **El estado «ciego» tiene evento propio.** Si la válvula ya estaba CERRADA por una orden cuando empieza `g_ciego`, V24 no cambia nada en `valvula/state` y el propietario no se enteraría de que el nodo perdió visibilidad. Desde 0.8.34 el nodo publica el evento `ciego` (FR-SON-06) una vez por episodio, con la casa cerrada y haya o no cierre; el hub y HA lo usan para la frase 1 o 3 de FR-VIG-09. Respuesta del propietario del 19-dic a la pregunta de la ronda 0.8.33 | aceptado [user] 2026-12-19 | A-19, FR-VIG-09 |
 | P48 | **El nodo dice cuándo vuelve a leer bien, y la frase lo sigue.** (1) Tópico retenido `visibilidad` con `ok`, `falla` o `sin_dato` (FR-IO-07). (2) `ok` solo tras **15 s seguidos** de lecturas buenas: 3 × los 5 s de FR-SON-04, para que un cable flojo dé un solo aviso. (3) Con el lector 0x4A caído ganan las frases 5 y 6 a la 3 y la 4, porque cuentan también el nivel, la presión y la bomba. (4) Frase 11 cuando la lectura volvió y el agua sigue cerrada por `sondas`: la 10 diría que no se sabe por qué, y no es cierto. La 11 espera además 15 s seguidos con todas las sondas activas con lectura, para que un cable flojo no la repita | aceptado [user] 2026-12-21 | A-22, FR-IO-07, FR-VIG-09 |
-| P49 | **Una lectura perdida no es una falla.** Un ADS1115 se declara caído tras **3 intentos fallidos seguidos**, uno por ciclo de medidas de 250 ms (~0,5 s; el tope de FR-IO-06 sigue en 2 s). Mientras tanto valen sus últimas lecturas buenas, que tienen como máximo 0,5 s. Caído, se reintenta cada 1 s. Hasta la 0.8.36 bastaba un intento fallido, y el reintento era a los 5 s | aceptado [user] 2026-12-21 | FR-IO-06, FR-SON-05 |
+| P49 | **Una lectura perdida no es una falla, y una lectura suelta no es una recuperación.** (1) Un ADS1115 se declara caído tras **3 intentos fallidos seguidos**, uno por ciclo de medidas de 250 ms (~0,5 s si no contesta; hasta ~1,3 s calculados con el bus trabado; el tope de FR-IO-06 sigue en 2 s). (2) Caído, se prueba cada 1 s y lo levantan **3 lecturas buenas seguidas**: si bastara una, un 0x4A que responde a ratos reiniciaría los 5 s de FR-SON-04 y el nodo nunca cerraría con la casa cerrada. (3) Con 1 o 2 fallos valen sus últimas lecturas buenas (≤ 0,5 s; ≤ 1 s con el bus trabado), **repetidas**. Una repetida **no** cuenta como lectura para FR-NIV-02 y reinicia los 15 s de FR-IO-07; **sí** cuenta como muestra de FR-FUG-01, que es el lado seguro. (4) Como la comprobación tarda 2 s o más, un corte del 0x4A de unos 3,5 s ya da `falla_vref`. Hasta la 0.8.36 bastaba un intento fallido, el reintento era a los 5 s y con una lectura buena se levantaba | aceptado [user] 2026-12-21 | FR-IO-06, FR-IO-07, FR-NIV-02, FR-FUG-01, FR-SON-04, FR-SON-05 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -982,7 +983,7 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda: 
 
 ### 4.11 Modos de falla — ronda 0.8.37 (`visibilidad` y el fin de los estados «ciego»)
 
-Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (P48, P49, FR-IO-06, FR-IO-07, FR-VIG-09). Lo único que cambia en la válvula es que una o dos lecturas perdidas de un convertidor ya no la cierran (P49, fila 12). Los códigos AGU-MF-20 a 36 son de esta ronda.
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (P48, P49, FR-IO-06, FR-IO-07, FR-VIG-09). En la válvula cambian dos cosas (P49, fila 12): una o dos lecturas perdidas de un convertidor ya no la cierran, y uno que responde a ratos sigue contando como caído hasta 3 lecturas buenas seguidas. Los códigos AGU-MF-20 a 36 son de esta ronda.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
@@ -997,7 +998,7 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 | 9 | Sin hora o reloj que salta (AGU-MF-28) | Los 15 s van por el reloj monótono | — | `ts` ausente | — | Sin cambio | FR-TIME-A3, A4 | — |
 | 10 | NVS dañada | `visibilidad` no se guarda en NVS. `cerrada_por`, que usan las frases 10 y 11, sí: ver FR-PER-01/02 | Como §4.5 | `falla_nvs`; con `cerrada_por` perdido no sale la 11 | Como §4.5 | Como §4.5 | FR-PER-01, FR-PER-02 | — |
 | 11 | Reinicio por watchdog o en bucle (AGU-MF-29) | Con reinicios más cortos que el paso a OPERATIVO (~11 s) no publica y el broker conserva el último estado; si llega a publicar antes de decidir, `sin_dato` | `sin_dato` no termina ninguna causa | La frase vigente; si no publica en 3 min, el vigilante (FR-VIG-01) | Al dejar de reiniciarse | Sin cambio | FR-IO-07, FR-VIG-01 | — |
-| 12 | Sensor flojo o con ruido (AGU-MF-30) | Convertidor: 1 o 2 lecturas perdidas no cuentan (P49). Referencia y 0x4A: la cuenta de 15 s empieza de nuevo. Sondas: la frase 11 pide 15 s seguidos con todas con lectura | Sigue con la última lectura buena (≤ 0,5 s) o en `falla` | Una sola frase mientras no haya 15 s buenos seguidos; ver el límite de abajo | 15 s seguidos | Sin cambio | FR-IO-06, FR-IO-07, FR-VIG-09 | AGU-SIN-01 |
+| 12 | Sensor flojo o con ruido (AGU-MF-30) | Convertidor: 1 o 2 lecturas perdidas no cuentan; si responde a ratos, cuenta como caído hasta 3 buenas seguidas (P49). Referencia y 0x4A: la cuenta de 15 s empieza de nuevo. Sondas: la frase 11 pide 15 s seguidos con todas con lectura | Sigue con la última lectura buena (≤ 0,5 s) o en `falla` | Una sola frase mientras no haya 15 s buenos seguidos; ver el límite de abajo | 15 s seguidos | Sin cambio | FR-IO-06, FR-IO-07, FR-VIG-09 | AGU-SIN-01 |
 | 13 | Actuador que no responde | Válvula trabada al cerrar por `sondas`: queda en `falla` con `cerrada_por`=`sondas` | Como §5 | `falla_valvula`; las frases 10 y 11 no salen, porque el agua puede estar abierta | Revisión en persona | Como §4.5 | FR-VAL-04, FR-VIG-09 | — |
 | 14 | Dos fuentes que se contradicen (AGU-MF-31) | Evento viejo de la cola frente al retenido | Manda `visibilidad` | Una frase | Solo | Sin cambio | FR-VIG-09 | — |
 | 15 | Orden duplicada o vieja | No aplica: no añade órdenes | — | — | — | — | — | — |
@@ -1009,6 +1010,7 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 
 **Límites conocidos** (en `fsd_pending`):
 - Si la tarea de medidas se detiene del todo sin reiniciar el nodo, `visibilidad` conserva el último valor, igual que `nivel` y `fuga/<n>`, y tampoco se detectan fugas.
+- Si `sin_dato` dura más de 12 s con el agua ya cerrada por `sondas`, sale la frase 10 hasta que vuelva la 11; en un reinicio normal dura unos 4 s.
 - Unas sondas que alternan ratos sin lectura con ratos buenos de más de 15 s dan una frase por cada cambio.
 
 ## 5. Protección de fugas y válvula general (A-11)
@@ -1123,7 +1125,8 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 ### 5.4 Requisitos
 
 - **FR-FUG-01** [Must] [user] D18 (P2): una sonda activa que pase a `mojada` deberá
-  quedar **confirmada** tras 4 muestras seguidas en `mojada` con muestreo cada 250 ms.
+  quedar **confirmada** tras 4 muestras seguidas en `mojada` con muestreo cada 250 ms. Con 1 o 2 lecturas perdidas, la última
+  muestra buena se repite y cuenta (P49): bastan 2 muestras mojadas reales, y el cierre puede llegar hasta 0,5 s más tarde.
 - **FR-FUG-02** [Must] [user] D4 (P2): con una fuga confirmada y la válvula en ABIERTA,
   el nodo deberá activar IN1 (cerrar) en ≤ 500 ms, sin ninguna condición de red.
 - **FR-FUG-03** [Must] [derived] D7: una fuga confirmada no deberá cambiar el permiso
@@ -1319,7 +1322,7 @@ la detección de seco, y el nivel se publica como `falla` (FR-NIV-02).
   tras 3 lecturas seguidas en el mismo sentido, también al volver a válido y con el 0x4A sin
   responder; con 1 o 2 lecturas sueltas se conservan el nivel y la validez anteriores. Al
   arrancar, el nivel es no válido hasta 3 lecturas iguales, que fijan la primera validez
-  [user, 2026-12-13, P40].
+  [user, 2026-12-13, P40]. Una lectura repetida (P49) no cuenta en ningún sentido.
 - **FR-PRE-01** [Must] [derived] (P9): la presión deberá calcularse como
   `(V − 0,5) / 4,0 × 145,04 psi`; una tensión < 0,3 V o > 4,7 V deberá marcar el sensor
   en `falla`.
@@ -1609,7 +1612,8 @@ repositorio.
 - **FR-SON-04** [Must] [user] H-93: con A3 del 0x4A fuera de 3,0–3,6 V o el 0x4A sin
   responder durante 5 s seguidos, el nodo deberá publicar el evento `falla_vref` (una vez
   por cambio a falla), escribir `son: vref nominal` y mostrar en el LED la prioridad 2
-  (§8.2). La clasificación sigue con la referencia nominal de §2.2.
+  (§8.2). La clasificación sigue con la referencia nominal de §2.2. Con el 0x4A sin responder, los 5 s cuentan desde que se
+  declara caído (P49): como máximo 7 s desde la primera lectura perdida.
 - **FR-SON-05** [Must] [user] H-93 (P22): con `g_ciego` (§5.2) el nodo deberá cerrar la
   válvula con `cerrada_por`=`sondas` (V24) en ≤ 500 ms, sin ninguna condición de red, y
   no deberá poner `bloqueo_fuga` en 1. Con `casa_cerrada`=false, las mismas fallas solo
@@ -1629,12 +1633,13 @@ repositorio.
 - **FR-IO-06** [Must] [derived] (P49): un ADS1115 que no responda deberá marcar sus canales en
   `falla` (sondas → `falla_sonda`, nivel → `falla`) en ≤ 2 s y publicar `falla_adc`. Deberá hacerlo solo tras **3 intentos
   fallidos seguidos**; con 1 o 2 el nodo deberá seguir con las últimas lecturas buenas de ese convertidor, sin evento ni
-  movimiento de la válvula. Caído, el nodo deberá volver a probarlo cada 1 s, y una lectura buena termina la falla.
+  movimiento de la válvula. Caído, el nodo deberá volver a probarlo cada 1 s, y solo **3 lecturas buenas seguidas** terminan
+  la falla; hasta entonces cuenta como que no responde.
 - **FR-IO-07** [Must] [user, 2026-12-21] (P48): el nodo deberá publicar en `visibilidad` (§13.1) el estado vigente de
   la referencia de los lazos (`vref`), del convertidor 0x4A (`lector`) y de `g_ciego` (`ciego`). `vref` deberá pasar a
   `falla` cuando se declare `falla_vref` (FR-SON-04), y `lector`, cuando el 0x4A se declare caído (FR-IO-06). Cada uno deberá
-  pasar a `ok` solo tras **15 s seguidos** de lecturas buenas: una lectura mala, o más de 5 s sin lecturas, reinicia la
-  cuenta. Desde el arranque hasta poder decidir deberá valer `sin_dato`. `ciego` es el valor instantáneo de `g_ciego`:
+  pasar a `ok` solo tras **15 s seguidos** de lecturas buenas: una lectura mala, una lectura perdida (P49) o más de 5 s sin
+  ciclos de medidas reinicia la cuenta; una lectura perdida no pasa a `falla` lo que ya está en `ok`. Desde el arranque hasta poder decidir deberá valer `sin_dato`. `ciego` es el valor instantáneo de `g_ciego`:
   pasa a `false` al menos 15 s antes de que `vref` diga `ok`, y sin límite de tiempo si la lectura es intermitente. Los tiempos van por el reloj monótono. Este requisito no
   cambia `g_ciego`, la válvula, la bomba, el LED ni ningún evento.
 
@@ -1651,8 +1656,8 @@ repositorio.
 | FR-IO-04 | Manual: una corriente de 60 Hz conocida pasa por la pinza con N vueltas (transformador de 9 V CA y carga conocida; I medida con el multímetro), con N·I entre 5 y 25 A | Corriente publicada = N·I ± 1,5 A | Error mayor | manual |
 | FR-IO-05 | Rebotes de 30 ms | Sin cambio de estado | Cambio | bench |
 | FR-IO-06 | `casa_cerrada`=false; desconectar el ADS1115 0x49 en marcha. Repetir con `casa_cerrada`=true | Con false: línea A9 `eve: falla_adc` (en la Fase 2, además, el evento MQTT); sondas 5–8 en falla ≤ 2 s (A3); sin pánico. Con true: lo mismo y, además, cierre por V24 (FR-SON-05) | Reinicio; con false, cierre | bench |
-| FR-IO-06 | El lector real y el núcleo de protección, `casa_cerrada`=true, válvula ABIERTA: 1 y 2 lecturas perdidas seguidas de cada ADS1115, y de los tres a la vez; al arrancar y en marcha; después, un ADS1115 que deja de responder; una sonda mojada mientras se pierden 0, 1 o 2 lecturas; desborde del reloj de ms | Con 1 o 2: ningún evento y la válvula quieta. Al tercer fallo: `falla_adc` y sus sondas en falla en ≤ 2 s, y cierre por V24. La fuga se confirma | Un cierre o un evento con 1 o 2 lecturas perdidas; más de 2 s para declarar la falla; una fuga sin confirmar | host |
-| FR-IO-07 | Lógica pura, cada caso desde el estado que dice: (a) `sin_dato`, arranque sano; (b) `ok`, referencia mala 6 s y buena después; (c) `ok`, 2 s mala y 2 s buena alternando; (d) `falla`, lo mismo que (c); (e) `falla`, una lectura mala cada 14 s; (f) `falla`, 2 s sin lecturas y 20 s sin lecturas, con el resto bueno; (g) 0x4A caído e intermitente; (h) `casa_cerrada`=false; (i) desborde del reloj de ms | (a) `ok` a los 15 s (+0,3 s); (b) `falla` a la vez que el evento y `ok` a los 15 s (+0,3 s) de la última mala; (c) sigue en `ok`; (d) y (e) siguen en `falla`; (f) con 2 s la cuenta sigue y con 20 s empieza de nuevo; (g) `lector` como (b), (d) y (e); (h) e (i) igual que (b) | `ok` antes de 15 s seguidos; un movimiento de la válvula por `visibilidad` | host |
+| FR-IO-06 | El lector real y el núcleo de protección, `casa_cerrada`=true, válvula ABIERTA: 1 y 2 lecturas perdidas seguidas de cada ADS1115, y de los tres a la vez; al arrancar y en marcha; después, un ADS1115 que deja de responder, uno que responde 1 de cada 5 ciclos y uno que falla 2 s de cada 4, durante 5 min; caído, 2 buenas, 1 mala y 3 buenas; una lectura de nivel fuera de rango seguida de 2 perdidas; una sonda mojada mientras se pierden 0, 1 o 2 lecturas; desborde del reloj de ms | Con 1 o 2: ningún evento y la válvula quieta. Al tercer fallo: `falla_adc` y sus sondas en falla en ≤ 2 s, y cierre por V24 (el 0x4A, a los 5 s más). Los dos intermitentes también cierran. Se levanta solo tras las 3 buenas. El nivel sigue válido. La fuga se confirma | Un cierre o un evento con 1 o 2 lecturas perdidas; un convertidor intermitente que no cierra nunca; más de 2 s para declarar la falla; una fuga sin confirmar | host |
+| FR-IO-07 | Lógica pura, cada caso desde el estado que dice: (a) `sin_dato`, arranque sano; (b) `ok`, referencia mala 6 s y buena después; (c) `ok`, 2 s mala y 2 s buena alternando; (d) `falla`, lo mismo que (c); (e) `falla`, una lectura mala cada 14 s; (f) `falla`, 2 s sin lecturas y 20 s sin lecturas, con el resto bueno; (g) 0x4A caído e intermitente; (h) `casa_cerrada`=false; (i) desborde del reloj de ms; (j) `ok` y luego `falla`, con 2 de cada 3 lecturas perdidas; (k) `falla`, una lectura perdida cada 14 s | (a) `ok` a los 15 s (+0,3 s); (b) `falla` a la vez que el evento y `ok` a los 15 s (+0,3 s) de la última mala; (c) sigue en `ok`; (d) y (e) siguen en `falla`; (f) con 2 s la cuenta sigue y con 20 s empieza de nuevo; (g) `lector` como (b), (d) y (e); (h) e (i) igual que (b); (j) sigue en `ok` y, desde `falla`, sigue en `falla`; (k) sigue en `falla` | `ok` antes de 15 s seguidos; un movimiento de la válvula por `visibilidad` | host |
 | FR-IO-07, FR-PUB-01, FR-PUB-02 | La tarea del publicador sobre un MQTT falso: cada campo cambia por separado; un cambio sin red; reconexión sin cambios | Una publicación retenida, QoS 1, en ≤ 1 s; al reconectar sale antes que la cola de eventos | Repetirse sin cambio; perder un cambio ocurrido sin red | host |
 | FR-IO-07 | Fase 2, en OPERATIVO, `casa_cerrada`=false: el banco baja A3 a 2,5 V durante 6 s y la devuelve a 3,3 V | `visibilidad` con `vref`=`falla` a 5 s ± 1 s y `vref`=`ok` a 15 s ± 1 s de volver, una vez cada uno | `ok` antes de 14 s; `ok` repetido; movimiento de la válvula | bench |
 
