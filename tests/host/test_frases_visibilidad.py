@@ -363,6 +363,41 @@ class FinDeLaReferencia(unittest.TestCase):
                 h.llega(valv(abre, "ninguno"), segundos=60)
                 self.assertEqual(h.ids(), [3, None], (por, abre))
 
+    def test_abrir_desde_cerrada_ninguno_tambien_termina(self):                        # M1 de la revisión del #221
+        for manual in ([], [MANUAL]):                                      # la palanca la dejó cerrada (V15), con o sin su evento
+            h = Reinicio()
+            h.llega(CERRADA, valv("cerrada", "ninguno"), *manual, VREF, segundos=60)
+            h.llega(valv("abriendo", "ninguno"), valv("abierta", "ninguno"), segundos=60)
+            self.assertEqual(h.ids(), [3, None], manual)
+        e = estado(CERRADA, VREF, valv("abriendo", "ninguno"))              # sin saber de dónde venía no hay prueba
+        self.assertTrue(e["vref"])
+        e = estado(CERRADA, valv("cerrada", "orden"), VREF, valv("abriendo", "ninguno"), MANUAL)
+        self.assertFalse(e["vref"])                                        # abrió el motor: el evento atrasado no lo deshace
+
+    def test_un_manual_atrasado_no_revive_un_ciego_terminado(self):                    # M3
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"}), valv("cerrada", "sondas"),
+                   valv("abierta", "ninguno"), sonda(1, "seca"), sonda(2, "seca"), MANUAL)
+        self.assertIsNone(fv.causa(e))
+
+    def test_un_convertidor_de_sondas_no_es_el_lector(self):                           # M5
+        for ads, fila in (("0x48", None), ("0x49", None), ("0x4a", 6)):
+            self.assertEqual(sale(ABIERTA, ("evento", {"tipo": "falla_adc", "ads": ads})), fila, ads)
+
+    def test_un_estado_de_sonda_desconocido_se_ignora(self):                           # B3
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "corto"), sonda(1, "zzz"))
+        self.assertEqual(fv.causa(e), 1)
+        self.assertIsNone(fv.causa(estado(CERRADA, sonda(1, "abierta"), sonda(1, "inactiva"))))
+
+    def test_limites_que_faltaban(self):
+        ciego = ("evento", {"tipo": "ciego"})
+        e = estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ciego, sonda(2, "seca"))
+        self.assertFalse(e["ciego"])                                       # menos de 2, no menos de 1
+        self.assertTrue(estado(CERRADA, VREF, ciego, sonda(1, "seca"))["ciego"])    # con la referencia caída no termina
+        self.assertIsNone(sale(CERRADA, ("bateria", {"estado": "critica"})))        # sin saber de la red no hay causa
+        self.assertNotEqual(sale(CERRADA, valv("cerrada", "fuga", bloqueo_fuga=False)), 7)
+        self.assertEqual(sale(VREF, CERRADA), 3)                            # casa desconocida al empezar
+        self.assertLessEqual(fv.TOPE_S + 5, 50)                             # más el reloj de 5 s, dentro del minuto
+
     def test_negativos_no_terminan(self):
         casos = {
             "casa abierta": (ABIERTA, "orden", [valv("abriendo", "ninguno")]),
