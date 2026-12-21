@@ -1,0 +1,123 @@
+/* TC-IO-A8 · FR-IO-06 (P49) · una lectura perdida de un ADS1115 no cierra el agua. Corre el lector real (es_ads_medir) y
+ * el núcleo de protección, con un convertidor falso que pierde las lecturas que diga cada caso. Con «antes» usa la regla
+ * anterior (una lectura perdida = caído, reintento a los 5 s) para comprobar que la prueba ve el defecto. */
+#include <stdio.h>
+#include <string.h>
+#include "proteccion.h"
+
+static int fallos;
+#define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+typedef struct { int adc, sonda, vref, ciego, fuga; bool cerrado; uint32_t t_adc, t_cierre, t_fuga; int primera; } res_t;
+static float g_v[ES_N_ADS][4];
+static uint32_t g_ciclo;
+static bool (*g_pierde)(int k, uint32_t ciclo);
+static bool g_antes;
+static int g_lecturas[ES_N_ADS];
+
+static bool leer(int k, int c, float *v)
+{
+    if (c == 0) g_lecturas[k]++;
+    if (g_pierde(k, g_ciclo) && c == 2) return false;      /* falla a mitad: los canales 0 y 1 ya se leyeron */
+    *v = g_v[k][c];
+    return true;
+}
+
+static bool medir_antes(es_ads_t m[ES_N_ADS], uint32_t t)
+{
+    for (int k = 0; k < ES_N_ADS; k++) {
+        if (m[k].decidido && !m[k].ok && t - m[k].intento_ms < 5000u) continue;
+        bool bien = true;
+        for (int c = 0; c < 4 && bien; c++) bien = leer(k, c, &m[k].v[c]);
+        m[k].ok = bien; m[k].decidido = true; m[k].intento_ms = t;
+    }
+    return true;
+}
+
+static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, uint32_t moja_ms, bool casa_cerrada)
+{
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    es_ads_t m[ES_N_ADS] = { 0 };
+    res_t r = { .primera = -1 };
+    prot_config_fabrica(&c);
+    c.casa_cerrada = casa_cerrada;
+    prot_iniciar(&p, &c, &nvs, t0);
+    for (int i = 0; i < 8; i++) g_v[i / 4][i % 4] = 1.65f;
+    g_v[2][0] = 1.2f; g_v[2][1] = 1.0f; g_v[2][2] = 13.2f / 6.0f; g_v[2][3] = 3.3f;
+    g_pierde = pierde; g_ciclo = 0;
+    memset(g_lecturas, 0, sizeof g_lecturas);
+    for (uint32_t d = 0; d < seg * 1000u; d += 10) {
+        uint32_t t = t0 + d;
+        prot_entrada_t e = { .t_ms = t, .t_s = d / 1000, .fin_abierta = true, .flotador_agua = true, .red_presente = true, .conectado = true };
+        prot_salida_t s;
+        if (moja_ms && d == moja_ms) g_v[0][0] = 0.18f * 3.3f;
+        if (d % 250 == 0) {
+            bool listas = g_antes ? medir_antes(m, t) : es_ads_medir(m, t, leer);
+            g_ciclo++;
+            if (listas) {
+                if (r.primera < 0) r.primera = (int)d;
+                e.hay_medidas = true;
+                for (int k = 0; k < ES_N_ADS; k++) e.ads_ok[k] = m[k].ok;
+                for (int i = 0; i < 8; i++) e.v_sonda[i] = m[i / 4].v[i % 4];
+                e.v_nivel = m[2].v[0]; e.v_presion = m[2].v[1]; e.v_bat = m[2].v[2]; e.v_ref = m[2].v[3];
+            }
+        }
+        prot_paso(&p, &e, &s);
+        for (int i = 0; i < s.n_ev; i++) {
+            if (s.ev[i].tipo == PEV_FALLA_ADC) { if (!r.adc++) r.t_adc = d; }
+            if (s.ev[i].tipo == PEV_FALLA_SONDA) r.sonda++;
+            if (s.ev[i].tipo == PEV_FALLA_VREF && s.ev[i].a) r.vref++;
+            if (s.ev[i].tipo == PEV_CIEGO) r.ciego++;
+            if (s.ev[i].tipo == PEV_FUGA) { if (!r.fuga++) r.t_fuga = d; }
+        }
+        if (s.in1 && !r.cerrado) { r.cerrado = true; r.t_cierre = d; }
+    }
+    return r;
+}
+
+static int K, DESDE, N;                                        /* el ADS K pierde N ciclos desde DESDE */
+static bool rafaga(int k, uint32_t c) { return k == K && c >= (uint32_t)DESDE && c < (uint32_t)(DESDE + N); }
+static bool salteada(int k, uint32_t c) { return k == K && c >= 20 && c % 3 != 0; }      /* dos de cada tres, sin fin */
+static bool todos_uno(int k, uint32_t c) { (void)k; return c == 40; }
+static bool nada(int k, uint32_t c) { (void)k; (void)c; return false; }
+static bool cada_4s(int k, uint32_t c) { return k == K && c >= 20 && c % 16 != 0; }
+
+int main(int argc, char **argv)
+{
+    g_antes = argc > 1 && !strcmp(argv[1], "antes");
+    const uint32_t T0[] = { 0, 0xFFFFFFFFu - 9000u + 1u };       /* y con el reloj de ms dando la vuelta */
+    for (int z = 0; z < 2; z++) for (K = 0; K < ES_N_ADS; K++) {
+        for (N = 1; N <= 2; N++) for (DESDE = 0; DESDE < 45; DESDE += 11) {     /* 0: desde el arranque */
+            res_t r = correr(rafaga, 40, T0[z], 0, true);
+            OK(!r.cerrado && !r.adc && !r.sonda && !r.vref && !r.ciego && !r.fuga,
+               "ADS %d, %d perdidas desde %d: cerrado=%d adc=%d sonda=%d vref=%d", K, N, DESDE, r.cerrado, r.adc, r.sonda, r.vref);
+        }
+        res_t r = correr(salteada, 120, T0[z], 0, true);
+        OK(!r.cerrado && !r.adc && !r.fuga, "ADS %d salteado: cerrado=%d adc=%d", K, r.cerrado, r.adc);
+        N = 100000; DESDE = 40;                                      /* caído de verdad a los 10 s: FR-IO-06 */
+        r = correr(rafaga, 40, T0[z], 0, true);
+        OK(r.adc == 1 && r.t_adc - 10000u <= 2000u, "ADS %d caído: adc=%d a %u ms", K, r.adc, (unsigned)r.t_adc);
+        OK(r.sonda == (K < 2 ? 4 : 0), "ADS %d caído: falla_sonda=%d", K, r.sonda);
+        OK(r.cerrado && r.t_cierre - 10000u <= (K < 2 ? 2500u : 6100u), "ADS %d caído: cierre a %u ms", K, (unsigned)r.t_cierre);
+        OK(g_lecturas[K] >= 40 + 3 + 27 && g_lecturas[K] <= 40 + 3 + 30, "ADS %d: %d intentos, uno por segundo", K, g_lecturas[K]);
+        r = correr(rafaga, 40, T0[z], 0, false);
+        OK(!r.cerrado && r.adc == 1, "ADS %d caído con la casa abierta: cerrado=%d", K, r.cerrado);
+        DESDE = 0;                                                   /* caído desde el arranque: se decide y protege */
+        r = correr(rafaga, 40, T0[z], 0, true);
+        OK(r.adc == 1 && r.t_adc <= 2000u && r.primera == 500 && r.cerrado, "ADS %d muerto al arrancar: adc=%d a %u, primera %d", K, r.adc, (unsigned)r.t_adc, r.primera);
+        r = correr(cada_4s, 60, T0[z], 0, true);                     /* responde un ciclo cada 4 s: cae, no se esconde */
+        OK(r.adc >= 1 && (K == 2 || r.cerrado), "ADS %d casi muerto: adc=%d cerrado=%d", K, r.adc, r.cerrado);
+    }
+    res_t r = correr(todos_uno, 40, 0, 0, true);                     /* un golpe en el bus: los tres a la vez */
+    OK(!r.cerrado && !r.adc && !r.vref, "los tres una vez: cerrado=%d adc=%d", r.cerrado, r.adc);
+    r = correr(nada, 40, 0, 0, true);
+    OK(!r.cerrado && !r.adc && r.primera == 0, "sin pérdidas: primera medida a %d ms", r.primera);
+    /* La fuga se sigue viendo aunque se pierdan lecturas: 0 a 2 perdidas en cualquier punto de la confirmación */
+    K = 0;
+    for (N = 0; N <= 2; N++) for (DESDE = 40; DESDE < 46; DESDE++) {
+        r = correr(rafaga, 20, 0, 10000, true);
+        OK(r.fuga == 1 && r.cerrado && r.t_fuga - 10000u <= 1250u + 250u * (uint32_t)N, "fuga con %d perdidas en %d: a %u ms", N, DESDE, (unsigned)(r.t_fuga - 10000u));
+    }
+    printf("test_ads_sueltos%s: %d fallos\n", g_antes ? " (regla anterior)" : "", fallos);
+    return fallos != 0;
+}

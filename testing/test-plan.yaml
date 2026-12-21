@@ -2948,6 +2948,21 @@ tests:
       Repetir con casa_cerrada=true: lo mismo y cierre por V24. No debe: reinicio; con false, cierre
     impl: tests/bench/test_son_vref.py::test_tc_io_a6_ads_desconectado
     status: not_run
+  - id: TC-IO-A8
+    shape: workflow
+    kind: standard
+    wave: 1
+    phase: 1
+    tier: host
+    nivel: critico
+    verifies: [FR-IO-06, FR-SON-05]
+    needs: [hosted-ci]
+    expect: >
+      Una o dos lecturas perdidas seguidas de cualquier ADS1115 (o de los tres a la vez, o al arrancar) no dan falla_adc, falla_sonda, falla_vref ni ciego, y no
+      cierran el agua con la casa cerrada; el tercer fallo seguido declara la falla en <= 2 s y protege igual que antes; caído, se prueba cada segundo; una fuga
+      se confirma aunque se pierdan 1 o 2 lecturas. Con la regla anterior (`test_ads_sueltos antes`) una sola lectura perdida del 0x48 o del 0x49 cerraba el agua
+    impl: tests/host/test_ads_sueltos.c
+    status: implemented
   - id: TC-CON-A3
     shape: atomic
     kind: standard

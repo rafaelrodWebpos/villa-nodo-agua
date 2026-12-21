@@ -1,6 +1,7 @@
 /* L1 es — parte pura de los drivers de E/S (FSD §12). */
 #include "es.h"
 #include <math.h>
+#include <string.h>
 
 uint16_t es_ads_config(int canal)
 {
@@ -20,6 +21,32 @@ es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_
     if ((cfg & 0x7FFFu) != (pedido & 0x7FFFu)) return ES_ADS_FALLA;   /* otro canal o el ADS se reinició */
     if (cfg & 0x8000u) return ES_ADS_LISTA;               /* OS = 1: no hay conversión en curso */
     return transcurrido_us >= ES_ADS_TOPE_US ? ES_ADS_FALLA : ES_ADS_SEGUIR;
+}
+
+bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer)
+{
+    bool todos = true;
+    for (int k = 0; k < ES_N_ADS; k++) {
+        es_ads_t *a = &m[k];
+        bool caido = a->decidido && !a->ok;
+        if (!caido || t_ms - a->intento_ms >= ES_ADS_REINTENTO_MS) {
+            float v[ES_ADS_CANALES] = { 0 };
+            bool bien = true;
+            for (int c = 0; c < ES_ADS_CANALES && bien; c++) bien = leer(k, c, &v[c]);
+            a->intento_ms = t_ms;
+            if (a->intentos < 1000) a->intentos++;
+            if (bien) {
+                a->fallos = 0;
+                a->ok = a->decidido = true;
+                memcpy(a->v, v, sizeof v);
+            } else {
+                if (a->fallos < 1000) a->fallos++;
+                if (a->fallos >= ES_ADS_FALLOS) { a->ok = false; a->decidido = true; memset(a->v, 0, sizeof a->v); }
+            }
+        }
+        todos &= a->decidido;
+    }
+    return todos;
 }
 
 float es_sonda_fraccion(float v, float vref) { return v / vref; }
