@@ -100,6 +100,7 @@ static bool cada_4s(int k, uint32_t c) { return k == K && c >= 20 && c % 16 != 0
 /* n ciclos de medidas directos al núcleo con el 0x48 caído: `fresca` = llegó una lectura; devuelve los eventos `fuga` */
 static uint32_t n_t, n_zum;                                    /* n_zum: pasos con el zumbador sonando */
 static bool n_boton;
+static int n_k;                                                /* el convertidor caído: 0x48 o 0x49 */
 static int caido(prot_t *p, int n, bool fresca, float x)
 {
     int f = 0;
@@ -108,10 +109,10 @@ static int caido(prot_t *p, int n, bool fresca, float x)
         prot_salida_t s;
         if (i % 25 == 0) {
             e.hay_medidas = true;
-            for (int k = 0; k < ES_N_ADS; k++) e.ads_ok[k] = e.ads_fresca[k] = k > 0;
-            e.ads_fresca[0] = fresca;
+            for (int k = 0; k < ES_N_ADS; k++) e.ads_ok[k] = e.ads_fresca[k] = k != n_k;
+            e.ads_fresca[n_k] = fresca;
             for (int c = 0; c < 8; c++) e.v_sonda[c] = 1.65f;
-            e.v_sonda[0] = x * 3.3f;
+            e.v_sonda[n_k * 4] = x * 3.3f;
             e.v_nivel = 1.2f; e.v_presion = 1.0f; e.v_bat = 13.2f / 6.0f; e.v_ref = 3.3f;
         }
         prot_paso(p, &e, &s);
@@ -142,7 +143,7 @@ static void nucleo_caido(void)                                 /* P52 */
 /* La fuga ya dicha se olvida tras 60 s sin lecturas buenas: se secó sin que nadie lo viera, se abrió con la palanca y hay otra */
 static void fuga_nueva_tras_un_corte(void)
 {
-    for (int largo = 0; largo < 2; largo++) {
+    for (n_k = 0; n_k < 2; n_k++) for (int largo = 0; largo < 2; largo++) {
         prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
         prot_config_fabrica(&c);
         c.casa_cerrada = false;
@@ -151,9 +152,26 @@ static void fuga_nueva_tras_un_corte(void)
         caido(&p, 8, false, 0.18f);                            /* los finales de carrera se estabilizan */
         OK(caido(&p, 4, true, 0.18f) == 1 && p.val.bloqueo_fuga, "la primera fuga no cierra");
         p.val.estado = VAL_ABIERTA;                            /* V15: la palanca abre y el bloqueo sigue */
-        int f = caido(&p, largo ? 244 : 220, false, 0.18f) + caido(&p, 4, true, 0.18f);
+        int f = caido(&p, largo ? 244 : 220, false, 0.18f) + caido(&p, 3, true, 0.18f);
+        OK(f == 0 && p.val.estado == VAL_ABIERTA, "una fuga nueva con menos de 4 muestras: %d", f);
+        f += caido(&p, 1, true, 0.18f);
         OK(f == largo && (p.val.estado != VAL_ABIERTA) == largo, "corte de %d s: %d fugas, estado %d", largo ? 61 : 55, f, p.val.estado);
     }
+}
+/* Válvula trabada (V20) y un convertidor casi muerto que da una lectura mojada cada 65 s, 1 h: un intento cada 4 lecturas, no uno por lectura */
+static void trabada_casi_muerto(void)
+{
+    n_k = 0;
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_config_fabrica(&c);
+    c.casa_cerrada = false;
+    prot_iniciar(&p, &c, &nvs, n_t);
+    caido(&p, 8, false, 0.18f);
+    int f = 0;
+    for (int i = 0; i < 4; i++) f += caido(&p, 259, false, 0.18f) + caido(&p, 1, true, 0.18f);
+    OK(f == 1, "la primera fuga, con una lectura cada 65 s: %d", f);
+    for (int i = 0; i < 55; i++) f += caido(&p, 259, false, 0.18f) + caido(&p, 1, true, 0.18f);
+    OK(p.val.estado == VAL_FALLA && f > 1 && f <= 15, "trabada: %d eventos en 1 h, estado %d", f, p.val.estado);
 }
 /* FR-LOC-01/02 con el convertidor contestando a ratos: suena seguido, la pulsación lo calla y no empieza de nuevo */
 static void alarma_a_ratos(void)
@@ -293,6 +311,7 @@ int main(int argc, char **argv)
     g_varia = 0;
     nucleo_caido();
     fuga_nueva_tras_un_corte();
+    trabada_casi_muerto();
     alarma_a_ratos();
     printf("test_ads_sueltos%s: %d fallos\n", g_antes ? " (regla anterior)" : "", fallos);
     return fallos != 0;

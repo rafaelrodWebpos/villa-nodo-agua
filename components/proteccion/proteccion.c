@@ -211,7 +211,10 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     }
     for (int k = 0; k < 2; k++) {
         if (p->ads_ok[k] || e->ads_fresca[k]) p->buena_ms[k] = e->t_ms;
-        else if (e->t_ms - p->buena_ms[k] >= PROT_FUGA_OLVIDO_MS) memset(&p->fuga_dicha[k * 4], 0, 4 * sizeof p->fuga_dicha[0]);
+        else if (e->t_ms - p->buena_ms[k] >= PROT_FUGA_OLVIDO_MS) {
+            for (int i = k * 4; i < k * 4 + 4; i++)
+                if (p->fuga_dicha[i]) { p->fuga_dicha[i] = false; p->fug[i].seguidas = 0; }   /* la otra fuga también pide 4 muestras */
+        }
     }
     for (int i = 0; i < PROT_N_SONDAS; i++) {                  /* FR-FUG-01 → V04/V17/V18/V20/V21 */
         if (!p->cfg.sonda_activa[i]) continue;
