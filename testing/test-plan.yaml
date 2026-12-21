@@ -1172,7 +1172,7 @@ tests:
     verifies: [FR-VIG-10]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
+      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: null   # PR del hub y de HA
     status: not_run
   - id: TC-VIG-A9
