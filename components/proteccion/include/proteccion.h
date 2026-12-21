@@ -77,6 +77,7 @@ typedef struct {
     bool hay_medidas;
     bool ads_ok[ES_N_ADS];
     bool ads_repetida[ES_N_ADS];    /* P49: sus valores son la última lectura buena, no una nueva */
+    bool ads_fresca[ES_N_ADS];      /* P52: en este ciclo hubo lectura; con !ads_ok, sus sondas solo cuentan para la fuga */
     float v_sonda[PROT_N_SONDAS];   /* V en el ADS */
     float v_nivel, v_presion, v_bat, v_ref;   /* v_ref: A3 del 0x4A (FSD 0.6.0) */
     bool hay_corriente;
@@ -172,6 +173,7 @@ typedef struct {
     fug_sonda_t fug[PROT_N_SONDAS];
     int clase[PROT_N_SONDAS];           /* son_clase_t o -1 (ADS en falla) */
     bool mojada[PROT_N_SONDAS], confirmada[PROT_N_SONDAS];
+    bool fuga_dicha[PROT_N_SONDAS];     /* P52: ya se dio la fuga de esta sonda y no ha habido una lectura buena sin agua */
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
     uint32_t falla_desde_ms[PROT_N_SONDAS];
     bool ads_ok[ES_N_ADS];

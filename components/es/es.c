@@ -29,6 +29,7 @@ bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer)
     for (int k = 0; k < ES_N_ADS; k++) {
         es_ads_t *a = &m[k];
         bool caido = a->decidido && !a->ok;
+        a->fresca = false;
         if (!caido || t_ms - a->intento_ms >= ES_ADS_REINTENTO_MS) {
             float v[ES_ADS_CANALES] = { 0 };
             bool bien = true;
@@ -36,10 +37,11 @@ bool es_ads_medir(es_ads_t m[ES_N_ADS], uint32_t t_ms, es_ads_leer_t leer)
             a->intento_ms = t_ms;
             if (a->intentos < 1000) a->intentos++;
             if (bien) {
+                a->fresca = true;
+                memcpy(a->v, v, sizeof v);
                 if (!caido || ++a->buenas >= ES_ADS_BUENAS) {
                     a->fallos = 0;
                     a->ok = a->decidido = true;
-                    memcpy(a->v, v, sizeof v);
                 }
             } else {
                 a->buenas = 0;
