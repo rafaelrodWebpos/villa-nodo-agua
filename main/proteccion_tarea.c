@@ -339,9 +339,10 @@ static uint32_t ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 static uint32_t seg(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
 
 /* ---- NVS (FR-PER-01/02) ---- */
-typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme, cierre; } nvs_blob_t;
+typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme; } nvs_blob_t;
+/* V31: en clave aparte, para que un firmware anterior (rollback) siga leyendo los bloqueos */
+#define NVS_CLAVE_CIERRE "cierre"
 #define NVS_BLOB_V1 6   /* tamaño de la versión 1, sin `rearme` */
-#define NVS_BLOB_V2 7   /* sin `cierre` */
 
 static prot_persistente_t nvs_leer(void)
 {
@@ -351,10 +352,11 @@ static prot_persistente_t nvs_leer(void)
     size_t n = sizeof b;
     if (nvs_open(NVS_ESPACIO, NVS_READONLY, &h) != ESP_OK) return p;
     if (nvs_get_blob(h, NVS_CLAVE, &b, &n) == ESP_OK &&
-        ((n == sizeof b && b.ver == 3) || (n == NVS_BLOB_V2 && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
+        ((n == sizeof b && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
         p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
-                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver >= 2 && b.rearme != 0,
-                                  b.ver == 3 ? b.cierre : 0 };
+                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0, 0 };
+    uint8_t c = 0;
+    if (nvs_get_u8(h, NVS_CLAVE_CIERRE, &c) == ESP_OK) p.cierre = c;
     nvs_close(h);
     if (prot_persistente_sanear(&p)) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
     return p;
@@ -362,11 +364,12 @@ static prot_persistente_t nvs_leer(void)
 
 static void nvs_escribir(const prot_persistente_t *p)
 {
-    nvs_blob_t b = { 3, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
-                     (uint8_t)p->n_cortes, p->rearme_reciente, p->cierre };
+    nvs_blob_t b = { 2, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
+                     (uint8_t)p->n_cortes, p->rearme_reciente };
     nvs_handle_t h;
     if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return; }
-    if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK)
+    if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_set_u8(h, NVS_CLAVE_CIERRE, p->cierre) == ESP_OK &&
+        nvs_commit(h) == ESP_OK)
         ESP_LOGI(TAG, "nvs: bloqueos escritos (%lu)", (unsigned long)++s_escrituras);   /* A5 */
     else nvs_escritura_fallida();                                                          /* FR-PER-04 */
     nvs_close(h);
