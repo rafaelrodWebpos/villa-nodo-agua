@@ -239,6 +239,10 @@ def _sospechar(n):
         n.update(por_probar=True, rancio=True, vivo=None, vistos=set())
 
 
+def _sin_hora(salida):
+    return {k: v for k, v in salida.items() if k != "t"}
+
+
 def _episodio(dato):
     e = dato.get("episodio")
     return e if type(e) is int else -1
@@ -253,7 +257,8 @@ def _sin_buena_noticia(n, salida, previo):
     nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
-    if mas_grave or (nueva and {"valvula/state", "config/state"} <= n["vistos"]):
+    sin_casa = salida["id"] in (4, 6) and "config/state" not in n["vistos"]     # «solo aviso»: hay que ver la casa
+    if not sin_casa and (mas_grave or (nueva and {"valvula/state", "config/state"} <= n["vistos"])):
         texto = fv.frases()[viejo["id"]]["lista"] if viejo["id"] is not None else None
         tapadas = list(dict.fromkeys([*salida["tapadas"], *([texto] if texto else [])]))     # la anterior no se olvida
         return {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
@@ -262,7 +267,7 @@ def _sin_buena_noticia(n, salida, previo):
     cambia_agua = salida["agua_abierta"] != viejo["abierta"] and "valvula/state" not in n["vistos"]
     if salida["id"] == viejo["id"] and not cambia_agua:
         salida, previo = {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
-        return (salida if salida != anterior else None), previo
+        return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo      # `t` cambia cada segundo
     # la frase se queda como estaba; si hay causas nuevas en eventos, se guardan en ella (U18-4)
     activas = {k: bool(v or (anterior.get("activas") or {}).get(k)) for k, v in salida["activas"].items()}
     if activas == anterior.get("activas"):

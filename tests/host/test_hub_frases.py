@@ -238,6 +238,23 @@ class BrokerAtrasado(unittest.TestCase):
         c.pasan(45)
         self.assertEqual(c.salidas[-1][1]["id"], 7)
 
+    def test_sin_ver_la_casa_nunca_sale_la_frase_de_solo_aviso(self):           # 5.ª revisión, 1
+        for puesta in (8, 9, 10):
+            for evento in ("falla_vref", "falla_adc"):
+                vieja = {"id": puesta, "episodio": 7, "frase": "x", "agua_abierta": False, "tapadas": [],
+                         "activas": {"vref": False, "adc": False, "lector_manda": False}}
+                c = Banco().arrancado(("hub/frase", vieja))
+                c.llega("evento", {"tipo": evento})
+                c.pasan(120)
+                self.assertEqual({s["id"] for _, s in c.salidas} - {puesta}, set(), (puesta, evento))
+
+    def test_mientras_duda_no_publica_ni_escribe_cada_segundo(self):              # 5.ª revisión, 2
+        b = Banco().arrancado(*SECO, ("fuga/3", {"estado": "abierta"}))
+        b.pasan(30)
+        c = Banco().arrancado(*SECO, FUGA, ("hub/frase", b.salidas[-1][1]), retenido=True)
+        c.pasan(150)
+        self.assertLessEqual(len(c.salidas), 3, c.salidas)
+
     def test_haber_oido_al_nodo_antes_del_corte_no_vale_despues(self):
         a = Banco().arrancado(*SECO, FUGA)
         a.pasan(30)
