@@ -260,7 +260,8 @@ def _sin_buena_noticia(n, salida, previo):
         sal, anterior = 13 if salida["id"] == 2 else 1, n["ultima"]
         if sal == anterior["id"]:
             salida = {**anterior, "activas": salida["activas"], "tapadas": salida["tapadas"]}
-            previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"]}
+            previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"],
+                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde") if k in viejo}}
             return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
         x = fv.frases()[sal]
         salida = {**salida, "id": sal, "causa": x["causa"], "frase": x["frase"], "agua_abierta": False, "callada": False}
