@@ -1058,6 +1058,19 @@ tests:
       A-22 (U18-1…U18-6): una causa tapada sobrevive al reinicio del hub (`activas`), los retenidos dan lo mismo en cualquier orden y el fin de la referencia solo sale con prueba
     impl: diagnostico/frases_visibilidad.py, ha/paquetes/frases_visibilidad.yaml, tests/host/test_frases_visibilidad.py, tests/ha/test_frases_visibilidad.py   # P07-4: el hub elige y HA reenvía (A=1)
     status: implemented
+  - id: TC-VIG-A14
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-09]
+    needs: [hosted-ci]
+    expect: >
+      H2: el proceso del hub. No publica nada antes de sembrar con su hub/frase retenido; publica solo <base>/hub/frase; reinicio, corte y reconexion no repiten ni borran la frase; mensajes rotos o de otro equipo se ignoran; dos nodos no se mezclan; el aviso a systemd no bloquea. Contra un broker real: tests/host/probar_hub_broker.py (a mano, no corre en la CI)
+    impl: diagnostico/hub_frases.py, tests/host/test_hub_frases.py
+    status: implemented
   - id: TC-SON-A7
     shape: atomic
     kind: standard
