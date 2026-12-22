@@ -30,7 +30,10 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
     p->t_s = t_s;
     p->ultimo_mov_s = t_s;              /* FR-TIME-A5 (P35): sin movimiento, la cuenta empieza en el arranque */
     if (nvs->rearme_reciente) { p->bom.hay_rearme = true; p->bom.rearme_t = t_s; }   /* FR-PER-02 (Q-06) */
-    for (int i = 0; i < PROT_N_SONDAS; i++) p->clase[i] = -2;      /* sin lectura todavía */
+    for (int i = 0; i < PROT_N_SONDAS; i++) {
+        p->clase[i] = -2;               /* sin lectura todavía */
+        if (nvs->bloqueo_fuga) p->retenida[i] = PRET_ARRANQUE;     /* P53: la fuga sigue sin resolver y aún no se sabe cuál fue */
+    }
     for (int k = 0; k < ES_N_ADS; k++) p->ads_ok[k] = true;
     p->motor = ES_MOTOR_PARADO;
     p->t_cierre_ms = p->t_apertura_ms = -1;
@@ -87,7 +90,7 @@ prot_persistente_t prot_persistente(const prot_t *p)
 
 bool prot_sonda_mojada(const prot_t *p)
 {
-    for (int i = 0; i < PROT_N_SONDAS; i++) if (p->cfg.sonda_activa[i] && p->mojada[i]) return true;
+    for (int i = 0; i < PROT_N_SONDAS; i++) if (p->cfg.sonda_activa[i] && (p->mojada[i] || p->retenida[i])) return true;
     return false;
 }
 
@@ -192,12 +195,17 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
             p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = false;
             p->fug[i].seguidas = 0;
             p->fuga_dicha[i] = false;
-            continue;
+            continue;                                          /* `sonda_activa` solo cambia al arrancar (portal) */
         }
         int c = p->ads_ok[i / 4] ? (int)son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) : -1;
         if (c != p->clase[i]) emitir(s, PEV_SON, i + 1, c, 0, 0);
         p->clase[i] = c;
-        p->mojada[i] = c == SON_MOJADA;                         /* P13: en falla cuenta como no mojada */
+        /* P53: el ADS cae con la sonda mojada, o caído da una lectura mojada → no se abre hasta que vuelva y la lea seca */
+        if (c != -1) {
+            if (p->retenida[i] == PRET_ARRANQUE || c == SON_SECA) p->retenida[i] = PRET_NO;
+        } else if (p->mojada[i] || (e->ads_fresca[i / 4] && son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) == SON_MOJADA))
+            p->retenida[i] = PRET_MOJADA;
+        p->mojada[i] = c == SON_MOJADA;                         /* P13: con el cable en falla cuenta como no mojada */
         if (clase_falla(c)) {
             if (!p->en_falla[i]) { p->en_falla[i] = true; p->falla_desde_ms[i] = e->t_ms; }
             uint32_t umbral = c == -1 ? 0u : PROT_FALLA_SONDA_MS;   /* ADS caído: ya (FR-IO-06, ≤ 2 s) */

@@ -128,9 +128,10 @@ static void nucleo_caido(void)                                 /* P52 */
     c.casa_cerrada = false;
     prot_iniciar(&p, &c, &nvs, 0);
     OK(caido(&p, 40, false, 0.18f) == 0, "un valor viejo, sin lectura nueva, cuenta para la fuga");
-    OK(caido(&p, 3, true, 0.18f) == 0 && !prot_sonda_mojada(&p), "caído y con lectura nueva, la sonda cuenta como mojada para los permisos (P13)");
+    OK(!prot_sonda_mojada(&p), "un valor viejo cuenta como mojada para abrir");
+    OK(caido(&p, 3, true, 0.18f) == 0 && prot_sonda_mojada(&p), "caído y con una lectura nueva mojada, se puede abrir (P53)");
     OK(caido(&p, 40, false, 0.5f) == 0, "confirma con 3");
-    OK(!prot_sonda_mojada(&p) && !p.val.bloqueo_fuga, "caído, la sonda no cuenta como mojada para los permisos (P13)");
+    OK(prot_sonda_mojada(&p) && !p.val.bloqueo_fuga, "caído, se olvida que la última lectura fue mojada (P53)");
     OK(caido(&p, 1, true, 0.18f) == 1 && p.val.bloqueo_fuga && p.val.cerrada_por == VCP_FUGA, "la cuarta no cierra");
     OK(caido(&p, 5, false, 0.5f) + caido(&p, 5, true, 0.18f) == 0, "la misma fuga repite el evento");
     OK(caido(&p, 1, true, 0.5f) == 0 && caido(&p, 4, true, 0.18f) == 1, "una fuga nueva tras secarse no avisa");
