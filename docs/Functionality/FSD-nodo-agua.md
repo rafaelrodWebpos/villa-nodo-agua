@@ -2047,7 +2047,7 @@ Se heredan clima §13–§15: clima:FR-TIME-02…06 (clima:FR-TIME-01 lo sustitu
 - **NFR-WDT-A1** [Must] [derived]: la tarea de protección deberá estar suscrita al TWDT; su bloqueo deberá
   provocar un reinicio, del que se vuelve según FR-PER-02. Si la tarea de medidas lleva **5 s** sin dar una vuelta (P54), la de protección
   deberá dejar de alimentar el TWDT mientras el motor esté parado, y volver a alimentarlo si el motor arranca o las medidas vuelven.
-  Tras **3** reinicios seguidos por esa causa deberá esperar **10 min** de cuelgue con `casa_cerrada`=true o **2 min** con false [user, 2026-12-22], en vez de 5 s, antes de dejar de alimentarlo; **60 s** seguidos sin cuelgue, o un reinicio por otra causa, borran la cuenta.
+  Tras **3** reinicios seguidos por esa causa deberá esperar **10 min** de cuelgue con `casa_cerrada`=true o **2 min** con false (el valor vigente, también si cambia durante la espera) [user, 2026-12-22], en vez de 5 s, antes de dejar de alimentarlo; **60 s** seguidos sin cuelgue, o un reinicio por otra causa, borran la cuenta.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|

@@ -22,7 +22,7 @@ int xTaskDelayUntil(TickType_t *t, TickType_t n)
 TickType_t xTaskGetTickCount(void) { return 0; }
 
 /* Planta de la tarea de protección real: válvula con sus finales, medidas cada 250 ms, watchdog de 30 s y NVS */
-static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, abrir_ms, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
+static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, abrir_ms, llegan_ms, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
                 int p3; char nvs[64]; size_t n_nvs; } P;
 enum { SALIO = 1, REINICIO };
 es_hw_digitales_t es_hw_digitales(void)
@@ -44,6 +44,7 @@ void vTaskDelayUntil(TickType_t *t, TickType_t n)
     if (!P.bucle) abort();
     if (g_wdt_vueltas != P.vueltas_wdt) { P.vueltas_wdt = g_wdt_vueltas; P.ult_wdt = s_t; }
     s_t += 10;
+    if (P.llegan_ms && s_t == P.llegan_ms) s_prot.cfg.casa_cerrada = false;
     if (s_t - P.ult_wdt >= 30000) longjmp(s_salir, REINICIO);
     if (s_t >= P.hasta) longjmp(s_salir, SALIO);
     if (s_t % 250 == 0 && (s_t < P.cuelga || s_t >= P.vuelve)) {
@@ -145,6 +146,9 @@ static void reinicio_por_medidas(void)
     planta(3, 0); P.casa_abierta = true; wdt = false;          /* casa abierta: tras los 3 rápidos, uno cada 2 min */
     for (n = 1; n <= 8; n++) { wdt = arranque(wdt, 1000, NUNCA, 3600000); OK(wdt && (n <= 3 ? s_t < 40000 : s_t >= 150000 && s_t <= 152000), "casa abierta, arranque %d: %u ms", n, s_t); }
     OK(!P.motor_ms, "casa abierta: mueve el motor");
+    planta(3, 0); P.llegan_ms = 300000; s_vigia_rtc = (vigia_rtc_t){ 0x56494731u, 3, 0 };   /* llega gente a mitad de la espera de 10 min */
+    OK(arranque(true, 1000, NUNCA, 3600000) && s_t >= 329000 && s_t <= 331000, "de cerrada a abierta en la espera: %u ms", s_t);
+    P.llegan_ms = 0;
     arranque(true, 70000, NUNCA, 75000); OK(!s_vigia_rtc.reinicios, "60 s sanos no borran la cuenta");
     s_vigia_rtc.reinicios = 3; arranque(true, 50000, NUNCA, 75000); OK(s_vigia_rtc.reinicios == 3, "50 s sanos la borran");
     s_vigia_rtc.reinicios = 3; arranque(true, 50000, 57000, 75000); OK(s_vigia_rtc.reinicios == 3, "un cuelgue en medio no empieza de nuevo los 60 s");
