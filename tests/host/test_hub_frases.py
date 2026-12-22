@@ -110,7 +110,7 @@ class Proceso(unittest.TestCase):
         for tema, dato in (CERRADA, CERRADA_SONDAS):          # el nodo vuelve a publicar
             b.llega(tema, dato)
         b.pasan(30)
-        self.assertEqual(b.salidas[-1][1]["id"], 2)
+        self.assertEqual(b.salidas[-1][1]["id"], 13)          # una sonda y el agua cerrada por las sondas
 
     def test_mensajes_rotos_o_ajenos_no_tumban_ni_crean_nada(self):
         b = Banco().arrancado()

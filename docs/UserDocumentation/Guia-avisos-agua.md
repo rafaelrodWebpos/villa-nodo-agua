@@ -68,6 +68,8 @@ Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a ve
 | El nivel de la cisterna no es válido (dos publicaciones seguidas) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
 | Cualquier otro cierre por seguridad que no sea una orden ni el ejercicio de la válvula y no tenga frase propia en esta lista | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
 | Las sondas vuelven a leer bien y el agua sigue cerrada | «Ya puedo leer las sondas de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
+| Dos o más sondas de fuga sin lectura, con la casa abierta | «No tengo visibilidad de dos o más sondas de fuga; por ahora solo aviso y sigo vigilando con las que queden hasta que se revisen sus cables.» |
+| Una sola sonda de fuga sin lectura, con el agua cerrada por las sondas | «No tengo visibilidad de una sonda de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 
 ## Si no llega ningún aviso
 - Si el panel de Home Assistant no muestra el estado del agua o el nodo figura «sin conexión», es probable que haya caído la red, el servidor o la corriente. **El nodo sigue protegiendo solo** y cuando vuelva la conexión manda lo que pasó (con la hora en que ocurrió).

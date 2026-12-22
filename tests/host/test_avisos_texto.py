@@ -48,10 +48,10 @@ class TestAvisosTexto(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     # A-19 (TC-VIG-A6): las 11 frases = la tabla del FSD, con su patrón y sin códigos
-    def test_frases_de_visibilidad_reales_pasan_y_son_once(self):
+    def test_frases_de_visibilidad_reales_pasan_y_son_trece(self):
         rc, out = correr()
         self.assertEqual(rc, 0, out)
-        self.assertIn("11 frases de visibilidad", out)
+        self.assertIn("13 frases de visibilidad", out)
 
     def test_solo_la_frase_11_dice_que_la_lectura_volvio(self):      # P48
         for i, frase in ((10, "No tengo visibilidad de las sondas; por seguridad cierro hasta que vuelva."),
@@ -65,7 +65,7 @@ class TestAvisosTexto(unittest.TestCase):
     def test_falta_la_frase_11_falla(self):
         rc, out = correr(lambda doc: doc["frases_visibilidad"].pop())
         self.assertEqual(rc, 1, out)
-        self.assertIn("1 a 11", out)
+        self.assertIn("1 a 13", out)
 
     def test_frase_distinta_de_la_tabla_del_fsd_falla(self):
         def cambio(doc):
@@ -100,7 +100,7 @@ class TestAvisosTexto(unittest.TestCase):
     def test_faltan_o_sobran_frases_falla(self):
         rc, out = correr(lambda doc: doc["frases_visibilidad"].pop())
         self.assertEqual(rc, 1, out)
-        self.assertIn("números 1 a 11", out)
+        self.assertIn("números 1 a 13", out)
         rc, out = correr(lambda doc: doc.pop("frases_visibilidad"))
         self.assertEqual(rc, 1, out)
 

@@ -79,7 +79,7 @@ SIN_DATO_S = 60            # la 11 aguanta un `sin_dato` corto del nodo
 COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con más edad y `ok` ya publicado es de algo que terminó
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
 _CON_LECTURA = ("seca", "mojada")
-_GRAVEDAD = (7, 1, 2, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
+_GRAVEDAD = (7, 1, 12, 2, 13, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
 _ESPERAN_CERRANDO = (1, 3, 7)                                # dicen «mantengo el agua cerrada»: en `cerrando` todavía no es cierto
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
@@ -230,11 +230,13 @@ def _casa_cerrada(estado):
 
 
 def causas(estado):
-    """Todas las filas (1…11) que se dan ahora, sin orden."""
+    """Todas las filas (1…13) que se dan ahora, sin orden."""
     cerrada, valvula, por = _casa_cerrada(estado), estado["valvula"], estado["cerrada_por"]
     n, filas = _sin_lectura(estado), set()
-    if n:                             # ver fsd_pending: con ≥ 2 sondas y la casa abierta el FSD no tiene frase propia
-        filas.add(1 if cerrada and n >= 2 else 2)
+    if n >= 2:
+        filas.add(1 if cerrada else 12)
+    elif n:                           # 13: con el agua cerrada por las sondas, «sigo vigilando con las demás» no vale
+        filas.add(13 if valvula == "cerrada" and por == "sondas" else 2)
     if estado["vref"] and not (estado["adc"] and estado["lector_manda"]):
         filas.add(3 if cerrada else 4)
     elif estado["adc"]:
@@ -277,9 +279,9 @@ def _tapadas(prev, estado, tabla, reloj):
     if prev["lector_visto"] is not None and reloj - prev["lector_visto"] <= VISTA_S:
         filas |= {5, 6}                                  # `causas` solo da la referencia; la lista no calla el nivel ni la presión
     if estado["casa_cerrada"] is not None or estado["vis_ciego"] is True:      # sin saber la casa no se descarta ninguna
-        filas -= {4, 6} if _casa_cerrada(estado) else {1, 3, 5}
-    if 1 in filas:
-        filas.discard(2)                                 # ya lo dice la 1
+        filas -= {4, 6, 12} if _casa_cerrada(estado) else {1, 3, 5}
+    if filas & {1, 12}:
+        filas -= {2, 13}                                 # ya lo dicen la 1 y la 12
     if filas & {5, 6}:
         filas -= {3, 4, 9}                               # ya lo dicen la 5 y la 6
     textos = [tabla[f]["lista"] for f in sorted(filas, key=_GRAVEDAD.index) if tabla[f].get("lista")]
@@ -313,7 +315,7 @@ def _tapadas_del_retenido(payload):
 
 def _id_del_retenido(payload):
     i = payload.get("id")
-    return i if type(i) is int and 1 <= i <= 11 else None
+    return i if type(i) is int and 1 <= i <= 13 else None
 
 
 def estado_desde_retenido(estado, payload):
@@ -364,8 +366,8 @@ def _la_mas_grave_vista(vistas, estado):
     """Regla (i): de las causas de los últimos VISTA_S (`vistas`), la más prioritaria que no contradiga la casa ni la válvula de ahora."""
     cerrada = _casa_cerrada(estado)
     filas = [f for f in vistas if f != 11
-             and not (f in (1, 3, 5) and not cerrada) and not (f in (4, 6) and cerrada)
-             and not (f == 10 and estado["valvula"] != "cerrada")]
+             and not (f in (1, 3, 5) and not cerrada) and not (f in (4, 6, 12) and cerrada)
+             and not (f in (10, 13) and estado["valvula"] != "cerrada")]
     return min(filas, key=_GRAVEDAD.index, default=None)
 
 
