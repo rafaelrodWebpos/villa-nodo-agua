@@ -10,7 +10,10 @@
 #   motivo del rechazo o con «sin respuesta» a los 12 min (2 carreras de 120 s como máximo, × 3; regla 7.1).
 # - FR-MAN-03: al abrir la ventana, el recordatorio de las pruebas del mes.
 # Sin HA no pasa nada de esto y el nodo sigue solo: su ejercicio (`ejercicio_dias` = 35) es el respaldo.
-# Canal: script.agua_aviso → script.villa_mensaje (Telegram) o, si falta, notificación de HA.
+# Canal: script.agua_aviso → script.villa_mensaje (Telegram) o, si falta, notificación de HA hasta que vuelva. Lo que espera en la cola de un
+# script vive en la memoria de HA y un corte lo borra: por eso cada aviso entra primero a `sensor.agua_avisos_pendientes`, que HA
+# guarda en el disco en el acto, y sale de ahí cuando villa_mensaje terminó (entregado, o en su bandeja de salida, H1). Al
+# arrancar se manda lo que quedó. Si el corte cae entre el envío y el borrado, ese aviso sale dos veces; nunca se calla.
 # El plazo de ≤ 1 min se prueba en la casa (field); la CI (tests/ha/test_mantenimiento.py) las plantillas.
 
 template:
@@ -24,6 +27,20 @@ template:
       - name: Agua topico base
         unique_id: agua_topico_base
         state: "{{ trigger.topic.rsplit('/', 1)[0] }}"
+  - triggers:                          # solo lo cambian script.agua_aviso (poner) y script.agua_aviso_envio (quitar)
+      - trigger: event
+        event_type: agua_aviso_pendiente
+    sensor:
+      - name: Agua avisos pendientes
+        unique_id: agua_avisos_pendientes
+        icon: mdi:tray-full
+        state: "{{ trigger.event.data.id }}"
+        attributes:
+          # llena (300), se quedan los viejos: el nuevo sale sin guardar y lo dice el registro de HA
+          lista: >-
+            {% set d = trigger.event.data %}
+            {%- set l = (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | rejectattr('id', 'eq', d.id) | list -%}
+            {{ (l + ([{'id': d.id, 'mensaje': d.mensaje | string, 'hora': d.hora | string}] if d.mensaje is defined else []))[:300] }}
 
 input_boolean:
   agua_ejercicio_pendiente:
@@ -34,11 +51,52 @@ script:
   agua_aviso:
     alias: Nodo de agua — aviso al propietario
     mode: queued
-    max: 100
+    max: 400
     fields:
       mensaje: {description: Texto del aviso, required: true}
       hora: {description: "HH:MM del hecho; si falta, la del envío"}
     sequence:
+      - variables:
+          id: "{{ (now().timestamp() * 1000000) | int }}"
+          h: "{{ hora | default('', true) | string or now().strftime('%H:%M') }}"
+      - event: agua_aviso_pendiente
+        event_data: {id: "{{ id }}", mensaje: "{{ mensaje }}", hora: "{{ h }}"}
+      - wait_template: >-
+          {% set l = (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | map(attribute='id') | list %}{{ id in l or l | length >= 300 }}
+        timeout: 10
+        continue_on_timeout: true                                # sin la lista, el aviso sale igual
+      - variables:
+          guardado: "{{ id in (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | map(attribute='id') | list }}"
+      - if:
+          - condition: template
+            value_template: "{{ not guardado | bool }}"
+        then:
+          - action: system_log.write
+            continue_on_error: true
+            data:
+              level: error
+              message: "Nodo de agua: aviso sin guardar en disco (lista llena o sin sensor); se intenta mandar ya, pero un corte o la falta del canal lo pierde"
+      - action: homeassistant.save_persistent_states
+        continue_on_error: true
+      - action: script.turn_on                                   # sin esperar el envío: la cola de quien llama se vacía ya
+        target:
+          entity_id: script.agua_aviso_envio
+        data:
+          variables: {id: "{{ id }}", mensaje: "{{ mensaje }}", hora: "{{ h }}", guardado: "{{ guardado }}"}
+
+  agua_aviso_envio:
+    alias: Nodo de agua — envío de un aviso pendiente (interno)
+    mode: queued
+    max: 400                                                     # la lista entera al arrancar (300) y lo que entre
+    fields:
+      id: {description: número del aviso en la lista, required: true}
+      mensaje: {description: Texto del aviso, required: true}
+      hora: {description: "HH:MM del hecho"}
+      guardado: {description: "true si está en la lista; si ya no está, otro envío lo mandó", required: true}
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ not guardado | bool or id in (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | map(attribute='id') | list }}
       - if:
           - condition: template
             value_template: "{{ states('script.villa_mensaje') in ['on', 'off'] }}"
@@ -53,11 +111,22 @@ script:
                     titulo: "Nodo de agua{{ '' if repeat.first and repeat.last else ' (' ~ repeat.index ~ ')' }}"
                     detalle: "{{ repeat.item }}"
                     hora: "{{ hora | default('') }}"
-        else:
+        else:                                                    # sin canal sigue en la lista: se reintenta cada 10 min
           - action: persistent_notification.create
             data:
+              notification_id: "agua_aviso_{{ id }}"
               title: Nodo de agua
-              message: "{{ mensaje }} (No salió por Telegram: falta script.villa_mensaje.)"
+              message: "{{ mensaje }} ({{ hora | default('') }}. No salió por Telegram: falta script.villa_mensaje.{{ ' Se reintenta solo.' if guardado | bool else ' No se reintenta.' }})"
+          - stop: Sin canal; el aviso sigue pendiente
+      - event: agua_aviso_pendiente                              # terminó: fuera de la lista
+        event_data: {id: "{{ id }}"}
+      - wait_template: "{{ id not in (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | map(attribute='id') | list }}"
+        timeout: 10
+        continue_on_timeout: true
+      - action: homeassistant.save_persistent_states
+        continue_on_error: true
+      - action: persistent_notification.dismiss                  # al final: antes del borrado alargaría el hueco en que se repite
+        data: {notification_id: "agua_aviso_{{ id }}"}
 
   agua_ota:
     alias: Nodo de agua — OTA (solo en la ventana de mantenimiento)
@@ -87,6 +156,31 @@ script:
                 else 'fuera de la ventana de mantenimiento' }}.
 
 automation:
+  - id: agua_aviso_reenvio
+    alias: Nodo de agua — manda los avisos que quedaron pendientes
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - {trigger: homeassistant, event: start, id: arranque}                   # un corte con avisos en la cola
+      - {trigger: time_pattern, minutes: "/10"}                  # un envío que falló a medias
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ (trigger.id == 'arranque' or not is_state('script.agua_aviso_envio', 'on')) and (state_attr('sensor.agua_avisos_pendientes', 'lista') or []) | length > 0 }}
+    actions:
+      - repeat:
+          for_each: "{{ state_attr('sensor.agua_avisos_pendientes', 'lista') }}"
+          sequence:
+            - action: script.turn_on
+              target:
+                entity_id: script.agua_aviso_envio
+              data:
+                variables:
+                  id: "{{ repeat.item.id }}"
+                  mensaje: "{{ repeat.item.mensaje }}"
+                  hora: "{{ repeat.item.hora }}"
+                  guardado: true
+
   - id: agua_ventana_abre
     alias: Nodo de agua — ventana de mantenimiento (recordatorio y ejercicio de la válvula)
     mode: single

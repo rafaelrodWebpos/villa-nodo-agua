@@ -1175,6 +1175,19 @@ tests:
       FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: "tests/ha/test_avisos_criticos.py"
     status: implemented
+  - id: TC-VIG-A12
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-10]
+    needs: [hosted-ci]
+    expect: >
+      ha/paquetes/mantenimiento_agua.yaml: cinco avisos en cola y un corte de HA tras 0 a 5 envíos dan cinco mensajes, en orden, con su hora original y sin repetir; con un corte en cualquier paso, un aviso ya guardado sale, y solo se repite si el corte cae entre el envío y el borrado; un envío que falla sale en la vuelta de cada 10 min; sin la lista el aviso sale igual; sin script.villa_mensaje queda como una sola notificación de HA, sigue guardado y sale al volver el canal; con la lista llena (300) se conservan los viejos y los nuevos salen sin guardar, con un error en el registro
+    impl: "tests/ha/test_avisos_pendientes.py"
+    status: implemented
   - id: TC-VIG-A9
     shape: workflow
     kind: standard
@@ -3753,6 +3766,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "revisión del PR 235 (B6)", nota: "Al activar la OTA, decidir si una sonda retenida como mojada (P53) también la rechaza. Hoy FR-OTA-A1 habla solo de mojada: con el convertidor dañado, la OTA se acepta."}
   - {date: 2026-12-22, origen: "2.ª revisión del PR 235 (B6)", nota: "Falta en diagnostico/sintomas.yaml un síntoma propio para un solo convertidor muerto (0x48, 0x49 o 0x4A). AGU-SIN-07 es del bus entero y pide que respondan más direcciones de lo normal; §4.13 lo cita mientras tanto."}
   - {date: 2026-12-22, origen: "revisión del PR 236 (M1)", nota: "Un reinicio por otra causa (corte de luz, pánico, watchdog de la protección) a mitad de un cierre deja la válvula a medio camino: al arrancar en DESCONOCIDA el motor no se mueve (FR-VAL-06). Decidir si el nodo debe terminar un cierre de protección que quedó a medias. Firmware, riesgo alto, decisión del propietario."}
+  - {date: 2026-12-22, origen: "revisión del PR 234 (B-2)", nota: "Un aviso cuyo envío falla siempre se reintenta cada 10 min sin fin, y si tiene varias partes repite las primeras. Con la bandeja H1 casi no debe pasar. Decidir un tope de intentos con un error en el registro."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
