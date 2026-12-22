@@ -296,7 +296,8 @@ static void sin_medidas(void)
         OK(cuantos(&x, PEV_FALLA_VREF, 1) == 1 && cuantos(&x, PEV_CIEGO, 1) == 1, "falla_vref o ciego");
         OK(!x.p.nivel_valido && !x.p.presion_valida && x.p.vis_lector.estado == PVIS_FALLA, "nivel, presión o lector siguen con el dato viejo");
         OK(!abre_ciega(&x), "abre a ciegas con la casa cerrada");
-        x.pl.sin_medidas = false; correr(&x, x.t + 400); OK(x.p.sin_medidas, "vuelve con menos de 3 entregas");
+        x.pl.sin_medidas = false; correr(&x, x.t + 500); OK(x.p.sin_medidas, "vuelve con menos de 3 entregas");
+        correr(&x, x.t + 260); OK(!x.p.sin_medidas, "no vuelve con la 3.ª entrega");
         correr(&x, x.t + 20000);
         OK(!x.p.sin_medidas && x.p.nivel_valido && x.p.vis_lector.estado == PVIS_OK && !prot_g_ciego(&x.p), "no se recupera sola");
         OK(x.p.val.estado == VAL_CERRADA, "reabre sola");
@@ -321,6 +322,13 @@ static void sin_medidas(void)
     correr(&m, 3000); m.pl.sonda[5] = MOJADA; correr(&m, 3250); m.pl.sin_medidas = true; correr(&m, 12000);
     OK(!m.p.val.bloqueo_fuga && !abre(&m), "abre con la última lectura mojada");
     m.pl.sonda[5] = SECA; m.pl.sin_medidas = false; correr(&m, m.t + 1500); OK(abre(&m), "no abre al volver seca");
+    /* protección lenta: con pasos de hasta 250 ms el plazo sigue siendo 5 s */
+    for (uint32_t dt = 20; dt <= 250; dt += 230) {
+        prot_t p; prot_config_t c; prot_config_fabrica(&c); prot_iniciar(&p, &c, &LIMPIO, 0);
+        static prot_salida_t s; uint32_t t = 0;
+        while (!p.sin_medidas && t < 60000) { prot_entrada_t e = { .t_ms = t, .t_s = t / 1000, .flotador_agua = true, .red_presente = true }; prot_paso(&p, &e, &s); t += dt; }
+        OK(t >= 5000 && t <= 5500, "con pasos de %u ms detecta a los %u ms", dt, t);
+    }
     /* el nodo entero parado (sin pasos) no es la tarea de medidas: al seguir no hay falla */
     static sim_t d; sim_iniciar(&d, &LIMPIO, 1.0);
     correr(&d, 3010); n = d.n_log;

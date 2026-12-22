@@ -998,6 +998,7 @@ void app_main(void)
     /* Protección (§5–§9, §12): restaura los bloqueos y corre en todos los estados (FR-HER-02) */
     proteccion_iniciar(&(proteccion_ganchos_t){ .hora = hora_para_proteccion, .conectado = conectado_para_proteccion,
                                                 .wdt_bloquear = &s_wdt_bloquear, .reentrada_portal = reentrada_portal,
+                                                .por_task_wdt = esp_reset_reason() == ESP_RST_TASK_WDT,
                                                 .nvs_estado = nvs_estado });
 
     /* El ciclo corre en todos los estados, desde el arranque */

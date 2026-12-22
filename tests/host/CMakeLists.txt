@@ -200,7 +200,7 @@ target_compile_definitions(test_publicador_tarea PRIVATE configTICK_RATE_HZ=${FR
 target_link_libraries(test_publicador_tarea m)
 add_test(NAME TC-PUB-A1-tarea COMMAND test_publicador_tarea)
 # A-22: foto() de main/proteccion_tarea.c de verdad; el hardware, la NVS y FreeRTOS son falsos que abortan
-add_executable(test_foto test_foto.c ${COMP}/proteccion/proteccion.c ${COMP}/es/es.c ${NUCLEOS} ${COMP}/configuracion/configuracion.c
+add_executable(test_foto test_foto.c ${COMP}/proteccion/proteccion.c ${COMP}/proteccion/vigia.c ${COMP}/es/es.c ${NUCLEOS} ${COMP}/configuracion/configuracion.c
                ${COMP}/medidor/medidor.c ${COMP}/diagnostico/diag_autoprueba.c ${COMP}/diagnostico/diag_nivel.c ${COMP}/portal/portal_nodo.c)
 target_include_directories(test_foto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs_proteccion ${CMAKE_CURRENT_SOURCE_DIR}/stubs_publicador
                            ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/../../main ${COMP_INC})

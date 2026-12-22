@@ -1,58 +1,160 @@
 /* A-22 · TC-PUB-A5 · FR-IO-07: el enlace entre el núcleo y el publicador, `foto()` de main/proteccion_tarea.c de verdad.
- * Solo se corren foto() y proteccion_foto(). El hardware, la NVS y FreeRTOS son falsos que abortan si alguien los llama. */
+ * También TC-IO-A10 (P54): la tarea de protección real, con una válvula, una NVS y un watchdog falsos. Lo que no se usa aborta. */
 #include <setjmp.h>
 #include <stdlib.h>
 #include "../../main/proteccion_tarea.c"
 
-int64_t esp_timer_get_time(void) { return 0; }
+static uint32_t s_t;                                    /* reloj falso, ms */
+int64_t esp_timer_get_time(void) { return (int64_t)s_t * 1000; }
 #pragma GCC diagnostic ignored "-Wunused-parameter"     /* solo los falsos de abajo */
 #define NO(firma) firma { abort(); }
-/* P54, NFR-WDT-A1: la tarea de medidas de verdad, tres vueltas; se sale en la espera del ciclo */
 int g_wdt_altas, g_wdt_vueltas;
 static jmp_buf s_salir;
-static int s_ciclos = -1, s_altas_al_leer = -1;
-bool es_hw_ads_leer(int k, int canal, int16_t *cuentas)
-{
-    if (s_ciclos < 0) abort();
-    if (s_altas_al_leer < 0) s_altas_al_leer = g_wdt_altas;
-    *cuentas = 0;
-    return true;
-}
+static int s_ciclos = -1;
+static bool s_bus_mudo;
+bool es_hw_ads_leer(int k, int canal, int16_t *cuentas) { if (s_ciclos < 0) abort(); *cuentas = 0; return !s_bus_mudo; }
 int xTaskDelayUntil(TickType_t *t, TickType_t n)
 {
     if (s_ciclos < 0) abort();
-    s_ciclos++;
-    if (g_wdt_vueltas != s_ciclos) { printf("FALLO: %d vueltas del watchdog en %d ciclos\n", g_wdt_vueltas, s_ciclos); exit(1); }
-    if (s_ciclos == 3) longjmp(s_salir, 1);
+    if (++s_ciclos == 3) longjmp(s_salir, 1);
     return 1;
 }
 TickType_t xTaskGetTickCount(void) { return 0; }
-NO(es_hw_digitales_t es_hw_digitales(void))
+
+/* Planta de la tarea de protección real: válvula con sus finales, medidas cada 250 ms, watchdog de 30 s y NVS */
+static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
+                int p3; char nvs[64]; size_t n_nvs; } P;
+enum { SALIO = 1, REINICIO };
+es_hw_digitales_t es_hw_digitales(void)
+{
+    if (!P.bucle) abort();
+    return (es_hw_digitales_t){ .fin_abierta = !P.trabada && P.pos >= 1, .fin_cerrada = !P.trabada && P.pos <= 0, .flotador_agua = true, .red_presente = true,
+                                .medidor = P.pulsos && s_t % 10000 < 5000 };
+}
+void es_hw_salidas(bool in1, bool in2, bool rele, bool led_verde, bool led_rojo, bool zumbador)
+{
+    if (!P.bucle) abort();
+    P.motor = in1 || in2;
+    if (P.motor) P.motor_ms += 10;
+    if (in1 && !P.trabada) P.pos = P.pos < 10 / P.carrera_ms ? 0 : P.pos - 10 / P.carrera_ms;
+    if (in2 && !P.trabada) P.pos = P.pos > 1 - 10 / P.carrera_ms ? 1 : P.pos + 10 / P.carrera_ms;
+}
+void vTaskDelayUntil(TickType_t *t, TickType_t n)
+{
+    if (!P.bucle) abort();
+    if (g_wdt_vueltas != P.vueltas_wdt) { P.vueltas_wdt = g_wdt_vueltas; P.ult_wdt = s_t; }
+    s_t += 10;
+    if (s_t - P.ult_wdt >= 30000) longjmp(s_salir, REINICIO);
+    if (s_t >= P.hasta) longjmp(s_salir, SALIO);
+    if (s_t % 250 == 0 && (s_t < P.cuelga || s_t >= P.vuelve)) {
+        static const float V[12] = { 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.8f, 1.5f, 2.2f, 3.3f };
+        es_ads_t a[ES_N_ADS] = { 0 };
+        for (int k = 0; k < ES_N_ADS; k++) { a[k].ok = a[k].fresca = true; memcpy(a[k].v, &V[k * ES_ADS_CANALES], sizeof a[k].v); }
+        dejar_medidas(a, true);
+        s_vueltas_med = s_vueltas_med + 1;
+    }
+}
+esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h) { *h = !strcmp(e, NVS_ESPACIO); return ESP_OK; }
+esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *v, size_t *n)
+{
+    if (!h || !P.n_nvs) return -1;
+    memcpy(v, P.nvs, P.n_nvs); *n = P.n_nvs;
+    return ESP_OK;
+}
+esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
+{
+    if (h) { memcpy(P.nvs, v, n); P.n_nvs = n; }
+    return ESP_OK;
+}
+esp_err_t nvs_commit(nvs_handle_t h) { return ESP_OK; }
+void nvs_close(nvs_handle_t h) { }
+int xQueueReceive(QueueHandle_t q, void *d, TickType_t t) { return 0; }
+int xQueueSend(QueueHandle_t q, const void *d, TickType_t t)
+{
+    const char *x = ((const cev_t *)d)->tipo;
+    P.fallas_val += !strcmp(x, "falla_valvula"); P.consumo += !strcmp(x, "consumo_casa_cerrada");
+    return 1;
+}
 NO(void es_hw_i2c_iniciar(char *ack, int cap))
 NO(bool es_hw_pinza_iniciar(void))
 NO(bool es_hw_pinza_muestras(int16_t *mv, int n))
-NO(void es_hw_salidas(bool in1, bool in2, bool rele, bool led_verde, bool led_rojo, bool zumbador))
-NO(esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h))
-NO(esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *v, size_t *n))
-NO(esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n))
-NO(esp_err_t nvs_commit(nvs_handle_t h))
-NO(void nvs_close(nvs_handle_t h))
 NO(void vTaskDelay(TickType_t t))
-NO(void vTaskDelayUntil(TickType_t *t, TickType_t n))
 NO(int xTaskCreate(void (*f)(void *), const char *n, int pila, void *arg, int prio, void *h))
 NO(QueueHandle_t xQueueCreate(int n, size_t tam))
-NO(int xQueueSend(QueueHandle_t q, const void *d, TickType_t t))
-NO(int xQueueReceive(QueueHandle_t q, void *d, TickType_t t))
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
+/* Un arranque de la tarea de protección de verdad, hasta `hasta` o hasta que salte el watchdog. true = reinicio */
+static bool arranque(bool por_wdt, uint32_t cuelga, uint32_t vuelve, uint32_t hasta)
+{
+    static int cola;
+    s_t = 0; P.ult_wdt = 0; P.cuelga = cuelga; P.vuelve = vuelve; P.hasta = hasta; P.bucle = true;
+    memset(&s_med, 0, sizeof s_med); s_vueltas_med = 0; s_q_med = &cola;
+    memset(&s_mc, 0, sizeof s_mc); memset(&s_mp, 0, sizeof s_mp);
+    prot_config_t c; prot_config_fabrica(&c);
+    c.casa_cerrada = !P.casa_abierta; if (P.p3) c.t_carrera_max_s = (uint32_t)P.p3;
+    prot_persistente_t n = nvs_leer();
+    prot_iniciar(&s_prot, &c, &n, 0);
+    vigia_iniciar(&s_vigia, &s_vigia_rtc, por_wdt, 0);
+    int r = setjmp(s_salir);
+    if (!r) tarea_proteccion(NULL);
+    P.bucle = false; P.motor = false;
+    return r == REINICIO;
+}
+static void planta(double carrera_s, int p3) { memset(&P, 0, sizeof P); P.pos = 1; P.carrera_ms = carrera_s * 1000; P.p3 = p3; memset(&s_vigia_rtc, 0xa5, sizeof s_vigia_rtc); }
+
+#define NUNCA 0xffffffffu
+/* TC-IO-A10 (P54): el reinicio por la tarea de medidas no corta el cierre, y la cuenta de reinicios frena el bucle */
+static void reinicio_por_medidas(void)
+{
+    static const struct { double carrera; int p3; } C[] = { { 3, 0 }, { 20, 0 }, { 26, 0 }, { 29, 0 }, { 46, 60 }, { 58, 60 }, { 115, 120 } };
+    for (unsigned i = 0; i < sizeof C / sizeof *C; i++) {      /* un solo cuelgue: cierra entero, y después se reinicia */
+        planta(C[i].carrera, C[i].p3);
+        OK(arranque(false, 10000, NUNCA, 300000), "carrera %g: no se reinicia", C[i].carrera);
+        uint32_t fin = 15000 + (uint32_t)(C[i].carrera * 1000);
+        OK(P.pos <= 0 && s_t >= fin + 29000 && s_t <= fin + 31000, "carrera %g: queda en %.2f, reinicio a los %u ms", C[i].carrera, P.pos, s_t);
+        OK(!arranque(true, NUNCA, NUNCA, 120000) && s_prot.val.estado == VAL_CERRADA && !P.fallas_val, "carrera %g: tras el reinicio, %s", C[i].carrera, val_nombre_estado(s_prot.val.estado));
+        OK(s_prot.val.cerrada_por == VCP_SONDAS && s_vigia_rtc.reinicios == 0, "causa %d, cuenta %u", s_prot.val.cerrada_por, s_vigia_rtc.reinicios);
+    }
+    planta(3, 0); P.casa_abierta = true;                       /* sin motor: 5 s de cuelgue y 30 s de watchdog */
+    OK(arranque(false, 10000, NUNCA, 300000) && s_t >= 44000 && s_t <= 46000 && !P.motor_ms, "casa abierta: %u ms", s_t);
+    planta(3, 0);                                              /* vuelve antes de los 30 s: no hay reinicio ni cuenta */
+    OK(!arranque(false, 10000, 40000, 300000) && !s_vigia_rtc.pedido && !s_vigia_rtc.reinicios, "se reinicia aunque volvió");
+    /* cuelgue en cada arranque y válvula trabada, 4 h: cierre y un reintento por arranque */
+    planta(3, 0); P.trabada = true;
+    uint64_t total = 0; int n = 0; bool wdt = false;
+    while (total < 4 * 3600000ull) { wdt = arranque(wdt, 1000, NUNCA, 3600000); OK(wdt, "deja de reiniciarse"); total += s_t; n++; if (n <= 4) OK(P.fallas_val == 2 * n, "arranque %d: %d falla_valvula", n, P.fallas_val);
+        if (n == 3) OK(total < 300000, "los 3 primeros no son rápidos: %u", (unsigned)total);
+        if (n > 3) OK(s_t >= 630000 && s_t <= 640000, "arranque %d: %u ms", n, s_t); }
+    OK(P.motor_ms < total / 9 && P.fallas_val == 2 * n, "motor %u ms de %u, %d fallas en %d arranques", P.motor_ms, (unsigned)total, P.fallas_val, n);
+    arranque(true, 70000, NUNCA, 75000); OK(!s_vigia_rtc.reinicios, "60 s sanos no borran la cuenta");
+    s_vigia_rtc.reinicios = 3; arranque(true, 50000, NUNCA, 75000); OK(s_vigia_rtc.reinicios == 3, "50 s sanos la borran");
+    s_vigia_rtc.reinicios = 3; arranque(true, 50000, 57000, 75000); OK(s_vigia_rtc.reinicios == 3, "un cuelgue en medio no empieza de nuevo los 60 s");
+    memset(&s_vigia_rtc, 0xa5, sizeof s_vigia_rtc); arranque(true, 1000, NUNCA, 2000); OK(!s_vigia_rtc.reinicios, "cuenta la basura de la RAM");
+    s_vigia_rtc.reinicios = 3; arranque(false, 1000, NUNCA, 2000); OK(!s_vigia_rtc.reinicios, "otra causa de reinicio no borra la cuenta");
+    s_vigia_rtc.reinicios = 2; s_vigia_rtc.pedido = 0; arranque(true, 1000, NUNCA, 2000); OK(s_vigia_rtc.reinicios == 2, "cuenta un task_wdt ajeno");
+    /* el reloj de ms se desborda */
+    vigia_rtc_t r = { 0 }; vigia_t v; vigia_iniciar(&v, &r, false, 0xfffff000u);
+    OK(vigia_paso(&v, 0xfffff000u, 1, true) && vigia_paso(&v, 0xfffff000u + 4990, 1, true) && !vigia_paso(&v, 0xfffff000u + 5000, 1, true) &&
+       vigia_paso(&v, 0xfffff000u + 5010, 1, false) && vigia_paso(&v, 0xfffff000u + 5020, 2, true), "desborde");
+    /* con las medidas colgadas, el medidor sigue avisando del consumo con la casa cerrada */
+    planta(3, 0); s_mcfg.galones_por_pulso = 1; P.pulsos = true; s_vigia_rtc = (vigia_rtc_t){ 0x56494731u, 3, 0 };
+    arranque(true, 1000, NUNCA, 120000); OK(P.consumo >= 1, "sin aviso de consumo: %d", P.consumo);
+}
+
 int main(void)
 {
-    s_ciclos = 0;
-    if (!setjmp(s_salir)) tarea_medidas(NULL);
-    OK(g_wdt_altas == 1 && s_altas_al_leer == 1 && s_ciclos == 3, "la tarea de medidas no está en el watchdog desde antes de leer: %d %d", g_wdt_altas, s_altas_al_leer);
+    for (int mudo = 0; mudo < 2; mudo++) {                     /* la tarea de medidas de verdad, tres vueltas, con el bus bien y trabado */
+        s_bus_mudo = mudo; s_ciclos = 0; s_vueltas_med = 0;
+        if (!setjmp(s_salir)) tarea_medidas(NULL);
+        OK(s_ciclos == 3 && s_vueltas_med == 3, "%u vueltas en %d ciclos", (unsigned)s_vueltas_med, s_ciclos);
+    }
     s_ciclos = -1;
+    int altas = g_wdt_altas;
+    reinicio_por_medidas();
+    OK(g_wdt_altas > altas, "la tarea de protección no está en el watchdog");
+    memset(&s_med, 0, sizeof s_med);
     static prot_t p;
     prot_foto_t f;
     static const prot_vis_estado_t E[] = { PVIS_SIN_DATO, PVIS_OK, PVIS_FALLA };

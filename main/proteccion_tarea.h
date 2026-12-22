@@ -8,11 +8,12 @@ typedef struct {
     bool (*conectado)(void);                            /* OPERATIVO (LED, prioridad 4) */
     volatile bool *wdt_bloquear;                        /* E13 wdt-test (NFR-WDT-A1) */
     void (*reentrada_portal)(void);                     /* FR-LOC-06: borra Wi-Fi/MQTT/zona/sitio y reinicia */
+    bool por_task_wdt;                                  /* el reinicio fue `task_wdt` (P54, vigia.h) */
     int nvs_estado;                                     /* FR-PER-04: prot_nvs_t (0 = bien) */
 } proteccion_ganchos_t;
 
 /* Tras nvs_flash_init: restaura los bloqueos (FR-PER-02), escanea el I²C (A7) y arranca
- * las tareas de medidas, de la pinza y de protección (esta, suscrita al TWDT). */
+ * las tareas de medidas, de la pinza y de protección (esta, suscrita al TWDT y vigilando la de medidas). */
 void proteccion_iniciar(const proteccion_ganchos_t *g);
 
 /* FR-MED-03: guarda ya el total y los pulsos del medidor (antes de un reinicio ordenado) */

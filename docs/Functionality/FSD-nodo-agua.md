@@ -385,8 +385,8 @@ change_history:
     precisa P13. Modos de falla en §4.13 (AGU-MF-47 y 48). Los cierres, la bomba y `g_ciego` siguen igual.
   - >-
     0.8.40 (2026-12-21) [user, 2026-12-21, «3 a», por medio del PM]: P54, FR-IO-08 y NFR-WDT-A1. Si la tarea que lee las sondas deja de entregar
-    medidas 5 s, el nodo declara caídos los tres convertidores (con la casa cerrada, cierra el agua) y esa tarea entra en el
-    watchdog. Se ajusta FR-IO-07: un hueco de 5 s pasa a ser `falla`. Modos de falla en §4.14 (AGU-MF-49 a 51).
+    medidas 5 s, el nodo declara caídos los tres convertidores (con la casa cerrada, cierra el agua) y si esa tarea no vuelve,
+    el nodo se reinicia cuando la válvula termina de moverse. Se ajusta FR-IO-07: un hueco de 5 s pasa a ser `falla`. Modos de falla en §4.14 (AGU-MF-49 a 52).
 ```
 
 ## Convenciones de este documento
@@ -795,8 +795,8 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P50 | **La fuga se dice primero, y nunca «agua cerrada» sin saberlo.** (1) La frase 7 gana a las demás, también a las de falta de lectura, y sale mientras haya `bloqueo_fuga`. (2) Con la válvula sin cerrar, las frases que dicen que el agua está cerrada cambian a «ojo: el agua puede estar abierta, revisa la válvula»: el propietario lo decidió para la 1, la 3, la 5 y la 7; la 8 lleva el mismo cambio por el mismo motivo [derived]. (3) La 8 se mantiene hasta que el nodo reabra (V23); si alguien abrió con la palanca o la válvula quedó en `falla`, el nodo no va a reabrir, y la 8 termina cuando vuelve la luz. (4) HA avisa por Telegram de `fuga` y `falla_valvula` antes de instalar el hub | aceptado [user] 2026-12-21 | FR-VIG-09, FR-VIG-10 |
 | P51 | **Lo que el broker guarda es lo que el nodo ve.** Con la red frenada, o al volver a conectar con el broker, el cliente MQTT reenvía mensajes sin confirmar, y uno viejo puede llegar después del nuevo y quedarse retenido. El nodo repite una vez el estado de ese tópico al confirmarse todo. 5 s = 5 × el paso de reenvío del cliente (1 s) | [derived] 2026-12-21 | FR-PUB-06 |
 | P52 | **Un convertidor que falla a ratos no deja de ver una fuga.** Con el 0x48 o el 0x49 caído (P49), cada lectura buena que llegue cuenta como muestra de FR-FUG-01, y un ciclo sin lectura no suma ni borra la cuenta: 4 lecturas buenas seguidas en `mojada` cierran el agua, también con la casa abierta. Antes, un convertidor que contestaba 2 s sí y 2 s no nunca se levantaba y la fuga no cerraba. Riesgo aceptado: un convertidor dañado puede cerrar el agua sin fuga. Solo cuenta para la fuga: para lo demás el convertidor sigue caído (FR-IO-06), y su sonda, para abrir, sigue P53 | aceptado [user] 2026-12-21, por medio del PM | FR-FUG-01, FR-IO-06 |
-| P53 | **Con el lector dañado y la última lectura mojada, el nodo no abre.** Si el convertidor de una sonda (0x48 o 0x49) cae y la última lectura buena de esa sonda fue `mojada`, la sonda sigue contando como mojada para abrir: orden, botón, ejercicio y reapertura por batería. También cuenta una lectura mojada suelta con el convertidor caído. Deja de contar cuando el convertidor vuelve (P49) y la lee `seca`: si vuelve y la lee `mojada` o con el cable en falla, sigue contando. Si el nodo se reinicia con `bloqueo_fuga` y un convertidor no contesta, todas sus sondas activas cuentan como mojadas hasta que vuelva. Si el convertidor no tiene arreglo pronto, la salida es desactivar por el portal **las cuatro sondas de ese convertidor** (el nodo se reinicia) y pedir `abrir`. Cambia P13 solo en esto: si el convertidor no ha caído con la sonda mojada, una sonda con el cable en falla sigue contando como no mojada. Costo aceptado: la casa puede quedarse sin agua hasta arreglar el lector; la palanca abre siempre | aceptado [user] 2026-12-21, por medio del PM | FR-VAL-12 |
-| P54 | **Si las medidas dejan de llegar, el nodo no sigue con el dato viejo.** (1) Con 5 s sin medidas nuevas, la protección trata los tres convertidores como caídos: `falla_adc`, `falla_sonda`, nivel y presión no válidos y `visibilidad` en `falla`; con la casa cerrada, `g_ciego` cierra el agua (V24). El ciclo es de 250 ms y el peor calculado, con el bus trabado, no llega a 1 s: 5 s dan más de 3 veces ese margen (regla 7.1). (2) Hacen falta **3 entregas seguidas** para volver a creerlas, como en P49; lo que llegue mientras tanto cuenta para la fuga (P52) y para P53. (3) La tarea de medidas entra en el watchdog de 30 s (D16): si no vuelve, el nodo se reinicia. (4) Si se para el nodo entero, el hueco no cuenta como falla de las medidas: de eso se encarga el watchdog | aceptado [user] 2026-12-21, por medio del PM; plazos [derived] | FR-IO-08, NFR-WDT-A1 |
+| P53 | **Con el lector dañado y la última lectura mojada, el nodo no abre.** Si el convertidor de una sonda (0x48 o 0x49) cae y la última lectura buena de esa sonda fue `mojada`, la sonda sigue contando como mojada para abrir: orden, botón, ejercicio y reapertura por batería. También cuenta una lectura mojada suelta con el convertidor caído. Deja de contar cuando el convertidor vuelve (P49) y la lee `seca`: si vuelve y la lee `mojada` o con el cable en falla, sigue contando. Si el nodo se reinicia con `bloqueo_fuga` y un convertidor no contesta, todas sus sondas activas cuentan como mojadas hasta que vuelva. Si el convertidor no tiene arreglo pronto, la salida es desactivar por el portal **las cuatro sondas de ese convertidor** (el nodo se reinicia) y pedir `abrir`. Cambia P13 solo en esto: si el convertidor no ha caído con la sonda mojada, una sonda con el cable en falla sigue contando como no mojada. Costo aceptado: la casa puede quedarse sin agua hasta arreglar el lector; la palanca abre siempre | aceptado [user] 2026-12-21, por medio del PM; tras un reinicio con el convertidor aún dañado no se exige leerla seca: vale P13 [user, 2026-12-22, «1 a», por medio del PM] | FR-VAL-12 |
+| P54 | **Si las medidas dejan de llegar, el nodo no sigue con el dato viejo.** (1) Con 5 s sin medidas nuevas, la protección trata los tres convertidores como caídos: `falla_adc`, `falla_sonda`, nivel y presión no válidos y `visibilidad` en `falla`; con la casa cerrada, `g_ciego` cierra el agua (V24). El ciclo es de 250 ms y el peor calculado, con el bus lento y fallos en cada convertidor, es de unos 1,3 s: 5 s dan más de 3 veces ese margen (regla 7.1). (2) Hacen falta **3 entregas seguidas** para volver a creerlas, como en P49; lo que llegue mientras tanto cuenta para la fuga (P52) y para P53. (3) Si no vuelve, el nodo se reinicia con el watchdog de 30 s (D16), pero **solo cuando el motor lleva esos 30 s parado**, para no dejar la válvula a medio camino. Tras 3 reinicios seguidos por esta causa, el siguiente espera 10 min: el nodo se queda en línea avisando y el motor no trabaja sin descanso. Un minuto de medidas normales borra la cuenta. (4) Si se para el nodo entero, el hueco no cuenta como falla de las medidas: de eso se encarga el watchdog | aceptado [user] 2026-12-21, por medio del PM; plazos [derived] | FR-IO-08, NFR-WDT-A1 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1103,17 +1103,23 @@ cambia ningún cierre, aviso ni tópico, solo cuándo se abre.
 
 ### 4.14 Modos de falla — ronda 0.8.40 (la tarea de medidas deja de entregar)
 
-Plantilla del propietario, recorrida completa para P54. Las filas que no están (1, 2, 4 a 10, 13 a 17, 19 y 20) quedan como en §4.13.
+Plantilla del propietario, recorrida completa para P54. Las filas que no están (1, 2, 4 a 10, 14 a 17 y 19) quedan como en §4.13.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
-| 3 | La tarea de medidas se cuelga y el resto del nodo sigue (AGU-MF-49) | 5 s sin medidas nuevas | Cuenta los tres convertidores como caídos: con la casa cerrada, cierra; con la casa abierta, solo avisa. El flotador y los finales no dependen de esa tarea | `falla_adc` de los tres, `falla_sonda`, `falla_vref`, `visibilidad`; en la consola, `medidas: sin lecturas nuevas` | Sola con 3 entregas seguidas; si no, reinicio por watchdog a los 30 s | Sin cambio | FR-IO-08, NFR-WDT-A1 / TC-IO-A9 | AGU-SIN-07 |
-| 11 | La tarea se cuelga otra vez en cada arranque (AGU-MF-50) | `reset`=`task_wdt` repetido | En cada arranque, a los 5 s, lo mismo que la fila 3; la válvula no se mueve por reiniciarse (FR-VAL-06) y `bloqueo_fuga` se conserva | Los avisos de la fila 3 en cada arranque | Revisar el nodo | Sin cambio | FR-IO-08, FR-PER-02 | — |
+| 3 | La tarea de medidas se cuelga y el resto del nodo sigue (AGU-MF-49) | 5 s sin medidas nuevas | Cuenta los tres convertidores como caídos: con la casa cerrada, cierra; con la casa abierta, solo avisa. El flotador y los finales no dependen de esa tarea | `falla_adc` de los tres, `falla_sonda`, `falla_vref`, `visibilidad`; en la consola, `medidas: sin lecturas nuevas` | Sola con 3 entregas seguidas; si no, reinicio 30 s después de que el motor pare | Sin cambio | FR-IO-08, NFR-WDT-A1 / TC-IO-A9 | AGU-SIN-07 |
+| 11 | La tarea se cuelga otra vez en cada arranque (AGU-MF-50) | `reset`=`task_wdt` repetido | En cada arranque, a los 5 s, lo mismo que la fila 3. Tres reinicios rápidos y después uno cada 10 min. La válvula no se mueve por reiniciarse (FR-VAL-06) y `bloqueo_fuga` se conserva | Hasta 13 eventos críticos por arranque; esperan en RAM y salen si el nodo conecta antes del reinicio siguiente, cosa que los 10 min permiten. HA puede repetir el aviso en cada arranque | Revisar el nodo | Sin cambio | FR-IO-08, NFR-WDT-A1, FR-PER-02 / TC-IO-A10 | — |
 | 12 | La tarea entrega a ratos (AGU-MF-51) | Huecos de 5 s o más | Con menos de 5 s entre entregas, nada. Con más, sigue en falla y no repite eventos; las lecturas sueltas mojadas cuentan para la fuga | Un aviso por episodio | 3 entregas seguidas | Sin cambio | FR-IO-08 / TC-IO-A9 | — |
+| 13 | La tarea colgada en cada arranque y, además, la válvula trabada o los finales perdidos (AGU-MF-52) | `falla_valvula` a los `t_carrera_max_s` del intento | Un cierre y un reintento por arranque; con la espera de 10 min, el motor trabaja cerca del 10 % del tiempo | `falla_valvula` en cada arranque, más los de la fila 3 | Revisar la válvula y el nodo | Sin cambio | FR-VAL-04, NFR-WDT-A1 / TC-IO-A10 | — |
 | 18 | OTA mala o vuelta a una versión anterior | Firmware sin P54 | Con la tarea colgada sigue con el último dato, como antes de la 0.8.40 | — | Actualizar | Sin cambio | — | — |
+| 20 | Casa cerrada varios días con la tarea colgada en cada arranque | Como la fila 11 | El agua queda cerrada; un reinicio cada 10 min | Como la fila 11 | Visita | Sin cambio | FR-IO-08, NFR-WDT-A1 | — |
 
 **Límites conocidos:**
-- Con la casa abierta y la tarea colgada, una fuga no se ve hasta que vuelva o el nodo se reinicie (hasta 30 s, más el arranque).
+- Con la casa abierta y la tarea colgada, una fuga no se ve hasta que vuelva o el nodo se reinicie: unos 35 s más el arranque, o unos 10 min si ya van 3 reinicios seguidos.
+- Sin medidas no hay presión válida, y sin ella no se declara marcha en seco (igual que con el 0x4A caído): la bomba queda con el flotador y su propia protección.
+- La palanca no se recuerda entre arranques: si alguien abre a mano con la casa cerrada y la tarea sigue colgada, el nodo vuelve a cerrar en cada arranque.
+- La cuenta de consumo (FR-MED-05) sigue durante el cuelgue, pero está en RAM y empieza de nuevo en cada reinicio.
+- Un reinicio por otra causa a mitad de un cierre deja la válvula a medio camino, como antes (FR-VAL-06, en `fsd_pending`).
 - La tarea que mide la corriente de la bomba no está vigilada: si se cuelga, la detección de marcha en seco sigue con el último valor (en `fsd_pending`).
 
 ## 5. Protección de fugas y válvula general (A-11)
@@ -1767,7 +1773,7 @@ repositorio.
 - **FR-IO-08** [Must] [user, 2026-12-21] (P54): si la protección lleva **5 s** en marcha sin recibir medidas nuevas, deberá tratar los tres
   ADS1115 como caídos (FR-IO-06), con sus eventos una sola vez por episodio, hasta recibir **3 entregas seguidas** con menos de
   5 s entre una y otra. Las lecturas buenas que lleguen en ese tiempo cuentan para FR-FUG-01 (P52) y FR-VAL-12. El tiempo en
-  que la protección misma no corre no cuenta.
+  que la protección misma no corre no cuenta: el plazo vale con pasos de hasta 250 ms (lo normal son 10 ms) y se alarga si son más lentos.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
@@ -2038,12 +2044,16 @@ parámetros de §16 (interfaz `mqtt`) no aparecen en el portal.
 Se heredan clima §13–§15: clima:FR-TIME-02…06 (clima:FR-TIME-01 lo sustituye FR-TIME-A1,
 §17.1, desde 0.8.20), NFR-WDT-01 y la configuración de Wi-Fi WPA2 con PMF (clima:FR-CON-07).
 
-- **NFR-WDT-A1** [Must] [derived]: la tarea de protección y la de medidas (P54) deberán estar suscritas al TWDT;
-  un bloqueo de cualquiera de las dos deberá provocar un reinicio, del que se vuelve según FR-PER-02.
+- **NFR-WDT-A1** [Must] [derived]: la tarea de protección deberá estar suscrita al TWDT; su bloqueo deberá
+  provocar un reinicio, del que se vuelve según FR-PER-02. Si la tarea de medidas lleva **5 s** sin dar una vuelta (P54), la de protección
+  deberá dejar de alimentar el TWDT mientras el motor esté parado, y volver a alimentarlo si el motor arranca o las medidas vuelven.
+  Tras **3** reinicios seguidos por esa causa deberá esperar **10 min** de cuelgue, en vez de 5 s, antes de dejar de alimentarlo; **60 s** seguidos sin cuelgue, o un reinicio por otra causa, borran la cuenta.
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
-| NFR-WDT-A1 | La tarea de medidas real sobre un bus falso, 3 ciclos | Suscrita antes de la primera lectura y una vuelta del watchdog por ciclo | Un ciclo sin alimentar el watchdog, o la tarea sin suscribir | host |
+| NFR-WDT-A1 | La tarea de medidas real sobre un bus falso, bien y trabado, 3 ciclos | Una vuelta contada por ciclo | Un ciclo sin contar | host |
+| NFR-WDT-A1 | La tarea de protección real con una válvula y un watchdog falsos: las medidas se cuelgan con la casa cerrada, carreras de 3 a 115 s dentro de `t_carrera_max_s` | Cierra entero; el reinicio llega 30 s después de parar el motor; al volver, CERRADA por `sondas` | Reinicio con el motor en marcha; DESCONOCIDA tras el reinicio | host |
+| NFR-WDT-A1 | Igual, colgada en cada arranque y con la válvula trabada, 4 h | `falla_valvula` en cada arranque; 3 reinicios rápidos y después uno cada 10 min; motor < 11 % del tiempo | El motor sin límite; un arranque sin `falla_valvula`; dejar de reiniciarse | host |
 | NFR-WDT-A1 | Imagen de banco con comando que bloquea la tarea de protección | Reinicio con `reset=task_wdt`; bloqueos restaurados | Nodo colgado sin reinicio | bench |
 
 ### 17.1 Hora (G6)

@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
@@ -16,6 +17,7 @@
 #include "nvs.h"
 #include "es_hw.h"
 #include "proteccion.h"
+#include "vigia.h"
 #include "medidor.h"
 #include "fugas.h"
 #include "diag_autoprueba.h"
@@ -36,6 +38,9 @@ static struct { uint32_t seq; bool ads_ok[ES_N_ADS], repetida[ES_N_ADS], fresca[
                 int fallos_seguidos[ES_N_ADS], intentos[ES_N_ADS]; } s_med;   /* 8 sondas + nivel, presión, Vbat, referencia; intentos para la autoprueba */
 _Static_assert(ES_N_ADS == DIAG_AP_N_ADS, "la autoprueba nombra los 3 ADS1115 de ES_ADS_DIRS");
 static struct { uint32_t seq; float i_rms; } s_pin;
+static volatile uint32_t s_vueltas_med;         /* P54: vueltas de la tarea de medidas, también con el bus trabado */
+static RTC_NOINIT_ATTR vigia_rtc_t s_vigia_rtc;
+static vigia_t s_vigia;
 static uint32_t s_escrituras;
 
 static uint32_t seg(void);
@@ -286,8 +291,8 @@ void medidor_guardar_ya(void)
     xSemaphoreGive(s_mmux);
 }
 
-/* Un paso del medidor: muestra del reed cada 10 ms y, con medidas nuevas, avisos */
-static void med_paso(uint32_t t_ms, uint32_t t_s, bool cerrado, bool hay_medidas, bool hora, uint32_t ahora_s, const prot_t *p)
+/* Un paso del medidor: muestra del reed cada 10 ms y, con medidas nuevas o cada segundo sin ellas, avisos */
+static void med_paso(uint32_t t_ms, uint32_t t_s, bool cerrado, bool evaluar, bool hora, uint32_t ahora_s, const prot_t *p)
 {
     char x[CEV_EXTRA_LEN];
     xSemaphoreTake(s_mmux, portMAX_DELAY);
@@ -296,7 +301,7 @@ static void med_paso(uint32_t t_ms, uint32_t t_s, bool cerrado, bool hay_medidas
         med_consumo_pulso(&s_mc, t_s, gal, !med_dentro(&s_periodo, t_s));
         med_falla_pulso(&s_mf);
     }
-    if (hay_medidas) {
+    if (evaluar) {
         med_aviso_t a = med_consumo_evaluar(&s_mc, t_s, p->cfg.casa_cerrada, s_mcfg.ventana_min, s_mcfg.alerta_gal, s_mcfg.diario_gal);
         if (a.hora) {                                                         /* A9, FR-MED-05 */
             ESP_LOGW(TAG, "eve: consumo_casa_cerrada motivo=hora gal=%.1f ventana_min=%d", a.gal_hora, s_mcfg.ventana_min);
@@ -402,7 +407,6 @@ static void tomar_medidas(prot_entrada_t *e, uint32_t *seq)
 static void tarea_medidas(void *arg)
 {
     (void)arg;
-    esp_task_wdt_add(NULL);                                    /* NFR-WDT-A1, P54 */
     es_ads_t ads[ES_N_ADS] = { 0 };
     TickType_t ultimo = xTaskGetTickCount();
     for (;;) {
@@ -410,7 +414,7 @@ static void tarea_medidas(void *arg)
         xSemaphoreTake(s_mux, portMAX_DELAY);
         dejar_medidas(ads, listas);
         xSemaphoreGive(s_mux);
-        esp_task_wdt_reset();
+        s_vueltas_med = s_vueltas_med + 1;                     /* NFR-WDT-A1: la vigila la tarea de protección (vigia.h) */
         /* con el bus trabado el ciclo se pasa de 250 ms: no se recuperan de golpe los ciclos atrasados */
         if (!xTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS))) ultimo = xTaskGetTickCount();
     }
@@ -600,7 +604,12 @@ static void tarea_proteccion(void *arg)
             xQueueSend(s_q_resp, &r, 0);
         }
         foto(&s_prot);
-        med_paso(e.t_ms, e.t_s, med_cerrado, e.hay_medidas, e.hora_valida, e.ahora_s, &s_prot);
+        static uint32_t s_ult_med;                             /* sin medidas, los avisos del medidor siguen cada segundo */
+        bool evaluar = e.hay_medidas || e.t_ms - s_ult_med >= 1000u, hora = e.hora_valida;
+        uint32_t ahora = e.ahora_s;
+        int h;
+        if (evaluar) { s_ult_med = e.t_ms; if (!e.hay_medidas) hora = s_g.hora && s_g.hora(&h, &ahora); }
+        med_paso(e.t_ms, e.t_s, med_cerrado, evaluar, hora, ahora, &s_prot);
         for (int i = 0; i < s.n_ev; i++) registrar(&s.ev[i]);
         if (s.n_ev_perdidos > 0) {                              /* nunca en silencio (P07-2); debe quedar en 0 */
             static uint32_t s_ev_descartados;
@@ -612,7 +621,8 @@ static void tarea_proteccion(void *arg)
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }
         if (s_prot.arrancado) autoprueba(&s_prot, e.t_ms, t0_tarea);
-        if (!(s_g.wdt_bloquear && *s_g.wdt_bloquear)) esp_task_wdt_reset();
+        bool alimentar = vigia_paso(&s_vigia, e.t_ms, s_vueltas_med, !s.in1 && !s.in2);
+        if (alimentar && !(s_g.wdt_bloquear && *s_g.wdt_bloquear)) esp_task_wdt_reset();
         vTaskDelayUntil(&ultimo, ES_TICKS(PROT_PERIODO_MS));
     }
 }
@@ -653,6 +663,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
     char ack[32];
     es_hw_i2c_iniciar(ack, sizeof ack);
     ESP_LOGI(TAG, "i2c: scan sda=%d scl=%d hz=%d ack=%s", ES_GPIO_SDA, ES_GPIO_SCL, ES_I2C_HZ, ack);   /* A7 */
+    vigia_iniciar(&s_vigia, &s_vigia_rtc, g->por_task_wdt, ms());
     xTaskCreate(tarea_medidas, "medidas", 3072, NULL, 5, NULL);
     xTaskCreate(tarea_pinza, "pinza", 3072, NULL, 2, NULL);
     xTaskCreate(tarea_proteccion, "proteccion", 4096, NULL, 7, NULL);

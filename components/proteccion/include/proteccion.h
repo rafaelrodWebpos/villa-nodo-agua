@@ -16,7 +16,7 @@
 #define PROT_PERIODO_MS 10u            /* paso de la tarea (FR-VAL-05: ≤ 100 ms con el antirrebote) */
 #define PROT_FALLA_SONDA_MS 5000u      /* FR-SON-02 */
 #define PROT_FUGA_OLVIDO_MS 60000u     /* P52: sin ninguna lectura buena tanto tiempo, lo mojado que venga es otra fuga */
-#define PROT_SIN_MEDIDAS_MS 5000u     /* P54, FR-IO-08: 20 ciclos sin medidas; el peor ciclo calculado no llega a 1 s */
+#define PROT_SIN_MEDIDAS_MS 5000u     /* P54, FR-IO-08: 20 ciclos sin medidas; el peor ciclo calculado, 1,3 s × 3 */
 #define PROT_PASO_TOPE_MS 250u        /* P54: lo más que suma un paso */
 #define PROT_MEDIDAS_VUELVEN 3        /* P54: entregas seguidas para volver a creerlas, como P49 */
 #define PROT_FALLA_VREF_MS 5000u       /* FR-SON-04 (FSD 0.7.1) */
