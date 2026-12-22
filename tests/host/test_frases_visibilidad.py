@@ -975,10 +975,10 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde"})
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde", "cierre_sonado"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1453,6 +1453,31 @@ class Decisiones22Dic(unittest.TestCase):
             s, p = self.corre(mala if k % 2 == 0 else bien, p, 100 + k * 30, 130 + k * 30)
             suenan += [x["id"] for x in s if not x["callada"]]
         self.assertEqual(suenan, [13, 11])
+
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def test_un_cierre_que_no_ha_sonado_no_se_calla_con_la_13(self):
+        p = self.floja()
+        cerrando = estado(CERRADA, valv("cerrando", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "abierta"))
+        s, p = self.corre(cerrando, p, 170, 180)                 # la 1 todavía espera a la válvula
+        queda_una = estado(CERRADA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "seca"))
+        s, p = self.corre(queda_una, p, 180, 240)
+        self.assertEqual([(x["id"], x["callada"]) for x in s if x["id"]][-1], (13, False))
+
+    def test_dos_sondas_con_el_agua_cerrada_y_la_casa_abierta_no_dice_solo_aviso(self):
+        e = estado(ABIERTA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "abierta"))
+        s, _ = self.corre(e, None, 100, 200)
+        self.assertEqual({x["id"] for x in s}, {1})
+
+    def test_sin_saber_la_casa_no_sale_la_12(self):
+        e = estado(sonda(3, "abierta"), sonda(5, "abierta"))
+        s, _ = self.corre(e, None, 100, 200)
+        self.assertNotIn(12, {x["id"] for x in s})
+        self.assertTrue(s)
+
+    def test_por_el_tope_no_sale_la_2_con_el_agua_cerrada_por_las_sondas(self):
+        e = estado(CERRADA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "seca"))
+        self.assertEqual(fv._la_mas_grave_vista({2: 0, 12: 0, 13: 0}, e), 13)
 
     def test_la_11_aguanta_un_sin_dato_de_menos_de_un_minuto(self):
         def vis(x):

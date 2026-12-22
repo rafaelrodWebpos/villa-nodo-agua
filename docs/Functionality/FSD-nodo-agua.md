@@ -1159,6 +1159,10 @@ como en §4.14 y §4.15.
 |---|---|---|---|---|---|---|---|---|
 | 7 | El hub se reinicia con la hora del último aviso de sonda (AGU-MF-55) | — | La hora va en `hub/frase`: al volver se sigue callando la sonda floja hasta cumplir la hora | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
 | 12 | Una sonda con el cable flojo, sin fuga (AGU-MF-56) | La frase de una sonda vuelve después de haber terminado | La protección del nodo no cambia | El primer Telegram en el acto; las vueltas de la hora siguiente, solo en la tablet. Una segunda sonda sola que falle en esa hora tampoco suena; dos a la vez sí | Al arreglar el cable | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 3 | El hub se reinicia con la 13 puesta y sin ver todavía la válvula (AGU-MF-57) | — | No pasa a «sigo vigilando» sin ver `valvula/state` | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 12 | Cierre real poco después de un aviso de sonda floja (AGU-MF-58) | `valvula/state` cerrada por sondas | El nodo cierra igual | La 13 suena si el aviso de ese cierre no había sonado | — | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 13 | `sin_dato` de menos de 1 min con la 11 puesta | `visibilidad`=`sin_dato` | No se cambia la 11 | Ningún aviso repetido | Sola | Sin cambio | FR-VIG-09 (n) / TC-VIG-A8 | — |
+| 20 | Aviso de HA que lleva más de 24 h sin salir | Cola de avisos con edad | Se reintenta 1 vez al día y al arrancar HA; no se descarta | Telegram cuando vuelva el canal | Sola | Sin cambio | FR-VIG-10 | — |
 | 16 | El canal de avisos falla durante días | El envío no termina | El aviso se queda en la lista y no se descarta | Cada 10 min las primeras 24 h y después 1 vez al día (mediodía) y al arrancar HA | Al volver el canal | Sin cambio | FR-VIG-10 / TC-VIG-A12 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
@@ -2482,7 +2486,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   el orden de prioridad y con el texto de la tabla «Lista de la tablet». Una causa entra en la lista en ≤ 1 min y sale cuando lleva más
   de 15 s sin darse. La lista no manda ningún Telegram ni cambia el `episodio`, y con otra frase, o sin ninguna, está vacía. La 2 no sale si
   está la 1 o la 12, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene. (m) Si la frase 2 vuelve después de haber terminado y pasó menos de 1 h desde su último Telegram, el hub la publica con
-  `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. (n) Con la 11 puesta, un `sin_dato` de menos
+  `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. El hub no pasa de la 13 a la 2 o la 12 sin ver `valvula/state`. (n) Con la 11 puesta, un `sin_dato` de menos
   de 1 min no la cambia.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
   aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**

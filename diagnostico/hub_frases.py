@@ -258,6 +258,8 @@ def _sin_buena_noticia(n, salida, previo):
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
     sin_casa = salida["id"] in (4, 6, 12) and "config/state" not in n["vistos"]     # «solo aviso»: hay que ver la casa
+    # de «el agua sigue cerrada» (13) a «sigo vigilando» solo viendo la válvula
+    sin_casa = sin_casa or (viejo["id"] == 13 and salida["id"] in (2, 12) and "valvula/state" not in n["vistos"])
     if not sin_casa and (mas_grave or (nueva and {"valvula/state", "config/state"} <= n["vistos"])):
         texto = fv.frases()[viejo["id"]]["lista"] if viejo["id"] is not None else None
         tapadas = list(dict.fromkeys([*salida["tapadas"], *([texto] if texto else [])]))     # la anterior no se olvida
