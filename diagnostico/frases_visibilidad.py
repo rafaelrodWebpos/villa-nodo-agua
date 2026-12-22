@@ -82,6 +82,7 @@ COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con m�
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
 _CON_LECTURA = ("seca", "mojada")
 _GRAVEDAD = (7, 1, 12, 2, 13, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
+_EPISODIO_MAX = 2 ** 53 - 10 ** 6                              # entero exacto en JSON
 _UNA_SONDA = (2, 13)                                         # la regla de 1 vez por hora (sonda floja)
 _ESPERAN_CERRANDO = (1, 3, 7)                                # dicen «mantengo el agua cerrada»: en `cerrando` todavía no es cierto
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
@@ -469,7 +470,9 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         cambio = cambio or dec != prev["declarada"]
         prev["declarada"] = dec
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
-    ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
+    # estrictamente creciente: nunca se repite. Un `episodio` retenido que JSON/HA no guardan exacto no se arrastra
+    ultimo = prev["episodio"] if prev["episodio"] < _EPISODIO_MAX else 0
+    ep = max(int(ahora * 1000), ultimo + 1)
     una = next(iter(sin)) if len(sin) == 1 else None
     vuelve = sale in _UNA_SONDA and prev["id"] in (None, 8, 10, 11) and una is not None and una == prev["sonda"]
     if sale == 13 and not prev["cierre_sonado"]:

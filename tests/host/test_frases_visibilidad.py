@@ -1456,6 +1456,13 @@ class Decisiones22Dic(unittest.TestCase):
 
     VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
 
+    def test_un_episodio_retenido_disparatado_no_se_arrastra(self):
+        for malo, sigue in ((10 ** 30, False), (2 ** 53, False), (10 ** 14, True)):
+            p = fv.previo_desde_retenido({"id": None, "episodio": malo, "agua_abierta": False})
+            s, _ = self.corre(estado(ABIERTA, sonda(3, "abierta")), p, 100, 130)
+            self.assertEqual(s[-1]["episodio"] > malo, sigue, malo)
+            self.assertEqual(s[-1]["id"], 2)
+
     def test_un_cierre_que_no_ha_sonado_no_se_calla_con_la_13(self):
         p = self.floja()
         cerrando = estado(CERRADA, valv("cerrando", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "abierta"))
