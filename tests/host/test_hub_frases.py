@@ -20,18 +20,18 @@ class Banco:
         self.hub = h.Hub(lambda t, m: self.salidas.append((t, json.loads(m))), pared=lambda: 1.8e9 + self.t,
                          mono=lambda: self.t)
 
-    def llega(self, tema, dato, base=B):
-        self.hub.mensaje(f"{base}/{tema}", json.dumps(dato).encode())
+    def llega(self, tema, dato, base=B, retenido=False):
+        self.hub.mensaje(f"{base}/{tema}", json.dumps(dato).encode(), retenido)
 
     def pasan(self, segundos):
         for _ in range(int(segundos)):
             self.t += 1
             self.hub.tic()
 
-    def arrancado(self, *mensajes):
+    def arrancado(self, *mensajes, retenido=False):
         self.hub.al_suscribir()
         for tema, dato in mensajes:
-            self.llega(tema, dato)
+            self.llega(tema, dato, retenido=retenido)
         self.pasan(h.VENTANA_ARRANQUE_S + 1)
         return self
 
@@ -186,6 +186,88 @@ class SinDatosNoHayBuenaNoticia(unittest.TestCase):
         ultima = c.salidas[-1][1]
         self.assertEqual((ultima["id"], ultima["episodio"], ultima["frase"], ultima["activas"]["vref"]),
                          (7, vieja["episodio"], vieja["frase"], True))
+
+
+class BrokerAtrasado(unittest.TestCase):
+    """2.ª revisión de H2: el broker vuelve con retenidos viejos (todo seco) y el disco sabe de la fuga."""
+
+    def setUp(self):
+        Disco.setUp(self)
+
+    def escena(self):
+        a = Disco.banco(self).arrancado(*SECO, FUGA)
+        a.pasan(30)
+        c = Disco.banco(self)
+        c.repedidos = []
+        c.hub.repedir = lambda: c.repedidos.append(c.t)
+        c.arrancado(*SECO, ("nivel", {"valido": True}), retenido=True)   # un retenido no es «oír al nodo»
+        return a.salidas[-1][1], c
+
+    def test_con_el_nodo_mudo_no_hay_fin(self):
+        dada, c = self.escena()
+        c.pasan(7200)
+        self.assertEqual({(s["id"], s["episodio"]) for _, s in c.salidas}, {(7, dada["episodio"])})
+        self.assertEqual(c.repedidos, [])
+
+    def test_el_nodo_publica_en_vivo_y_la_fuga_sigue_sin_aviso_nuevo(self):
+        dada, c = self.escena()
+        for tema, dato in (*SECO, FUGA):
+            c.llega(tema, dato)
+        c.pasan(120)
+        self.assertEqual({(s["id"], s["episodio"]) for _, s in c.salidas}, {(7, dada["episodio"])})
+
+    def test_al_oir_al_nodo_pide_los_retenidos_otra_vez_y_entonces_si_termina(self):
+        _, c = self.escena()
+        c.llega("nivel", {"valido": True, "v": 100})
+        c.pasan(h.REPEDIR_S - 2)
+        self.assertEqual(c.repedidos, [])
+        c.pasan(5)
+        self.assertEqual(len(c.repedidos), 1)
+        for tema, dato in SECO:                              # los retenidos frescos: ya no hay fuga
+            c.llega(tema, dato, retenido=True)
+        c.pasan(60)
+        self.assertIsNone(c.salidas[-1][1]["id"])
+
+    def test_averia_nueva_sobre_una_sonda_sale_y_no_olvida_la_anterior(self):
+        b = Banco().arrancado(*SECO, ("fuga/3", {"estado": "abierta"}))
+        b.pasan(30)
+        self.assertEqual(b.salidas[-1][1]["id"], 2)
+        c = Banco().arrancado(*[m for m in SECO if m[0] != "fuga/8"], ("hub/frase", b.salidas[-1][1]))
+        c.llega("valvula/state", {"estado": "cerrada", "cerrada_por": "bateria", "bloqueo_fuga": False})
+        c.pasan(120)
+        self.assertEqual(c.salidas[-1][1]["id"], 8)
+        self.assertIn(fv.frases()[2]["lista"], c.salidas[-1][1]["tapadas"])
+
+    def test_sin_datos_completos_una_sonda_que_sana_no_da_el_fin(self):
+        b = Banco().arrancado(*SECO, ("fuga/3", {"estado": "abierta"}))
+        b.pasan(30)
+        c = Banco().arrancado(*[m for m in SECO if m[0] != "fuga/8"], ("hub/frase", b.salidas[-1][1]))
+        c.pasan(120)
+        self.assertNotIn(None, [s["id"] for _, s in c.salidas])
+
+    def test_sin_saber_la_casa_no_cambia_a_la_frase_de_casa_abierta(self):
+        b = Banco().arrancado(*SECO, CERRADA, ("evento", {"tipo": "falla_vref"}))
+        b.pasan(30)
+        vieja = b.salidas[-1][1]
+        self.assertEqual(vieja["id"], 3)
+        c = Banco().arrancado(("hub/frase", vieja))
+        c.pasan(120)
+        self.assertEqual({s["id"] for _, s in c.salidas} - {3}, set())
+
+    def test_nodo_retirado_se_olvida(self):
+        a = Disco.banco(self).arrancado(*SECO, FUGA)
+        a.pasan(30)
+        a.hub.mensaje(FRASE, b"")
+        c = Disco.banco(self).arrancado()
+        c.pasan(60)
+        self.assertEqual((c.salidas, c.hub.nodos), ([], {}))
+
+    def test_un_evento_con_texto_roto_no_tumba_el_hub(self):
+        a = Disco.banco(self)
+        a.hub.al_suscribir()
+        a.hub.mensaje(B + "/evento", b'{"tipo":"falla_vref","x":"\\ud800"}')
+        a.pasan(30)
+        self.assertEqual(a.salidas[-1][1]["id"], 4)
 
 
 class LaRegla(unittest.TestCase):
