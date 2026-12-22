@@ -34,16 +34,25 @@ script:
   agua_aviso:
     alias: Nodo de agua — aviso al propietario
     mode: queued
+    max: 100
     fields:
       mensaje: {description: Texto del aviso, required: true}
+      hora: {description: "HH:MM del hecho; si falta, la del envío"}
     sequence:
       - if:
           - condition: template
             value_template: "{{ states('script.villa_mensaje') in ['on', 'off'] }}"
         then:
-          - action: script.villa_mensaje
-            data:
-              mensaje: "{{ mensaje }}"
+          # villa_mensaje corta el detalle a 120 caracteres: uno más largo sale en varias partes
+          - repeat:
+              for_each: "{{ (mensaje | string | wordwrap(120)).split('\n') }}"
+              sequence:
+                - action: script.villa_mensaje
+                  data:
+                    categoria: aviso
+                    titulo: "Nodo de agua{{ '' if repeat.first and repeat.last else ' (' ~ repeat.index ~ ')' }}"
+                    detalle: "{{ repeat.item }}"
+                    hora: "{{ hora | default('') }}"
         else:
           - action: persistent_notification.create
             data:
@@ -55,7 +64,7 @@ script:
     mode: single
     fields:
       url: {description: URL https de la imagen firmada, required: true}
-      emergencia: {description: OTA de emergencia fuera de la ventana, confirmada por el propietario, default: false}
+      emergencia: {description: "OTA de emergencia fuera de la ventana, confirmada por el propietario", default: false}
     variables:
       base: "{{ states('sensor.agua_topico_base') }}"
       en_ventana: "{{ is_state('binary_sensor.agua_ventana_mantenimiento', 'on') }}"

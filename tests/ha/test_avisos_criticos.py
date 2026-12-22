@@ -40,19 +40,19 @@ class Disparo:
             self.payload_json = payload
 
 
-class Alto(Exception):
-    """El envío falló: HA corta la automatización ahí."""
-
-
 class Ha:
     def __init__(self):
-        self.t, self.e, self.mensajes, self.esperas, self.falla_envio, self.acciones = T0, Estados(), [], [], 0, set()
+        self.t, self.e, self.mensajes, self.esperas = T0, Estados(), [], []
         for dom, ini in (("input_boolean", "off"), ("input_number", "0"), ("input_text", "")):
             for k in PAQ[dom]:
                 self.e.update({f"{dom}.{k}": Estado(ini, self.t)})
+        self.guarda()
         self.env = _env_ha()
         self.env.filters.update(bool=lambda x: str(x).lower() in ("true", "on", "1"), as_timestamp=float,
                                 select=lambda xs, _t, pat: [x for x in xs if re.search(pat, x)])
+
+    def guarda(self):
+        self.disco = {k: v.state for k, v in self.e.items()}
 
     def r(self, plantilla, ctx):
         if not isinstance(plantilla, str) or "{" not in plantilla:
@@ -79,17 +79,20 @@ class Ha:
                 ok = all(str(self.r(c["value_template"], ctx)) == "True" for c in a["if"])
                 self.corre(a["then"] if ok else a.get("else", []), ctx)
                 continue
+            if "variables" in a:
+                self.vars(a["variables"], ctx)
+                continue
             datos = {k: self.r(v, ctx) for k, v in (a.get("data") or {}).items()}
             eid = self.r((a.get("target") or {}).get("entity_id"), ctx)
-            self.acciones.add(a["action"])
-            if a["action"] == "script.agua_aviso":
-                if self.falla_envio:
-                    self.falla_envio -= 1
-                    raise Alto
-                self.mensajes.append(datos["mensaje"])
-            elif a["action"] == "script.agua_aviso_estado":
-                g = PAQ["script"]["agua_aviso_estado"]
-                self.corre(g["sequence"], self.vars(g["variables"], dict(datos)))
+            if a["action"] == "script.turn_on":
+                assert eid == "script.agua_aviso"
+                v = {k: self.r(x, ctx) for k, x in a["data"]["variables"].items()}
+                self.mensajes.append(v["mensaje"])
+                assert v["hora"] == ("" if "no sé" in v["mensaje"] else re.search(r"\d\d:\d\d", v["mensaje"])[0])
+            elif a["action"] == "script.agua_aviso_critico":
+                self.corre(PAQ["script"]["agua_aviso_critico"]["sequence"], dict(datos))
+            elif a["action"] == "homeassistant.save_persistent_states":
+                self.guarda()
             else:
                 assert eid in self.e, eid
                 valor = {"turn_on": "on", "turn_off": "off"}.get(a["action"].split(".")[1]) or str(datos["value"])
@@ -100,10 +103,7 @@ class Ha:
         ctx = {"trigger": trig}
         if any(str(self.r(c["value_template"], ctx)) != "True" for c in auto.get("conditions", [])):
             return
-        try:
-            self.corre(auto["actions"], self.vars(auto.get("variables"), ctx))
-        except Alto:
-            pass
+        self.corre(auto["actions"], ctx)
 
     def auto(self, id_):
         (a,) = [a for a in PAQ["automation"] if a["id"] == id_]
@@ -121,30 +121,33 @@ class Ha:
         if self.e(eid) == valor:
             return
         self.e.update({eid: Estado(valor, self.t)})
-        for tr in self.auto("agua_aviso_por_estado")["triggers"]:
-            if tr.get("entity_id") == eid and tr["to"] == valor and "for" not in tr:
-                self.lanza(self.auto("agua_aviso_por_estado"), Disparo(tr["id"]))
+        for tr in self.auto("agua_aviso_fin_del_episodio")["triggers"]:
+            if tr["entity_id"] == eid and tr["to"] == valor:
+                self.lanza(self.auto("agua_aviso_fin_del_episodio"), Disparo(tr["id"]))
 
     def pasa(self, seg):
         for _ in range(seg):
             self.t += 1
             for tr in self.auto("agua_aviso_por_estado")["triggers"]:
-                st = self.e[tr.get("entity_id")] if "entity_id" in tr else None
-                if st and "for" in tr and st.cambio and st.state == tr["to"] and self.t - st.last_changed == int(tr["for"].split(":")[2]):
+                st = self.e[tr["entity_id"]]
+                if st and st.cambio and st.state == tr["to"] and self.t - st.last_changed == int(tr["for"].split(":")[2]):
                     self.lanza(self.auto("agua_aviso_por_estado"), Disparo(tr["id"]))
             listas = [x for x in self.esperas if x[0] <= self.t]
             self.esperas = [x for x in self.esperas if x[0] > self.t]
             for _t, acciones, ctx in listas:
                 self.corre(acciones, ctx)
 
-    def arranca(self, apagado=0):
+    def arranca(self, apagado=0, corte=False):
         """HA se reinicia: los ayudantes y los sensores con disparador vuelven con su último valor, y el reloj de cada estado, a cero."""
         self.t += apagado
         self.esperas = []
-        for st in self.e.values():
+        if not corte:
+            self.guarda()
+        for k, st in self.e.items():                             # con un corte, solo queda lo último que se guardó
+            st.state = self.disco.get(k, "unknown")
             st.last_changed, st.cambio = self.t, False          # repuesto: no hay un cambio que dispare el `for`
-        assert {"trigger": "homeassistant", "event": "start", "id": "arranque"} in self.auto("agua_aviso_por_estado")["triggers"]
-        self.lanza(self.auto("agua_aviso_por_estado"), Disparo("arranque"))
+        assert self.auto("agua_aviso_al_arrancar")["triggers"] == [{"trigger": "homeassistant", "event": "start"}]
+        self.lanza(self.auto("agua_aviso_al_arrancar"), Disparo())
 
 
 def valvula(ha, estado="cerrada", fuga=False):
@@ -205,6 +208,14 @@ def test_el_mismo_evento_repetido_en_60_s():
         for p in ev:
             ha.llega("evento", p)
         ha.pasa(5)
+    assert len(ha.mensajes) == 2
+
+
+def test_sin_ts_dos_fugas_de_la_misma_sonda_en_5_min_son_dos():
+    ha = casa()
+    for _ in range(2):
+        ha.llega("evento", {"tipo": "fuga", "sonda": 1})
+        ha.pasa(300)
     assert len(ha.mensajes) == 2
 
 
@@ -382,14 +393,77 @@ def test_perder_el_broker_no_termina_el_episodio():
     assert len(ha.mensajes) == 1
 
 
-def test_si_el_envio_falla_lo_vuelve_a_intentar_el_aviso_por_estado():
+def test_un_corte_brusco_de_ha_no_calla_ni_repite():                  # M2
+    for apagado in (5, 600):
+        ha = casa()
+        valvula(ha, "cerrada", True)
+        fuga(ha)
+        ha.pasa(5)
+        ha.arranca(apagado, corte=True)                              # justo después de avisar
+        valvula(ha, "cerrada", True)
+        ha.pasa(60)
+        assert len(ha.mensajes) == 1
+        valvula(ha, "abierta", False)                                # se rearma, HA se corta a los 5 s y hay otra fuga con HA apagado
+        ha.pasa(5)
+        ha.arranca(apagado, corte=True)
+        valvula(ha, "cerrada", True)
+        ha.pasa(60)
+        assert ha.mensajes[1:] == [SIN_HORA["fuga"]]
+
+
+def test_al_arrancar_termina_un_episodio_y_empieza_otro():           # B1
     ha = casa()
-    ha.falla_envio = 1
     valvula(ha, "cerrada", True)
     fuga(ha)
-    assert ha.mensajes == []
     ha.pasa(60)
-    assert ha.mensajes == [SIN_HORA["fuga"]]
+    ha.arranca(10)
+    ha.pasa(3)
+    valvula(ha, "abierta", False)
+    ha.pasa(5)
+    valvula(ha, "cerrada", True)
+    ha.pasa(60)
+    assert ha.mensajes[1:] == [SIN_HORA["fuga"]]
+
+
+def test_un_evento_de_hace_5_min_sin_su_estado_no_cuenta_para_la_fuga_de_ahora():
+    ha = casa()
+    fuga(ha, hace=300)
+    valvula(ha, "cerrada", True)
+    ha.pasa(60)
+    assert len(ha.mensajes) == 2
+
+
+def test_los_dos_estados_avisan_a_los_30_s():
+    (a,) = [a for a in PAQ["automation"] if a["id"] == "agua_aviso_por_estado"]
+    assert [(t["to"], t["for"], t["id"]) for t in a["triggers"]] == [("on", "00:00:30", "fuga"), ("on", "00:00:30", "falla")]
+
+
+def test_ayudantes_sin_estrenar():
+    ha = casa()
+    for k, v in ha.e.items():
+        if k.startswith("input_"):
+            v.state = "unknown"
+    fuga(ha)
+    assert ha.e("input_text.agua_aviso_fuga_vistos").count(";") == 0 and "unknown" not in ha.e("input_text.agua_aviso_fuga_vistos")
+    fuga(ha)
+    valvula(ha, "cerrada", True)
+    ha.pasa(60)
+    assert len(ha.mensajes) == 1
+
+
+def test_un_envio_lento_no_da_dos_avisos():
+    """M1: HA calcula las `variables` de un script o de una automatización al llegar, no cuando le toca en la cola. Aquí la
+    memoria se lee dentro de la secuencia, se marca antes de mandar y el envío no se espera."""
+    g = PAQ["script"]["agua_aviso_critico"]
+    assert g["mode"] == "queued" and g["max"] >= 100 and "variables" not in g and "variables" in g["sequence"][0]
+    texto = str(g["sequence"])
+    assert texto.count("script.agua_aviso'") == 1 and "script.turn_on" in texto and "'action': 'script.agua_aviso'" not in texto
+    assert texto.index("input_text.set_value") < texto.index("input_boolean.turn_on") < texto.index("script.turn_on")
+    for id_ in ("agua_aviso_fuga_y_valvula", "agua_aviso_por_estado", "agua_aviso_fin_del_episodio"):
+        (a,) = [a for a in PAQ["automation"] if a["id"] == id_]
+        assert a["mode"] == "queued" and a["max"] >= 100 and "variables" not in a and "delay" not in str(a["actions"])
+    aviso = cargar(RAIZ / "ha/paquetes/mantenimiento_agua.yaml")["script"]["agua_aviso"]
+    assert aviso["mode"] == "queued" and aviso["max"] >= 100
 
 
 def test_otros_nodos_y_otros_eventos_no_avisan_aqui():
@@ -404,7 +478,7 @@ def test_otros_nodos_y_otros_eventos_no_avisan_aqui():
 
 def test_solo_avisa_sin_hub_y_sin_ordenes():
     acciones = set(re.findall(r"action: ([a-z_.]+)", (RAIZ / "ha/paquetes/avisos_nodo.yaml").read_text(encoding="utf-8")))
-    assert acciones == {"script.villa_mensaje", "persistent_notification.create", "script.agua_aviso", "script.agua_aviso_estado",
+    assert acciones == {"script.agua_aviso", "script.agua_aviso_critico", "script.turn_on", "homeassistant.save_persistent_states",
                         "input_text.set_value", "input_number.set_value", "input_boolean.turn_on", "input_boolean.turn_off"}
     temas = [t.get("topic") for a in (*PAQ["automation"], *PAQ["template"]) for t in a["triggers"] if t["trigger"] == "mqtt"]
     assert set(temas) == {"+/+/+/evento", "+/+/+/valvula/state"}

@@ -385,9 +385,9 @@ def test_avisos_por_el_canal_de_mensajes_uno_por_evento():
     auto = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"][0]
     assert auto["mode"] == "queued"
     assert auto["triggers"][0]["topic"] == "+/+/+/evento" and auto["triggers"][0]["qos"] == 1
-    (rama,) = auto["actions"]
-    assert rama["then"][0]["action"] == "script.villa_mensaje"
-    assert rama["else"][0]["action"] == "persistent_notification.create"
+    (accion,) = auto["actions"]
+    assert accion["action"] == "script.agua_aviso" and accion["data"]["mensaje"] == "{{ mensaje }}"
+    assert _env_ha().from_string(accion["data"]["hora"]).render(t_evento=TS) == "04:00"
     for p in ({"tipo": "consumo_permitido", "hasta_min": 999, "ts": TS, "edad_s": 0},
               {"tipo": "sondas_config", "inactivas": [1, 2, 3, 4, 5, 6, 7, 8], "ts": TS, "edad_s": 0}):
         assert len(aviso(TOPICO, p)) <= 120

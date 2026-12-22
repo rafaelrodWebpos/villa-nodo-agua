@@ -322,10 +322,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
     act = activas(estado)
     cambio = act != prev["activas"]
     prev["activas"] = act
-    if estado["valvula"] != "cerrando":
+    if estado["valvula"] == "cerrando":
+        prev["cerrando"] = reloj if prev["cerrando"] is None else prev["cerrando"]
+    elif estado["valvula"] not in ("falla", "desconocida"):   # un reintento del mismo cierre no empieza otra espera
         prev["cerrando"] = None
-    elif prev["cerrando"] is None:
-        prev["cerrando"] = reloj
     vencida = prev["cerrando"] is not None and reloj - prev["cerrando"] >= TOPE_S
     prev["vistas"] = {**{f: t for f, t in prev["vistas"].items() if reloj - t <= VISTA_S}, **{f: reloj for f in causas(estado)}}
     fila = causa(estado)

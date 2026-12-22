@@ -1040,7 +1040,7 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 | 5 | Sin Wi-Fi o sin IP | Sin Wi-Fi, el cliente se detiene y borra lo pendiente | Protege igual | Vigilante (FR-VIG-01) | Al reconectar salen todos los retenidos | Sin cambio | FR-PUB-02, FR-PUB-06 | — |
 | 6 | Broker caído, o broker o red lentos (AGU-MF-39) | Un tópico se publica con un mensaje suyo sin confirmar. Si cae solo el broker, lo pendiente se conserva y se reenvía al volver, detrás de lo nuevo | Protege igual | La frase puede atrasarse lo que dure el freno | El nodo repite el estado vigente una vez | Sin cambio | FR-PUB-06 | — |
 | 7 | Pi, HA o hub caídos (AGU-MF-40) | Hub: no sale la frase | Protege igual | Sin hub, `fuga` y `falla_valvula` salen por HA; sin Pi, el vigilante. Con solo HA caído no sale nada hasta que vuelva | Al arrancar, HA avisa de lo que siga vigente en `valvula/state` | Sin cambio | FR-VIG-01, FR-VIG-10 | — |
-| 8 | Sin internet | Telegram no sale | Protege igual | Tablets; Telegram, al volver | Solo | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
+| 8 | Sin internet | Telegram no sale | Protege igual | Tablets; Telegram, al volver, con la bandeja de salida de `script.villa_mensaje` (H1, del tablero; sin ella se pierde) | Solo | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
 | 9 | Sin hora o reloj que salta | Evento sin `ts` | — | La hora del aviso sale de la llegada menos `edad_s` | — | Sin cambio | FR-VIG-10 | — |
 | 10 | NVS dañada | Con `bloqueo_fuga` perdido no sale la 7 | Como §4.5 | `falla_nvs` | Como §4.5 | Como §4.5 | FR-PER-01, FR-PER-02 | — |
 | 11 | Reinicio por watchdog o en bucle | Las repeticiones pendientes se pierden | Protege igual | — | Al entrar en OPERATIVO salen todos los retenidos | Sin cambio | FR-PUB-02 | — |
@@ -2375,7 +2375,8 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   cuya hora cae en los 60 s antes del cambio y que no contó para otro. El episodio
   solo termina con un `valvula/state` recibido que ya no lo trae: perder la conexión no lo termina. Un evento que llega después del
   aviso por estado, con una hora anterior a él, no se repite; si no trae `ts` ni `edad_s`, puede salir otra vez. El mismo evento (mismo `tipo`, `sonda` y `ts`) recibido dos veces en 60 s
-  da un solo aviso. HA no manda ninguna orden por ellos.
+  da un solo aviso. HA guarda el episodio en el disco en cada cambio, no cada 15 min, para que un corte de corriente no lo calle ni lo
+  repita. Guardar y reintentar un envío que falla es del canal (`script.villa_mensaje`, H1): sin eso no se instala. HA no manda ninguna orden por ellos.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 

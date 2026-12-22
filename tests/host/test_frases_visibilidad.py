@@ -1125,6 +1125,14 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
         h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
         self.assertEqual(h.ids(), [])
 
+    def test_un_reintento_del_cierre_no_alarga_la_espera(self):
+        for paso in ("falla", "desconocida"):
+            h = Reinicio()
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+            h.llega(valv(paso, "fuga", **FUGA), segundos=1)
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=29)
+            self.assertEqual(h.ids(), [7], paso)
+
     def test_la_bateria_con_el_motor_cerrando_y_la_luz_de_vuelta(self):
         self.assertEqual(sale(LUZ, valv("cerrando", "bateria")), 8)
 
