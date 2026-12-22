@@ -75,7 +75,7 @@ script:
             continue_on_error: true
             data:
               level: error
-              message: "Nodo de agua: aviso sin guardar en disco (lista llena o sin sensor); se manda igual, pero un corte lo pierde"
+              message: "Nodo de agua: aviso sin guardar en disco (lista llena o sin sensor); se intenta mandar ya, pero un corte o la falta del canal lo pierde"
       - action: homeassistant.save_persistent_states
         continue_on_error: true
       - action: script.turn_on                                   # sin esperar el envío: la cola de quien llama se vacía ya
@@ -116,7 +116,7 @@ script:
             data:
               notification_id: "agua_aviso_{{ id }}"
               title: Nodo de agua
-              message: "{{ mensaje }} ({{ hora | default('') }}. No salió por Telegram: falta script.villa_mensaje. {{ 'Se reintenta solo.' if guardado | bool else '' }})"
+              message: "{{ mensaje }} ({{ hora | default('') }}. No salió por Telegram: falta script.villa_mensaje.{{ ' Se reintenta solo.' if guardado | bool else ' No se reintenta.' }})"
           - stop: Sin canal; el aviso sigue pendiente
       - event: agua_aviso_pendiente                              # terminó: fuera de la lista
         event_data: {id: "{{ id }}"}

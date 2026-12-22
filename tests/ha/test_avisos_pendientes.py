@@ -46,7 +46,7 @@ class Ha:
         self.t, self.tarda, self.sensor, self.corta_en = 1_800_000_000.0, tarda, sensor, corta_en
         self.lista = self.disco = None
         self.cola, self.telegram, self.paso, self.falla, self.canal = [], [], 0, 0, "off"
-        self.notas, self.registro = {}, []
+        self.notas, self.registro, self.vencidas = {}, [], 0
 
     def r(self, x, ctx):
         if isinstance(x, dict):
@@ -83,6 +83,7 @@ class Ha:
             elif "wait_template" in a:
                 assert a["continue_on_timeout"] is True and a["timeout"] >= 3
                 ctx["wait"] = Obj(completed=self.r(a["wait_template"], ctx) is True)
+                self.vencidas += not ctx["wait"].completed
             elif "condition" in a:
                 if self.r(a["value_template"], ctx) is not True:
                     return
@@ -233,6 +234,18 @@ def test_sin_villa_mensaje_sigue_pendiente_y_sale_al_volver(canal):
     assert [m["hora"] for m in ha.telegram] == ["04:01", "04:02"]
 
 
+def test_llena_y_sin_canal_el_nuevo_queda_como_notificacion():
+    ha = Ha(tarda=0)
+    ha.canal = "unknown"
+    for i in range(301):
+        ha.aviso(f"Aviso {i}")
+    ha.vacia()
+    assert len(ha.lista) == 300 and len(ha.notas) == 301
+    fin = [n for n in ha.notas.values() if n.startswith("Aviso 300 ")]
+    assert len(fin) == 1 and fin[0].endswith("falta script.villa_mensaje. No se reintenta.)")
+    assert any(n.endswith("villa_mensaje. Se reintenta solo.)") for n in ha.notas.values())
+
+
 def test_con_la_lista_llena_no_se_pierden_los_viejos():
     """El canal se cuelga y entran 320: los 300 primeros quedan guardados, el resto sale sin guardar y lo dice el registro."""
     ha = Ha(tarda=0)
@@ -240,7 +253,7 @@ def test_con_la_lista_llena_no_se_pierden_los_viejos():
     for m in todos:
         ha.aviso(m)
     assert [x["mensaje"] for x in ha.lista] == todos[:300] and len(ha.registro) == 20
-    assert len(ha.cola) <= ENVIO["max"]
+    assert len(ha.cola) <= ENVIO["max"] and ha.vencidas == 0      # llena, no espera los 10 s de cada uno
     ha.vacia()
     assert ha.textos() == todos and ha.lista == []
     ha.aviso("Otro")                                             # vaciada, vuelve a guardar
@@ -264,7 +277,7 @@ def test_la_hora_es_la_del_aviso_no_la_del_reenvio():
 
 
 def test_quien_avisa_no_espera_el_envio():
-    assert AVISO["mode"] == ENVIO["mode"] == "queued" and AVISO["max"] >= 100 and ENVIO["max"] >= 400
+    assert AVISO["mode"] == ENVIO["mode"] == "queued" and AVISO["max"] >= 400 and ENVIO["max"] >= 400
     assert "villa_mensaje" not in str(AVISO["sequence"])
     for s in (AVISO, ENVIO):
         assert "variables" not in s                              # HA las calcularía al llegar, no al tocarle el turno
