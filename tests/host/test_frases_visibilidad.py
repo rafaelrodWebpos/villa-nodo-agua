@@ -1133,6 +1133,13 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
             h.llega(valv("cerrando", "fuga", **FUGA), segundos=29)
             self.assertEqual(h.ids(), [7], paso)
 
+    def test_un_cerrando_seguido_no_reinicia_la_espera(self):     # C-1: cuenta la última vez que se vio, no la primera
+        h = Reinicio()
+        h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=60)
+        h.salidas.clear()
+        h.llega(valv("cerrando", "fuga", **FUGA), segundos=20)
+        self.assertEqual([s["id"] for s in h.salidas], [7])
+
     def test_una_falla_vieja_no_deja_vencida_la_espera(self):
         for paso in ("falla", "desconocida"):
             h = Reinicio()

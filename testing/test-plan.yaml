@@ -1175,6 +1175,19 @@ tests:
       FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: "tests/ha/test_avisos_criticos.py"
     status: implemented
+  - id: TC-VIG-A12
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-10]
+    needs: [hosted-ci]
+    expect: >
+      ha/paquetes/mantenimiento_agua.yaml: cinco avisos en cola y un corte de HA tras 0 a 5 envíos dan cinco mensajes, en orden, con su hora original y sin repetir; con un corte en cualquier paso, un aviso ya guardado sale, y solo se repite si el corte cae entre el envío y el borrado; un envío que falla sale en la vuelta de cada 10 min; sin la lista o sin script.villa_mensaje el aviso sale igual
+    impl: "tests/ha/test_avisos_pendientes.py"
+    status: implemented
   - id: TC-VIG-A9
     shape: workflow
     kind: standard

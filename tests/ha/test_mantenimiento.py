@@ -159,7 +159,7 @@ def test_el_paquete_solo_publica_cmd_ota_desde_el_script():
 
 
 def test_topico_base_solo_de_un_nodo_de_agua():
-    (b,) = PAQ["template"]
+    b = PAQ["template"][0]
     trig = lambda t: type("T", (), {"topic": t})()
     assert render(b["conditions"][0]["value_template"], trigger=trig("sitio1/zona1/agua-a1b2c3/status")) == "True"
     assert render(b["conditions"][0]["value_template"], trigger=trig("sitio1/zona1/clima-a1b2c3/status")) == "False"
@@ -241,8 +241,8 @@ def test_sin_respuesta_a_los_12_min_regla_7_1():
 
 
 def test_aviso_por_el_canal_de_mensajes():
-    s = PAQ["script"]["agua_aviso"]
-    (rama,) = s["sequence"]
+    s = PAQ["script"]["agua_aviso_envio"]
+    (rama,) = [p for p in s["sequence"] if "if" in p]
     assert s["mode"] == "queued"
     assert rama["else"][0]["action"] == "persistent_notification.create"
     rep = rama["then"][0]["repeat"]
@@ -288,7 +288,7 @@ def test_nadie_manda_un_telegram_vacio():
                 assert set(d["data"]) <= CAMPOS_VILLA_MENSAJE and {"titulo", "detalle"} <= set(d["data"]), f.name
             if d.get("action") == "script.agua_aviso":
                 assert "mensaje" in d["data"] and set(d["data"]) <= {"mensaje", "hora"}, f.name
-    assert vistos == 2                                      # script.agua_aviso y la estación del tiempo
+    assert vistos == 2                                      # script.agua_aviso_envio y la estación del tiempo
 
 
 def test_los_campos_de_los_scripts_son_validos_en_ha():      # una coma sin comillas crea un campo de más y HA no carga el script

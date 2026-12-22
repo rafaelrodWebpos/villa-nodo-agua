@@ -2376,7 +2376,9 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   solo termina con un `valvula/state` recibido que ya no lo trae: perder la conexión no lo termina. Un evento que llega después del
   aviso por estado, con una hora anterior a él, no se repite; si no trae `ts` ni `edad_s`, puede salir otra vez. El mismo evento (mismo `tipo`, `sonda` y `ts`) recibido dos veces en 60 s
   da un solo aviso. HA guarda el episodio en el disco en cada cambio, no cada 15 min, para que un corte no lo calle ni lo
-  repita (si la corriente se va en el mismo instante del guardado, puede perderse ese último cambio). Guardar y reintentar un envío que falla es del canal (`script.villa_mensaje`, H1): sin eso no se instala. HA no manda ninguna orden por ellos.
+  repita (si la corriente se va en el mismo instante del guardado, puede perderse ese último cambio). Guardar y reintentar un envío que falla es del canal (`script.villa_mensaje`, H1): sin eso no se instala. Todo aviso de HA del
+  nodo de agua queda guardado en el disco hasta que el canal lo tomó: si HA se corta con avisos en cola, los manda al arrancar, con su
+  hora original (uno puede salir dos veces si el corte cae entre el envío y el borrado). HA no manda ninguna orden por ellos.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 
