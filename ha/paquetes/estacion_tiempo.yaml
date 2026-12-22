@@ -203,7 +203,9 @@ automation:
         then:
           - action: script.villa_mensaje
             data:
-              mensaje: "{{ mensaje }}"
+              categoria: aviso
+              titulo: Estación del tiempo
+              detalle: "{{ mensaje }}"
         else:
           - action: persistent_notification.create
             data:

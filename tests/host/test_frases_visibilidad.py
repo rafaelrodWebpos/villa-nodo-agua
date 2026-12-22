@@ -1,6 +1,6 @@
 """TC-VIG-A8 · FR-VIG-09 · el hub elige la frase de visibilidad (diagnostico/frases_visibilidad.py), solo host.
 
-Cada caso de la tabla del FSD con lo que el nodo ya publica; dos causas a la vez (gana la menor); una sola frase
+Cada caso de la tabla del FSD con lo que el nodo ya publica; dos causas a la vez (gana la fuga y luego la menor); una sola frase
 por episodio y otra en el episodio siguiente; la causa que cambia reemplaza; el fin de `ciego` se infiere;
 solo devuelve frases (ninguna orden); la frase es SIEMPRE la del yaml (fuente única)."""
 import json
@@ -42,10 +42,13 @@ def publica(e, previo=None, hasta=None):
 
 def sale(*mensajes):
     """Número de fila que manda con esos mensajes (y comprueba que la frase es la del yaml)."""
-    out = publica(estado(*mensajes))
+    e = estado(*mensajes)
+    out = publica(e)
     if out is None:
         return None
-    assert out["frase"] == TABLA[out["id"]]["frase"] and out["causa"] == TABLA[out["id"]]["causa"]
+    abierta = out["id"] in (1, 3, 5, 7, 8) and e["valvula"] not in ("cerrada", "cerrando")       # P50
+    assert out["agua_abierta"] is abierta and out["causa"] == TABLA[out["id"]]["causa"]
+    assert out["frase"] == TABLA[out["id"]]["abierta" if abierta else "frase"]
     return out["id"]
 
 
@@ -91,8 +94,9 @@ class CasosDeLaTabla(unittest.TestCase):
     def test_la_casa_abierta_se_aprende_del_estado(self):
         self.assertEqual(sale(CERRADA, ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 2)
 
-    def test_fila_7_necesita_las_dos_cosas(self):                        # B1 (U-09)
-        self.assertIsNone(sale(("valvula/state", {"bloqueo_fuga": True, "cerrada_por": "orden"})))
+    def test_fila_7_con_cualquier_cerrada_por(self):                     # P50; antes pedía cerrada_por=fuga
+        for por in ("ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas"):
+            self.assertEqual(sale(valv("cerrada", por, bloqueo_fuga=True)), 7, por)
         self.assertEqual(sale(("valvula/state", {"bloqueo_fuga": True, "cerrada_por": "fuga"})), 7)
 
     def test_negativos_sin_causa(self):
@@ -229,11 +233,11 @@ class Episodios(unittest.TestCase):
             return e, fv.previo_desde_retenido(retenido)
 
         casos = {
-            "E2a referencia, agua cerrada por sondas": (3, CERRADA, ("valvula/state", {"cerrada_por": "sondas"})),
-            "E2b referencia, agua cerrada por orden": (3, CERRADA, ("valvula/state", {"cerrada_por": "orden"})),
+            "E2a referencia, agua cerrada por sondas": (3, CERRADA, valv("cerrada", "sondas")),
+            "E2b referencia, agua cerrada por orden": (3, CERRADA, valv("cerrada", "orden")),
             "E2c referencia con la casa abierta": (4, ABIERTA),
-            "E3b lector caído, solo el retenido hub/frase (los eventos se perdieron)": (5, CERRADA),
-            "E3 lector caído (nivel y presión inválidos retenidos)": (5, CERRADA, ("nivel", {"valido": False}),
+            "E3b lector caído, solo el retenido hub/frase (los eventos se perdieron)": (5, CERRADA, valv("cerrada", "sondas")),
+            "E3 lector caído (nivel y presión inválidos retenidos)": (5, CERRADA, valv("cerrada", "sondas"), ("nivel", {"valido": False}),
                                                                      ("presion", {"valido": False})),
         }
         for nombre, (i, *ret) in casos.items():
@@ -265,12 +269,9 @@ class Episodios(unittest.TestCase):
         self.assertIsNone(fin["id"])
         self.assertIsNone(fv.previo_desde_retenido("basura"))
 
-    def test_la_casa_que_pasa_de_abierta_a_cerrada_no_vuelve_la_fila_3(self):          # N1, E7
-        out = self.corre([(100, *ABIERTA), (101, "evento", {"tipo": "falla_vref"}), (500, *CERRADA)])
-        self.assertEqual([s["id"] for s in out], [4])
-        out = self.corre([(100, *ABIERTA), (101, "evento", {"tipo": "falla_vref"}), (500, *CERRADA),
-                          (600, "evento", {"tipo": "falla_vref"})])          # un falla_vref NUEVO con la casa cerrada sí
-        self.assertEqual([s["id"] for s in out], [4, 3])
+    def test_la_casa_que_pasa_de_abierta_a_cerrada_no_dice_agua_cerrada(self):       # N1, E7; regla (i): la 4 es de casa abierta
+        out = self.corre([(100, *ABIERTA), (100, *valv("abierta", "ninguno")), (101, "evento", {"tipo": "falla_vref"}), (500, *CERRADA)])
+        self.assertEqual([(s["id"], s["agua_abierta"]) for s in out], [(4, False), (3, True)])
 
     def test_un_ciego_nuevo_con_la_referencia_caida_vuelve_la_fila_3(self):
         self.assertEqual(sale(ABIERTA, ("evento", {"tipo": "falla_vref"}), ("evento", {"tipo": "ciego"})), 3)
@@ -428,7 +429,7 @@ class FinDeLaReferencia(unittest.TestCase):
         h.llega(CERRADA, valv("cerrada", "sondas", bloqueo_fuga=False), VREF, ("evento", {"tipo": "ciego"}), segundos=60)
         h.llega(sonda(1, "mojada"), valv("cerrada", "fuga", bloqueo_fuga=True), segundos=60)
         h.llega(valv("cerrada", "fuga", bloqueo_fuga=False), segundos=60)
-        self.assertEqual(h.ids(), [3])                                      # antes: 7 y luego 10 «no sé por qué cerré»
+        self.assertEqual(h.ids(), [3, 7, 3])                                # la fuga primero (P50) y la referencia sigue caída
 
     def test_la_palanca_con_una_republicacion_en_medio(self):                         # B13 y B15
         for repeticiones in (0, 1, 3):                                     # sin red el estado llega ya en «abierta»
@@ -436,7 +437,7 @@ class FinDeLaReferencia(unittest.TestCase):
             e = estado(*pasos, *[valv("abierta", "ninguno")] * repeticiones)
             self.assertFalse(e["vref"])
             e = fv.aplicar(e, *MANUAL)                                      # el evento llega tarde: era la palanca
-            self.assertEqual((e["vref"], e["vref_cerrada"], fv.causa(e)), (True, True, 3), repeticiones)
+            self.assertEqual((e["vref"], fv.causa(e)), (True, 3), repeticiones)
 
     def test_al_deshacer_el_fin_vuelve_tambien_el_ciego(self):                        # B15
         e = estado(CERRADA, valv("cerrada", "sondas"), ("evento", {"tipo": "ciego"}), valv("abierta", "ninguno"))
@@ -473,7 +474,7 @@ class CausasTapadas(unittest.TestCase):
         h.llega(VREF, segundos=60)                                          # tapada: ninguna frase nueva
         self.assertEqual(h.ids(), [2])
         self.assertEqual({k: h.frase[k] for k in ("id", "frase", "episodio")}, {k: antes[k] for k in ("id", "frase", "episodio")})
-        self.assertEqual(h.frase["activas"], {"vref": True, "vref_cerrada": False, "adc": False, "lector_manda": False})
+        self.assertEqual(h.frase["activas"], {"vref": True, "adc": False, "lector_manda": False})
         n = len(h.salidas)
         h.pasa(600)
         self.assertEqual(len(h.salidas), n)                                 # quieto: no vuelve a publicar
@@ -526,7 +527,7 @@ class OrdenDeLosRetenidos(unittest.TestCase):
         "ciego por sondas vigente": ([CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})], [], 1),
         "referencia, casa cerrada": ([CERRADA, valv("cerrada", "sondas"), VREF], [], 3),
         "referencia, casa abierta": ([ABIERTA, VREF], [], 4),
-        "referencia de casa abierta que luego se cierra": ([ABIERTA, VREF], [CERRADA], 4),
+        "referencia de casa abierta que luego se cierra": ([ABIERTA, VREF], [CERRADA], 3),
         "lector caído": ([CERRADA, ("evento", {"tipo": "falla_adc"}), ("nivel", {"valido": False})], [], 5),
         "lector que volvió con el hub apagado": ([CERRADA, ("evento", {"tipo": "falla_adc"}), ("nivel", {"valido": False})],
                                                   [("nivel", {"valido": True})], None),
@@ -543,25 +544,24 @@ class OrdenDeLosRetenidos(unittest.TestCase):
                     h.reinicia(primero, orden)
                     self.assertEqual(fv.causa(h.e), espera, (nombre, primero, orden))
 
-    def test_la_siembra_conserva_si_la_casa_estaba_cerrada(self):                     # B14, M2
-        for id_, vc in ((3, True), (4, False)):
-            for ret in ({"id": id_, "episodio": 7},                          # retenido de la versión anterior
-                        {"id": id_, "episodio": 7, "activas": {"vref": True, "vref_cerrada": vc, "adc": False}}):
+    def test_la_siembra_de_la_referencia(self):                                       # B14, M2
+        for id_ in (3, 4):
+            for ret in ({"id": id_, "episodio": 7},                          # retenido de una versión anterior, con y sin activas
+                        {"id": id_, "episodio": 7, "activas": {"vref": True, "vref_cerrada": id_ == 3, "adc": False}}):
                 e = fv.estado_desde_retenido(fv.vacio(), ret)
-                self.assertEqual((e["vref"], e["vref_cerrada"]), (True, vc))
-                self.assertEqual(fv.causa(fv.aplicar(e, *CERRADA)), id_)       # la 4 no pasa a la 3 sin un evento nuevo
+                self.assertTrue(e["vref"])
+                self.assertEqual((fv.causa(fv.aplicar(e, *CERRADA)), fv.causa(fv.aplicar(e, *ABIERTA))), (3, 4))
 
     def test_la_siembra_no_pisa_un_evento_que_ya_llego(self):
         e = fv.estado_desde_retenido(estado(CERRADA, VREF), {"id": None, "episodio": 7, "activas": {
-            "vref": False, "vref_cerrada": None, "adc": False}})
+            "vref": False, "adc": False}})
         self.assertEqual(fv.causa(e), 3)
         e = fv.estado_desde_retenido(estado(CERRADA, VREF), {"id": 4, "episodio": 7})
         self.assertEqual(fv.causa(e), 3)
 
     def test_retenido_roto(self):
         rotos = [None, "x", 5, [], {}, {"id": 99, "episodio": 7}, {"id": True, "episodio": 7}, {"id": "3", "episodio": 7},
-                 {"id": 0, "episodio": 7, "activas": "x"}, {"id": None, "episodio": 7, "activas": {"vref": 1, "adc": 0}},
-                 {"id": None, "episodio": 7, "activas": {"vref": True, "vref_cerrada": "si", "adc": False}}]
+                 {"id": 0, "episodio": 7, "activas": "x"}, {"id": None, "episodio": 7, "activas": {"vref": 1, "adc": 0}}]
         for x in rotos:
             e = fv.estado_desde_retenido(fv.vacio(), x)
             self.assertEqual(e, fv.vacio(), x)
@@ -596,7 +596,7 @@ class TopicoVisibilidad(unittest.TestCase):
             h.llega(vis("falla"), segundos=15)                              # ya lee bien, faltan los 15 s
             h.llega(vis(), segundos=60)
             self.assertEqual(h.ids(), [fila, None])
-            self.assertEqual(h.salidas[-1]["activas"], {"vref": False, "vref_cerrada": None, "adc": False, "lector_manda": False})
+            self.assertEqual(h.salidas[-1]["activas"], {"vref": False, "adc": False, "lector_manda": False})
 
     def test_el_estado_basta_aunque_se_pierda_el_evento(self):
         self.assertEqual(sale(CERRADA, vis("falla", ciego=True)), 3)
@@ -671,8 +671,7 @@ class TopicoVisibilidad(unittest.TestCase):
         self.assertIsNone(fv.causa(e))
 
     def test_la_casa_que_se_cierra_con_la_referencia_caida(self):            # el nodo pasa a ciego: ya mantiene el agua cerrada
-        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA), 4)
-        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA, vis("falla")), 4)      # repetirlo no cambia cómo empezó
+        self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA), 3)            # con la válvula sin conocer, «puede estar abierta»
         self.assertEqual(sale(ABIERTA, vis("falla"), CERRADA, vis("falla", ciego=True)), 3)
 
     def test_la_palanca_vieja_no_revive_lo_que_el_nodo_dio_por_terminado(self):
@@ -772,7 +771,7 @@ class LectorYFrase11(unittest.TestCase):
                     self.assertEqual(fv.causa(h.e), espera, (espera, primero, orden))
 
     def test_un_retenido_sin_la_referencia_no_da_la_prioridad(self):        # la 5 salió sin competir: no prueba nada
-        e = fv.estado_desde_retenido(fv.vacio(), {"id": 5, "activas": {"vref": False, "vref_cerrada": None, "adc": True}})
+        e = fv.estado_desde_retenido(fv.vacio(), {"id": 5, "activas": {"vref": False, "adc": True}})
         self.assertEqual(fv.causa(fv.aplicar(fv.aplicar(e, *CERRADA), *VREF)), 3)
         e = fv.estado_desde_retenido(fv.vacio(), {"id": 3, "activas": {"vref": True, "vref_cerrada": True, "adc": True}})
         self.assertEqual(fv.causa(fv.aplicar(e, *CERRADA)), 3)              # la referencia ganaba: nodo sin el tópico
@@ -792,9 +791,10 @@ class LectorYFrase11(unittest.TestCase):
         h.llega(CERRADA, vis(), sonda(1, "mojada"), sonda(2, "seca"), valv("falla", "fuga", bloqueo_fuga=True), segundos=60)
         h.llega(sonda(1, "abierta"), sonda(2, "abierta"), vis(ciego=True), valv("cerrada", "sondas", bloqueo_fuga=True), segundos=60)
         h.llega(sonda(1, "seca"), sonda(2, "seca"), vis(), segundos=60)
-        self.assertEqual(h.ids(), [7, 1, 10])
+        self.assertEqual(h.ids(), [7, 7])                                   # la de agua abierta y, ya cerrada, la normal (P50)
+        self.assertEqual([x["agua_abierta"] for x in h.salidas if x["id"] == 7][-1], False)
         h.llega(valv("cerrada", "sondas", bloqueo_fuga=False), segundos=60)
-        self.assertEqual(h.ids(), [7, 1, 10, 11])
+        self.assertEqual(h.ids(), [7, 7, 11])
 
     def test_la_11_no_sale_sin_todas_sus_pruebas(self):
         self.assertEqual(sale(CERRADA, SONDAS, vis()), 10)                  # no se conoce ninguna sonda
@@ -810,15 +810,14 @@ class LectorYFrase11(unittest.TestCase):
         self.assertEqual(sale(CERRADA, SONDAS, vis("falla", "ok", True)), 3)
 
     def test_la_11_solo_con_el_agua_cerrada_por_sondas(self):
-        for por, fila in (("ninguno", None), ("orden", None), ("ejercicio", None), ("bateria", 10), ("fuga", 10)):
+        for por, fila in (("ninguno", None), ("orden", None), ("ejercicio", None), ("bateria", 8), ("fuga", 10)):
             self.assertEqual(sale(CERRADA, vis(), valv("cerrada", por)), fila, por)
         self.assertEqual(sale(CERRADA, vis(), ("valvula/state", {"estado": "cerrada", "cerrada_por": "fuga", "bloqueo_fuga": True})), 7)
 
     def test_la_10_y_la_11_solo_con_la_valvula_cerrada(self):               # A1: dirían «agua cerrada» sin ser cierto
         for val in ("abierta", "abriendo", "cerrando", "desconocida", "falla"):
-            for por in ("sondas", "bateria"):
-                self.assertIsNone(sale(CERRADA, vis(), valv(val, por)), (val, por))
-                self.assertIsNone(sale(CERRADA, valv(val, por)), (val, por))
+            self.assertIsNone(sale(CERRADA, vis(), valv(val, "sondas")), val)
+            self.assertIsNone(sale(CERRADA, valv(val, "sondas")), val)
             self.assertIsNone(sale(CERRADA, valv(val, "sondas"), ("evento", {"tipo": "ciego"})), val)
         self.assertIsNone(sale(CERRADA, vis(), ("valvula/state", {"cerrada_por": "sondas"})))
 
@@ -903,7 +902,7 @@ class LectorYFrase11(unittest.TestCase):
         self.assertEqual(self._alterna(once, nada), [])
 
     def test_la_11_es_solo_del_cierre_por_sondas(self):
-        self.assertEqual(sale(CERRADA, SECA, valv("cerrada", "bateria"), vis()), 10)
+        self.assertEqual(sale(CERRADA, SECA, valv("cerrada", "fuga"), vis()), 10)
 
     def test_la_prioridad_del_lector_tapada_aguanta_el_reinicio(self):     # B2
         for primero in (True, False):
@@ -964,9 +963,198 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "activas"})
-        self.assertEqual(set(prev), {"id", "episodio", "candidato", "desde", "t0", "igual", "peor", "activas"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas"})
+        self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
+
+
+ESTADOS = ("arranque", "desconocida", "abierta", "abriendo", "falla")          # y sin conocer: el agua puede estar abierta
+LUZ, SIN_LUZ, CRITICA = ("red", {"estado": "presente"}), ("red", {"estado": "ausente"}), ("bateria", {"estado": "critica"})
+FUGA = {"bloqueo_fuga": True}
+
+
+class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # TC-VIG-A10 · P50, reglas (i), (j) y (k)
+    CAUSAS = {1: (CERRADA, sonda(1, "abierta"), sonda(2, "abierta")), 2: (CERRADA, sonda(1, "abierta")), 3: (CERRADA, VREF),
+              4: (ABIERTA, VREF), 5: (CERRADA, ("evento", {"tipo": "falla_adc"})), 6: (ABIERTA, ("evento", {"tipo": "falla_adc"})),
+              8: (CRITICA, SIN_LUZ), 9: (("nivel_invalido", {"v": True}),)}
+
+    def lineas(self, h):
+        """(fila, agua_abierta, segundo) de cada frase nueva."""
+        out, ep = [], 0
+        for s in h.salidas:
+            if s["episodio"] != ep:
+                out.append((s["id"], s["agua_abierta"], s["t"]))
+            ep = s["episodio"]
+        return out
+
+    def test_la_fuga_gana_a_cada_una_de_las_otras(self):
+        for fila, msjs in self.CAUSAS.items():
+            self.assertEqual(sale(*msjs), fila)
+            for por in ("fuga", "sondas", "ninguno"):
+                self.assertEqual(sale(*msjs, valv("cerrada", por, **FUGA)), 7, (fila, por))
+
+    def test_la_fuga_no_la_tapa_una_sonda_que_alterna(self):
+        h = Reinicio()
+        h.llega(CERRADA, sonda(2, "mojada"), valv("cerrada", "fuga", **FUGA))
+        for k in range(40):
+            h.llega(sonda(1, "abierta" if k % 2 else "seca"), segundos=5)
+        self.assertEqual(h.ids(), [7])
+
+    def test_cada_fila_con_cada_estado_de_la_valvula(self):
+        for fila, msjs in {**self.CAUSAS, 7: ()}.items():
+            mas = FUGA if fila == 7 else {}
+            for val in (*ESTADOS, None):
+                out = publica(estado(*msjs, *([valv(val, "ninguno", **mas)] if val else [("valvula/state", mas)])))
+                self.assertEqual((out["id"], out["agua_abierta"]), (fila, fila in (1, 3, 5, 7, 8)), (fila, val))
+                self.assertEqual("puede estar abierta" in out["frase"], fila in (1, 3, 5, 7, 8))
+                self.assertNotIn("mantengo el agua cerrada", out["frase"])
+            out = publica(estado(*msjs, valv("cerrada", "ninguno", **mas)))
+            self.assertEqual((out["id"], out["agua_abierta"], out["frase"]), (fila, False, TABLA[fila]["frase"]))
+
+    def test_en_cerrando_la_5_y_la_8_valen_y_la_1_3_y_7_esperan(self):
+        for fila in (2, 4, 5, 6, 8, 9):
+            out = publica(estado(*self.CAUSAS[fila], valv("cerrando", "orden")))
+            self.assertEqual((out["id"], out["agua_abierta"]), (fila, False), fila)
+        for fila in (1, 3):
+            self.assertIsNone(publica(estado(*self.CAUSAS[fila], valv("cerrando", "orden")), hasta=fv.TOPE_S))
+
+    def test_fuga_con_el_motor_cerrando(self):
+        for dura in (8, 30, 40, 44):
+            for fin, ab in (("cerrada", False), ("falla", True)):
+                h = Reinicio()
+                h.llega(valv("abierta", "ninguno", bloqueo_fuga=False), segundos=100)
+                h.llega(valv("cerrando", "fuga", **FUGA), segundos=dura)
+                self.assertEqual(self.lineas(h), [], dura)
+                h.llega(valv(fin, "fuga", **FUGA), segundos=100)
+                ((fila, abierta, t),) = self.lineas(h)
+                self.assertEqual((fila, abierta), (7, ab), dura)
+                self.assertLessEqual(t - 100 - dura, 60)
+        h = Reinicio()
+        h.llega(valv("cerrando", "fuga", **FUGA), segundos=60)               # el motor no termina: a los 45 s se dice
+        h.llega(valv("cerrada", "fuga", **FUGA), segundos=60)
+        self.assertEqual(self.lineas(h), [(7, True, 45), (7, False, 72)])
+
+    def test_los_45_s_cuentan_desde_que_entro_en_cerrando(self):
+        h = Reinicio()
+        for k in range(8):                                                   # otras causas cambian desde 40 s antes
+            h.llega(sonda(1, "abierta" if k % 2 == 0 else "seca"), valv("abierta", "ninguno", bloqueo_fuga=False), segundos=5)
+        h.llega(valv("cerrando", "fuga", **FUGA), segundos=20)
+        h.llega(valv("cerrada", "fuga", **FUGA), segundos=60)
+        self.assertEqual([x[:2] for x in self.lineas(h) if x[0] == 7], [(7, False)])
+
+    def test_la_valvula_cambia_con_la_frase_puesta(self):
+        h = Reinicio()
+        h.llega(valv("cerrada", "fuga", **FUGA), segundos=60)
+        h.llega(valv("abierta", "ninguno", **FUGA), segundos=60)              # la palanca
+        h.llega(valv("abierta", "ninguno", **FUGA), segundos=60)              # republicación
+        h.llega(valv("cerrada", "fuga", **FUGA), segundos=60)
+        self.assertEqual([x[:2] for x in self.lineas(h)], [(7, False), (7, True), (7, False)])
+
+    def test_la_bateria_hasta_que_el_nodo_reabra(self):
+        h = Reinicio()
+        h.llega(vis(), CRITICA, SIN_LUZ, valv("cerrada", "bateria"), segundos=60)
+        h.llega(LUZ, segundos=600)
+        h.llega(("bateria", {"estado": "ok"}), segundos=60)                   # sigue cerrada: el nodo reabre solo (V23)
+        self.assertEqual(h.ids(), [8])
+        h.llega(valv("abriendo", "ninguno"), valv("abierta", "ninguno"), segundos=60)
+        self.assertEqual(h.ids(), [8, None])
+
+    def test_la_bateria_termina_si_la_valvula_ya_no_esta_cerrada(self):
+        for val in ("abierta", "falla"):
+            h = Reinicio()
+            h.llega(CRITICA, SIN_LUZ, valv("cerrada", "bateria"), segundos=60)
+            h.llega(valv(val, "bateria"), segundos=60)
+            h.llega(LUZ, segundos=60)
+            self.assertEqual([x[:2] for x in self.lineas(h)], [(8, False), (8, True), (None, False)], val)
+
+    def test_ciego_implica_casa_cerrada_antes_de_config_state(self):          # regla (k)
+        ciego = vis("falla", ciego=True)
+        self.assertEqual(sale(ciego), 3)
+        self.assertEqual(sale(vis("falla", "falla", True)), 5)
+        self.assertEqual(sale(vis(ciego=True), sonda(1, "abierta"), sonda(2, "abierta")), 1)
+
+    def test_el_tope_usa_la_casa_y_la_valvula_de_ese_momento(self):          # regla (i)
+        h = Reinicio()
+        h.llega(CERRADA, valv("cerrada", "orden"), sonda(1, "abierta"), sonda(2, "abierta"))
+        for k in range(12):
+            h.llega(sonda(2, "seca" if k % 2 == 0 else "abierta"), segundos=4)
+            if k == 8:
+                h.llega(ABIERTA, valv("abierta", "ninguno"), sonda(2, "seca"))   # la 1 se vio hace un momento y ya no es cierta
+        self.assertEqual({x[0] for x in self.lineas(h)}, {2})
+        h = Reinicio()
+        h.llega(CERRADA, valv("cerrada", "orden"))
+        for k in range(12):
+            h.llega(sonda(1, "abierta"), sonda(2, "seca" if k % 2 else "abierta"), *([valv("abierta", "ninguno")] if k == 10 else []), segundos=4)
+        self.assertEqual([x[:2] for x in self.lineas(h)], [(1, True)])
+
+    def test_el_tope_no_saca_una_causa_que_termino_hace_mas_de_15_s(self):
+        h = Reinicio()
+        h.llega(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), valv("cerrada", "orden"), segundos=5)
+        h.llega(sonda(2, "seca"), segundos=3)
+        for k in range(20):
+            h.llega(sonda(1, "seca" if k % 2 == 0 else "abierta"), segundos=4)
+        self.assertEqual({x[0] for x in self.lineas(h)}, {2})
+        self.assertLessEqual(self.lineas(h)[0][2], 60)
+
+    def test_el_tope_nunca_saca_el_fin_ni_la_10_con_el_agua_abierta(self):
+        h = Reinicio()
+        for k in range(30):
+            h.llega(CERRADA, valv("cerrada" if k % 2 == 0 else "abierta", "sondas"), segundos=5)
+            for s in h.salidas:
+                if s["id"] == 10 and s["t"] >= h.t - 5:
+                    self.assertEqual(h.e["valvula"], "cerrada")
+        self.assertEqual(set(h.ids()), {10})
+
+    def test_el_tope_no_saca_una_causa_de_la_otra_casa(self):
+        h = Reinicio()
+        for k in range(20):                                                  # hasta los 40 s la 1 y la 2; después se abre la casa
+            casa = (CERRADA, valv("cerrada", "orden"), sonda(1, "abierta"), sonda(2, "seca" if k % 2 else "abierta")) if k < 10 else (
+                ABIERTA, valv("abierta", "ninguno"), sonda(2, "seca"), sonda(1, "abierta" if k % 2 else "seca"))
+            h.llega(*casa, segundos=4)
+        self.assertEqual(h.ids()[0], 2)
+        h = Reinicio()
+        for k in range(20):                                                  # lo mismo con la 6 y la 9 al cerrar la casa
+            lector = "falla" if k < 10 and k % 2 else "ok"
+            h.llega(ABIERTA if k < 10 else CERRADA, vis("ok", lector), ("nivel_invalido", {"v": k % 2 == 0}), segundos=4)
+        self.assertEqual(h.ids()[0], 9)
+
+    def test_cerrando_otra_vez_empieza_a_contar_de_nuevo(self):
+        h = Reinicio()
+        h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=10)
+        h.llega(valv("abierta", "ninguno", bloqueo_fuga=False), segundos=20)
+        h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+        self.assertEqual(h.ids(), [])
+
+    def test_un_reintento_del_cierre_no_alarga_la_espera(self):
+        for paso in ("falla", "desconocida"):
+            h = Reinicio()
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+            h.llega(valv(paso, "fuga", **FUGA), segundos=1)
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=29)
+            self.assertEqual(h.ids(), [7], paso)
+
+    def test_una_falla_vieja_no_deja_vencida_la_espera(self):
+        for paso in ("falla", "desconocida"):
+            h = Reinicio()
+            h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=30)
+            h.llega(valv(paso, "ninguno", bloqueo_fuga=False), segundos=600)
+            h.salidas.clear()
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+            h.llega(valv("cerrada", "fuga", **FUGA), segundos=30)
+            self.assertEqual([(s["id"], s["agua_abierta"]) for s in h.salidas], [(7, False)], paso)
+
+    def test_la_bateria_con_el_motor_cerrando_y_la_luz_de_vuelta(self):
+        self.assertEqual(sale(LUZ, valv("cerrando", "bateria")), 8)
+
+    def test_reinicio_con_la_frase_de_agua_abierta(self):
+        h = Reinicio()
+        h.llega(valv("falla", "fuga", **FUGA), segundos=60)
+        n = len(h.salidas)
+        h.reinicia()
+        h.pasa(60)
+        self.assertEqual(len(h.salidas), n)                                  # no se repite
+        viejo = {k: v for k, v in h.frase.items() if k != "agua_abierta"}
+        self.assertFalse(fv.previo_desde_retenido(viejo)["abierta"])          # retenido de una versión anterior: se corrige
 
 
 if __name__ == "__main__":

@@ -85,14 +85,25 @@ def publicado(*pasos, fin=None):
 
 
 CERRADA = ("config/state", {"casa_cerrada": True})
+AGUA = ("valvula/state", {"estado": "cerrada", "cerrada_por": "orden"})          # el agua ya cerrada: la frase normal (P50)
 
 
 def test_reenvia_la_misma_frase_por_telegram_y_tablet():
-    (s,) = hub((100, *CERRADA), (101, "evento", {"tipo": "falla_vref"}))
+    (s,) = hub((100, *CERRADA), (100, *AGUA), (101, "evento", {"tipo": "falla_vref"}))
     ha = Ha()
     ha.llega(s)
     assert ha.mensajes == [fv.frases()[3]["frase"]]
     assert ha.estado["sensor.agua_frase_visibilidad"] == ha.mensajes[0]      # tablet = Telegram, palabra por palabra
+
+
+def test_la_frase_de_agua_abierta_llega_igual_y_reemplaza():                      # P50
+    sal = hub((100, "valvula/state", {"estado": "falla", "cerrada_por": "fuga", "bloqueo_fuga": True}),
+              (200, "valvula/state", {"estado": "cerrada", "cerrada_por": "fuga", "bloqueo_fuga": True}))
+    ha = Ha()
+    for s in sal:
+        ha.llega(s)
+    t = fv.frases()[7]
+    assert ha.mensajes == [t["abierta"], t["frase"]] and ha.estado["sensor.agua_frase_visibilidad"] == t["frase"]
 
 
 def test_una_vez_por_episodio_aunque_el_broker_reentregue_el_retenido():
@@ -104,7 +115,7 @@ def test_una_vez_por_episodio_aunque_el_broker_reentregue_el_retenido():
 
 
 def test_la_frase_que_reemplaza_sale_y_el_episodio_nuevo_tambien():
-    sal = hub((100, *CERRADA), (101, "fuga/1", {"estado": "abierta"}), (200, "fuga/2", {"estado": "abierta"}),
+    sal = hub((100, *CERRADA), (100, *AGUA), (101, "fuga/1", {"estado": "abierta"}), (200, "fuga/2", {"estado": "abierta"}),
               (300, "fuga/1", {"estado": "seca"}), (300, "fuga/2", {"estado": "seca"}), (900, "fuga/1", {"estado": "abierta"}))
     ha = Ha()
     for s in sal:
@@ -125,7 +136,7 @@ def test_el_fin_del_episodio_vacia_la_tablet_y_no_manda_mensaje():
 
 def test_rafaga_de_reconexion_telegram_y_tablet_acaban_con_la_misma_frase_la_mas_grave():     # A2 (U-09)
     # al reconectar el nodo publica seguidas las `fuga/<n>` y los eventos: antes salían 2 o 3 frases en el mismo segundo
-    sal = hub((100, *CERRADA), (200, "fuga/1", {"estado": "abierta"}), (200, "evento", {"tipo": "falla_adc"}),
+    sal = hub((100, *CERRADA), (100, *AGUA), (200, "fuga/1", {"estado": "abierta"}), (200, "evento", {"tipo": "falla_adc"}),
               (200, "fuga/2", {"estado": "abierta"}), (201, "evento", {"tipo": "ciego"}))
     ha = Ha()
     for s in sal:

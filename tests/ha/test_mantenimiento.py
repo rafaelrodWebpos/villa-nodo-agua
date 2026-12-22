@@ -244,8 +244,58 @@ def test_aviso_por_el_canal_de_mensajes():
     s = PAQ["script"]["agua_aviso"]
     (rama,) = s["sequence"]
     assert s["mode"] == "queued"
-    assert rama["then"][0]["action"] == "script.villa_mensaje"
     assert rama["else"][0]["action"] == "persistent_notification.create"
+    rep = rama["then"][0]["repeat"]
+    (envio,) = rep["sequence"]
+    assert envio["action"] == "script.villa_mensaje"
+    env = jinja2.Environment()
+
+    def partes(mensaje):
+        lista = [x.strip(" '\"") for x in [env.from_string(rep["for_each"]).render(mensaje=mensaje)]]
+        lista = yaml.safe_load(lista[0]) if lista[0].startswith("[") else lista
+        out = []
+        for i, item in enumerate(lista):
+            r = {"item": item, "index": i + 1, "first": i == 0, "last": i == len(lista) - 1}
+            out.append({k: env.from_string(v).render(repeat=r, hora="04:01") for k, v in envio["data"].items()})
+        return out
+    corto = "Fuga: una sonda se mojó (15/01 04:01); por seguridad el nodo cierra el agua."
+    assert partes(corto) == [{"categoria": "aviso", "titulo": "Nodo de agua", "detalle": corto, "hora": "04:01"}]
+    largo = " ".join(AUTO["agua_ventana_abre"]["variables"]["recordatorio"].split())
+    ps = partes(largo)
+    assert len(ps) >= 2 and all(len(p["detalle"]) <= 120 for p in ps) and " ".join(p["detalle"] for p in ps) == largo
+    assert [p["titulo"] for p in ps] == [f"Nodo de agua ({i + 1})" for i in range(len(ps))]
+
+
+# Los campos de script.villa_mensaje (ha/mensajes.yaml del tablero). Con otro nombre, el Telegram sale vacío: «ℹ️ ? / —».
+CAMPOS_VILLA_MENSAJE = {"categoria", "titulo", "detalle", "hora", "clave"}
+
+
+def _recorrer(x):
+    if isinstance(x, dict):
+        yield x
+        x = list(x.values())
+    if isinstance(x, list):
+        for y in x:
+            yield from _recorrer(y)
+
+
+def test_nadie_manda_un_telegram_vacio():
+    vistos = 0
+    for f in sorted((RAIZ / "ha/paquetes").glob("*.yaml")):
+        for d in _recorrer(cargar(f)):
+            if d.get("action") == "script.villa_mensaje":
+                vistos += 1
+                assert set(d["data"]) <= CAMPOS_VILLA_MENSAJE and {"titulo", "detalle"} <= set(d["data"]), f.name
+            if d.get("action") == "script.agua_aviso":
+                assert "mensaje" in d["data"] and set(d["data"]) <= {"mensaje", "hora"}, f.name
+    assert vistos == 2                                      # script.agua_aviso y la estación del tiempo
+
+
+def test_los_campos_de_los_scripts_son_validos_en_ha():      # una coma sin comillas crea un campo de más y HA no carga el script
+    for f in sorted((RAIZ / "ha/paquetes").glob("*.yaml")):
+        for s in (cargar(f).get("script") or {}).values():
+            for c in (s.get("fields") or {}).values():
+                assert set(c) <= {"name", "description", "required", "default", "example", "selector", "advanced"}, (f.name, c)
 
 
 # --- FR-VIG-06: flotador pegado -------------------------------------------------------------------
