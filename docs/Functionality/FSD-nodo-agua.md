@@ -1052,7 +1052,6 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 | 7 | Pi, HA o hub caídos (AGU-MF-40) | Hub: no sale la frase | Protege igual | Sin hub, `fuga` y `falla_valvula` salen por HA; sin Pi, el vigilante. Con solo HA caído no sale nada hasta que vuelva | Al arrancar, HA avisa de lo que siga vigente en `valvula/state` | Sin cambio | FR-VIG-01, FR-VIG-10 | — |
 | 8 | Sin internet | Telegram no sale | Protege igual | Tablets; Telegram, al volver, con la bandeja de salida de `script.villa_mensaje` (H1, del tablero; sin ella se pierde) | Solo | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
 | 9 | Sin hora o reloj que salta | Evento sin `ts` | — | La hora del aviso sale de la llegada menos `edad_s` | — | Sin cambio | FR-VIG-10 | — |
-| 4 | Batería baja o agotada | Sin cambio | Como la fila 1 | Como la fila 1 | Como la fila 1 | Sin cambio | FR-VAL-12 | — |
 | 10 | NVS dañada | Con `bloqueo_fuga` perdido no sale la 7 | Como §4.5 | `falla_nvs` | Como §4.5 | Como §4.5 | FR-PER-01, FR-PER-02 | — |
 | 11 | Reinicio por watchdog o en bucle | Las repeticiones pendientes se pierden | Protege igual | — | Al entrar en OPERATIVO salen todos los retenidos | Sin cambio | FR-PUB-02 | — |
 | 12 | Sensor flojo o con ruido (AGU-MF-41) | Causas que cambian cada pocos segundos; un convertidor que contesta a ratos | Con agua, cierra tras 4 lecturas buenas mojadas, también con la casa abierta (P52); lo demás, como §4.11 | Regla (i): una frase en ≤ 1 min, de algo visto en los últimos 15 s; con una fuga, siempre la 7 | Como §4.11 | Sin cambio | FR-VIG-09 | AGU-SIN-01 |
@@ -1080,23 +1079,27 @@ cambia ningún cierre, aviso ni tópico, solo cuándo se abre.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Corte de luz largo, con una sonda retenida como mojada | `cerrada_por`=`bateria` y la sonda retenida | Al volver la luz **no** reabre sola (V23 pide `g_seco`) | Los de la fila 3 y la frase 8 | Reabre con V23 cuando el convertidor vuelve y la lee seca | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
+| 1 | Corte de luz largo, con una sonda retenida como mojada | `cerrada_por`=`bateria` y la sonda retenida | Al volver la luz **no** reabre sola (V23 pide `g_seco`) | Los de la fila 3 y la frase 1 o la 8, según `casa_cerrada` | Reabre con V23 cuando el convertidor vuelve y la lee seca | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
 | 3 | Convertidor caído con la última lectura mojada (AGU-MF-47) | `falla_adc` (P49) | No abre: ni la orden, ni el botón, ni el ejercicio, ni la reapertura por batería | `falla_adc` y `falla_sonda`; la orden responde `rechazado: fuga_activa` y el botón da el patrón de rechazo | Sola, cuando el convertidor vuelve y lee la sonda seca. Si no tiene arreglo pronto: la palanca, o desactivar por el portal las cuatro sondas de ese convertidor (el nodo se reinicia) y pedir `abrir` | Sin cambio | FR-VAL-12 / TC-VAL-A2 | AGU-SIN-07 |
+| 4 | Batería baja o agotada | Sin cambio | Como la fila 1 | Como la fila 1 | Como la fila 1 | Sin cambio | FR-VAL-12 | — |
 | 10 | NVS dañada | Con `bloqueo_fuga` perdido y el convertidor caído al arrancar no se sabe que había agua | Abre si se lo ordenan | `falla_nvs`, `falla_adc` | Como §4.5 | Como §4.5 | FR-PER-02 | — |
 | 11 | Reinicio con una fuga sin resolver y un convertidor caído (AGU-MF-48) | `bloqueo_fuga` guardado y ninguna lectura desde el arranque | No abre | Como la fila 3 | Cuando el convertidor vuelve (P49), manda lo que lea; si antes dio una lectura suelta mojada, tiene que leerla seca | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
 | 12 | Convertidor que contesta a ratos | Lecturas sueltas con el convertidor caído (P52) | Una mojada retiene; una seca suelta no libera: hacen falta las 3 seguidas de P49 | Como la fila 3 | Sola | Sin cambio | FR-VAL-12 / TC-VAL-A2 | AGU-SIN-07 |
 | 15 | Orden `abrir` repetida o vieja | — | Se rechaza cada vez, sin mover el motor | La respuesta de cada orden | — | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
 | 18 | OTA mala o vuelta a una versión anterior | Firmware sin P53 | Abre como antes de la 0.8.39 | — | Actualizar | Sin cambio | — | — |
-| 20 | Casa cerrada 4 días con el convertidor dañado | `falla_adc` | El agua sigue cerrada; el dueño que llega y pide `abrir` recibe el rechazo | `falla_adc` sale el mismo día, antes de que llegue nadie | Como la fila 3 | Sin cambio | FR-VAL-12 | — |
+| 20 | Casa cerrada 4 días con el convertidor dañado | `falla_adc` | El agua sigue cerrada; el dueño que llega y pide `abrir` recibe el rechazo | `falla_adc` sale al momento, si hay HA e internet | Como la fila 3 | Sin cambio | FR-VAL-12 | — |
 
 **Límites conocidos:**
 - Con el convertidor dañado para siempre, la casa se queda sin agua hasta repararlo, desactivar por el portal sus cuatro sondas o usar la palanca. Es lo aceptado en P53.
-- Una sonda con el cable en falla y su convertidor bien cuenta como no mojada (P13), aunque antes estuviera mojada.
+- Una sonda con el cable en falla y su convertidor bien cuenta como no mojada (P13), aunque antes estuviera mojada, salvo si su convertidor cayó con ella
+  mojada (P53).
 - Si el nodo se reinicia antes de confirmar la fuga (menos de 4 lecturas mojadas), no queda guardado que la sonda estaba mojada.
 - Qué sonda estaba mojada no se guarda. Con `bloqueo_fuga` puesto, tras un reinicio cuentan todas las del convertidor caído: una casa que se podía
   abrir (la sonda de la fuga ya seca y el otro convertidor caído) queda cerrada hasta que ese convertidor vuelva.
 - Si se abre tras desactivar las cuatro sondas, el bloqueo se borra. Al activarlas otra vez con el convertidor aún caído, el nodo ya no recuerda la
   fuga y abre si se lo ordenan.
+- Si el convertidor volvió pero la sonda quedó con el cable en falla, el nodo no abre; tras un reinicio, sí, si se lo ordenan: al arrancar manda lo que
+  lea (P13) y una sonda con el cable en falla no cuenta como mojada.
 
 ### 4.14 Modos de falla — ronda 0.8.40 (la tarea de medidas deja de entregar)
 
@@ -1276,7 +1279,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | FR-VAL-05 | CERRANDO; el banco activa el final «cerrada» | IN1 = 0 en ≤ 100 ms | Motor en marcha tras 100 ms | bench |
 | FR-VAL-06 | 10 arranques con cada combinación de finales (A, C, ninguno, ambos) | IN1 = IN2 = 0 durante todo el arranque | Un pulso del motor | bench |
 | FR-VAL-07 | CERRADA, sonda 2 `mojada`; orden `abrir` | Respuesta `rechazado: fuga_activa`; IN2 = 0 | Movimiento | bench |
-| FR-VAL-12, FR-VAL-07, FR-VAL-09 | Lógica pura, casa abierta, con cada una de las 8 sondas: fuga, cae su ADS1115, orden `abrir` y pulsación larga; 4 días después, otra vez; vuelve y lee seca, mojada, abierta, o mojada 250 ms y después abierta; lecturas secas sueltas con el ADS1115 caído; cae el otro; una y las cuatro sondas del ADS1115 desactivadas, con reinicio; una sola lectura mojada antes de caer; una mojada suelta ya caído; reinicio con `bloqueo_fuga`, también cerrada por orden y con una mojada suelta; cerrada por batería y vuelve la luz; palanca | Rechazo `fuga_activa` y patrón de rechazo, IN2 = 0, hasta que vuelve y lee seca o se desactivan las cuatro; con la última lectura seca o la sonda inactiva, abre | Abrir con la última lectura mojada; quedarse cerrada tras leer seca | host |
+| FR-VAL-12, FR-VAL-07, FR-VAL-09 | Lógica pura, casa abierta, con cada una de las 8 sondas: fuga, cae su ADS1115, orden `abrir` y pulsación larga; 4 días después, otra vez; vuelve y lee seca, mojada, abierta, o mojada 250 ms y después abierta, en corto o indeterminada; lecturas secas sueltas con el ADS1115 caído; cae el otro; una y las cuatro sondas del ADS1115 desactivadas, con reinicio; una sola lectura mojada antes de caer; una mojada suelta ya caído; reinicio con `bloqueo_fuga`, también cerrada por orden y con una mojada suelta; cerrada por batería y vuelve la luz; palanca | Rechazo `fuga_activa` y patrón de rechazo, IN2 = 0, hasta que vuelve y lee seca o se desactivan las cuatro; con la última lectura seca o la sonda inactiva, abre | Abrir con la última lectura mojada; quedarse cerrada tras leer seca | host |
 | FR-VAL-08 | Reapertura válida; luego sonda 5 `mojada` | Cierre según FR-FUG-02 | Quedarse abierta | bench |
 | FR-VAL-09 | CERRADA con fuga activa: pulsación de 3 s; luego seca: pulsación de 3 s | 1.º: patrón de rechazo, sin movimiento. 2.º: ABRIENDO | Abrir con fuga | bench |
 | FR-VAL-10 | Fase 2 (el ejercicio necesita SNTP o la orden `ejercicio`): ejercicio terminado en FALLA (V07, `cerrada_por`=`ejercicio`), todo seco; el banco simula el cierre con la palanca (solo el final «cerrada» activo) | Línea A1 de V15 (FALLA -> CERRADA); A11 `cerrada_por=ninguno`; IN1 = IN2 = 0 durante 60 s | Apertura por V30; cualquier movimiento del motor | bench |

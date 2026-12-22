@@ -14,7 +14,7 @@ eventos:
   fuga:
     urgencia: hoy
     texto: "Fuga: una sonda se mojó ({hora}); por seguridad el nodo cierra el agua."
-    que_hacer: "Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel."
+    que_hacer: "Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. Si no abre y también salió «falla del convertidor», el nodo no puede comprobar que la sonda está seca: abra con la palanca solo si está seguro de que no hay fuga."
     mantenimiento: "Llame si ve agua saliendo de una tubería o no sabe de dónde viene."
   falla_valvula:
     urgencia: hoy

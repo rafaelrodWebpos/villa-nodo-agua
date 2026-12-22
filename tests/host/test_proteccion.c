@@ -14,7 +14,7 @@ static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 /* ---- Planta ---- */
-enum { SECA, MOJADA, ABIERTA, CORTO, LIMITE };   /* LIMITE: 0,42, seca por poco */
+enum { SECA, MOJADA, ABIERTA, CORTO, LIMITE, INDET };   /* LIMITE: 0,42, seca por poco; INDET: 0,75 */
 typedef struct {
     double pos;                 /* 0 = cerrada, 1 = abierta */
     double carrera_ms;
@@ -32,7 +32,7 @@ typedef struct {
     bool hora_valida; int hora_local; uint32_t ahora_s;
 } planta_t;
 
-static const float F_SONDA[] = { 0.5f, 0.18f, 1.0f, 0.0f, 0.42f };   /* fracción del lazo (C-HW-26) */
+static const float F_SONDA[] = { 0.5f, 0.18f, 1.0f, 0.0f, 0.42f, 0.75f };   /* fracción del lazo (C-HW-26) */
 
 typedef struct {
     prot_t p;
@@ -178,7 +178,7 @@ static void lector_caido(void)
 {
     for (int i = 0; i < 8; i++) {                              /* cada sonda, con su convertidor */
         int k = i / 4;
-        for (int caso = 0; caso < 9; caso++) {
+        for (int caso = 0; caso < 11; caso++) {
             static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
             x.p.cfg.casa_cerrada = false;
             correr(&x, 2000); x.pl.sonda[i] = MOJADA; correr(&x, 10000);
@@ -206,6 +206,7 @@ static void lector_caido(void)
             }
             if (caso == 6) { x.pl.sonda[i] = ABIERTA; x.pl.ads_ok[k] = true; correr(&x, x.t + 10000); OK(!abre(&x), "cable abierto al volver"); x.pl.sonda[i] = SECA; }
             if (caso == 7) { x.pl.ads_ok[k] = true; correr(&x, x.t + 250); x.pl.sonda[i] = ABIERTA; abrira = false; }   /* volvió y leyó mojada: sigue sin leer seca */
+            if (caso > 8) { x.pl.ads_ok[k] = true; correr(&x, x.t + 250); x.pl.sonda[i] = caso == 9 ? CORTO : INDET; abrira = false; }
             if (caso == 8) { x.pl.sonda[i] = SECA; x.pl.ads_ok[k] = true; correr(&x, x.t + 1000); x.pl.ads_ok[k] = false; }
             correr(&x, x.t + 2000);
             OK(abre(&x) == abrira, "sonda %d, caso %d: %s", i + 1, caso, val_nombre_estado(x.p.val.estado));
