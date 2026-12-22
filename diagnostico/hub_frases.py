@@ -254,10 +254,21 @@ def _sin_buena_noticia(n, salida, previo):
     viejo = n["previo"]
     if salida is None or viejo is None:
         return salida, previo
+    # las frases 1, 10, 11 y 13 dicen «agua cerrada»: sin ver la válvula no se pasa a «sigo vigilando» ni a
+    # «solo aviso»; la causa nueva sale con la frase de agua cerrada (13 una sonda, 1 dos o más)
+    if "valvula/state" not in n["vistos"] and viejo["id"] in (1, 10, 11, 13) and salida["id"] in (2, 12):
+        sal, anterior = 13 if salida["id"] == 2 else 1, n["ultima"]
+        if sal == anterior["id"]:
+            salida = {**anterior, "activas": salida["activas"], "tapadas": salida["tapadas"]}
+            previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"]}
+            return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
+        x = fv.frases()[sal]
+        salida = {**salida, "id": sal, "causa": x["causa"], "frase": x["frase"], "agua_abierta": False, "callada": False}
+        previo = {**previo, "id": sal, "abierta": False, "callada": False}
     nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
-    sin_casa = salida["id"] in (4, 6) and "config/state" not in n["vistos"]     # «solo aviso»: hay que ver la casa
+    sin_casa = salida["id"] in (4, 6, 12) and "config/state" not in n["vistos"]     # «solo aviso»: hay que ver la casa
     if not sin_casa and (mas_grave or (nueva and {"valvula/state", "config/state"} <= n["vistos"])):
         texto = fv.frases()[viejo["id"]]["lista"] if viejo["id"] is not None else None
         tapadas = list(dict.fromkeys([*salida["tapadas"], *([texto] if texto else [])]))     # la anterior no se olvida

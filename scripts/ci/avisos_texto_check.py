@@ -34,12 +34,12 @@ for e, d in list(t.items()) + list(tl.items()):
     if "{hora}" not in (d or {}).get("texto", ""): err.append(f"{e}: el texto no lleva la {{hora}} (hora de RD)")
     if re.search(r"\bbar(es)?\b|\bkpa\b|\bmpa\b|°F|\butc\b", cuerpo, re.I): err.append(f"{e}: unidad o zona prohibida (°C y psi; hora de RD)")
     if re.search(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}|\d+\.\d+\.\d+\.\d+", cuerpo, re.I): err.append(f"{e}: dato de la casa en un repo público")
-# A-19 (P46, FR-VIG-09): las 11 frases (la 11, P48, dice que la lectura volvió): la lista del yaml es igual a la tabla del FSD (§25)
+# A-19 (P46, FR-VIG-09): las 13 frases (la 11, P48, dice que la lectura volvió): la lista del yaml es igual a la tabla del FSD (§25)
 fv = doc.get("frases_visibilidad") or []
 i = fsd.find("| # | Causa | Lo que ya publica")
 tabla = {int(n): f for n, f in re.findall(r"^\| (\d+) \| .+? \| .+? \| «(.+?)» \|$", fsd[i:i + 8000], re.M)} if i >= 0 else {}
-if len(tabla) != 11: err.append(f"no pude leer la tabla de 11 frases del FSD §25 ({len(tabla)} encontradas)")
-if [r.get("id") for r in fv] != list(range(1, 12)): err.append(f"frases_visibilidad debe traer los números 1 a 11 en orden, trae {[r.get('id') for r in fv]}")
+if len(tabla) != 13: err.append(f"no pude leer la tabla de 13 frases del FSD §25 ({len(tabla)} encontradas)")
+if [r.get("id") for r in fv] != list(range(1, 14)): err.append(f"frases_visibilidad debe traer los números 1 a 13 en orden, trae {[r.get('id') for r in fv]}")
 for r in fv:
     n, fr = r.get("id"), str(r.get("frase", ""))
     for k in ("causa", "descripcion", "frase"):
@@ -63,7 +63,7 @@ for n, fr in del_yaml.items():
 # P55: la tabla «Lista de la tablet» del FSD es igual a `en_lista` del yaml
 q = fsd.find("| # | En la lista de la tablet |")
 lista = {int(n): f for n, f in re.findall(r"^\| (\d+) \| ([^|«]+?) \|$", fsd[q:q + 1500], re.M)} if q >= 0 else {}
-if set(lista) != {1, 2, 3, 4, 5, 6, 8, 9}: err.append(f"la tabla de la lista de la tablet debe traer las filas 1 a 6, 8 y 9, trae {sorted(lista)}")
+if set(lista) != {1, 2, 3, 4, 5, 6, 8, 9, 12, 13}: err.append(f"la tabla de la lista de la tablet debe traer las filas 1 a 6, 8, 9, 12 y 13, trae {sorted(lista)}")
 if {r.get("id"): r["en_lista"] for r in fv if "en_lista" in r} != lista: err.append("en_lista del yaml no es igual a la tabla de la lista de la tablet del FSD")
 for n, fr in lista.items():
     if len(fr) > 70 or not fr.endswith(".") or fr.count(".") != 1 or re.search(r"\d|_|cerrad[ao]|abiert[ao]|cierro", fr): err.append(f"lista de la tablet {n}: larga, con números o códigos, o habla de si el agua está abierta o cerrada")

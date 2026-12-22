@@ -55,6 +55,7 @@ class Ha:
             return x
         out = plantilla(x).render(
             now=lambda: datetime.fromtimestamp(self.t, timezone.utc), states=lambda e: self.canal,
+            as_timestamp=lambda d: d.timestamp(),
             state_attr=lambda e, a: {LISTA: {"lista": self.lista}}[e][a], is_state=lambda e, v: v == ("on" if self.cola else "off"), **ctx)
         if isinstance(out, str):
             out = out.strip()
@@ -133,7 +134,7 @@ class Ha:
 
     def reenvia(self, id_="1"):
         if self.r(REENVIO["conditions"][0]["value_template"], {"trigger": Obj(id=id_)}) is True:
-            self.corre(REENVIO["actions"], {})
+            self.corre(REENVIO["actions"], {"trigger": Obj(id=id_)})
 
     def arranca(self):
         self.cola, self.lista, self.corta_en = [], self.disco, None
@@ -191,6 +192,34 @@ def test_un_reenvio_con_la_cola_llena_no_repite():
     assert len(ha.cola) == 6
     ha.vacia()
     assert ha.textos() == ["Aviso 0", "Aviso 1", "Aviso 2"]
+
+
+def test_tras_24_h_sin_salir_va_1_vez_al_dia_y_nunca_se_descarta():
+    ha = Ha()                                                    # 1_800_000_000 = 08:00 en el reloj de la prueba
+    ha.falla = 10_000
+    ha.aviso("Fuga")
+    ha.vacia()
+
+    def intenta():
+        antes = len(ha.cola)
+        ha.reenvia()
+        si = len(ha.cola) > antes
+        ha.vacia()
+        return si
+
+    ha.t += 23 * 3600                                            # 07:00 del día siguiente: todavía cada 10 min
+    assert intenta()
+    ha.t += 2 * 3600                                             # 09:00, más de 24 h: ya no
+    assert not intenta()
+    ha.t += 3 * 3600                                             # 12:00: la vuelta del día
+    assert intenta()
+    ha.t += 600                                                  # 12:10: no otra vez
+    assert not intenta()
+    ha.t += 30 * 86400
+    ha.falla = 0
+    ha.reenvia("arranque")
+    ha.vacia()
+    assert ha.textos() == ["Fuga"] and ha.lista == []
 
 
 def test_un_envio_que_falla_sale_en_la_vuelta_de_cada_10_min():

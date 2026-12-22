@@ -11,25 +11,32 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 
 | Grupo | Entradas | Quién lo cierra |
 |---|---|---|
-| A. Decisión del propietario | 9 | Rafael |
+| A. Decisiones del propietario (decididas) | 9 | PR de hub y de firmware; texto en la próxima ronda del FSD |
 | B. Texto del FSD o del plan | 7 | la próxima ronda del FSD (revisor, solo el diff) |
 | C. Código, CI o configuración | 7 | PR aparte |
 | D. Esperan una medida | 3 | banco o puesta en marcha |
 | E. Resueltas (se pueden quitar del bloque) | 15 | nadie; solo limpiar |
 
-## A. Decisión del propietario
+## A. Decisiones del propietario (decididas el 22-dic)
 
-| [n] | Tema | Qué falta decidir |
+Las 9 están **decididas** por Rafael, directo en la sesión de AGUA. Falta el código y el texto del FSD de las que cambian conducta.
+
+| [n] | Tema | Decidido por Rafael (directo, 22-dic) |
 |---|---|---|
-| 40 | Un reinicio por otra causa a mitad de un cierre deja la válvula a medio camino | Si el nodo debe terminar ese cierre al arrancar (firmware, riesgo alto) |
-| 38 | OTA con una sonda retenida como mojada (P53) | Si también la rechaza. Antes de activar la OTA |
-| 41 | Un aviso que siempre falla se reintenta cada 10 min sin fin | Ponerle un tope de intentos |
-| 21 | Sonda con el cable flojo: puede dar un Telegram por minuto | Histéresis en el hub, o confirmar que el filtro del nodo basta. (La otra mitad, el `ciego` viejo de la cola, ya se resuelve con `visibilidad`) |
-| 29 | Dos o más sondas sin lectura con la casa abierta: sale la frase de «una sonda» | Frase propia, o cambiar la redacción de la fila 2 |
-| 19 | Tras un cierre por `ciego` queda una sola sonda sin lectura: la fila 2 dice «sigo vigilando con las demás» con el agua cerrada | Redacción. Va junto con la [29]. (La prioridad del lector ya se resolvió, P48) |
-| 33 | `sin_dato` de más de 12 s con el agua cerrada: sale la 10 y otra vez la 11 (un reinicio normal dura unos 4 s) | Si la 11 se mantiene durante `sin_dato` |
-| 16 | Deriva de la batería (FR-ENE-07) | El umbral y de dónde sale el consumo real; necesita la medida con el multímetro |
-| 15 | FR-VIG-09: (b) aviso cuando HA o la Pi están caídos (solo avisa el vigilante externo, sin frase); (c) aplicar la frase a seguridad, clima, tablero y sauna | (b) y (c); la (a) ya es la frase 11 |
+| 40 | Un reinicio por otra causa a mitad de un cierre deja la válvula a medio camino | Sí: termina el cierre al arrancar (PR aparte de firmware, riesgo alto, sin instalar) |
+| 38 | OTA con una sonda retenida como mojada (P53) | La OTA la rechaza (antes de activar la OTA) |
+| 41 | Un aviso que siempre falla se reintenta cada 10 min sin fin | Tras 24 h sin salir, 1 vez al día; nunca se descarta |
+| 21 | Sonda con el cable flojo: puede dar un Telegram por minuto | El hub limita a 1 Telegram por hora mientras vaya y venga; el primero sale en el acto |
+| 29 | Dos o más sondas sin lectura con la casa abierta: sale la frase de «una sonda» | Frase propia para 2 o más sondas con la casa abierta |
+| 19 | Tras un cierre por `ciego` queda una sola sonda sin lectura: la fila 2 dice «sigo vigilando con las demás» con el agua cerrada | Redacción que diga que el agua sigue cerrada |
+| 33 | `sin_dato` de más de 12 s con el agua cerrada: sale la 10 y otra vez la 11 (un reinicio normal dura unos 4 s) | No se repite la 11 si el dato vuelve en menos de 1 min |
+| 16 | Deriva de la batería (FR-ENE-07) | El umbral se decide después de medir el consumo con el multímetro |
+| 15 | FR-VIG-09: (b) aviso cuando HA o la Pi están caídos (solo avisa el vigilante externo, sin frase); (c) aplicar la frase a seguridad, clima, tablero y sauna | Frases fuera del agua: después de instalar el agua |
+
+**Estado del código (22-dic, tarde):** [41], [21] y [33] en el #243; [29] y [19] (frases 12 y 13) y el texto del FSD 0.8.42 en la
+rama `agua/frases-12-13`. Faltan [40] y [38], en un PR de firmware (riesgo alto).
+
+**Decidido además por Rafael (directo, 22-dic):** cerrar el #224 (propuesta de la ronda 0.8.37); lo reemplazan #241 y #242. Cerrado.
 
 ## B. Texto del FSD o del plan
 

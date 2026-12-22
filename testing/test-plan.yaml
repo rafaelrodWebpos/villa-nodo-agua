@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.41
+fsd_version: 0.8.42
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1224,7 +1224,7 @@ tests:
     verifies: [FR-VIG-09, FR-IO-07]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.37 (P48; cambia la regla «sale la de número menor» de TC-VIG-A8: con lector=falla, la 5 y la 6 ganan a la 3 y la 4): el hub con visibilidad: falla empieza y ok termina, con la casa abierta y con la cerrada; sin_dato no cambia nada; con lector=falla salen la 5 o la 6 aunque la referencia esté en falla, y la 1 y la 2 siguen ganando; con la válvula cerrada, cerrada_por=sondas y la lectura de vuelta 15 s seguidos sale la 11, y la 2 si queda una sonda sin lectura; con la válvula abierta o en falla no sale la 10 ni la 11; un cable flojo no repite la 11; con ok retenido, un evento de 10 s o más no cuenta y uno nuevo sí; sin visibilidad nunca sale la 11
+      FSD 0.8.37 (P48; cambia la regla «sale la de número menor» de TC-VIG-A8: con lector=falla, la 5 y la 6 ganan a la 3 y la 4): el hub con visibilidad: falla empieza y ok termina, con la casa abierta y con la cerrada; sin_dato no cambia nada; con lector=falla salen la 5 o la 6 aunque la referencia esté en falla, y la 1 y la 2 siguen ganando; con la válvula cerrada, cerrada_por=sondas y la lectura de vuelta 15 s seguidos sale la 11, y la 13 si queda una sonda sin lectura; con la válvula abierta o en falla no sale la 10 ni la 11; un cable flojo no repite la 11; con ok retenido, un evento de 10 s o más no cuenta y uno nuevo sí; sin visibilidad nunca sale la 11
     impl: diagnostico/frases_visibilidad.py, tests/host/test_frases_visibilidad.py   # clases TopicoVisibilidad y LectorYFrase11
     status: implemented
   - id: TC-VIG-A7

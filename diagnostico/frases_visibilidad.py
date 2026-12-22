@@ -31,6 +31,12 @@ Reglas (FR-VIG-09):
         justo DESPUÉS de ese estado (al reconectar, sin `visibilidad`), el fin se deshace: la marca dura hasta otro cambio
         de la válvula o hasta el segundo `nivel` (≥ 60 s), lo que llegue antes (N1).
     Sin prueba de fin la causa se mantiene (lado seguro).
+  - Sonda floja (decisión del 22-dic): si la fila 2 de LA MISMA sonda (la única sin lectura) vuelve, tras un fin o tras la 8,
+    10 u 11, antes de SONDA_S desde su último Telegram, sale con `callada`=true (la tablet la muestra, HA no manda Telegram),
+    y la 11 que la sigue, igual si ya sonó una 11 en ese mismo cierre. Si sigue callada al cumplirse la hora, o quedan sin
+    lectura otras sondas además de esa, sale otra vez y suena. Una causa más grave no se calla.
+    `sonda_avisada` (ms) y `sonda` van en `hub/frase` para los reinicios.
+  - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
   - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
     lector y `ok` la termina; mientras diga `falla`, ninguna inferencia de arriba la termina. `sin_dato` (nodo recién
     arrancado) no empieza ni termina nada. Un evento nuevo empieza la causa aunque el retenido diga `ok` (puede ser de
@@ -70,10 +76,13 @@ ESTABILIZACION_S = 12      # sin cambio de causa antes de publicar (cabe en el �
 LECTURA_S = 15             # la 11 («ya puedo leer») pide 15 s seguidos y no tiene tope: un cable flojo no la repite (P48)
 TOPE_S = 45                # si la causa no se estabiliza, a los 45 s se publica la más grave vista; también lo que se espera en `cerrando`
 VISTA_S = 15               # el tope solo mira las causas vistas en los últimos 15 s (regla i)
+SONDA_S = 3600             # la sonda floja: un Telegram de la fila 2 por hora mientras vaya y venga
+SIN_DATO_S = 60            # la 11 aguanta un `sin_dato` corto del nodo
 COLA_S = 10                # `ok` pide 15 s de lecturas buenas: un evento con más edad y `ok` ya publicado es de algo que terminó
 _SIN_LECTURA = ("abierta", "corto", "indeterminada")
 _CON_LECTURA = ("seca", "mojada")
-_GRAVEDAD = (7, 1, 2, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
+_GRAVEDAD = (7, 1, 12, 2, 13, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
+_UNA_SONDA = (2, 13)                                         # la regla de 1 vez por hora (sonda floja)
 _ESPERAN_CERRANDO = (1, 3, 7)                                # dicen «mantengo el agua cerrada»: en `cerrando` todavía no es cierto
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
@@ -223,12 +232,22 @@ def _casa_cerrada(estado):
     return estado["casa_cerrada"] is True or estado["vis_ciego"] is True
 
 
+def _cerrada_por_sondas(estado):
+    return estado["valvula"] == "cerrada" and estado["cerrada_por"] == "sondas"
+
+
 def causas(estado):
-    """Todas las filas (1…11) que se dan ahora, sin orden."""
+    """Todas las filas (1…13) que se dan ahora, sin orden."""
     cerrada, valvula, por = _casa_cerrada(estado), estado["valvula"], estado["cerrada_por"]
     n, filas = _sin_lectura(estado), set()
-    if n:                             # ver fsd_pending: con ≥ 2 sondas y la casa abierta el FSD no tiene frase propia
-        filas.add(1 if cerrada and n >= 2 else 2)
+    if n >= 2:
+        # 12 («solo aviso») solo sabiendo que la casa está abierta; con el agua cerrada por las sondas, la 1
+        if cerrada or _cerrada_por_sondas(estado):
+            filas.add(1)
+        else:
+            filas.add(12 if estado["casa_cerrada"] is False else 2)
+    elif n:                           # 13: con el agua cerrada por las sondas, «sigo vigilando con las demás» no vale
+        filas.add(13 if _cerrada_por_sondas(estado) else 2)
     if estado["vref"] and not (estado["adc"] and estado["lector_manda"]):
         filas.add(3 if cerrada else 4)
     elif estado["adc"]:
@@ -271,9 +290,9 @@ def _tapadas(prev, estado, tabla, reloj):
     if prev["lector_visto"] is not None and reloj - prev["lector_visto"] <= VISTA_S:
         filas |= {5, 6}                                  # `causas` solo da la referencia; la lista no calla el nivel ni la presión
     if estado["casa_cerrada"] is not None or estado["vis_ciego"] is True:      # sin saber la casa no se descarta ninguna
-        filas -= {4, 6} if _casa_cerrada(estado) else {1, 3, 5}
-    if 1 in filas:
-        filas.discard(2)                                 # ya lo dice la 1
+        filas -= {4, 6, 12} if _casa_cerrada(estado) else ({3, 5} if _cerrada_por_sondas(estado) else {1, 3, 5})
+    if filas & {1, 12}:
+        filas -= {2, 13}                                 # ya lo dicen la 1 y la 12
     if filas & {5, 6}:
         filas -= {3, 4, 9}                               # ya lo dicen la 5 y la 6
     textos = [tabla[f]["lista"] for f in sorted(filas, key=_GRAVEDAD.index) if tabla[f].get("lista")]
@@ -307,7 +326,7 @@ def _tapadas_del_retenido(payload):
 
 def _id_del_retenido(payload):
     i = payload.get("id")
-    return i if type(i) is int and 1 <= i <= 11 else None
+    return i if type(i) is int and 1 <= i <= 13 else None
 
 
 def estado_desde_retenido(estado, payload):
@@ -334,13 +353,18 @@ def previo_desde_retenido(payload):
         return {**_VACIO_PREVIO, "id": _id_del_retenido(payload), "abierta": payload.get("agua_abierta") is True,
                 "episodio": payload["episodio"],
                 "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True,
-                "declarada": payload.get("declarada") is True}
+                "declarada": payload.get("declarada") is True, "callada": payload.get("callada") is True,
+                "cierre_sonado": payload.get("cierre_sonado") is True,
+                "sonda_avisada": payload["sonda_avisada"] if type(payload.get("sonda_avisada")) is int else 0,
+                "sonda": payload["sonda"] if isinstance(payload.get("sonda"), str) else None}
     return None
 
 
 _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
-                 "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False}
+                 "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False,
+                 "callada": False, "sonda_avisada": 0, "sonda": None,
+                 "sin_dato_desde": None, "once_sono": False, "otra_desde": None, "cierre_sonado": False}
 _TABLA = []
 
 
@@ -348,21 +372,25 @@ def _salida(prev, act, tabla, ahora):
     i, ab = prev["id"], prev["abierta"]
     return {"id": i, "causa": tabla[i]["causa"] if i else None, "frase": tabla[i]["abierta" if ab else "frase"] if i else "",
             "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
-            "tapadas": prev["tapadas"], "declarada": prev["declarada"]}
+            "tapadas": prev["tapadas"], "declarada": prev["declarada"],
+            "callada": prev["callada"], "sonda_avisada": prev["sonda_avisada"], "sonda": prev["sonda"],
+            "cierre_sonado": prev["cierre_sonado"]}
 
 
 def _la_mas_grave_vista(vistas, estado):
     """Regla (i): de las causas de los últimos VISTA_S (`vistas`), la más prioritaria que no contradiga la casa ni la válvula de ahora."""
     cerrada = _casa_cerrada(estado)
     filas = [f for f in vistas if f != 11
-             and not (f in (1, 3, 5) and not cerrada) and not (f in (4, 6) and cerrada)
-             and not (f == 10 and estado["valvula"] != "cerrada")]
+             and not (f in (3, 5) and not cerrada) and not (f in (4, 6, 12) and cerrada)
+             and not (f == 1 and not cerrada and not _cerrada_por_sondas(estado))
+             and not (f in (2, 12) and _cerrada_por_sondas(estado))
+             and not (f in (10, 13) and estado["valvula"] != "cerrada")]
     return min(filas, key=_GRAVEDAD.index, default=None)
 
 
 def evaluar(estado, previo, ahora, tabla=None, mono=None):
     """(salida, previo_nuevo). `salida` es None si no hay nada que decir ahora; si no, un dict
-    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada"} con `id` = None y `frase` = "" cuando el episodio terminó.
+    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda"} con `id` = None y `frase` = "" cuando el episodio terminó.
     Toda salida se publica retenida. Si solo cambiaron las `activas`, las `tapadas` o `declarada`, sale en el acto con la frase y el `episodio` que ya
     estaban: no es una frase nueva, pero un reinicio dentro de la ventana no pierde la causa (U18-4).
     `previo` lo guarda en memoria quien llama y lo devuelve en la vuelta siguiente; llamar con un reloj.
@@ -390,6 +418,13 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["vistas"] = {**{f: reloj for f, x in tabla.items() if x.get("lista") in prev["tapadas"]}, **prev["vistas"]}
         prev["sembrar"] = False
     fila = causa(estado)
+    if "sin_dato" in (estado["vis_vref"], estado["vis_lector"]):
+        prev["sin_dato_desde"] = reloj if prev["sin_dato_desde"] is None else prev["sin_dato_desde"]
+        if (prev["id"] == 11 and fila == 10 and estado["cerrada_por"] == "sondas" and not estado["vis_ciego"]
+                and reloj - prev["sin_dato_desde"] < SIN_DATO_S):
+            fila = 11
+    else:
+        prev["sin_dato_desde"] = None
     ab = _abierta(fila, estado, tabla, vencida)
     sale = "-"
     if (fila, ab) == (prev["id"], prev["abierta"]):       # nada nuevo; la ventana se olvida tras ESTABILIZACION_S sin cambios
@@ -413,6 +448,20 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
             prev["t0"] = None
             if (grave, ab) != (prev["id"], prev["abierta"]):
                 sale = grave
+    ms = int(ahora * 1000)
+    en_la_hora = prev["sonda_avisada"] > 0 and 0 <= ms - prev["sonda_avisada"] < SONDA_S * 1000
+    sin = {k for k, v in estado["sondas"].items() if v in _SIN_LECTURA}
+    if estado["cerrada_por"] != "sondas":
+        prev["cierre_sonado"] = False
+    if not _cerrada_por_sondas(estado):
+        prev["once_sono"] = False        # otro cierre: su «ya puedo leer» tiene que sonar
+    if prev["callada"] and prev["id"] in _UNA_SONDA and sin - {prev["sonda"]}:     # ya no es solo la sonda floja
+        prev["otra_desde"] = reloj if prev["otra_desde"] is None else prev["otra_desde"]
+    else:
+        prev["otra_desde"] = None
+    otra = prev["otra_desde"] is not None and reloj - prev["otra_desde"] >= ESTABILIZACION_S
+    if sale == "-" and prev["callada"] and (otra or not en_la_hora) and (fila, ab) == (prev["id"], prev["abierta"]):
+        sale = fila                      # sigue ahí al cumplirse la hora, o ya son otras sondas: ahora sí suena
     if sale == "-":
         antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
         cambio = cambio or prev["tapadas"] != antes
@@ -421,6 +470,19 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["declarada"] = dec
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
+    una = next(iter(sin)) if len(sin) == 1 else None
+    vuelve = sale in _UNA_SONDA and prev["id"] in (None, 8, 10, 11) and una is not None and una == prev["sonda"]
+    if sale == 13 and not prev["cierre_sonado"]:
+        vuelve = False                   # el aviso de ESTE cierre todavía no ha sonado
+    sigue = sale == 11 and prev["id"] in _UNA_SONDA and prev["callada"] and prev["once_sono"]
+    prev["callada"] = en_la_hora and (vuelve or sigue)
+    if sale in _UNA_SONDA and not prev["callada"]:
+        prev["sonda_avisada"], prev["sonda"] = ep, una
+    if sale == 11 and not prev["callada"]:
+        prev["once_sono"] = True
+    if sale in (1, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas":
+        prev["cierre_sonado"] = True
+    prev["otra_desde"] = None
     prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
     prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
     prev["declarada"] = declarada(estado, sale)
