@@ -28,9 +28,10 @@ Nodo: … · Fecha: … · `main`: … · FSD: … · Nivel de riesgo: CRÍTICO 
 | F5 | Pruebas de banco de cada sensor, actuador y entrada según su nivel de riesgo | | | sí | | |
 | F6 | Puertas del nodo abiertas y ninguna prueba crítica de banco sin correr | | | sí | | |
 | F7 | 24 h (TC-WDT-01) sobre la primera versión completa; se repite tras un cambio grande | | | sí | | |
-| F8 | Auditoría de seguridad independiente de la fase (nodo y configuración de producción) | | | sí | | |
+| F8 | Auditoría de seguridad independiente de la fase (nodo y configuración de producción), y la revisión reforzada S4 si aplica al nodo | | | sí | | |
 | F9 | OTA apagada hasta su auditoría y su puerta; sus rechazos (acción en curso, alarma activa) decididos | | | sí | | |
 | F10 | Placa final con firma, Secure Boot v2 y cifrado de flash (no en placas del banco) | | | sí | | |
+| F11 | Una condición que va y viene (sensor o señal intermitente) probada, y decidido si lleva tope de re-armado y de avisos | | | sí | | |
 
 ## 2. Antes de instalar software en la Pi (avisos y procesos del nodo)
 
@@ -42,17 +43,18 @@ Nodo: … · Fecha: … · `main`: … · FSD: … · Nivel de riesgo: CRÍTICO 
 | H4 | El broker guarda los retenidos en disco y cada tópico lo publica solo quien debe (ACL) | | | sí | | |
 | H5 | Hallazgos de las auditorías de ese software: corregidos, o abiertos con su motivo | | | según hallazgo | | |
 | H6 | Paquetes y vistas de HA que van juntos, instalados juntos; cambios de unidad o de historial avisados antes | | | sí | | |
+| H7 | Antes de activar un detector o umbral sobre el hub real: ruido del sensor real medido | | | sí | | |
 
 ## 3. En la puesta en marcha (casa)
 
 | # | Condición | Quién la cumple | Evidencia | Bloquea | Estado | Decide el propietario |
 |---|---|---|---|---|---|---|
-| C1 | Avisos en el teléfono y en la tablet dentro de su plazo, también con internet cortado y HA reiniciado | | | sí | | |
+| C1 | Avisos en el teléfono y en la tablet dentro de su plazo, también con internet cortado, HA reiniciado y el proceso del nodo en la Pi apagado; los ayudantes de HA conservan su valor | | | sí | | |
 | C2 | Cada canal y cada salida uno por uno; si una señal cae en otro canal, no se instala | | | sí | | |
 | C3 | Pruebas `field` del plan y la lista de instalación | | | sí | | |
 | C4 | Cableado definitivo con borneras o conector con traba | | | sí | | |
 | C5 | Comportamiento sin luz y autonomía de la batería medida | | | según nodo | | |
-| C6 | El vigilante externo avisa cuando el nodo, la Pi, la red o internet caen | | | sí | | |
+| C6 | El vigilante externo avisa cuando el nodo, la Pi, la red o internet caen, dentro de su plazo (se anota el plazo) | | | sí | | |
 
 ## Ya resuelto
 
