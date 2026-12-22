@@ -1,4 +1,4 @@
-/* A-22 · main/publicador_tarea.c de verdad sobre un MQTT falso: cuándo sale `visibilidad` y en qué orden.
+/* A-22 · TC-PUB-A6 · main/publicador_tarea.c de verdad sobre un MQTT falso: cuándo sale `visibilidad` y en qué orden.
  * La tarea es un bucle sin fin: cada vTaskDelay es un paso de 100 ms y el último vuelve con longjmp. */
 #include <setjmp.h>
 #include <stdio.h>
@@ -8,8 +8,8 @@
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-typedef struct { char t[64], d[200]; int qos, retain; uint32_t ms; } msg_t;
-static msg_t g_m[400];
+typedef struct { char t[64], d[720]; int qos, retain; uint32_t ms; } msg_t;
+static msg_t g_m[20000];
 static int g_n, g_pasos;
 static uint32_t g_ms;
 static bool g_op;
@@ -17,19 +17,56 @@ static prot_foto_t g_foto;
 static cev_t g_ev[4];
 static int g_nev;
 static jmp_buf g_salir;
+/* El cliente y el broker (TC-PUB-A6): lo publicado queda en `cola` hasta confirmarse y viaja por `hilo` en orden. Con la
+ * red frenada no llega nada y cada segundo se reenvía el más viejo sin confirmar, como hace esp-mqtt. */
+static int g_cola[20000], g_ncola, g_hilo[40000], g_nhilo;
+static bool g_freno, g_pierde_hilo;
+static int g_rechaza;
+static bool g_rechazo_en_cola;                               /* da error, pero el mensaje quedó en la cola */
+static int g_goteo;                                          /* volvió el broker: lo viejo sale de uno en uno, uno por segundo */
+static msg_t g_ret[40];                                      /* lo que el broker tiene retenido */
+static int g_nret;
+static void entregar(const msg_t *m)
+{
+    int i = 0;
+    if (!m->retain) return;
+    while (i < g_nret && strcmp(g_ret[i].t, m->t)) i++;
+    if (i == g_nret) g_nret++;
+    g_ret[i] = *m;
+}
+static void red_un_paso(void)
+{
+    if (g_freno) {
+        if (g_ms % 1000 == 0 && g_ncola && g_nhilo < 40000) g_hilo[g_nhilo++] = g_cola[0];
+        return;
+    }
+    for (int i = 0; i < g_nhilo && !g_pierde_hilo; i++) entregar(&g_m[g_hilo[i]]);
+    if (g_goteo) {
+        g_nhilo = 0;
+        g_ncola = g_goteo;                                   /* lo nuevo ya se confirmó; quedan los viejos */
+        if (g_ms % 1000 == 0) { entregar(&g_m[g_cola[0]]); memmove(g_cola, g_cola + 1, sizeof g_cola[0] * (size_t)--g_goteo); g_ncola = g_goteo; }
+        return;
+    }
+    g_nhilo = g_ncola = 0;
+}
+int esp_mqtt_client_get_outbox_size(esp_mqtt_client_handle_t c) { (void)c; return g_ncola * 50; }
 
 int64_t esp_timer_get_time(void) { return (int64_t)g_ms * 1000; }
 int esp_mqtt_client_publish(esp_mqtt_client_handle_t c, const char *t, const char *d, int n, int qos, int retain)
 {
     (void)c; (void)n;
-    if (g_n == 400) { fallos++; printf("FALLO: demasiados mensajes\n"); return -1; }
+    if (g_n == 20000) { fallos++; printf("FALLO: demasiados mensajes\n"); return -1; }
     msg_t *m = &g_m[g_n++];
     snprintf(m->t, sizeof m->t, "%s", t); snprintf(m->d, sizeof m->d, "%s", d);
     m->qos = qos; m->retain = retain; m->ms = g_ms;
+    if (g_rechazo_en_cola && qos) { g_rechazo_en_cola = false; g_cola[g_ncola++] = g_hilo[g_nhilo++] = g_n - 1; return -1; }
+    if (g_rechaza > 0 && qos) { g_rechaza--; m->t[0] = '!'; return -1; }     /* no llega ni cuenta */
+    g_hilo[g_nhilo++] = g_n - 1;
+    if (qos) g_cola[g_ncola++] = g_n - 1;
     return 1;
 }
 int esp_mqtt_client_subscribe(esp_mqtt_client_handle_t c, const char *t, int qos) { (void)c; (void)t; (void)qos; return 1; }
-void vTaskDelay(TickType_t t) { if (g_pasos-- == 0) longjmp(g_salir, 1); g_ms += t * 1000u / configTICK_RATE_HZ; }
+void vTaskDelay(TickType_t t) { if (g_pasos-- == 0) longjmp(g_salir, 1); g_ms += t * 1000u / configTICK_RATE_HZ; red_un_paso(); }
 void xTaskCreate(void (*f)(void *), const char *n, int p, void *a, int pr, void *h) { (void)f; (void)n; (void)p; (void)a; (void)pr; (void)h; }
 void proteccion_foto(prot_foto_t *f) { *f = g_foto; }
 bool proteccion_evento(cev_t *ev, uint32_t e) { (void)e; if (!g_nev) return false; *ev = g_ev[0]; memmove(g_ev, g_ev + 1, sizeof g_ev[0] * (size_t)--g_nev); return true; }
@@ -37,8 +74,9 @@ bool proteccion_respuesta(prot_resp_t *r, uint32_t e) { (void)r; (void)e; return
 bool proteccion_orden(int o) { (void)o; return true; }
 void medidor_lectura(med_lectura_t *l) { memset(l, 0, sizeof *l); }
 med_resultado_t medidor_permitir(int m, int *h) { (void)m; (void)h; return MED_EVENTO; }
-void config_actual(cfg_t *c) { cfg_fabrica(c); }
-bool config_guardar_y_aplicar(const cfg_t *c) { (void)c; return true; }
+static cfg_t g_cfg;
+void config_actual(cfg_t *c) { *c = g_cfg; }
+bool config_guardar_y_aplicar(const cfg_t *c) { g_cfg = *c; return true; }
 bool nodo_sondas_pendiente(bool i[8]) { (void)i; return false; }
 void nodo_sondas_hecho(void) {}
 
@@ -53,11 +91,25 @@ static int buscar(int desde, const char *suf)               /* índice del prime
     return -1;
 }
 static int cuantos(int desde, const char *suf) { int n = 0; for (int i = buscar(desde, suf); i >= 0; i = buscar(i + 1, suf)) n++; return n; }
+static const char *retenido(const char *suf)
+{
+    char t[64]; snprintf(t, sizeof t, "s/z/n/%s", suf);
+    for (int i = 0; i < g_nret; i++) if (!strcmp(g_ret[i].t, t)) return g_ret[i].d;
+    return "";
+}
+#define VIS(v, l, c) "{\"vref\":\"" v "\",\"lector\":\"" l "\",\"ciego\":" c "}"
+static void config_set(const char *p)
+{
+    esp_mqtt_event_t d; memset(&d, 0, sizeof d);
+    d.topic = (char *)"s/z/n/config/set"; d.topic_len = 16; d.data = (char *)p; d.data_len = d.total_data_len = (int)strlen(p);
+    publicador_mensaje(&d);
+}
 static void evento(const char *tipo) { cev_t e = { .tipo = tipo }; g_ev[g_nev++] = e; }
 
 int main(void)
 {
     const publicador_ganchos_t g = { cliente, operativo, NULL };
+    cfg_fabrica(&g_cfg);
     publicador_iniciar(&g, "s/z/n");
     pasos(20);
     OK(g_n == 0, "sin red no sale nada (%d)", g_n);
@@ -99,6 +151,91 @@ int main(void)
     m = g_n; publicador_entrar_operativo(); pasos(1);
     v = buscar(m, "visibilidad");
     OK(v >= 0 && strstr(g_m[v].d, "\"vref\":\"sin_dato\",\"lector\":\"sin_dato\""), "republicación al reconectar");
+
+    /* TC-PUB-A6 · FR-PUB-06. (a) y (c): con la red sana nada se repite, ni al entrar ni con dos tópicos a la vez */
+    g_foto.vis_vref = g_foto.vis_lector = PVIS_OK; g_foto.bateria_conocida = true; g_foto.vbat = 13.2f; pasos(20);
+    m = g_n; publicador_entrar_operativo(); pasos(100);
+    OK(cuantos(m, "bateria") == 1 && cuantos(m, "visibilidad") == 1 && cuantos(m, "valvula/state") == 1, "al entrar: bateria %d", cuantos(m, "bateria"));
+    m = g_n; pasos(650);
+    OK(cuantos(m, "bateria") >= 1 && cuantos(m, "visibilidad") == 0, "FR-PUB-03: bateria %d", cuantos(m, "bateria"));
+    m = g_n; g_foto.ciego = true; g_foto.red_presente = !g_foto.red_presente; pasos(100);
+    OK(cuantos(m, "visibilidad") == 1 && cuantos(m, "red") == 1 && cuantos(m, "valvula/state") + cuantos(m, "flotador") + cuantos(m, "evento") == 0,
+       "dos tópicos a la vez: visibilidad %d, red %d", cuantos(m, "visibilidad"), cuantos(m, "red"));
+    /* (b) dos cambios con la red frenada: el primero se reenvía detrás del segundo y el broker queda con el viejo */
+    for (int k = 0; k < 3; k++) {
+        const int freno[] = { 30, 80, 250 };
+        g_freno = true; m = g_n; g_foto.ciego = false; g_foto.vis_vref = PVIS_FALLA; g_foto.sonda[2] = SON_SECA; pasos(5);
+        g_foto.vis_vref = PVIS_OK; g_foto.ciego = true; evento("ciego"); pasos(freno[k]);
+        OK(cuantos(m, "visibilidad") == 2, "frenada: %d publicaciones, no se insiste", cuantos(m, "visibilidad"));
+        g_freno = false; pasos(1);
+        pasos(49);
+        OK(!strcmp(retenido("visibilidad"), VIS("ok", "ok", "true")), "freno %d: retenido viejo %s", k, retenido("visibilidad"));
+        pasos(100);
+        OK(cuantos(m, "visibilidad") == 3, "freno %d: %d publicaciones, una sola repetición", k, cuantos(m, "visibilidad"));
+        OK(cuantos(m, "fuga/3") == (k ? 0 : 1) && cuantos(m, "evento") == 1, "se repitió otra cosa: fuga/3 %d, evento %d", cuantos(m, "fuga/3"), cuantos(m, "evento"));
+    }
+    /* Un cambio durante la repetición: gana el vigente */
+    g_freno = true; g_foto.ciego = false; pasos(5); g_foto.ciego = true; pasos(30);
+    g_freno = false; pasos(2); g_freno = true; g_foto.ciego = false; pasos(25); g_freno = false; pasos(50);
+    OK(!strcmp(retenido("visibilidad"), VIS("ok", "ok", "false")), "cambio en la repetición: %s", retenido("visibilidad"));
+    /* (d) rechazada 1 y 20 veces; y que cambie mientras tanto */
+    for (int k = 0; k < 3; k++) {
+        const int veces[] = { 1, 20, 3 };
+        g_rechaza = veces[k]; g_foto.ciego = !g_foto.ciego; pasos(2);
+        if (k == 2) g_foto.vis_lector = PVIS_FALLA;
+        pasos(5 * veces[k] + 15);
+        OK(strstr(retenido("visibilidad"), g_foto.ciego ? "\"ciego\":true" : "\"ciego\":false") && g_rechaza == 0, "rechazo %d: %s, quedan %d", k, retenido("visibilidad"), g_rechaza);
+        OK(k < 2 || strstr(retenido("visibilidad"), "\"lector\":\"falla\""), "cambio durante el rechazo: %s", retenido("visibilidad"));
+        m = g_n; pasos(100);
+        OK(cuantos(m, "visibilidad") == 0, "rechazo %d: sigue repitiendo", k);
+    }
+    /* (d) dio error pero quedó en la cola, y cambia antes del reintento: el viejo se reenvía detrás del nuevo */
+    g_foto.ciego = false; g_foto.vis_lector = PVIS_FALLA; pasos(50);
+    g_freno = g_rechazo_en_cola = true; g_foto.ciego = true; pasos(2);
+    g_foto.ciego = false; pasos(30); g_freno = false; pasos(50);
+    OK(!g_rechazo_en_cola && !strcmp(retenido("visibilidad"), VIS("ok", "falla", "false")), "error con el mensaje en la cola: %s", retenido("visibilidad"));
+    /* (e) el cliente borra el mensaje sin confirmar y no llegó; si lo borrado no era un estado, no se repite nada */
+    g_freno = g_pierde_hilo = true; g_foto.vis_lector = PVIS_OK; m = g_n; pasos(300);
+    g_ncola = 0; publicador_descartado(); g_freno = false; pasos(1); g_pierde_hilo = false; pasos(20);
+    OK(strstr(retenido("visibilidad"), "\"lector\":\"ok\"") && cuantos(m, "visibilidad") == 2, "descarte: %s, %d", retenido("visibilidad"), cuantos(m, "visibilidad"));
+    m = g_n; publicador_descartado(); pasos(20);
+    OK(cuantos(m, "bateria") == 1, "un descarte ajeno repitió la batería: %d", cuantos(m, "bateria"));
+    g_foto.ciego = !g_foto.ciego; pasos(20);
+    OK(cuantos(m, "visibilidad") == 1, "descarte ajeno: %d", cuantos(m, "visibilidad"));
+    /* (f) la red cae con mensajes pendientes: con la cola borrada (Wi-Fi) manda FR-PUB-02; si se conserva, se repite */
+    for (int k = 0; k < 2; k++) {
+        g_freno = true; g_foto.ciego = false; pasos(5); g_foto.ciego = true; pasos(12);
+        g_op = false; m = g_n; pasos(50); OK(g_n == m, "publicó sin red");
+        if (!k) g_ncola = g_nhilo = 0;
+        g_foto.ciego = false; g_op = true; publicador_entrar_operativo(); pasos(12); g_freno = false; pasos(50);
+        OK(!strcmp(retenido("visibilidad"), VIS("ok", "ok", "false")) && cuantos(m, "visibilidad") == 1 + k, "caída %d: %s, %d", k, retenido("visibilidad"), cuantos(m, "visibilidad"));
+    }
+    /* (g) cae solo el broker con N mensajes pendientes: salen de uno en uno detrás de lo nuevo; ≤ 5 s desde que se confirma el último */
+    for (int n = 2; n <= 20; n += 6) {
+        pasos(50); g_freno = true;
+        for (int i = 0; i < n; i++) { g_foto.ciego = !g_foto.ciego; pasos(1); }
+        g_op = false; pasos(20);
+        OK(g_ncola >= n, "pendientes: %d de %d", g_ncola, n);          /* con la batería, 2 por paso */
+        g_foto.vis_vref = n % 4 ? PVIS_FALLA : PVIS_OK; g_nhilo = 0; g_goteo = g_ncola; g_freno = false; m = g_n;
+        g_op = true; publicador_entrar_operativo();
+        while (g_goteo) pasos(1);
+        pasos(50);
+        char q[80]; snprintf(q, sizeof q, "{\"vref\":\"%s\",\"lector\":\"ok\",\"ciego\":%s}", n % 4 ? "falla" : "ok", g_foto.ciego ? "true" : "false");
+        OK(!strcmp(retenido("visibilidad"), q) && cuantos(m, "visibilidad") == 2, "broker caído con %d: %s, %d", n, retenido("visibilidad"), cuantos(m, "visibilidad"));
+    }
+    g_foto.vis_vref = PVIS_OK; pasos(20);
+    /* (h) config/state: una vez al entrar y una por orden; dos órdenes con la red frenada dejan retenida la última */
+    pasos(700); m = g_n; publicador_entrar_operativo(); pasos(50);
+    OK(cuantos(m, "config/state") == 1 && strstr(retenido("config/state"), "\"casa_cerrada\":true"), "config al entrar: %d", cuantos(m, "config/state"));
+    m = g_n; config_set("{\"param\":\"casa_cerrada\",\"v\":false}"); uint32_t t0 = g_ms; pasos(50);
+    v = buscar(m, "config/state");
+    OK(v >= 0 && cuantos(m, "config/state") == 1 && g_m[v].ms - t0 <= 1000 && cuantos(m, "evento") == 1, "config/set: %d, eventos %d", cuantos(m, "config/state"), cuantos(m, "evento"));
+    pasos(700); g_freno = true; m = g_n;
+    config_set("{\"param\":\"casa_cerrada\",\"v\":true}"); pasos(120); config_set("{\"param\":\"casa_cerrada\",\"v\":false}"); pasos(20);
+    OK(cuantos(m, "config/state") == 2, "config frenada: %d", cuantos(m, "config/state"));
+    g_freno = false; pasos(50);
+    OK(strstr(retenido("config/state"), "\"casa_cerrada\":false"), "config/state viejo retenido");
+    OK(cuantos(m, "config/state") == 3, "config: %d publicaciones", cuantos(m, "config/state"));
     printf("publicador_tarea: %d fallos\n", fallos);
     return fallos != 0;
 }

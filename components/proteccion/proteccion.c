@@ -191,6 +191,7 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         if (!p->cfg.sonda_activa[i]) {
             p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = false;
             p->fug[i].seguidas = 0;
+            p->fuga_dicha[i] = false;
             continue;
         }
         int c = p->ads_ok[i / 4] ? (int)son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) : -1;
@@ -208,10 +209,28 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
             p->en_falla[i] = p->falla_avisada[i] = false;
         }
     }
+    for (int k = 0; k < 2; k++) {
+        if (p->ads_ok[k] || e->ads_fresca[k]) p->buena_ms[k] = e->t_ms;
+        else if (e->t_ms - p->buena_ms[k] >= PROT_FUGA_OLVIDO_MS) {
+            for (int i = k * 4; i < k * 4 + 4; i++)
+                if (p->fuga_dicha[i]) { p->fuga_dicha[i] = false; p->fug[i].seguidas = 0; }   /* la otra fuga también pide 4 muestras */
+        }
+    }
     for (int i = 0; i < PROT_N_SONDAS; i++) {                  /* FR-FUG-01 → V04/V17/V18/V20/V21 */
         if (!p->cfg.sonda_activa[i]) continue;
-        bool conf = fug_muestra(&p->fug[i], p->mojada[i]);
-        if (conf && !p->confirmada[i]) { emitir(s, PEV_FUGA, i + 1, 0, 0, 0); p->confirmada[i] = true; aplicar_val(p, e, VEV_FUGA, s); }
+        bool conf = false, moja = p->mojada[i];
+        /* P52: con el ADS caído, una lectura buena cuenta para la fuga; un ciclo sin lectura no suma ni borra la cuenta */
+        if (!p->ads_ok[i / 4]) moja = son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) == SON_MOJADA;
+        if (p->ads_ok[i / 4] || e->ads_fresca[i / 4]) {
+            conf = fug_muestra(&p->fug[i], moja);
+            if (!moja) p->fuga_dicha[i] = false;
+        }
+        /* La misma fuga, otra vez confirmada porque el ADS va y viene, no repite el evento ni otro intento del motor (V20) */
+        if (conf && !p->confirmada[i] && !(p->fuga_dicha[i] && p->val.bloqueo_fuga)) {
+            emitir(s, PEV_FUGA, i + 1, 0, 0, 0);
+            p->confirmada[i] = p->fuga_dicha[i] = true;
+            aplicar_val(p, e, VEV_FUGA, s);
+        }
         p->confirmada[i] = conf;
     }
     /* Nivel, presión y batería (FR-NIV-01/02, FR-PRE-01, FR-ENE-02) */
@@ -312,7 +331,10 @@ static void salidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     es_puente(p->motor, &s->in1, &s->in2);
     s->rele = bom_rele(&p->bom);
     bool fuga = false, sonda_falla = false;
-    for (int i = 0; i < PROT_N_SONDAS; i++) { fuga |= p->confirmada[i]; sonda_falla |= p->falla_avisada[i]; }
+    for (int i = 0; i < PROT_N_SONDAS; i++) {
+        fuga |= p->confirmada[i] || (p->fuga_dicha[i] && !p->ads_ok[i / 4]);   /* P52: la alarma no se corta ni empieza de nuevo entre lecturas */
+        sonda_falla |= p->falla_avisada[i];
+    }
     sonda_falla |= p->vref_falla;                               /* §8.2 prioridad 2 (FR-SON-04) */
     if (fuga && !p->fuga_activa) { p->fuga_desde_ms = e->t_ms; p->silenciado = false; }
     p->fuga_activa = fuga;

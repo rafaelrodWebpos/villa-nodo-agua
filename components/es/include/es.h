@@ -60,11 +60,12 @@ es_ads_espera_t es_ads_espera(bool leido, uint16_t cfg, uint16_t pedido, uint32_
 #define ES_ADS_REINTENTO_MS 1000u
 #define ES_ADS_BUENAS       3
 typedef struct {
+    bool fresca;                    /* en este ciclo hubo una lectura completa: `v` es de ahora, también con el ADS caído (P52) */
     bool decidido, ok;              /* ok: vale lo que hay en `v`; decidido: ya hubo una lectura buena o cayó */
     int fallos, intentos;           /* seguidos sin respuesta, y hechos desde el arranque (saturan en 1000) */
     int buenas;                     /* buenas seguidas con el ADS caído */
     uint32_t intento_ms;
-    float v[ES_ADS_CANALES];        /* 0 con el ADS caído */
+    float v[ES_ADS_CANALES];        /* con el ADS caído solo vale si `fresca` */
 } es_ads_t;
 typedef bool (*es_ads_leer_t)(int k, int canal, float *v);
 /* Un ciclo de medidas de los ES_N_ADS convertidores. true = los tres están decididos y se puede usar. */

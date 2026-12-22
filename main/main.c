@@ -530,6 +530,9 @@ static void al_vencer_backoff(void *arg)
 
 static uint32_t s_lecturas, s_err_sensor;     /* `status` heredado; sin sensores aún */
 
+#if !CONFIG_MQTT_REPORT_DELETED_MESSAGES
+#error "FR-PUB-06 necesita CONFIG_MQTT_REPORT_DELETED_MESSAGES: sin MQTT_EVENT_DELETED un descarte no se ve"
+#endif
 static void al_evento_mqtt(void *arg, esp_event_base_t base, int32_t id, void *datos)
 {
     con_evento_t ev;
@@ -538,6 +541,7 @@ static void al_evento_mqtt(void *arg, esp_event_base_t base, int32_t id, void *d
         publicador_mensaje(d);                                     /* §13.1: órdenes */
         return;
     }
+    if (id == MQTT_EVENT_DELETED) { publicador_descartado(); return; }   /* FR-PUB-06 */
     if (id == MQTT_EVENT_CONNECTED) ev = CON_EV_MQTT_UP;
     else if (id == MQTT_EVENT_DISCONNECTED) ev = CON_EV_MQTT_DOWN;
     else return;

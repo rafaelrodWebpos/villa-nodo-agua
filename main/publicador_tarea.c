@@ -33,6 +33,14 @@ static volatile bool s_forzar_val, s_forzar_bom;   /* orden ignorada: responder 
 static const char *s_accion_val = "", *s_accion_bom = "";
 static prot_foto_t s_pub;                      /* lo último publicado */
 static bool s_hay_pub;
+/* FR-PUB-06: tópicos de estado, un bit cada uno. Solo los toca la tarea; s_descarte lo pone la del cliente MQTT */
+enum { T_VAL, T_BOM, T_SONDA, T_FLOT = T_SONDA + 8, T_RED, T_BAT, T_VIS, T_CONF, N_T };
+#define REINTENTO_MS 500u      /* publicación no aceptada: dentro del 1 s de FR-PUB-01 */
+static uint32_t s_sin_conf;                    /* publicados desde la última vez que no quedaba nada pendiente */
+static uint32_t s_repetir;                     /* publicados con otro suyo sin confirmar: el viejo puede llegar después */
+static uint32_t s_rechazados, s_t_rechazo;     /* no aceptados: se reintentan */
+static volatile bool s_forzar_conf;            /* config/set aceptado: lo pone la tarea del cliente MQTT */
+static volatile bool s_descarte;               /* el cliente borró un mensaje sin confirmar */
 
 static const char *NOMBRE_VAL[] = { "arranque", "desconocida", "abierta", "cerrada", "cerrando", "abriendo", "falla" };
 static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas" };
@@ -49,12 +57,41 @@ static void topico(char t[TOP + 32], const char *suf)
     snprintf(t + n + 1, 31, "%s", suf);
 }
 
-static void publicar(const char *suf, const char *json, int qos, bool retain)
+static bool publicar(const char *suf, const char *json, int qos, bool retain)
 {
     char t[TOP + 32];
     topico(t, suf);
-    esp_mqtt_client_publish(s_g.cliente(), t, json, 0, qos, retain);
+    return esp_mqtt_client_publish(s_g.cliente(), t, json, 0, qos, retain) >= 0;
 }
+
+/* Un tópico de estado. Aunque se rechace puede haber quedado en la cola del cliente: cuenta como sin confirmar */
+static void publicar_estado(int i, const char *suf, const char *json)
+{
+    const uint32_t b = 1u << i;
+    if (s_sin_conf & b) s_repetir |= b;
+    s_sin_conf |= b;
+    if (publicar(suf, json, 1, true)) { s_rechazados &= ~b; return; }
+    if (!s_rechazados) ESP_LOGW(TAG, "mqtt: %s no aceptado, se reintenta", suf);
+    s_rechazados |= b;
+    s_t_rechazo = (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+/* FR-PUB-06: los tópicos que hay que volver a publicar en este paso. Con la cola del cliente vacía, todo reenvío viejo
+ * ya salió por la misma conexión, y lo que se publique ahora llega después. El tamaño se lee antes que s_descarte: el
+ * cliente borra y avisa con su candado tomado. */
+static uint32_t por_repetir(void)
+{
+    uint32_t r = 0;
+    if (s_sin_conf) {
+        bool vacia = esp_mqtt_client_get_outbox_size(s_g.cliente()) == 0;
+        if (s_descarte) { s_descarte = false; s_repetir |= s_sin_conf; }
+        if (vacia) { r = s_repetir; s_sin_conf = s_repetir = 0; }
+    } else s_descarte = false;
+    if (s_rechazados && (uint32_t)(esp_timer_get_time() / 1000) - s_t_rechazo >= REINTENTO_MS) r |= s_rechazados;
+    return r;
+}
+
+void publicador_descartado(void) { s_descarte = true; }
 
 static pub_ts_t ts(void) { pub_ts_t t = { false, 0 }; t.valido = s_g.hora && s_g.hora(&t.t); return t; }
 
@@ -62,14 +99,14 @@ static void pub_valvula(const prot_foto_t *f)
 {
     char j[200];
     if (pub_valvula_json(j, sizeof j, NOMBRE_VAL[f->val_estado], f->bloqueo_fuga, NOMBRE_CP[f->cerrada_por],
-                         f->t_cierre_ms, f->t_apertura_ms, ts()) > 0) publicar("valvula/state", j, 1, true);
+                         f->t_cierre_ms, f->t_apertura_ms, ts()) > 0) publicar_estado(T_VAL, "valvula/state", j);
 }
 
 static void pub_bomba(const prot_foto_t *f)
 {
     char j[160];
     if (pub_bomba_json(j, sizeof j, NOMBRE_PERMISO[f->bom_estado], NOMBRE_MOTIVO[f->bom_motivo], f->intentos,
-                       f->calibrada, ts()) > 0) publicar("bomba/state", j, 1, true);
+                       f->calibrada, ts()) > 0) publicar_estado(T_BOM, "bomba/state", j);
 }
 
 static const char *nombre_sonda(int c)
@@ -83,60 +120,87 @@ static void pub_sonda(const prot_foto_t *f, int i)
     char j[80], suf[8] = "fuga/0";
     if (!n) return;                                                  /* todavía sin lectura */
     suf[5] = (char)('1' + i);
-    if (pub_estado_json(j, sizeof j, n, ts()) > 0) publicar(suf, j, 1, true);
+    if (pub_estado_json(j, sizeof j, n, ts()) > 0) publicar_estado(T_SONDA + i, suf, j);
 }
 
-static void pub_digital(const char *suf, const char *estado)
+static void pub_digital(int i, const char *suf, const char *estado)
 {
     char j[80];
-    if (pub_estado_json(j, sizeof j, estado, ts()) > 0) publicar(suf, j, 1, true);
+    if (pub_estado_json(j, sizeof j, estado, ts()) > 0) publicar_estado(i, suf, j);
 }
 
 static void pub_bateria(const prot_foto_t *f)
 {
     char j[100];
     if (f->bateria_conocida && pub_bateria_json(j, sizeof j, f->vbat, NOMBRE_BAT[f->bateria], ts()) > 0)
-        publicar("bateria", j, 1, true);
+        publicar_estado(T_BAT, "bateria", j);
 }
 
 static void pub_visibilidad(const prot_foto_t *f)         /* A-22: el fin de falla_vref se ve aquí, no en un evento */
 {
     char j[100];
     if (pub_visibilidad_json(j, sizeof j, NOMBRE_VIS[f->vis_vref], NOMBRE_VIS[f->vis_lector], f->ciego, ts()) > 0)
-        publicar("visibilidad", j, 1, true);
+        publicar_estado(T_VIS, "visibilidad", j);
 }
 
-static void pub_medidas(const prot_foto_t *f)             /* FR-PUB-03 */
+static void pub_medidas(const prot_foto_t *f, bool bateria)   /* FR-PUB-03; al entrar, la batería ya salió con los estados */
 {
     char j[160];
     pub_ts_t t = ts();
     if (pub_medida_json(j, sizeof j, f->nivel_cm, "cm", true, f->nivel_pct, true, f->nivel_valido, t) > 0) publicar("nivel", j, 0, true);
     if (pub_medida_json(j, sizeof j, f->presion_psi, "psi", false, 0, true, f->presion_valida, t) > 0) publicar("presion", j, 0, true);
     if (pub_medida_json(j, sizeof j, f->i_rms, "A", false, 0, false, false, t) > 0) publicar("corriente_bomba", j, 0, true);
-    pub_bateria(f);
+    if (bateria) pub_bateria(f);
     med_lectura_t ml;                                    /* FR-MED-04 */
     medidor_lectura(&ml);
     ml.ts_valido = t.valido; ml.ts = t.t;
     if (med_json(j, sizeof j, &ml) > 0) publicar("medidor", j, 0, true);
 }
 
-/* FR-PUB-01: publica lo que cambió desde la última vez (todo con `todo`, FR-PUB-02) */
+static void pub_config(void)                     /* config/state completo, retain (§13.1) */
+{
+    cfg_t c;
+    config_actual(&c);
+    char j[720];
+    if (cfg_json(j, sizeof j, &c) > 0) publicar_estado(T_CONF, "config/state", j);
+}
+
+static void pub_uno(const prot_foto_t *f, int i)
+{
+    if (i == T_VAL) pub_valvula(f);
+    else if (i == T_BOM) pub_bomba(f);
+    else if (i < T_FLOT) pub_sonda(f, i - T_SONDA);
+    else if (i == T_FLOT) pub_digital(T_FLOT, "flotador", f->flotador_agua ? "agua" : "sin_agua");
+    else if (i == T_RED) pub_digital(T_RED, "red", f->red_presente ? "presente" : "ausente");
+    else if (i == T_BAT) pub_bateria(f);
+    else if (i == T_VIS) pub_visibilidad(f);
+    else pub_config();
+}
+
+/* FR-PUB-01: los tópicos que cambiaron desde lo último publicado */
+static uint32_t cambios(const prot_foto_t *f, const prot_foto_t *a)
+{
+    uint32_t m = 0;
+    if (s_forzar_val || f->val_estado != a->val_estado || f->bloqueo_fuga != a->bloqueo_fuga ||
+        f->cerrada_por != a->cerrada_por || f->t_cierre_ms != a->t_cierre_ms || f->t_apertura_ms != a->t_apertura_ms) m |= 1u << T_VAL;
+    if (s_forzar_bom || f->bom_estado != a->bom_estado || f->bom_motivo != a->bom_motivo ||
+        f->intentos != a->intentos || f->calibrada != a->calibrada) m |= 1u << T_BOM;
+    for (int i = 0; i < 8; i++) if (f->sonda[i] != a->sonda[i]) m |= 1u << (T_SONDA + i);
+    if (f->flotador_agua != a->flotador_agua) m |= 1u << T_FLOT;
+    if (f->red_presente != a->red_presente) m |= 1u << T_RED;
+    if (f->bateria_conocida && (f->bateria != a->bateria || !a->bateria_conocida)) m |= 1u << T_BAT;
+    if (f->vis_vref != a->vis_vref || f->vis_lector != a->vis_lector || f->ciego != a->ciego) m |= 1u << T_VIS;
+    return m;
+}
+
+/* FR-PUB-01/06: lo que cambió y lo que toca repetir, cada tópico una vez (todo con `todo`, FR-PUB-02) */
 static void pub_estados(const prot_foto_t *f, bool todo)
 {
-    const prot_foto_t *a = &s_pub;
-    bool hay = s_hay_pub && !todo;
-    if (!hay || s_forzar_val || f->val_estado != a->val_estado || f->bloqueo_fuga != a->bloqueo_fuga ||
-        f->cerrada_por != a->cerrada_por || f->t_cierre_ms != a->t_cierre_ms || f->t_apertura_ms != a->t_apertura_ms)
-        pub_valvula(f);
-    if (!hay || s_forzar_bom || f->bom_estado != a->bom_estado || f->bom_motivo != a->bom_motivo ||
-        f->intentos != a->intentos || f->calibrada != a->calibrada)
-        pub_bomba(f);
+    uint32_t m = por_repetir();
+    m |= todo || !s_hay_pub ? (1u << N_T) - 1u : cambios(f, &s_pub);
     s_forzar_val = s_forzar_bom = false;
-    for (int i = 0; i < 8; i++) if (!hay || f->sonda[i] != a->sonda[i]) pub_sonda(f, i);
-    if (!hay || f->flotador_agua != a->flotador_agua) pub_digital("flotador", f->flotador_agua ? "agua" : "sin_agua");
-    if (!hay || f->red_presente != a->red_presente) pub_digital("red", f->red_presente ? "presente" : "ausente");
-    if (!hay ? f->bateria_conocida : f->bateria_conocida && (f->bateria != a->bateria || !a->bateria_conocida)) pub_bateria(f);
-    if (!hay || f->vis_vref != a->vis_vref || f->vis_lector != a->vis_lector || f->ciego != a->ciego) pub_visibilidad(f);
+    if (s_forzar_conf) { s_forzar_conf = false; m |= 1u << T_CONF; }   /* se borra antes de leer la configuración */
+    for (int i = 0; i < N_T; i++) if (m & 1u << i) pub_uno(f, i);
     s_pub = *f;
     s_hay_pub = true;
 }
@@ -157,14 +221,6 @@ static void rechazo(const char *orden, const char *accion, const char *motivo)
     pub_evento(&ev);
 }
 
-static void pub_config(void)                     /* config/state completo, retain (§13.1) */
-{
-    cfg_t c;
-    config_actual(&c);
-    char j[720];
-    if (cfg_json(j, sizeof j, &c) > 0) publicar("config/state", j, 1, true);
-}
-
 /* config/set (§16): FR-CFG-A1…A5 */
 static void orden_config(const char *p, size_t n)
 {
@@ -178,7 +234,7 @@ static void orden_config(const char *p, size_t n)
     if (!ord_limite_admitir(&s_lim, ORDL_LIMITADA, seg_ahora())) { rechazo("config/set", param, "ocupado"); return; }   /* FR-ORD-05 */
     if (!config_guardar_y_aplicar(&c)) { rechazo("config/set", param, "payload"); return; }
     ESP_LOGI(TAG, "ord: config/set %s -> ok", param);                                     /* A6 */
-    pub_config();
+    s_forzar_conf = true;                                         /* FR-PUB-06: lo publica la tarea, en ≤ 100 ms */
     if (id == CFG_CASA_CERRADA && c.v[id] != antes) {                                     /* FR-CFG-A5 */
         cev_t ev = { .tipo = "casa_cerrada", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };
         ev.ts_valido = s_g.hora && s_g.hora(&ev.ts);
@@ -200,8 +256,7 @@ static void tarea(void *arg)
         if (op && s_entrar) {                                        /* T11: FR-PUB-02 y luego la cola */
             s_entrar = false;
             pub_estados(&f, true);
-            pub_medidas(&f);
-            pub_config();
+            pub_medidas(&f, false);
             bool inactivas[8];                                       /* FR-CFG-A3: una vez tras guardar el portal */
             if (nodo_sondas_pendiente(inactivas)) {
                 cev_t ev = { .tipo = "sondas_config", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };
@@ -222,7 +277,7 @@ static void tarea(void *arg)
         } else if (op) {
             pub_estados(&f, false);
             uint32_t ahora = (uint32_t)(esp_timer_get_time() / 1000);
-            if (ahora - ultima_med >= MEDIDAS_MS) { ultima_med = ahora; pub_medidas(&f); }
+            if (ahora - ultima_med >= MEDIDAS_MS) { ultima_med = ahora; pub_medidas(&f, true); }
         }
         cev_t ev;                                                    /* FR-PUB-04 */
         while (proteccion_evento(&ev, 0)) {
