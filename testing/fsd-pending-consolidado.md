@@ -33,9 +33,10 @@ Las 9 están **decididas** por Rafael, directo en la sesión de AGUA. Falta el c
 | 16 | Deriva de la batería (FR-ENE-07) | El umbral se decide después de medir el consumo con el multímetro |
 | 15 | FR-VIG-09: (b) aviso cuando HA o la Pi están caídos (solo avisa el vigilante externo, sin frase); (c) aplicar la frase a seguridad, clima, tablero y sauna | Frases fuera del agua: después de instalar el agua |
 
-**Estado del código al pausar (22-dic, ~1 p. m.):** hechas en la rama `agua/decisiones-22dic`, **sin revisión independiente y sin
-unir**: [41], [21] y [33]. Faltan: [29] y [19] (tabla de frases del FSD y `ha/avisos_texto.yaml`), y en otro PR de firmware
-[40] y [38] (riesgo alto). El texto de [41], [21] y [33] todavía no está en el FSD.
+**Estado del código (22-dic, tarde):** [41], [21] y [33] en el #243; [29] y [19] (frases 12 y 13) y el texto del FSD 0.8.42 en la
+rama `agua/frases-12-13`. Faltan [40] y [38], en un PR de firmware (riesgo alto).
+
+**Decidido además por Rafael (directo, 22-dic):** cerrar el #224 (propuesta de la ronda 0.8.37); lo reemplazan #241 y #242. Cerrado.
 
 ## B. Texto del FSD o del plan
 
