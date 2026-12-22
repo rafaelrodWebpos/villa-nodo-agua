@@ -34,7 +34,7 @@ Las 9 están **decididas** por Rafael, directo en la sesión de AGUA. Falta el c
 | 15 | FR-VIG-09: (b) aviso cuando HA o la Pi están caídos (solo avisa el vigilante externo, sin frase); (c) aplicar la frase a seguridad, clima, tablero y sauna | Frases fuera del agua: después de instalar el agua |
 
 **Estado del código (22-dic, tarde):** [41], [21] y [33] en el #243; [29] y [19] (frases 12 y 13) y el texto del FSD 0.8.42 en la
-rama `agua/frases-12-13`. Faltan [40] y [38], en un PR de firmware (riesgo alto).
+rama `agua/frases-12-13`. [40] y [38] y el FSD 0.8.43 en el PR de firmware #245 (riesgo alto, sin instalar; la OTA aún sin conectar).
 
 **Decidido además por Rafael (directo, 22-dic):** cerrar el #224 (propuesta de la ronda 0.8.37); lo reemplazan #241 y #242. Cerrado.
 

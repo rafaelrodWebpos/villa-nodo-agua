@@ -499,7 +499,7 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     const prot_persistente_t *g = &p->guardado;
     if (ahora.bloqueo_fuga != g->bloqueo_fuga || ahora.cerrada_por != g->cerrada_por || ahora.bomba != g->bomba ||
         ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre) {
-        s->persistir_antes = ahora.cierre > 1 && ahora.cierre != g->cierre;
+        s->persistir_antes = ahora.cierre > 0 && ahora.cierre != g->cierre;   /* todo cierre nuevo o retomado */
         p->guardado = ahora; s->persistir = true;
     }
 }

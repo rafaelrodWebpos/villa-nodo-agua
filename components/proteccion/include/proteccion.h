@@ -131,7 +131,7 @@ typedef struct {
     int n_ev;
     int n_ev_perdidos;       /* eventos de este paso que no cupieron en `ev` (nunca debe pasar de 0) */
     bool persistir;          /* cambió algo de prot_persistente_t: guardarlo ya */
-    bool persistir_antes;   /* V31: guardar antes de mover (un arranque del motor que reinicie no debe repetirse sin contar) */
+    bool persistir_antes;   /* V31: empieza o se retoma un cierre: guardar antes de mover (un arranque del motor que reinicie no lo pierde) */
     /* respuesta a la orden del paso (FR-ORD-01): rechazo con motivo, o fila 0 = ignorada
      * (se responde con el `…/state` actual) o la fila ejecutada (sale su `…/state`) */
     bool hay_resp;

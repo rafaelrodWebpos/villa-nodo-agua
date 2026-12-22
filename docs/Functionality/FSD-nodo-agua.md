@@ -1176,7 +1176,8 @@ Las filas de la plantilla que no aparecen quedan como en §4.14.
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
 | 2 | Corte de luz o reinicio a mitad de un cierre (AGU-MF-59) | Marca `cierre` en NVS y sin el final «cerrada» | Termina el cierre al arrancar (V31) | Los del cierre | Sola | Guarda la marca | FR-VAL-13 / TC-VAL-A3 | — |
-| 10 | El arranque del motor reinicia el nodo (fuente floja) (AGU-MF-60) | La marca cuenta los reintentos | 3 reintentos y deja de mover (V32) | `falla_valvula` | Revisar la fuente y la válvula | La cuenta va en NVS antes de mover | FR-VAL-13 / TC-VAL-A3 | — |
+| 10 | El arranque del motor reinicia el nodo (fuente floja) (AGU-MF-60) | La marca cuenta los reintentos | 3 reintentos y deja de retomarlo (V32); una causa activa sigue cerrando como antes | `falla_valvula` | Revisar la fuente y la válvula | La cuenta va en NVS antes de mover | FR-VAL-13 / TC-VAL-A3 | — |
+| 10 | La NVS falla al escribir o borrar la marca | `falla_nvs` | Cierra igual; una marca sin borrar puede cerrar en el arranque siguiente | `falla_nvs` | Revisar el nodo | — | FR-PER-04 | — |
 | 7 | Marca `cierre` corrupta en NVS | Fuera de rango | Se lee como «hay que cerrar» | Los del cierre | Sola | Se sanea | FR-VAL-13 / TC-VAL-A3 | — |
 | 18 | OTA con una sonda retenida como mojada | `prot_ota_ocupado` | La OTA se rechaza (`ocupado`) | El resultado OTA | Secar y revisar la sonda | Sin cambio | FR-OTA-A1 / TC-VAL-A3 | — |
 
@@ -1320,7 +1321,9 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 - **FR-VAL-13** [Must] [user, 2026-12-22]: si un reinicio corta un cierre, el nodo deberá terminarlo al arrancar (V31), también
   con el final «abierta» todavía puesto. La marca `cierre` se guarda en NVS al empezar a cerrar y se borra al llegar a «cerrada», al
   fallar el recorrido (V07), al abrir o al verse la palanca. Tras 3 reintentos que no llegan, el nodo deja de mover el motor y
-  declara `falla_valvula` (V32). Cada reintento se guarda antes de mover. Riesgo aceptado: si durante el corte alguien abrió a mano,
+  declara `falla_valvula` (V32). El tope es solo del cierre retomado: una causa activa (fuga, batería crítica o `g_ciego`) sigue
+  cerrando por V20, V22 o V24, como antes. Todo cierre se guarda antes de mover; si la NVS falla, se mueve igual (cerrar es el lado
+  seguro) y la marca puede perderse o quedar puesta. Límite conocido: tras un rollback el firmware anterior no borra la marca. Riesgo aceptado: si durante el corte alguien abrió a mano,
   el nodo vuelve a cerrar.
 - **FR-VAL-07** [Must] [user] D5: con la válvula CERRADA, una orden `abrir` con alguna sonda
   activa en `mojada` deberá rechazarse con el motivo `fuga_activa` y la válvula no deberá moverse (V09).
@@ -1714,7 +1717,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 
 ## 9. Persistencia de bloqueos y arranque (D15)
 
-- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, el estado del permiso
+- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, la marca `cierre` (FR-VAL-13), el estado del permiso
   de la bomba, su motivo, los instantes de los cortes por seco de las últimas 24 h y el
   instante del último rearme (B05, B07, B12; P20) deberán guardarse en NVS en cada cambio y solo en los cambios (si la NVS falla, FR-PER-04).
 - **FR-PER-02** [Must] [user] D15: tras cualquier reinicio (corte de alimentación,
@@ -1735,7 +1738,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-PER-01 | 1 h en ABIERTA y PERMITIDA, sin cambios | 0 escrituras en NVS de esas claves (contador de escrituras en el log) | Escrituras periódicas | bench |
-| FR-PER-02 | `bloqueo_fuga`=1 y BLOQUEADA; reinicio por corte, por `esp_restart`, por pánico forzado (imagen de banco) y tras OTA (Fase 3) | Tras cada uno: `bloqueo_fuga`=1, BLOQUEADA, válvula sin movimiento | Cualquier rearme | bench |
+| FR-PER-02 | `bloqueo_fuga`=1 y BLOQUEADA; reinicio por corte, por `esp_restart`, por pánico forzado (imagen de banco) y tras OTA (Fase 3) | Tras cada uno: `bloqueo_fuga`=1, BLOQUEADA, válvula sin movimiento (sin cierre cortado, FR-VAL-13) | Cualquier rearme | bench |
 | FR-PER-02 | Lógica pura con reloj simulado: rearme por B12, reinicio a los 2 min, seco a los 3 min del arranque | BLOQUEADA (B15) | CORTADA(seco) por B01 | host |
 | FR-PER-03 | Sonda 4 `mojada` antes del arranque; válvula ABIERTA | CERRANDO ≤ 1,5 s después de terminar el arranque | Seguir abierta | bench |
 | FR-PER-04 | Lógica pura: decisión de arranque con la NVS `ok`, `borrada` e `init`, y una escritura fallida | Con `borrada` e `init`, CORTADA (motivo `orden`) y `falla_nvs` con su motivo; con la escritura fallida, un solo `falla_nvs` (`escritura`) | PERMITIDA tras una falla; dos eventos `escritura` en un arranque | host |

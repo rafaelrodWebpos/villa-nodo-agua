@@ -172,7 +172,12 @@ static void cierre_a_medias(void)
     static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
     correr(&x, 5000);
     x.pl.sonda[2] = MOJADA;
-    while (x.t < 15000 && !(x.p.val.estado == VAL_CERRANDO && x.pl.pos < 0.6)) paso(&x);
+    bool primero = false;
+    while (x.t < 15000 && !(x.p.val.estado == VAL_CERRANDO && x.pl.pos < 0.6)) {
+        paso(&x);
+        if (x.s.persistir_antes) primero = x.s.in1 || x.s.in2;
+    }
+    OK(primero, "el primer cierre no se guardó antes de mover");
     prot_persistente_t g = x.p.guardado;
     double pos = x.pl.pos;
     OK(g.cierre == 1 && g.cerrada_por == VCP_FUGA && pos > 0 && pos < 1, "cierre guardado %d, posición %.2f", g.cierre, pos);
@@ -203,6 +208,12 @@ static void cierre_a_medias(void)
             OK(y.p.val.estado == VAL_FALLA && cuantos(&y, PEV_FALLA_VALVULA, 0) == 1, "sin aviso de falla (%s)", val_nombre_estado(y.p.val.estado));
     }
     OK(movidas == VAL_CIERRE_REINTENTOS && h.cierre == 0, "el motor se movió %d veces", movidas);
+    /* V32 solo deja de retomar el cierre: una causa activa (aquí una fuga) sigue cerrando, como antes de V31 */
+    prot_persistente_t a = g; a.cierre = VAL_CIERRE_REINTENTOS + 1;
+    static sim_t u; sim_iniciar(&u, &a, 0.5);
+    u.pl.sonda[2] = MOJADA;
+    correr(&u, 8000);
+    OK(u.p.val.estado == VAL_CERRADA && u.pl.pos <= 0, "con fuga activa no cerró (%s)", val_nombre_estado(u.p.val.estado));
     /* llegó a «cerrada» antes del reinicio: no se mueve y se olvida */
     static sim_t w; sim_iniciar(&w, &g, 0.0);
     correr(&w, 3000);

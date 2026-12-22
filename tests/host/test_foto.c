@@ -67,6 +67,8 @@ esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
     if (h) { memcpy(P.nvs, v, n); P.n_nvs = n; }
     return ESP_OK;
 }
+esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { return -1; }
+esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v) { return ESP_OK; }
 esp_err_t nvs_commit(nvs_handle_t h) { return ESP_OK; }
 void nvs_close(nvs_handle_t h) { }
 int xQueueReceive(QueueHandle_t q, void *d, TickType_t t)
