@@ -19,18 +19,22 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | F7 | 24 h (TC-WDT-01) sobre la primera versión completa antes de instalar: la que hay es anterior a P49–P54 y a `visibilidad` | Repetir | A | banco | reglas del propietario §4.2; plan, TC-WDT-01 |
 | F8 | Auditoría de seguridad S2 (nodo y configuración de producción) y revisión reforzada S4 | Sin hacer. S1 dio OPEN sobre un código muy anterior | Aud | laptop | FSD §3.5; `auditoria-seguridad-fase-2.md` |
 | F9 | La OTA queda apagada hasta su auditoría y la puerta S3. Al activarla, decidir si una sonda retenida como mojada la rechaza | Apagada | Aud + R | banco | FSD §3.3, §3.4; `fsd_pending` «revisión del PR 235 (B6)» |
+| F10 | La placa final sale con firma, Secure Boot v2 y cifrado de flash (FR-SEC-A4): una imagen sin firmar no arranca | Sin hacer; no se graba en placas del banco | A, R, Aud | casa | FSD FR-SEC-A4 y §3.4 |
+| F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y la puerta 03 abierta: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
+| F12 | Prueba de banco del `ciego` que va y viene (sin tope de re-armado) y decidir si lleva tope | Sin hacer | A, decide R | banco | `fsd_pending` «P07-3» |
 
 ## 2. Antes de instalar los avisos y el hub de frases
 
 | # | Condición | Estado | Quién | Dónde | Origen |
 |---|---|---|---|---|---|
-| H1 | Bandeja de salida de `script.villa_mensaje`: un Telegram que falla se guarda y se reintenta. Obligatoria para los avisos de fuga y las frases | Sin unir en el tablero (al 21-dic) | H, autoriza R | Pi | `condiciones-instalacion-hub-frases.md` punto 8; FSD FR-VIG-10 |
+| H0 | **El hub no se instala** hasta que `visibilidad` y el retenido al día pasen el banco (F5) | Bloqueado | A | banco | `condiciones-instalacion-hub-frases.md` punto 0 |
+| H1 | Bandeja de salida de `script.villa_mensaje`: un Telegram que falla se guarda y se reintenta. Obligatoria para los avisos de fuga y las frases | Unida en `main` del tablero (#115 y #117); falta instalarla en la Pi y probarla (C1) | H, autoriza R | Pi | `condiciones-instalacion-hub-frases.md` punto 8; FSD FR-VIG-10 |
 | H2 | El proceso del hub: existe y corre en la Pi; suscripción persistente (QoS 1, id fijo), reloj cada 5 s o menos, lee `visibilidad` y su `hub/frase` retenido antes de publicar, y publica toda salida (también si solo cambian `activas` o `tapadas`) | Sin escribir (hoy es una biblioteca) | A | Pi | mismas condiciones, puntos 1–4 |
 | H3 | `nivel_invalido` retenido, o que el hub lo vuelva a pedir al arrancar (si no, se pierde al reiniciar) | Sin hacer | A | Pi | mismas condiciones, sección U-18 (#237) |
 | H4 | El broker guarda los retenidos en disco (`persistence true`), y solo el hub puede publicar en `hub/frase` (ACL) | Sin hacer | H + A | Pi | mismas condiciones, puntos 6 y 10 |
 | H5 | Correcciones de las auditorías del hub. Hechas en la laptop: U18-1 a U18-6, B13 a B15 (las condiciones y `fsd_pending` todavía anotan que falta su revisión independiente) y los puntos 23, 24, 26, 30 y 31. **Abiertas: 25, 27, 28 y 29** (abrir con el hub apagado, broker sin retenidos, detalles del #221 y vuelta a un firmware sin `visibilidad`). B17 (plazo) se mide en la casa | Parcial | A | laptop | mismas condiciones |
 | H6 | Con dos nodos de agua, un sensor y un ayudante por nodo | No aplica con un solo nodo | A | Pi | mismas condiciones, punto 5 |
-| H7 | Instalar juntos `frases_visibilidad.yaml`, `mantenimiento_agua.yaml` y la vista «Agua» | Sin hacer | A, R | Pi | mismas condiciones, punto 7; `ha/README.md` |
+| H7 | Instalar juntos los paquetes de `ha/README.md` (`agua`, `avisos_nodo`, `avisos_lectura`, `frases_visibilidad`, `mantenimiento_agua`, `estacion_tiempo` y el de la casa que genera `ha_agua.py`) y las vistas | Sin hacer | A, R | Pi | mismas condiciones, punto 7; `ha/README.md`, «Instalación» |
 | H8 | Antes de instalar HA: avisar el cambio de litros a galones del medidor (historial) | Sin hacer | A | Pi | `fsd_pending` «P07-8» |
 | H9 | Antes de conectar `nivel_deriva` al hub real: medir el ruido de la sonda de nivel | Sin medir | A, R | casa | `fsd-pending-consolidado.md` C2 |
 
@@ -43,6 +47,7 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | C3 | Pruebas `field` del plan (flotador, sondas, presión, nivel, válvula, medidor, bomba, opto, hora) y C-INS-01 a 03 | R + A | plan de pruebas; FSD §25 |
 | C4 | Revisar el cableado de las sondas (un cable flojo puede repetir Telegram) | R | condiciones del hub, punto 11 |
 | C5 | Autonomía de la batería: caída por hora sin luz (TC-ENE-A3) | R | plan, TC-ENE-A3 |
+| C6 | El vigilante externo avisa en ≤ 4 min con el switch, la Pi, el internet o el nodo caídos (FR-VIG-01). El latido está en el repo del tablero; falta probarlo en la casa | H + R | FSD FR-VIG-01 |
 
 ## Lo que ya está resuelto (para no volver a preguntarlo)
 
