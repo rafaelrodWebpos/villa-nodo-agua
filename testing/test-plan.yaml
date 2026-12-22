@@ -1108,7 +1108,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.38 (P51): la tarea del publicador sobre un MQTT falso con confirmaciones, reenvíos, rechazos y descartes: el último retenido de cada tópico de estado es el vigente en <= 5 s; también config/state y tras caer el Wi-Fi o solo el broker; una sola repetición, ninguna con la red sana; los eventos no se repiten
-    impl: null   # PR de firmware aparte, riesgo alto
+    impl: "tests/host/test_publicador_tarea.c (ctest TC-PUB-A1-tarea)"
     status: not_run
   - id: TC-PUB-A7
     shape: workflow
