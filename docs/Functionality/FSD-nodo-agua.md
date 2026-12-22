@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.38
+fsd_version: 0.8.39
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -379,6 +379,10 @@ change_history:
     qué sale cuando la causa no se queda quieta, y qué se dice en `cerrando`. (7) Se precisan P2, P49 y FR-FUG-01 con lo medido en host: `falla_vref` con un
     corte del 0x4A de entre 2,5 y 4 s, y el cierre por fuga con 3 o más lecturas perdidas. Modos de falla en §4.12 (AGU-MF-37 a
     46). En la protección del nodo solo cambia P52: la bomba, `g_ciego` y los permisos de apertura siguen igual.
+  - >-
+    0.8.39 (2026-12-21) [user, 2026-12-21, «2 a», por medio del PM]: P53 y FR-VAL-12. Con el convertidor de una sonda caído y su última lectura
+    mojada, el nodo rechaza `abrir` (V09 y V11) y no reabre solo, hasta que el convertidor vuelve y la lee seca. Cambia `g_seco` y
+    precisa P13. Modos de falla en §4.13 (AGU-MF-47 y 48). Los cierres, la bomba y `g_ciego` siguen igual.
 ```
 
 ## Convenciones de este documento
@@ -745,7 +749,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P10 | Pinza SCT-013-030; RMS sobre 10 ciclos de 60 Hz con ≥ 2000 muestras/s | aceptado [user] | C-HW-25, FR-IO-04 |
 | P11 | La OTA se rechaza (`ocupado`) con la válvula en movimiento o con una sonda mojada | aceptado [user] | FR-OTA-A1 |
 | P12 | Movimiento manual (palanca): el nodo no vuelve a mover el motor por su cuenta; publica `movimiento_manual` | aceptado [user] | FR-VAL-10 |
-| P13 | Una sonda en falla (abierta, corto, indeterminada) cuenta como «no mojada» para la reapertura | aceptado [user] | FR-VAL-07 |
+| P13 | Una sonda en falla (abierta, corto, indeterminada) cuenta como «no mojada» para la reapertura. Con su convertidor caído, vale P53 | aceptado [user] | FR-VAL-07 |
 | P14 | Firma de imagen + Secure Boot v2 + cifrado de flash **solo en la placa final de producción, al instalar** (puertas S2/S4); **nunca** en las placas de desarrollo del banco, porque los eFuses son irreversibles | aceptado con condición [user] | §21, Fase 3 |
 | P15 | Órdenes y configuración: payload ≤ 256 bytes; una orden de válvula durante un movimiento se rechaza con `ocupado` | aceptado [user] | §13 |
 | P16 | Cierre preventivo por batería crítica **y** red ausente; reapertura automática con red presente 5 min, Vbat ≥ 12,8 V y sin bloqueo | aceptado [user] | FR-ENE-04/05 |
@@ -786,7 +790,8 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P49 | **Una lectura perdida no es una falla, y una lectura suelta no es una recuperación.** (1) Un ADS1115 se declara caído tras **3 intentos fallidos seguidos**, uno por ciclo de medidas de 250 ms (~0,5 s si no contesta; hasta ~1,3 s calculados con el bus trabado; el tope de FR-IO-06 sigue en 2 s). (2) Caído, se prueba cada 1 s y lo levantan **3 lecturas buenas seguidas**: si bastara una, un 0x4A que responde a ratos reiniciaría los 5 s de FR-SON-04 y el nodo nunca cerraría con la casa cerrada. (3) Con 1 o 2 fallos valen sus últimas lecturas buenas (≤ 0,5 s; ≤ 1 s con el bus trabado), **repetidas**. Una repetida **no** cuenta como lectura para FR-NIV-02 y reinicia los 15 s de FR-IO-07; **sí** cuenta como muestra de FR-FUG-01, que es el lado seguro. (4) Como la comprobación tarda 2 s o más, un corte del 0x4A de **entre 2,5 y 4 s** ya da `falla_vref` (según cómo caiga el corte en el ciclo de medidas); con la casa cerrada, cierra el agua: es el lado seguro. Hasta la 0.8.36 bastaba un intento fallido, el reintento era a los 5 s y con una lectura buena se levantaba | aceptado [user] 2026-12-21 | FR-IO-06, FR-IO-07, FR-NIV-02, FR-FUG-01, FR-SON-04, FR-SON-05 |
 | P50 | **La fuga se dice primero, y nunca «agua cerrada» sin saberlo.** (1) La frase 7 gana a las demás, también a las de falta de lectura, y sale mientras haya `bloqueo_fuga`. (2) Con la válvula sin cerrar, las frases que dicen que el agua está cerrada cambian a «ojo: el agua puede estar abierta, revisa la válvula»: el propietario lo decidió para la 1, la 3, la 5 y la 7; la 8 lleva el mismo cambio por el mismo motivo [derived]. (3) La 8 se mantiene hasta que el nodo reabra (V23); si alguien abrió con la palanca o la válvula quedó en `falla`, el nodo no va a reabrir, y la 8 termina cuando vuelve la luz. (4) HA avisa por Telegram de `fuga` y `falla_valvula` antes de instalar el hub | aceptado [user] 2026-12-21 | FR-VIG-09, FR-VIG-10 |
 | P51 | **Lo que el broker guarda es lo que el nodo ve.** Con la red frenada, o al volver a conectar con el broker, el cliente MQTT reenvía mensajes sin confirmar, y uno viejo puede llegar después del nuevo y quedarse retenido. El nodo repite una vez el estado de ese tópico al confirmarse todo. 5 s = 5 × el paso de reenvío del cliente (1 s) | [derived] 2026-12-21 | FR-PUB-06 |
-| P52 | **Un convertidor que falla a ratos no deja de ver una fuga.** Con el 0x48 o el 0x49 caído (P49), cada lectura buena que llegue cuenta como muestra de FR-FUG-01, y un ciclo sin lectura no suma ni borra la cuenta: 4 lecturas buenas seguidas en `mojada` cierran el agua, también con la casa abierta. Antes, un convertidor que contestaba 2 s sí y 2 s no nunca se levantaba y la fuga no cerraba. Riesgo aceptado: un convertidor dañado puede cerrar el agua sin fuga. Solo cuenta para la fuga: para lo demás el convertidor sigue caído (FR-IO-06), y su sonda no cuenta como mojada en los permisos (P13) | aceptado [user] 2026-12-21, por medio del PM | FR-FUG-01, FR-IO-06 |
+| P52 | **Un convertidor que falla a ratos no deja de ver una fuga.** Con el 0x48 o el 0x49 caído (P49), cada lectura buena que llegue cuenta como muestra de FR-FUG-01, y un ciclo sin lectura no suma ni borra la cuenta: 4 lecturas buenas seguidas en `mojada` cierran el agua, también con la casa abierta. Antes, un convertidor que contestaba 2 s sí y 2 s no nunca se levantaba y la fuga no cerraba. Riesgo aceptado: un convertidor dañado puede cerrar el agua sin fuga. Solo cuenta para la fuga: para lo demás el convertidor sigue caído (FR-IO-06), y su sonda, para abrir, sigue P53 | aceptado [user] 2026-12-21, por medio del PM | FR-FUG-01, FR-IO-06 |
+| P53 | **Con el lector dañado y la última lectura mojada, el nodo no abre.** Si el convertidor de una sonda (0x48 o 0x49) cae y la última lectura buena de esa sonda fue `mojada`, la sonda sigue contando como mojada para abrir: orden, botón, ejercicio y reapertura por batería. También cuenta una lectura mojada suelta con el convertidor caído. Deja de contar cuando el convertidor vuelve (P49) y la lee `seca`, o si se desactiva la sonda. Si el nodo se reinicia con `bloqueo_fuga` y un convertidor no contesta, sus sondas cuentan como mojadas hasta su primera lectura. Cambia P13 solo en esto: con el convertidor bien, una sonda con el cable en falla sigue contando como no mojada. Costo aceptado: la casa puede quedarse sin agua hasta arreglar el lector; la palanca abre siempre | aceptado [user] 2026-12-21, por medio del PM | FR-VAL-12 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1059,10 +1064,27 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 - Con un convertidor que contesta a ratos no hay un plazo fijo de cierre: depende de cuántas lecturas lleguen. Si no contesta nada y la casa está
   abierta, una fuga en sus sondas no se ve; solo sale `falla_adc`.
 - Un convertidor dañado que dé lecturas falsas en la banda de `mojada` cierra el agua sin fuga (P52).
-- Con el convertidor caído, su sonda no cuenta como mojada en los permisos (P13), aunque la última lectura buena lo fuera: `abrir` se
-  acepta, y el agua corre hasta la siguiente lectura buena mojada, o sin fin si el convertidor deja de contestar.
 - Si una fuga ya avisada se resuelve y empieza otra con HA apagado, y se pierde también el evento, HA las toma por la misma. La frase 7
   del hub sí sale.
+
+### 4.13 Modos de falla — ronda 0.8.39 (no abrir con el lector dañado y la última lectura mojada)
+
+Plantilla del propietario, recorrida completa para P53. Las filas que no están (1, 2, 4 a 9, 13, 14, 16, 17, 19 y 20) quedan como en §4.12: P53 no
+cambia ningún cierre, aviso ni tópico, solo cuándo se abre.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 3 | Convertidor caído con la última lectura mojada (AGU-MF-47) | `falla_adc` (P49) | No abre: ni la orden, ni el botón, ni el ejercicio, ni la reapertura por batería | `falla_adc` y `falla_sonda`; la orden responde `rechazado: fuga_activa` y el botón da el patrón de rechazo | Sola, cuando el convertidor vuelve y lee la sonda seca. Si no tiene arreglo pronto: desactivar esa sonda (FR-SON-03) o la palanca | Sin cambio | FR-VAL-12 / TC-VAL-A2 | AGU-SIN-01 |
+| 10 | NVS dañada | Con `bloqueo_fuga` perdido y el convertidor caído al arrancar no se sabe que había agua | Abre si se lo ordenan | `falla_nvs`, `falla_adc` | Como §4.5 | Como §4.5 | FR-PER-02 | — |
+| 11 | Reinicio con una fuga sin resolver y un convertidor caído (AGU-MF-48) | `bloqueo_fuga` guardado y ninguna lectura desde el arranque | No abre | Como la fila 3 | Con la primera lectura del convertidor manda lo que lea | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
+| 12 | Convertidor que contesta a ratos | Lecturas sueltas con el convertidor caído (P52) | Una mojada retiene; una seca suelta no libera: hacen falta las 3 seguidas de P49 | Como la fila 3 | Sola | Sin cambio | FR-VAL-12 / TC-VAL-A2 | AGU-SIN-01 |
+| 15 | Orden `abrir` repetida o vieja | — | Se rechaza cada vez, sin mover el motor | La respuesta de cada orden | — | Sin cambio | FR-VAL-12 / TC-VAL-A2 | — |
+| 18 | OTA mala o vuelta a una versión anterior | Firmware sin P53 | Abre como antes de la 0.8.39 | — | Actualizar | Sin cambio | — | — |
+
+**Límites conocidos:**
+- Con el convertidor dañado para siempre, la casa se queda sin agua hasta repararlo, desactivar sus sondas o usar la palanca. Es lo aceptado en P53.
+- Una sonda con el cable en falla y su convertidor bien cuenta como no mojada (P13), aunque antes estuviera mojada.
+- Si el nodo se reinicia antes de confirmar la fuga (menos de 4 lecturas mojadas), no queda guardado que la sonda estaba mojada.
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1086,7 +1108,7 @@ los finales de carrera.
 `cerrada_por` ∈ {`ninguno`, `fuga`, `orden`, `bateria`, `ejercicio`, `sondas`}.
 
 **Guarda `g_seco`:** ninguna sonda **activa** está en estado `mojada` (P13: una sonda
-en falla cuenta como no mojada).
+con el cable en falla cuenta como no mojada) ni retenida como mojada con su convertidor caído (P53, FR-VAL-12).
 
 **Guarda `g_ciego`** (H-93): `casa_cerrada`=true **y** (≥ 2 sondas activas en falla según
 FR-SON-02 **o** la referencia en falla según FR-SON-04).
@@ -1207,6 +1229,11 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 - **FR-VAL-10** [Must] [derived] (P12): un movimiento hecho con la palanca manual no
   deberá provocar ningún movimiento del motor por parte del nodo (V15).
 - **FR-VAL-11** [Must] [derived]: el nodo no deberá activar IN1 e IN2 a la vez.
+- **FR-VAL-12** [Must] [user, 2026-12-21] (P53): con el ADS1115 de una sonda activa caído (FR-IO-06), si su última lectura buena fue `mojada`, o si llega
+  una lectura buena `mojada` mientras sigue caído, `g_seco` no se cumple hasta que el ADS1115 vuelve y clasifica esa sonda como
+  `seca`. Tras un arranque con `bloqueo_fuga`=1, cada sonda activa cuenta igual hasta la primera lectura de su ADS1115; desde ahí
+  manda esa lectura (P13). El rechazo es el de V09 y V11 (`fuga_activa`). El tiempo no lo quita; desactivar la sonda, sí (FR-SON-03), mientras siga
+  desactivada.
 
 ### 5.5 Contratos de verificación
 
@@ -1222,6 +1249,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | FR-VAL-05 | CERRANDO; el banco activa el final «cerrada» | IN1 = 0 en ≤ 100 ms | Motor en marcha tras 100 ms | bench |
 | FR-VAL-06 | 10 arranques con cada combinación de finales (A, C, ninguno, ambos) | IN1 = IN2 = 0 durante todo el arranque | Un pulso del motor | bench |
 | FR-VAL-07 | CERRADA, sonda 2 `mojada`; orden `abrir` | Respuesta `rechazado: fuga_activa`; IN2 = 0 | Movimiento | bench |
+| FR-VAL-12, FR-VAL-07, FR-VAL-09 | Lógica pura, casa abierta, con cada una de las 8 sondas: fuga, cae su ADS1115, orden `abrir` y pulsación larga; 4 días después, otra vez; vuelve y lee seca, mojada o abierta; lecturas secas sueltas con el ADS1115 caído; cae el otro; sonda desactivada; una sola lectura mojada antes de caer; una mojada suelta ya caído; reinicio con `bloqueo_fuga`; cerrada por batería y vuelve la luz; palanca | Rechazo `fuga_activa` y patrón de rechazo, IN2 = 0, hasta que vuelve y lee seca o se desactiva la sonda; con la última lectura seca o la sonda inactiva, abre | Abrir con la última lectura mojada; quedarse cerrada tras leer seca | host |
 | FR-VAL-08 | Reapertura válida; luego sonda 5 `mojada` | Cierre según FR-FUG-02 | Quedarse abierta | bench |
 | FR-VAL-09 | CERRADA con fuga activa: pulsación de 3 s; luego seca: pulsación de 3 s | 1.º: patrón de rechazo, sin movimiento. 2.º: ABRIENDO | Abrir con fuga | bench |
 | FR-VAL-10 | Fase 2 (el ejercicio necesita SNTP o la orden `ejercicio`): ejercicio terminado en FALLA (V07, `cerrada_por`=`ejercicio`), todo seco; el banco simula el cierre con la palanca (solo el final «cerrada» activo) | Línea A1 de V15 (FALLA -> CERRADA); A11 `cerrada_por=ninguno`; IN1 = IN2 = 0 durante 60 s | Apertura por V30; cualquier movimiento del motor | bench |
@@ -2453,7 +2481,7 @@ quedan los avisos `movimiento_manual` y `falla_valvula`.
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P52, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P53, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo

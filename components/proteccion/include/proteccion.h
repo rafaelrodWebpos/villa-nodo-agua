@@ -144,6 +144,9 @@ typedef struct {
     uint32_t desde_ms, ultima_ms;
 } prot_vis_t;
 
+/* P53: por qué una sonda sin lectura cuenta como mojada para abrir */
+typedef enum { PRET_NO, PRET_ARRANQUE, PRET_MOJADA } prot_ret_t;
+
 typedef struct {
     prot_config_t cfg;
     val_t val;
@@ -174,6 +177,7 @@ typedef struct {
     fug_sonda_t fug[PROT_N_SONDAS];
     int clase[PROT_N_SONDAS];           /* son_clase_t o -1 (ADS en falla) */
     bool mojada[PROT_N_SONDAS], confirmada[PROT_N_SONDAS];
+    uint8_t retenida[PROT_N_SONDAS];    /* P53, prot_ret_t: con su ADS caído, la sonda sigue contando como mojada para abrir */
     bool fuga_dicha[PROT_N_SONDAS];     /* P52: ya se dio la fuga de esta sonda y no ha habido una lectura buena sin agua */
     uint32_t buena_ms[2];               /* última lectura buena del 0x48 y del 0x49 */
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
@@ -207,7 +211,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
 /* Un paso de 10 ms */
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s);
 prot_persistente_t prot_persistente(const prot_t *p);
-/* ¿Alguna sonda activa en `mojada`? (FR-OTA-A1, para la Fase 3) */
+/* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). También para FR-OTA-A1 (Fase 3) */
 bool prot_sonda_mojada(const prot_t *p);
 /* g_ciego (§5.2, FR-SON-05): casa_cerrada y (≥ 2 sondas activas en falla o referencia en falla) */
 /* FR-CFG-A1: efecto inmediato de un parámetro de campo (§19, interfaz mqtt) */

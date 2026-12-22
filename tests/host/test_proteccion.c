@@ -19,7 +19,7 @@ typedef struct {
     double pos;                 /* 0 = cerrada, 1 = abierta */
     double carrera_ms;
     int sonda[8];
-    bool ads_ok[3];
+    bool ads_ok[3], fresca[3];  /* P52: caído, pero en este ciclo contestó */
     float nivel_pct_real;       /* sobre altura útil de fábrica: 200 cm de 500 */
     float presion_psi, vbat, i_a;
     float vref_real, v_a3;      /* referencia real de los lazos y lo que lee A3 */
@@ -76,7 +76,7 @@ static void paso(sim_t *x)
     x->orden = PORD_NINGUNA;
     if (x->t % 250 == 0 && !pl->sin_medidas) {
         e.hay_medidas = true;
-        for (int k = 0; k < 3; k++) e.ads_ok[k] = pl->ads_ok[k];
+        for (int k = 0; k < 3; k++) { e.ads_ok[k] = pl->ads_ok[k]; e.ads_fresca[k] = pl->ads_ok[k] || pl->fresca[k]; }
         e.ads_repetida[2] = pl->ads_ok[2] && pl->rep2 && x->t / 250 % (uint32_t)pl->rep2;
         for (int i = 0; i < 8; i++) e.v_sonda[i] = F_SONDA[pl->sonda[i]] * pl->vref_real;
         e.v_ref = pl->v_a3;
@@ -163,6 +163,97 @@ static void fuga(void)
     z = 0; for (int i = 0; i < 200; i++) { paso(&x); z += x.s.zumbador; }
     OK(z == 0 && x.p.val.estado == VAL_CERRADA, "pulsación corta: zumbador %d, válvula %s", z, val_nombre_estado(x.p.val.estado));
     OK(!x.ambos, "IN1 e IN2 a la vez");
+}
+
+/* TC-VAL-A2 (P53, FR-VAL-07/09/12): con el lector de una sonda caído y su última lectura mojada, no se abre hasta que vuelva y la lea seca */
+static bool abre(sim_t *x)                                     /* orden `abrir`; si no abre, el motivo tiene que ser fuga_activa */
+{
+    prot_salida_t s = ordenar(x, PORD_ABRIR);
+    bool ab = x->p.val.estado == VAL_ABRIENDO;
+    OK(ab || (s.resp_rechazo && !strcmp(s.resp_rechazo, "fuga_activa")), "rechazo %s", s.resp_rechazo ? s.resp_rechazo : "-");
+    OK(ab || !x->s.in2, "rechazada, con el motor abriendo");
+    return ab;
+}
+static void lector_caido(void)
+{
+    for (int i = 0; i < 8; i++) {                              /* cada sonda, con su convertidor */
+        int k = i / 4;
+        for (int caso = 0; caso < 9; caso++) {
+            static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+            x.p.cfg.casa_cerrada = false;
+            correr(&x, 2000); x.pl.sonda[i] = MOJADA; correr(&x, 10000);
+            OK(x.p.val.estado == VAL_CERRADA && x.p.val.bloqueo_fuga, "no cerró");
+            x.pl.ads_ok[k] = false; correr(&x, 11000);
+            OK(!abre(&x), "abre con el lector caído y la sonda %d mojada", i + 1);
+            x.pl.boton = true; correr(&x, x.t + 3500); x.pl.boton = false; correr(&x, x.t + 500);
+            OK(x.p.val.estado == VAL_CERRADA && cuantos(&x, PEV_RECHAZO, 1) == 1, "la pulsación larga abre, o no da el patrón de rechazo");
+            x.base_ms += 4ull * 24 * 3600 * 1000;              /* cuatro días después sigue igual */
+            correr(&x, x.t + 5000); OK(!abre(&x), "con el tiempo se olvida");
+            bool abrira = true;
+            if (caso == 0) { x.pl.sonda[i] = SECA; x.pl.ads_ok[k] = true; }
+            if (caso == 1) { x.pl.ads_ok[k] = true; abrira = false; }                       /* vuelve y sigue mojada */
+            if (caso == 2) { x.pl.sonda[i] = ABIERTA; x.pl.ads_ok[k] = true; abrira = false; }   /* vuelve sin poder leerla */
+            if (caso == 3) { x.pl.sonda[i] = SECA; x.pl.fresca[k] = true; abrira = false; } /* lecturas sueltas: el lector no ha vuelto */
+            if (caso == 4) { x.pl.ads_ok[1 - k] = false; abrira = false; }
+            if (caso == 5) { x.p.cfg.sonda_activa[i] = false; }                             /* FR-SON-03: la salida si la sonda no tiene arreglo */
+            if (caso == 6) { x.pl.sonda[i] = ABIERTA; x.pl.ads_ok[k] = true; correr(&x, x.t + 10000); OK(!abre(&x), "cable abierto al volver"); x.pl.sonda[i] = SECA; }
+            if (caso == 7) { x.pl.ads_ok[k] = true; correr(&x, x.t + 2000); x.pl.sonda[i] = ABIERTA; }   /* el lector ya volvió: P13 */
+            if (caso == 8) { x.pl.sonda[i] = SECA; x.pl.ads_ok[k] = true; correr(&x, x.t + 1000); x.pl.ads_ok[k] = false; }
+            correr(&x, x.t + 2000);
+            OK(abre(&x) == abrira, "sonda %d, caso %d: %s", i + 1, caso, val_nombre_estado(x.p.val.estado));
+            if (caso == 5) {                                   /* activada otra vez sin que el lector haya vuelto */
+                correr(&x, x.t + 5000); ordenar(&x, PORD_CERRAR); correr(&x, x.t + 5000);
+                x.p.cfg.sonda_activa[i] = true; correr(&x, x.t + 1000);
+                OK(!abre(&x), "desactivar y activar la sonda borra la última lectura mojada");
+            }
+        }
+    }
+    /* última lectura seca, o mojada en una sonda inactiva: abre como hoy (P13) */
+    for (int caso = 0; caso < 4; caso++) {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 0.0);
+        x.p.cfg.casa_cerrada = false;
+        x.pl.fresca[0] = caso == 3;                            /* lecturas sueltas secas con el lector caído */
+        if (caso == 1) { x.p.cfg.sonda_activa[2] = false; x.pl.sonda[2] = MOJADA; }
+        if (caso == 2) x.pl.sonda[2] = ABIERTA;
+        correr(&x, 3000); x.pl.ads_ok[0] = false; correr(&x, 6000);
+        OK(abre(&x), "caso %d: no abre sin ninguna sonda mojada", caso);
+    }
+    /* una sola lectura mojada, sin llegar a fuga; o una lectura suelta mojada con el lector ya caído */
+    for (int caso = 0; caso < 2; caso++) {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 0.0);
+        x.p.cfg.casa_cerrada = false;
+        correr(&x, 3000); x.pl.sonda[5] = MOJADA;
+        if (caso) { x.pl.ads_ok[1] = false; correr(&x, 4000); x.pl.fresca[1] = true; }
+        correr(&x, x.t + 250); x.pl.ads_ok[1] = x.pl.fresca[1] = false; correr(&x, x.t + 3000);
+        OK(!x.p.val.bloqueo_fuga && !abre(&x), "caso %d: abre con la última lectura mojada", caso);
+    }
+    /* reinicio con la fuga sin resolver: hasta que el lector conteste no se sabe; al contestar manda lo que lea (P13) */
+    static const prot_persistente_t FUGA = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    for (int lee = 0; lee < 4; lee++) {
+        static sim_t x; sim_iniciar(&x, lee == 3 ? &LIMPIO : &FUGA, 0.0);
+        x.p.cfg.casa_cerrada = false;
+        x.pl.ads_ok[0] = false; correr(&x, 5000);
+        if (lee == 3) { OK(abre(&x), "sin fuga guardada y sin lecturas, no abre"); continue; }
+        OK(!abre(&x), "tras un reinicio con la fuga sin resolver, abre sin leer las sondas");
+        x.pl.sonda[1] = lee == 0 ? SECA : lee == 1 ? MOJADA : ABIERTA;
+        x.pl.ads_ok[0] = true; correr(&x, x.t + 500);
+        OK(abre(&x) == (lee != 1), "tras el reinicio lee %d", lee);
+    }
+    /* cerrada por batería y vuelve la luz: tampoco reabre sola (V23) con la última lectura mojada; seca, sí */
+    static sim_t b; sim_iniciar(&b, &LIMPIO, 1.0);
+    b.p.cfg.casa_cerrada = false;
+    correr(&b, 3000); b.pl.red = false; b.pl.vbat = 11.0f; correr(&b, 15000);
+    OK(b.p.val.estado == VAL_CERRADA && b.p.val.cerrada_por == VCP_BATERIA, "no cerró por batería");
+    b.pl.sonda[0] = MOJADA; correr(&b, b.t + 250); b.pl.ads_ok[0] = false; b.pl.red = true; b.pl.vbat = 13.2f;
+    correr(&b, b.t + 15 * 60 * 1000); OK(b.p.val.estado == VAL_CERRADA && !b.p.val.bloqueo_fuga, "reabre sola con el lector caído y mojada");
+    b.pl.sonda[0] = SECA; b.pl.ads_ok[0] = true;
+    correr(&b, b.t + 15 * 60 * 1000); OK(b.p.val.estado == VAL_ABIERTA, "no reabre al leer seca: %s", val_nombre_estado(b.p.val.estado));
+    /* con la palanca se abre siempre */
+    static sim_t m; sim_iniciar(&m, &LIMPIO, 1.0);
+    m.p.cfg.casa_cerrada = false;
+    correr(&m, 2000); m.pl.sonda[0] = MOJADA; correr(&m, 10000); m.pl.ads_ok[0] = false; correr(&m, 11000);
+    m.pl.pos = 1.0; m.motor_movido_ms = 0; correr(&m, 20000);
+    OK(m.p.val.estado == VAL_ABIERTA && !m.motor_movido_ms, "la palanca no manda");
 }
 
 /* FR-PER-03: sonda 4 mojada desde antes del arranque, válvula abierta → CERRANDO ≤ 1,5 s */
@@ -1341,6 +1432,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "trazas")) trazas();
     else if (!strcmp(c, "eje_saltos")) eje_saltos();
     else if (!strcmp(c, "eje_reinicio")) eje_reinicio();
+    else if (!strcmp(c, "lector_caido")) lector_caido();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;
