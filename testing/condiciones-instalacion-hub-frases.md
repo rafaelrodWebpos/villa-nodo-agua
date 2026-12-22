@@ -21,7 +21,7 @@ Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen 
 
 **Estado (A-22, 21-dic-2026):** los puntos 13 a 21 (U18-1…U18-6, B13, B14 y B15) están corregidos en host, con sus pruebas; falta la revisión independiente. El 22 (B17) se mide en TC-VIG-A7. El bloqueo 0 sigue igual. El texto de abajo describe la falla de entonces.
 
-**Lo que el proceso del hub tiene que cumplir con este cambio:** leer su `hub/frase` retenido **antes** de publicar nada, y publicar **toda** salida de `evaluar`, también cuando solo cambian las `activas` (mismo `episodio`, sin mensaje nuevo).
+**Lo que el proceso del hub tiene que cumplir con este cambio:** leer su `hub/frase` retenido **antes** de publicar nada, y publicar **toda** salida de `evaluar`, también cuando solo cambian las `activas` o las `tapadas` (mismo `episodio`, sin mensaje nuevo). `nivel_invalido` tiene que estar retenido, o el hub tiene que volver a pedirlo al arrancar: si no, la causa 9 se pierde en un reinicio, y sale de la lista de la tablet (P55) a los 15 s.
 
 **`visibilidad` (A-22, 21-dic-2026):** el hub ya lee el tópico retenido del nodo (PR #222) y con él termina la causa de la referencia y la del lector. El proceso del hub tiene que suscribirse también a `visibilidad` (QoS 1) y leer su retenido al arrancar. Sin el tópico, el hub se comporta como antes. Si un nodo vuelve a un firmware sin él, hay que borrar ese retenido en el broker: un `falla` viejo dejaría la frase pegada. El bloqueo 0 sigue hasta que el nodo real lo publique y pase por el banco.
 

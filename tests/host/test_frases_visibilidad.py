@@ -963,8 +963,9 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas"})
-        self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas"})
+        self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
+                                     "tapadas", "sembrar", "lector_visto"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1162,6 +1163,151 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
         self.assertEqual(len(h.salidas), n)                                  # no se repite
         viejo = {k: v for k, v in h.frase.items() if k != "agua_abierta"}
         self.assertFalse(fv.previo_desde_retenido(viejo)["abierta"])          # retenido de una versión anterior: se corrige
+
+
+class ListaDeLaTablet(unittest.TestCase):                                     # TC-VIG-A13 · P55, regla (l)
+    FUGA = ("valvula/state", {"estado": "cerrada", "cerrada_por": "fuga", **FUGA})
+    SIN_FUGA = ("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno", "bloqueo_fuga": False})
+
+    def con_fuga(self, *mas):
+        h = Reinicio()
+        h.llega(CERRADA, self.FUGA, segundos=60)
+        self.assertEqual((h.frase["id"], h.frase["tapadas"]), (7, []))         # la 10 (cerrada_por=fuga) no va en la lista
+        if mas:
+            h.llega(*mas, segundos=20)
+        return h
+
+    def textos(self, *filas):
+        return [TABLA[f]["lista"] for f in filas]
+
+    def test_cada_causa_con_la_fuga(self):
+        for f, mensajes in FugaPrimeroYAguaAbierta.CAUSAS.items():
+            for antes in (False, True):                                       # la otra causa, después o antes de la fuga
+                h = Reinicio()
+                h.llega(*((*mensajes, self.FUGA) if antes else (CERRADA, self.FUGA)), segundos=60)
+                h.llega(*mensajes, segundos=60)
+                self.assertEqual((h.frase["id"], h.frase["tapadas"]), (7, self.textos(f)), (f, antes))
+                self.assertEqual(h.ids(), [7])                                # una sola frase: Telegram no se entera
+
+    def test_varias_en_orden_y_sin_repetir(self):
+        h = self.con_fuga(("nivel_invalido", {"v": True}), CRITICA, SIN_LUZ, VREF, sonda(1, "abierta"))
+        self.assertEqual(h.frase["tapadas"], self.textos(2, 3, 8, 9))
+        h.llega(sonda(2, "corto"), segundos=20)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 3, 8, 9))         # la 1 ya dice lo de la 2
+        h.llega(("visibilidad", {"vref": "falla", "lector": "falla", "ciego": True}), segundos=20)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 5, 8))            # la 5 ya dice lo de la 9
+        self.assertEqual(h.ids(), [7])
+
+    def test_la_primera_frase_de_la_fuga_ya_trae_la_lista(self):
+        h = Reinicio()
+        h.llega(CERRADA, sonda(1, "abierta"), self.FUGA, segundos=60)
+        self.assertEqual([(s["id"], s["tapadas"]) for s in h.salidas], [(7, self.textos(2))])
+
+    def test_la_referencia_no_calla_al_lector(self):                          # sin `lector`=falla, `causas` solo da la 3 o la 4
+        for casa, ref, lec in ((CERRADA, 3, 5), (ABIERTA, 4, 6)):
+            for orden in (1, -1):
+                h = Reinicio()
+                h.llega(casa, self.FUGA, *(VREF, ("evento", {"tipo": "falla_adc"}))[::orden], segundos=60)
+                self.assertEqual(h.frase["tapadas"], self.textos(lec))
+                h.reinicia()
+                h.pasa(60)
+                self.assertEqual(h.frase["tapadas"], self.textos(lec))
+                n = len(h.salidas)
+                for _ in range(10):                                           # el nivel va y viene: la lista no parpadea
+                    h.llega(("nivel", {"valido": True}), segundos=5)
+                    h.llega(("evento", {"tipo": "falla_adc"}), segundos=5)
+                self.assertTrue(all(s["tapadas"] == self.textos(lec) for s in h.salidas[n:]))
+                h.llega(("nivel", {"valido": True}), segundos=60)
+                self.assertEqual((h.frase["tapadas"], h.ids()), (self.textos(ref), [7]))
+
+    def test_el_nivel_no_se_repite_con_el_lector_caido(self):
+        for casa, fila in ((CERRADA, 5), (ABIERTA, 6)):
+            h = Reinicio()
+            h.llega(casa, self.FUGA, ("evento", {"tipo": "falla_adc"}), ("nivel_invalido", {"v": True}), segundos=60)
+            self.assertEqual((h.frase["id"], h.frase["tapadas"]), (7, self.textos(fila)))
+
+    def test_entra_en_un_minuto_y_sale_a_los_15_s(self):
+        h = self.con_fuga()
+        n, t = len(h.salidas), h.t
+        h.llega(sonda(1, "abierta"), segundos=60)
+        self.assertEqual([(s["tapadas"], s["episodio"]) for s in h.salidas[n:]], [(self.textos(2), h.salidas[0]["episodio"])])
+        self.assertLessEqual(h.salidas[-1]["t"] - t, 60)
+        t = h.t
+        h.llega(sonda(1, "seca"), segundos=60)
+        self.assertEqual((h.salidas[-1]["tapadas"], h.salidas[-1]["t"] - t, len(h.salidas)), ([], fv.VISTA_S, n + 2))
+
+    def test_un_cable_flojo_no_parpadea(self):
+        for paso in (1, 5, 10):
+            h = self.con_fuga(sonda(1, "abierta"))
+            n = len(h.salidas)
+            for _ in range(30):
+                h.llega(sonda(1, "seca"), segundos=paso)
+                h.llega(sonda(1, "abierta"), segundos=paso)
+            self.assertEqual(len(h.salidas), n, paso)
+
+    def test_vacia_con_otra_frase_o_sin_ninguna(self):
+        h = Reinicio()
+        h.llega(CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), VREF, segundos=60)
+        self.assertEqual((h.frase["id"], h.frase["tapadas"]), (1, []))        # sin fuga: la 1 tapa a la 3 y no hay lista
+        h.llega(self.FUGA, segundos=60)
+        self.assertEqual((h.frase["id"], h.frase["tapadas"]), (7, self.textos(1, 3)))
+        h.llega(self.SIN_FUGA, segundos=60)
+        self.assertEqual((h.frase["id"], h.frase["tapadas"]), (1, []))
+        self.assertTrue(all(s["tapadas"] == [] for s in h.salidas if s["id"] != 7))
+
+    def test_la_casa_que_cambia_no_deja_la_causa_de_la_otra(self):
+        h = self.con_fuga(sonda(1, "abierta"), sonda(2, "abierta"), VREF)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 3))
+        h.llega(ABIERTA, segundos=1)
+        self.assertEqual(h.frase["tapadas"], self.textos(2, 4))               # al momento, sin esperar los 15 s
+        h.llega(CERRADA, segundos=1)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 3))
+        self.assertEqual(h.ids(), [7])
+
+    def test_ciego_dice_que_la_casa_esta_cerrada(self):                       # regla (k)
+        h = Reinicio()
+        h.llega(("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True}), sonda(1, "abierta"), sonda(2, "abierta"),
+                self.FUGA, segundos=60)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 3))
+        h.prev["vistas"][6] = h.t
+        h.pasa(2)
+        self.assertEqual(h.frase["tapadas"], self.textos(1, 3))               # la 6 es de casa abierta
+
+    def test_el_reinicio_del_hub_no_la_vacia(self):
+        for primero in (True, False):
+            for orden in (1, -1):
+                h = self.con_fuga(sonda(1, "abierta"), sonda(2, "abierta"), VREF, CRITICA, SIN_LUZ, ("nivel_invalido", {"v": True}))
+                n, t = len(h.salidas), h.t
+                h.reinicia(primero, orden)
+                h.pasa(60)
+                self.assertEqual(len(h.salidas), n, (primero, orden))
+                # los retenidos llegan 5 s después: la lista aguanta
+                h.e, h.prev = fv.estado_desde_retenido(fv.vacio(), h.frase), fv.previo_desde_retenido(h.frase)
+                h.pasa(5)
+                self.assertEqual(len(h.salidas), n)
+                h.llega(*h.ret.items(), segundos=60)
+                self.assertEqual(len(h.salidas), n)
+
+    def test_lo_que_termino_con_el_hub_apagado_sale_de_la_lista(self):
+        h = self.con_fuga(sonda(1, "abierta"))
+        h.ret["fuga/1"] = {"estado": "seca"}
+        h.reinicia()
+        t = h.t
+        h.pasa(60)
+        self.assertEqual((h.frase["tapadas"], h.salidas[-1]["t"] - t, h.ids()), ([], fv.VISTA_S + 1, [7]))
+
+    def test_retenido_sin_lista_o_roto(self):
+        h = self.con_fuga(sonda(1, "abierta"))
+        for malo in (None, "x", 5, {"a": 1}, [1, None, {"b": 2}], ["otro texto"]):
+            h.frase = {**h.frase, "tapadas": malo}
+            h.reinicia()
+            self.assertTrue(all(isinstance(x, str) for x in h.prev["tapadas"]), malo)
+            h.pasa(20)
+            self.assertEqual(h.frase["tapadas"], self.textos(2), malo)
+        h.frase.pop("tapadas")                                                # un hub de la versión anterior
+        h.reinicia()
+        h.pasa(20)
+        self.assertEqual((h.frase["tapadas"], h.ids()), (self.textos(2), [7]))
 
 
 if __name__ == "__main__":

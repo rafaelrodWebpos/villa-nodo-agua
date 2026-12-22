@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.40
+fsd_version: 0.8.41
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1188,6 +1188,19 @@ tests:
       ha/paquetes/mantenimiento_agua.yaml: cinco avisos en cola y un corte de HA tras 0 a 5 envíos dan cinco mensajes, en orden, con su hora original y sin repetir; con un corte en cualquier paso, un aviso ya guardado sale, y solo se repite si el corte cae entre el envío y el borrado; un envío que falla sale en la vuelta de cada 10 min; sin la lista el aviso sale igual; sin script.villa_mensaje queda como una sola notificación de HA, sigue guardado y sale al volver el canal; con la lista llena (300) se conservan los viejos y los nuevos salen sin guardar, con un error en el registro
     impl: "tests/ha/test_avisos_pendientes.py"
     status: implemented
+  - id: TC-VIG-A13
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-09]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.41 (P55): mientras la frase puesta es la 7, hub/frase lleva en tapadas los textos cortos de las otras causas, una vez cada uno y en orden de prioridad, y la tablet los muestra debajo de la frase; con otra frase o sin ninguna, vacía; una sonda que alterna no parpadea; una causa sale a más de 15 s de terminar; ni un Telegram ni un episodio nuevo por la lista; un reinicio del hub no la vacía
+    impl: "tests/host/test_frases_visibilidad.py (ListaDeLaTablet), tests/ha/test_frases_visibilidad.py"
+    status: implemented
   - id: TC-VIG-A9
     shape: workflow
     kind: standard
@@ -1212,7 +1225,7 @@ tests:
     needs: [field-site]
     expect: >
       FSD 0.8.34 (P46): en la puesta en marcha, con el sistema en vivo, provocar uno por uno los casos de la tabla de FR-VIG-09 que se puedan provocar sin riesgo (dos sondas sin lectura con la casa cerrada, una sola sonda, referencia caída, lector sin respuesta; los demás se publican desde otro cliente MQTT):
-      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con la casa abierta, las frases dicen que solo avisan. FSD 0.8.38: además, un aviso de fuga y uno de falla_valvula en el teléfono, con el hub apagado
+      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con una fuga y otra causa a la vez, la tablet muestra la lista debajo de la frase y no llega otro Telegram (P55); con la casa abierta, las frases dicen que solo avisan. FSD 0.8.38: además, un aviso de fuga y uno de falla_valvula en el teléfono, con el hub apagado
     impl: null
     status: not_run
     xfail: {strict: true, reason: "se hace en la puesta en marcha en la villa (A-34), después de TC-VIG-A6 y del cableado de HA y hub"}
@@ -3761,7 +3774,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "2.ª revisión de la 0.8.37 (N8)", nota: "Hub: si sin_dato dura más de 12 s con el agua cerrada por sondas, sale la 10 y después otra vez la 11. En un reinicio normal dura unos 4 s. Decidir si la 11 se mantiene durante sin_dato."}
   - {date: 2026-12-21, origen: "revisión del PR 228 (R1)", nota: "Mientras se comprueba si un ADS1115 volvió (3 lecturas buenas seguidas) el nodo descarta 2 lecturas aunque digan mojada. RESUELTO en la FSD 0.8.38 (P52, decidido por Rafael el 21-dic por medio del PM): esas lecturas cuentan para la fuga; falta el PR de firmware, riesgo alto."}
   - {date: 2026-12-21, origen: "Revisión del #233 (B4)", nota: "Añadir a la CI `check_config` de los paquetes de ha/ con la imagen de Home Assistant: una coma sin comillas dejaba script.agua_ota sin cargar y ninguna prueba lo vio."}
-  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). DECIDIDO (Rafael, 21-dic, por medio del PM): se rechaza; FSD 0.8.39 (P53, FR-VAL-12) y código en host. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
+  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). DECIDIDO (Rafael, 21-dic, por medio del PM): se rechaza; FSD 0.8.39 (P53, FR-VAL-12) y código en host. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. RESUELTO en la FSD 0.8.41 (P55, «4 a» de Rafael): la tablet las muestra en una lista corta."}
   - {date: 2026-12-21, origen: "FSD 0.8.40 (P54)", nota: "La tarea de la pinza (corriente de la bomba) tampoco está vigilada: si se cuelga, la protección sigue con la última corriente y no detecta la marcha en seco. Propuesta: el mismo trato que P54 para FR-BOM-03, y a la vigilancia. Además, repetir en el banco NFR-WDT-A1 con la tarea de medidas bloqueada, cuando haya reflash."}
   - {date: 2026-12-21, origen: "revisión del PR 235 (B6)", nota: "Al activar la OTA, decidir si una sonda retenida como mojada (P53) también la rechaza. Hoy FR-OTA-A1 habla solo de mojada: con el convertidor dañado, la OTA se acepta."}
   - {date: 2026-12-22, origen: "2.ª revisión del PR 235 (B6)", nota: "Falta en diagnostico/sintomas.yaml un síntoma propio para un solo convertidor muerto (0x48, 0x49 o 0x4A). AGU-SIN-07 es del bus entero y pide que respondan más direcciones de lo normal; §4.13 lo cita mientras tanto."}
