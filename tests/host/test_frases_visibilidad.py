@@ -57,8 +57,13 @@ class CasosDeLaTabla(unittest.TestCase):
         self.assertEqual(sale(CERRADA, sonda(1, "abierta"), sonda(2, "corto")), 1)
         self.assertEqual(sale(CERRADA, sonda(1, "abierta"), sonda(2, "seca")), 2)
         self.assertEqual(sale(ABIERTA, sonda(3, "indeterminada")), 2)
-        # casa abierta con 2 o más sondas: el FSD no tiene frase propia (fsd_pending); sale la 2, nunca la 1 (agua cerrada)
-        self.assertEqual(sale(ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 2)
+        # decisión del 22-dic: casa abierta con 2 o más sondas tiene frase propia; una sola con el agua cerrada por sondas, también
+        self.assertEqual(sale(ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 12)
+        cerrada = valv("cerrada", "sondas")
+        self.assertEqual(sale(CERRADA, cerrada, sonda(1, "abierta"), sonda(2, "seca")), 13)
+        self.assertEqual(sale(ABIERTA, cerrada, sonda(1, "abierta")), 13)
+        self.assertEqual(sale(CERRADA, valv("cerrada", "orden"), sonda(1, "abierta")), 2)
+        self.assertEqual(sale(ABIERTA, valv("abierta", "ninguno"), sonda(1, "abierta")), 2)
         self.assertEqual(sale(CERRADA, ("evento", {"tipo": "falla_vref"})), 3)
         self.assertEqual(sale(ABIERTA, ("evento", {"tipo": "falla_vref"})), 4)
         self.assertEqual(sale(CERRADA, ("evento", {"tipo": "falla_adc"})), 5)
@@ -92,7 +97,7 @@ class CasosDeLaTabla(unittest.TestCase):
         self.assertEqual(sale(sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})), 1)
 
     def test_la_casa_abierta_se_aprende_del_estado(self):
-        self.assertEqual(sale(CERRADA, ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 2)
+        self.assertEqual(sale(CERRADA, ABIERTA, sonda(1, "abierta"), sonda(2, "abierta")), 12)
 
     def test_fila_7_con_cualquier_cerrada_por(self):                     # P50; antes pedía cerrada_por=fuga
         for por in ("ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas"):
@@ -812,7 +817,7 @@ class LectorYFrase11(unittest.TestCase):
         self.assertEqual(sale(CERRADA, SECA, SONDAS, vis("sin_dato", "ok")), 10)
         self.assertEqual(sale(CERRADA, SECA, SONDAS, vis(ciego=True)), 10)
         self.assertEqual(sale(CERRADA, SECA, SONDAS, ("visibilidad", {"vref": "ok", "lector": "ok"})), 10)
-        self.assertEqual(sale(CERRADA, SONDAS, vis(), sonda(3, "corto")), 2)
+        self.assertEqual(sale(CERRADA, SONDAS, vis(), sonda(3, "corto")), 13)
         self.assertEqual(sale(CERRADA, SONDAS, vis(), ev("falla_vref", 1)), 3)
         self.assertEqual(sale(CERRADA, SONDAS, vis("falla", "ok", True)), 3)
 
@@ -863,7 +868,7 @@ class LectorYFrase11(unittest.TestCase):
                     h.llega(sonda(2, e_), segundos=seg - 1)
             self.assertEqual(h.ids(), [1], (mal, bien))
 
-    def test_el_tope_vale_aunque_en_ese_momento_toque_la_11(self):         # M3: la 2 no espera a los 15 s de la 11
+    def test_el_tope_vale_aunque_en_ese_momento_toque_la_11(self):         # M3: la 13 no espera a los 15 s de la 11
         for antes, valvula in ((vis("falla", "ok", True), SONDAS), (vis(), SONDAS)):
             for mal in range(3, 11):
                 for bien in range(3, 15):
@@ -874,7 +879,7 @@ class LectorYFrase11(unittest.TestCase):
                     while t < t0 + 120 and primera is None:
                         e = fv.aplicar(e, *sonda(3, "abierta" if (t - t0) % (mal + bien) < mal else "seca"))
                         out, previo = fv.evaluar(e, previo, t)
-                        if out and out["id"] == 2:
+                        if out and out["id"] == 13:
                             primera = t - t0
                         t += 1
                     self.assertTrue(bien >= fv.ESTABILIZACION_S or (primera is not None and primera <= 47), (mal, bien, primera))
@@ -961,7 +966,7 @@ class SoloFrases(unittest.TestCase):
             self.assertNotIn(ini, fuente)
 
     def test_las_11_frases_son_las_del_yaml(self):
-        self.assertEqual(sorted(TABLA), list(range(1, 12)))
+        self.assertEqual(sorted(TABLA), list(range(1, 14)))
         for i, f in TABLA.items():
             self.assertTrue(f["frase"].startswith("Ya puedo leer" if i == 11 else "No tengo visibilidad de"))
 
@@ -970,10 +975,10 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde"})
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde", "cierre_sonado"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1089,7 +1094,7 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
             h.llega(sonda(2, "seca" if k % 2 == 0 else "abierta"), segundos=4)
             if k == 8:
                 h.llega(ABIERTA, valv("abierta", "ninguno"), sonda(2, "seca"))   # la 1 se vio hace un momento y ya no es cierta
-        self.assertEqual({x[0] for x in self.lineas(h)}, {2})
+        self.assertEqual({x[0] for x in self.lineas(h)}, {12})
         h = Reinicio()
         h.llega(CERRADA, valv("cerrada", "orden"))
         for k in range(12):
@@ -1267,7 +1272,7 @@ class ListaDeLaTablet(unittest.TestCase):                                     # 
         h = self.con_fuga(sonda(1, "abierta"), sonda(2, "abierta"), VREF)
         self.assertEqual(h.frase["tapadas"], self.textos(1, 3))
         h.llega(ABIERTA, segundos=1)
-        self.assertEqual(h.frase["tapadas"], self.textos(2, 4))               # al momento, sin esperar los 15 s
+        self.assertEqual(h.frase["tapadas"], self.textos(12, 4))              # al momento, sin esperar los 15 s
         h.llega(CERRADA, segundos=1)
         self.assertEqual(h.frase["tapadas"], self.textos(1, 3))
         self.assertEqual(h.ids(), [7])
@@ -1426,7 +1431,7 @@ class Decisiones22Dic(unittest.TestCase):
         self.assertTrue(s[-1]["callada"])
         todas = estado(ABIERTA, *(sonda(n, "abierta") for n in range(1, 9)))
         s, p = self.corre(todas, p, 220, 300)
-        self.assertEqual([(x["id"], x["callada"]) for x in s], [(2, False)])
+        self.assertEqual([(x["id"], x["callada"]) for x in s], [(12, False)])
         self.assertLess(s[-1]["t"], 220 + 60)
 
     def test_un_cierre_nuevo_despues_de_una_callada_suena(self):
@@ -1447,7 +1452,32 @@ class Decisiones22Dic(unittest.TestCase):
         for k in range(8):
             s, p = self.corre(mala if k % 2 == 0 else bien, p, 100 + k * 30, 130 + k * 30)
             suenan += [x["id"] for x in s if not x["callada"]]
-        self.assertEqual(suenan, [2, 11])
+        self.assertEqual(suenan, [13, 11])
+
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def test_un_cierre_que_no_ha_sonado_no_se_calla_con_la_13(self):
+        p = self.floja()
+        cerrando = estado(CERRADA, valv("cerrando", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "abierta"))
+        s, p = self.corre(cerrando, p, 170, 180)                 # la 1 todavía espera a la válvula
+        queda_una = estado(CERRADA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "seca"))
+        s, p = self.corre(queda_una, p, 180, 240)
+        self.assertEqual([(x["id"], x["callada"]) for x in s if x["id"]][-1], (13, False))
+
+    def test_dos_sondas_con_el_agua_cerrada_y_la_casa_abierta_no_dice_solo_aviso(self):
+        e = estado(ABIERTA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "abierta"))
+        s, _ = self.corre(e, None, 100, 200)
+        self.assertEqual({x["id"] for x in s}, {1})
+
+    def test_sin_saber_la_casa_no_sale_la_12(self):
+        e = estado(sonda(3, "abierta"), sonda(5, "abierta"))
+        s, _ = self.corre(e, None, 100, 200)
+        self.assertNotIn(12, {x["id"] for x in s})
+        self.assertTrue(s)
+
+    def test_por_el_tope_no_sale_la_2_con_el_agua_cerrada_por_las_sondas(self):
+        e = estado(CERRADA, valv("cerrada", "sondas"), self.VIS, sonda(3, "abierta"), sonda(5, "seca"))
+        self.assertEqual(fv._la_mas_grave_vista({2: 0, 12: 0, 13: 0}, e), 13)
 
     def test_la_11_aguanta_un_sin_dato_de_menos_de_un_minuto(self):
         def vis(x):

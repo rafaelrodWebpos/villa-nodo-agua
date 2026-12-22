@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.41
+fsd_version: 0.8.42
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -391,6 +391,11 @@ change_history:
     0.8.41 (2026-12-22) [user, 2026-12-21, «4 a», por medio del PM]: P55 y la regla (l) de FR-VIG-09. Mientras sale la frase de la fuga, la
     tablet muestra debajo una lista corta con las otras causas que hay a la vez; Telegram sigue con una sola frase. `hub/frase`
     lleva `tapadas`. Cambian el hub y HA; el firmware no. Modos de falla en §4.15 (AGU-MF-53 y 54).
+  - >-
+    0.8.42 (2026-12-22) [user, 2026-12-22]: decisiones de `fsd_pending`. Frases 12 (dos o más sondas sin lectura con la casa abierta)
+    y 13 (una sonda sin lectura con el agua cerrada por `sondas`); la frase de una sonda no suena más de 1 vez por hora mientras vaya y
+    venga (regla (m)); la 11 aguanta un `sin_dato` de menos de 1 min (regla (n)); un aviso con más de 24 h sin salir se reintenta 1 vez
+    al día (FR-VIG-10). Cambian el hub y HA; el firmware no. Modos de falla en §4.16 (AGU-MF-55 y 56).
 ```
 
 ## Convenciones de este documento
@@ -1145,6 +1150,21 @@ como en §4.14.
 - Un cable que falla cada más de 15 s sí entra y sale de la lista; no manda ningún Telegram.
 - La lista no dice desde cuándo está cada causa. Al cambiar un texto entre versiones del hub puede vaciarse un momento.
 
+### 4.16 Modos de falla — ronda 0.8.42 (sonda floja, `sin_dato` corto y avisos que no salen)
+
+Plantilla del propietario, recorrida completa. El nodo no cambia: las filas que no están (1 a 6, 8 a 11, 13 a 15 y 17 a 20) quedan
+como en §4.14 y §4.15.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 7 | El hub se reinicia con la hora del último aviso de sonda (AGU-MF-55) | — | La hora va en `hub/frase`: al volver se sigue callando la sonda floja hasta cumplir la hora | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 12 | Una sonda con el cable flojo, sin fuga (AGU-MF-56) | La frase de una sonda vuelve después de haber terminado | La protección del nodo no cambia | El primer Telegram en el acto; las vueltas de la hora siguiente, solo en la tablet. Otra sonda distinta, o dos a la vez, sí suenan | Al arreglar el cable | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 3 | El hub se reinicia con la 13 puesta y sin ver todavía la válvula (AGU-MF-57) | — | No pasa a «sigo vigilando» sin ver `valvula/state` | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 12 | Cierre real poco después de un aviso de sonda floja (AGU-MF-58) | `valvula/state` cerrada por sondas | El nodo cierra igual | La 13 suena si el aviso de ese cierre no había sonado | — | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 12 | `sin_dato` de menos de 1 min con la 11 puesta | `visibilidad`=`sin_dato` | No se cambia la 11 | Ningún aviso repetido | Sola | Sin cambio | FR-VIG-09 (n) / TC-VIG-A8 | — |
+| 20 | Aviso de HA que lleva más de 24 h sin salir | Cola de avisos con edad | Se reintenta 1 vez al día y al arrancar HA; no se descarta | Telegram cuando vuelva el canal | Sola | Sin cambio | FR-VIG-10 | — |
+| 16 | El canal de avisos falla durante días | El envío no termina | El aviso se queda en la lista y no se descarta | Cada 10 min las primeras 24 h y después 1 vez al día (mediodía) y al arrancar HA | Al volver el canal | Sin cambio | FR-VIG-10 / TC-VIG-A12 | — |
+
 ## 5. Protección de fugas y válvula general (A-11)
 
 ### 5.1 Propósito
@@ -1847,7 +1867,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 `ts` como en el piloto (época Unix, o ausente si la hora no es válida).
 
 **Tópico del hub.** `hub/frase` lo publica el hub (`diagnostico/`), no el nodo: FR-PUB-02 no lo incluye. Va bajo el mismo
-prefijo, con QoS 1 y retenido: `{"id":1…11 o null,"causa":…,"frase":…,"episodio":<ms>,"t":<s>,"agua_abierta":false,"activas":{…},"tapadas":["…"]}`. `id` = null y
+prefijo, con QoS 1 y retenido: `{"id":1…13 o null,"causa":…,"frase":…,"episodio":<ms>,"t":<s>,"agua_abierta":false,"activas":{…},"tapadas":["…"],"declarada":false,"callada":false,"sonda_avisada":<ms>}`. `id` = null y
 `frase` vacía cuando no hay ninguna causa; `agua_abierta` dice si la frase es la del agua que puede estar abierta (P50); `activas` es la memoria del hub para sus reinicios y HA no la usa; `tapadas`, los
 textos de la lista de la tablet, vacía si la frase no es la 7 (P55) (FR-VIG-09).
 
@@ -2458,14 +2478,16 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   cuando lleva 12 s seguidos (la 11, 15 s). Si las causas cambian sin quedarse quietas, a los 45 s sale la más prioritaria de las
   que hubo en los **últimos 15 s**; una que terminó antes no sale, y la 11 y el fin nunca salen así. El estado de la válvula y el de la
   casa son los del **momento de enviar**: una causa de casa cerrada (1, 3, 5) no sale con la casa abierta, ni una de casa abierta
-  (4, 6) con la casa cerrada. (j) Con la válvula sin cerrar,
+  (4, 6, 12) con la casa cerrada. (j) Con la válvula sin cerrar,
   la frase es la de la tabla «Agua que puede estar abierta» (P50). El cambio entre la frase normal y esa cuenta como frase nueva.
   En `cerrando`, la 1, la 3 y la 7 esperan a `cerrada` o a `falla`; si 45 s después de entrar en `cerrando` sigue ahí, sale la
   de agua abierta. (k) `ciego`=true implica casa cerrada (FR-SON-06): valen las filas 1, 3 y 5 aunque `casa_cerrada` no haya llegado todavía al hub.
   (l) (P55) Mientras la frase puesta es la 7, la tablet deberá mostrar debajo una **lista corta** con las otras causas que se dan a la vez, en
   el orden de prioridad y con el texto de la tabla «Lista de la tablet». Una causa entra en la lista en ≤ 1 min y sale cuando lleva más
   de 15 s sin darse. La lista no manda ningún Telegram ni cambia el `episodio`, y con otra frase, o sin ninguna, está vacía. La 2 no sale si
-  está la 1, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene.
+  está la 1 o la 12, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene. (m) Si la frase 2 vuelve después de haber terminado y pasó menos de 1 h desde su último Telegram, el hub la publica con
+  `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. Desde las frases de agua cerrada (1, 10, 11 y 13), sin ver `valvula/state` el hub no pasa a la 2 ni a la 12: publica la 13 o la 1. (n) Con la 11 puesta, un `sin_dato` de menos
+  de 1 min no la cambia.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
   aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
   desde que HA lo recibe, también si llega de la cola con `edad_s` (FR-PUB-04). Es aparte de la frase de FR-VIG-09 y no depende
@@ -2481,14 +2503,14 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   repita (si la corriente se va en el mismo instante del guardado, puede perderse ese último cambio). Guardar y reintentar un envío que falla es del canal (`script.villa_mensaje`, H1): sin eso no se instala. Todo aviso de HA del
   nodo de agua queda guardado en el disco hasta que el canal lo tomó: si HA se corta con avisos en cola, los manda al arrancar, con su
   hora original (uno puede salir dos veces si el corte cae entre el envío y el borrado). Si falta `script.villa_mensaje` o no carga, el aviso queda como notificación de HA y sigue guardado: HA
-  lo reintenta cada 10 min hasta que el canal vuelva. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
+  lo reintenta cada 10 min hasta que el canal vuelva; uno con más de 24 h sin salir, 1 vez al día (mediodía) y al arrancar HA, sin descartarlo nunca [user, 2026-12-22]. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
   guardar, con un error en el registro de HA. Si además falta el canal, el nuevo queda solo como notificación de HA y no se reintenta. HA no manda ninguna orden por ellos.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 
 | # | Causa | Lo que ya publica el nodo | Frase (una sola) |
 |---|---|---|---|
-| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) | evento `ciego` (FR-SON-06); `falla_sonda`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada (V24) | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
+| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) o con el agua ya cerrada por las sondas | evento `ciego` (FR-SON-06); `falla_sonda`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada (V24) | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
 | 2 | Una sola sonda de fuga sin lectura | `falla_sonda` | «No tengo visibilidad de una sonda de fuga; sigo vigilando con las demás hasta que se revise su cable.» |
 | 3 | La referencia de medición de las sondas se cayó, casa cerrada | evento `ciego` (FR-SON-06); `visibilidad` con `vref`=`falla`; `falla_vref`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada | «No tengo visibilidad de si las sondas de fuga leen bien; por seguridad mantengo el agua cerrada hasta que vuelva la referencia de medición.» |
 | 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `visibilidad` con `vref`=`falla`; `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
@@ -2498,6 +2520,8 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | 8 | Batería crítica sin luz de la red | `bateria`=`critica` y `red`=`ausente`; o `cerrada_por`=`bateria` con `estado` `cerrada` o `cerrando`, hasta que el nodo reabra (V23); `bateria_critica` | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
 | 9 | El nivel de la cisterna no es válido (dos publicaciones seguidas, FR-VIG-07) | `nivel_invalido` (hub) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
 | 10 | Cualquier otro cierre por seguridad (`cerrada_por` que no sea `ninguno`, `orden` ni `ejercicio`) sin frase propia en esta tabla | `valvula/state` con `estado`=`cerrada` | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
+| 12 | Dos o más sondas de fuga sin lectura, con la casa abierta | `falla_sonda` | «No tengo visibilidad de dos o más sondas de fuga; por ahora solo aviso y sigo vigilando con las que queden hasta que se revisen sus cables.» |
+| 13 | Una sola sonda de fuga sin lectura, con el agua cerrada por `sondas` | `falla_sonda`; `valvula/state` con `estado`=`cerrada` y `cerrada_por`=`sondas` | «No tengo visibilidad de una sonda de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 | 11 | Volvió la lectura y el agua sigue cerrada por `sondas` | `valvula/state` con `estado`=`cerrada` y `cerrada_por`=`sondas`; `visibilidad` con `vref` y `lector` en `ok` y `ciego`=false; ninguna sonda activa sin lectura; todo durante 15 s seguidos | «Ya puedo leer las sondas de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 
 **Agua que puede estar abierta (P50).** Con `estado` de `valvula/state` en `cerrada` vale la frase de arriba, y en `cerrando`,
@@ -2524,9 +2548,11 @@ siguiente. La 1, la 3 y la 7 en `cerrando`: regla (j).
 | 6 | No se leen el nivel, la presión ni las sondas. |
 | 8 | La batería está casi vacía o todavía se está recuperando. |
 | 9 | No se lee el nivel de la cisterna. |
+| 12 | Dos o más sondas de fuga no dan lectura. |
+| 13 | Al menos una sonda de fuga no da lectura. |
 
 Si dos causas se dan a la vez, sale **primero la 7** (P50) y después la de número menor, con una excepción: con `lector`=`falla`,
-la 5 y la 6 ganan a la 3 y la 4 (P48). La 1 y la 2 siguen ganando a esas cuatro. La excepción se mantiene mientras `lector` diga `sin_dato` después de una `falla`. La 10 y la 11
+la 5 y la 6 ganan a la 3 y la 4 (P48). La 1 y la 2 siguen ganando a esas cuatro. La 12 va en el lugar de la 1 y la 13 en el de la 2. La excepción se mantiene mientras `lector` diga `sin_dato` después de una `falla`. La 10 y la 11
 nunca se dan a la vez: con las condiciones de la 11 no sale la 10, y durante sus 15 s se queda la frase que había. Con la válvula
 en `abierta`, `cerrando`, `abriendo`, `desconocida` o `falla` no sale ninguna de las dos, porque dirían que el agua está cerrada:
 quedan los avisos `movimiento_manual` y `falla_valvula`.
