@@ -2310,7 +2310,7 @@ tests:
     verifies: [FR-VAL-12, FR-VAL-07, FR-VAL-09]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.39 (P53), casa abierta, con cada una de las 8 sondas: con su ADS1115 caído y la última lectura mojada, la orden abrir da fuga_activa y la pulsación larga el patrón de rechazo, sin mover el motor, también 4 días después, tras un reinicio con bloqueo_fuga y al volver la luz; abre cuando el ADS1115 vuelve y la lee seca o al desactivar la sonda; con la última lectura seca abre como antes; la palanca abre siempre
+      FSD 0.8.39 (P53), casa abierta, con cada una de las 8 sondas: con su ADS1115 caído y la última lectura mojada, la orden abrir da fuga_activa y la pulsación larga el patrón de rechazo, sin mover el motor, también 4 días después, tras un reinicio con bloqueo_fuga y al volver la luz; abre cuando el ADS1115 vuelve y la lee seca, o al desactivar por el portal las cuatro sondas de ese ADS1115; con la última lectura seca abre como antes; la palanca abre siempre
     impl: "tests/host/test_proteccion.c (ctest TC-VAL-A2)"
     status: implemented
   - id: TC-EJE-A1
@@ -3735,6 +3735,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "Revisión del #233 (B4)", nota: "Añadir a la CI `check_config` de los paquetes de ha/ con la imagen de Home Assistant: una coma sin comillas dejaba script.agua_ota sin cargar y ninguna prueba lo vio."}
   - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). DECIDIDO (Rafael, 21-dic, por medio del PM): se rechaza; FSD 0.8.39 (P53, FR-VAL-12) y código en host. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
   - {date: 2026-12-21, origen: "FSD 0.8.40 (P54)", nota: "La tarea de la pinza (corriente de la bomba) tampoco está vigilada: si se cuelga, la protección sigue con la última corriente y no detecta la marcha en seco. Propuesta: el mismo trato que P54 para FR-BOM-03, y al watchdog. Además, repetir en el banco NFR-WDT-A1 con la tarea de medidas bloqueada, cuando haya reflash."}
+  - {date: 2026-12-21, origen: "revisión del PR 235 (B6)", nota: "Al activar la OTA, decidir si una sonda retenida como mojada (P53) también la rechaza. Hoy FR-OTA-A1 habla solo de mojada: con el convertidor dañado, la OTA se acepta."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

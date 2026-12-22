@@ -218,7 +218,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
 /* Un paso de 10 ms */
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s);
 prot_persistente_t prot_persistente(const prot_t *p);
-/* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). También para FR-OTA-A1 (Fase 3) */
+/* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). Solo para abrir: FR-OTA-A1 habla de `mojada` */
 bool prot_sonda_mojada(const prot_t *p);
 /* g_ciego (§5.2, FR-SON-05): casa_cerrada y (≥ 2 sondas activas en falla o referencia en falla) */
 /* FR-CFG-A1: efecto inmediato de un parámetro de campo (§19, interfaz mqtt) */

@@ -615,7 +615,7 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 
 ## Firmware tras el #233 (21-dic-2026, noche)
 
-- **#235**, rama `agua/a22-abrir-lector-caido` (`f03da5d`, FSD 0.8.39, P53): el nodo no abre con el lector de una sonda caído y su última lectura mojada. CI en verde; en revisión independiente.
+- **#235**, rama `agua/a22-abrir-lector-caido` (`cc8cae0`, FSD 0.8.39, P53): el nodo no abre con el lector de una sonda caído y su última lectura mojada. La primera revisión (`f03da5d`) dio SHUT por dos medios, ya corregidos: solo abre al leer la sonda seca, y la salida por el portal es desactivar las cuatro sondas del convertidor. Segunda revisión en marcha.
 - **Rama `agua/a22-medidas-vigiladas`** (FSD 0.8.40, P54, FR-IO-08), encima del #235: 5 s sin medidas nuevas cuentan como los tres convertidores caídos, y la tarea de medidas entra en el watchdog. Se une después del #235 y con su propia revisión.
 - Pendiente que salió de ahí: la tarea de la pinza tampoco está vigilada (en `fsd_pending`).
 - Nada compilado para flashear ni instalado.
