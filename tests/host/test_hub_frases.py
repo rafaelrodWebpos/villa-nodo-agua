@@ -368,6 +368,16 @@ class LaRegla(unittest.TestCase):
         self.assertEqual(caso(1, 12, []), (1, 1))
         self.assertEqual(caso(11, 2, ["valvula/state", "config/state"]), (2, 2))
 
+    def test_la_13_callada_sigue_pendiente_de_sonar_tras_la_sustitucion(self):
+        marcas = {"callada": True, "sonda_avisada": 500, "sonda": "3", "otra_desde": None}
+        anterior = {"id": 13, "causa": "x", "frase": "agua cerrada", "agua_abierta": False, "episodio": 5,
+                    "activas": self.ACT, "tapadas": [], "callada": True, "sonda_avisada": 500, "sonda": "3"}
+        viejo = {"id": 13, "abierta": False, "tapadas": [], "activas": self.ACT, **marcas}
+        n = {"previo": viejo, "ultima": anterior, "vistos": set()}
+        _, previo = h._sin_buena_noticia(n, {**anterior, "id": 2, "callada": False, "sonda_avisada": 9000, "episodio": 9},
+                                         {**viejo, "id": 2, "callada": False, "sonda_avisada": 9000})
+        self.assertEqual({k: previo[k] for k in marcas}, marcas)
+
     def test_un_cambio_descartado_no_pierde_la_causa_nueva(self):
         nuevas = {**self.ACT, "vref": True}
         (salida, previo), anterior = self.caso({"id": 3, "frase": "otra", "episodio": 9, "activas": nuevas})
