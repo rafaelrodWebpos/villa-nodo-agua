@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.37
+fsd_version: 0.8.38
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -368,6 +368,17 @@ change_history:
     casa cerrada, una sola lectura perdida del 0x48 o del 0x49 cerraba el agua. Caído, lo levantan 3 lecturas buenas seguidas, y se
     dice qué cuenta una lectura repetida. (6) Las frases 10 y 11 exigen la válvula en
     `cerrada`, y la 11 espera 15 s seguidos con todas las sondas activas con lectura. (7) P47 y P48 llevan su Estado.
+  - >-
+    0.8.38 (2026-12-21) [user, 2026-12-21, «1 a», «2 a, 3 a, 4 a»]: qué dice el sistema cuando hay una fuga o el agua puede estar
+    abierta (P50, A-22). (1) La frase 7 (fuga) gana a todas y sale con `bloqueo_fuga`, sea cual sea `cerrada_por`. (2) Con la
+    válvula sin cerrar, las frases que hablan de agua cerrada dicen «ojo: el agua puede estar abierta, revisa la válvula». (3) La
+    frase 8 se mantiene hasta que el nodo reabra, o hasta que vuelva la luz si la válvula ya no está cerrada. (4) FR-VIG-10: HA avisa por
+    Telegram de `fuga` y `falla_valvula`. Con las respuestas del mismo día, por medio del PM (tras la revisión independiente, «1 a, 2 a,
+    3 a»): P52, un convertidor caído que da lecturas buenas mojadas cierra el agua; plazos de FR-FUG-01 ≤ 8 s y ≤ 6 s; el fin de la 8. [derived]
+    (5) FR-PUB-06 (P51): el retenido del broker es el estado vigente también tras un freno de la red. (6) Regla (i) de FR-VIG-09:
+    qué sale cuando la causa no se queda quieta, y qué se dice en `cerrando`. (7) Se precisan P2, P49 y FR-FUG-01 con lo medido en host: `falla_vref` con un
+    corte del 0x4A de entre 2,5 y 4 s, y el cierre por fuga con 3 o más lecturas perdidas. Modos de falla en §4.12 (AGU-MF-37 a
+    46). En la protección del nodo solo cambia P52: la bomba, `g_ciego` y los permisos de apertura siguen igual.
 ```
 
 ## Convenciones de este documento
@@ -723,7 +734,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | D17 | Parámetros por MQTT con rangos fijos en el firmware; ninguno apaga una protección | aceptada [user] | §16 |
 | D18 | La protección es local y no depende de la red | aceptada [user] | §2.1, §5, §6 |
 | P1 | Pines y direcciones de §2.2 | aceptado [user] | C-HW-24, C-HW-30 |
-| P2 | Muestreo de sondas cada 250 ms; mojada **confirmada** tras 4 muestras seguidas (1 s); orden de cierre ≤ 500 ms después de confirmar (≤ 1,5 s desde el agua; hasta 2 s si en ese momento se pierden 1 o 2 lecturas, P49) | aceptado [user] | FR-FUG-01/02 |
+| P2 | Muestreo de sondas cada 250 ms; mojada **confirmada** tras 4 muestras seguidas (1 s); orden de cierre ≤ 500 ms después de confirmar (≤ 1,5 s desde el agua; hasta 2 s si en ese momento se pierden 1 o 2 lecturas, P49; con 3 o más, ver FR-FUG-01) | aceptado [user] | FR-FUG-01/02 |
 | P3 | Tiempo máximo de carrera = `t_carrera_max_s`, 30 s de fábrica (rango 5–120 s) | aceptado [user] | FR-VAL-04 |
 | P4 | Bandas del lazo (fracción de la referencia): corto ≤ 0,05; mojada (0,05–0,40]; seca (0,40–0,60]; indeterminada (0,60–0,90]; abierta > 0,90. Cada banda incluye su borde superior, para que en la duda gane la protección [user, 2026-11-15] | aceptado [user] | FR-SON-01 |
 | P5 | Batería LiFePO4 4S: «baja» < 12,4 V, «crítica» < 12,0 V, histéresis 0,2 V; divisor 1:6 | aceptado [user] | FR-ENE-* |
@@ -772,7 +783,10 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P46 | **A-19 · Todo estado degradado o «ciego» se explica al propietario en español simple.** Cuando el nodo pierde visibilidad de algo (sonda, referencia, lectura, batería, nivel) y toma una medida de seguridad, el propietario recibe **una frase corta**: «No tengo visibilidad de X; por seguridad hago Y hasta Z.», por Telegram, en las tablets y en troubleshooting. Sin tecnicismos ni códigos en la frase; el detalle técnico va aparte. Agua en galones | aceptado [user] 2026-12-18 | FR-VIG-09, §25 |
 | P47 | **El estado «ciego» tiene evento propio.** Si la válvula ya estaba CERRADA por una orden cuando empieza `g_ciego`, V24 no cambia nada en `valvula/state` y el propietario no se enteraría de que el nodo perdió visibilidad. Desde 0.8.34 el nodo publica el evento `ciego` (FR-SON-06) una vez por episodio, con la casa cerrada y haya o no cierre; el hub y HA lo usan para la frase 1 o 3 de FR-VIG-09. Respuesta del propietario del 19-dic a la pregunta de la ronda 0.8.33 | aceptado [user] 2026-12-19 | A-19, FR-VIG-09 |
 | P48 | **El nodo dice cuándo vuelve a leer bien, y la frase lo sigue.** (1) Tópico retenido `visibilidad` con `ok`, `falla` o `sin_dato` (FR-IO-07). (2) `ok` solo tras **15 s seguidos** de lecturas buenas: 3 × los 5 s de FR-SON-04, para que un cable flojo dé un solo aviso. (3) Con el lector 0x4A caído ganan las frases 5 y 6 a la 3 y la 4, porque cuentan también el nivel, la presión y la bomba. (4) Frase 11 cuando la lectura volvió y el agua sigue cerrada por `sondas`: la 10 diría que no se sabe por qué, y no es cierto. La 11 espera además 15 s seguidos con todas las sondas activas con lectura, para que un cable flojo no la repita | aceptado [user] 2026-12-21 | A-22, FR-IO-07, FR-VIG-09 |
-| P49 | **Una lectura perdida no es una falla, y una lectura suelta no es una recuperación.** (1) Un ADS1115 se declara caído tras **3 intentos fallidos seguidos**, uno por ciclo de medidas de 250 ms (~0,5 s si no contesta; hasta ~1,3 s calculados con el bus trabado; el tope de FR-IO-06 sigue en 2 s). (2) Caído, se prueba cada 1 s y lo levantan **3 lecturas buenas seguidas**: si bastara una, un 0x4A que responde a ratos reiniciaría los 5 s de FR-SON-04 y el nodo nunca cerraría con la casa cerrada. (3) Con 1 o 2 fallos valen sus últimas lecturas buenas (≤ 0,5 s; ≤ 1 s con el bus trabado), **repetidas**. Una repetida **no** cuenta como lectura para FR-NIV-02 y reinicia los 15 s de FR-IO-07; **sí** cuenta como muestra de FR-FUG-01, que es el lado seguro. (4) Como la comprobación tarda 2 s o más, un corte del 0x4A de unos 3,5 s ya da `falla_vref`. Hasta la 0.8.36 bastaba un intento fallido, el reintento era a los 5 s y con una lectura buena se levantaba | aceptado [user] 2026-12-21 | FR-IO-06, FR-IO-07, FR-NIV-02, FR-FUG-01, FR-SON-04, FR-SON-05 |
+| P49 | **Una lectura perdida no es una falla, y una lectura suelta no es una recuperación.** (1) Un ADS1115 se declara caído tras **3 intentos fallidos seguidos**, uno por ciclo de medidas de 250 ms (~0,5 s si no contesta; hasta ~1,3 s calculados con el bus trabado; el tope de FR-IO-06 sigue en 2 s). (2) Caído, se prueba cada 1 s y lo levantan **3 lecturas buenas seguidas**: si bastara una, un 0x4A que responde a ratos reiniciaría los 5 s de FR-SON-04 y el nodo nunca cerraría con la casa cerrada. (3) Con 1 o 2 fallos valen sus últimas lecturas buenas (≤ 0,5 s; ≤ 1 s con el bus trabado), **repetidas**. Una repetida **no** cuenta como lectura para FR-NIV-02 y reinicia los 15 s de FR-IO-07; **sí** cuenta como muestra de FR-FUG-01, que es el lado seguro. (4) Como la comprobación tarda 2 s o más, un corte del 0x4A de **entre 2,5 y 4 s** ya da `falla_vref` (según cómo caiga el corte en el ciclo de medidas); con la casa cerrada, cierra el agua: es el lado seguro. Hasta la 0.8.36 bastaba un intento fallido, el reintento era a los 5 s y con una lectura buena se levantaba | aceptado [user] 2026-12-21 | FR-IO-06, FR-IO-07, FR-NIV-02, FR-FUG-01, FR-SON-04, FR-SON-05 |
+| P50 | **La fuga se dice primero, y nunca «agua cerrada» sin saberlo.** (1) La frase 7 gana a las demás, también a las de falta de lectura, y sale mientras haya `bloqueo_fuga`. (2) Con la válvula sin cerrar, las frases que dicen que el agua está cerrada cambian a «ojo: el agua puede estar abierta, revisa la válvula»: el propietario lo decidió para la 1, la 3, la 5 y la 7; la 8 lleva el mismo cambio por el mismo motivo [derived]. (3) La 8 se mantiene hasta que el nodo reabra (V23); si alguien abrió con la palanca o la válvula quedó en `falla`, el nodo no va a reabrir, y la 8 termina cuando vuelve la luz. (4) HA avisa por Telegram de `fuga` y `falla_valvula` antes de instalar el hub | aceptado [user] 2026-12-21 | FR-VIG-09, FR-VIG-10 |
+| P51 | **Lo que el broker guarda es lo que el nodo ve.** Con la red frenada, o al volver a conectar con el broker, el cliente MQTT reenvía mensajes sin confirmar, y uno viejo puede llegar después del nuevo y quedarse retenido. El nodo repite una vez el estado de ese tópico al confirmarse todo. 5 s = 5 × el paso de reenvío del cliente (1 s) | [derived] 2026-12-21 | FR-PUB-06 |
+| P52 | **Un convertidor que falla a ratos no deja de ver una fuga.** Con el 0x48 o el 0x49 caído (P49), cada lectura buena que llegue cuenta como muestra de FR-FUG-01, y un ciclo sin lectura no suma ni borra la cuenta: 4 lecturas buenas seguidas en `mojada` cierran el agua, también con la casa abierta. Antes, un convertidor que contestaba 2 s sí y 2 s no nunca se levantaba y la fuga no cerraba. Riesgo aceptado: un convertidor dañado puede cerrar el agua sin fuga. Solo cuenta para la fuga: para lo demás el convertidor sigue caído (FR-IO-06), y su sonda no cuenta como mojada en los permisos (P13) | aceptado [user] 2026-12-21, por medio del PM | FR-FUG-01, FR-IO-06 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -998,7 +1012,7 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 | 9 | Sin hora o reloj que salta (AGU-MF-28) | Los 15 s van por el reloj monótono | — | `ts` ausente | — | Sin cambio | FR-TIME-A3, A4 | — |
 | 10 | NVS dañada | `visibilidad` no se guarda en NVS. `cerrada_por`, que usan las frases 10 y 11, sí: ver FR-PER-01/02 | Como §4.5 | `falla_nvs`; con `cerrada_por` perdido no sale la 11 | Como §4.5 | Como §4.5 | FR-PER-01, FR-PER-02 | — |
 | 11 | Reinicio por watchdog o en bucle (AGU-MF-29) | Con reinicios más cortos que el paso a OPERATIVO (~11 s) no publica y el broker conserva el último estado; si llega a publicar antes de decidir, `sin_dato` | `sin_dato` no termina ninguna causa | La frase vigente; si no publica en 3 min, el vigilante (FR-VIG-01) | Al dejar de reiniciarse | Sin cambio | FR-IO-07, FR-VIG-01 | — |
-| 12 | Sensor flojo o con ruido (AGU-MF-30) | Convertidor: 1 o 2 lecturas perdidas no cuentan; si responde a ratos, cuenta como caído hasta 3 buenas seguidas (P49). Referencia y 0x4A: la cuenta de 15 s empieza de nuevo. Sondas: la frase 11 pide 15 s seguidos con todas con lectura | Sigue con la última lectura buena (≤ 0,5 s) o en `falla` | Una sola frase mientras no haya 15 s buenos seguidos; ver el límite de abajo | 15 s seguidos | Sin cambio | FR-IO-06, FR-IO-07, FR-VIG-09 | AGU-SIN-01 |
+| 12 | Sensor flojo o con ruido (AGU-MF-30) | Convertidor: 1 o 2 lecturas perdidas no cuentan; si responde a ratos, cuenta como caído hasta 3 buenas seguidas (P49). Referencia y 0x4A: la cuenta de 15 s empieza de nuevo. Sondas: la frase 11 pide 15 s seguidos con todas con lectura | Sigue con la última lectura buena (≤ 0,5 s; ≤ 1 s con el bus trabado) o en `falla` | Una sola frase mientras no haya 15 s buenos seguidos; ver el límite de abajo | 15 s seguidos | Sin cambio | FR-IO-06, FR-IO-07, FR-VIG-09 | AGU-SIN-01 |
 | 13 | Actuador que no responde | Válvula trabada al cerrar por `sondas`: queda en `falla` con `cerrada_por`=`sondas` | Como §5 | `falla_valvula`; las frases 10 y 11 no salen, porque el agua puede estar abierta | Revisión en persona | Como §4.5 | FR-VAL-04, FR-VIG-09 | — |
 | 14 | Dos fuentes que se contradicen (AGU-MF-31) | Evento viejo de la cola frente al retenido | Manda `visibilidad` | Una frase | Solo | Sin cambio | FR-VIG-09 | — |
 | 15 | Orden duplicada o vieja | No aplica: no añade órdenes | — | — | — | — | — | — |
@@ -1012,6 +1026,43 @@ Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (
 - Si la tarea de medidas se detiene del todo sin reiniciar el nodo, `visibilidad` conserva el último valor, igual que `nivel` y `fuga/<n>`, y tampoco se detectan fugas.
 - Si `sin_dato` dura más de 12 s con el agua ya cerrada por `sondas`, sale la frase 10 hasta que vuelva la 11; en un reinicio normal dura unos 4 s.
 - Unas sondas que alternan ratos sin lectura con ratos buenos de más de 15 s dan una frase por cada cambio.
+
+### 4.12 Modos de falla — ronda 0.8.38 (la fuga primero y el retenido al día)
+
+Plantilla del propietario, recorrida completa para lo que cambia en esta ronda (P50, P51, FR-PUB-06, FR-VIG-09, FR-VIG-10). En la protección del nodo solo cambia P52 (filas 3 y 12). Los códigos AGU-MF-37 a 46 son de esta ronda.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Corte de luz largo (AGU-MF-37) | `cerrada_por`=`bateria` | Como V22 y V23 | Frase 8 hasta que el nodo reabra; si la válvula no cerró o la abrieron con la palanca, la de agua abierta hasta que vuelva la luz | Sola, con V23 | Sin cambio | FR-VIG-09 | — |
+| 2 | Corte breve o en bucle | Los retenidos se reponen al reconectar | Como §4.11 | Como §4.11 | Como §4.11 | Sin cambio | FR-PUB-02 | — |
+| 3 | Corte parcial: un convertidor caído justo con una fuga (AGU-MF-38) | Sus lecturas buenas cuentan para la fuga aunque siga caído (P52) | Cierra en los plazos de FR-FUG-01; con la casa cerrada, antes por `g_ciego` | Frase 7 al confirmarse | Sola | Sin cambio | FR-FUG-01, FR-IO-06 | AGU-SIN-01 |
+| 4 | Batería baja o agotada | Sin cambio | Sin cambio | Frase 8, como la fila 1 | Sin cambio | Sin cambio | FR-VIG-09 | — |
+| 5 | Sin Wi-Fi o sin IP | Sin Wi-Fi, el cliente se detiene y borra lo pendiente | Protege igual | Vigilante (FR-VIG-01) | Al reconectar salen todos los retenidos | Sin cambio | FR-PUB-02, FR-PUB-06 | — |
+| 6 | Broker caído, o broker o red lentos (AGU-MF-39) | Un tópico se publica con un mensaje suyo sin confirmar. Si cae solo el broker, lo pendiente se conserva y se reenvía al volver, detrás de lo nuevo | Protege igual | La frase puede atrasarse lo que dure el freno | El nodo repite el estado vigente una vez | Sin cambio | FR-PUB-06 | — |
+| 7 | Pi, HA o hub caídos (AGU-MF-40) | Hub: no sale la frase | Protege igual | Sin hub, `fuga` y `falla_valvula` salen por HA; sin Pi, el vigilante. Con solo HA caído no sale nada hasta que vuelva | Al arrancar, HA avisa de lo que siga vigente en `valvula/state` | Sin cambio | FR-VIG-01, FR-VIG-10 | — |
+| 8 | Sin internet | Telegram no sale | Protege igual | Tablets; Telegram, al volver | Solo | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
+| 9 | Sin hora o reloj que salta | Evento sin `ts` | — | La hora del aviso sale de la llegada menos `edad_s` | — | Sin cambio | FR-VIG-10 | — |
+| 10 | NVS dañada | Con `bloqueo_fuga` perdido no sale la 7 | Como §4.5 | `falla_nvs` | Como §4.5 | Como §4.5 | FR-PER-01, FR-PER-02 | — |
+| 11 | Reinicio por watchdog o en bucle | Las repeticiones pendientes se pierden | Protege igual | — | Al entrar en OPERATIVO salen todos los retenidos | Sin cambio | FR-PUB-02 | — |
+| 12 | Sensor flojo o con ruido (AGU-MF-41) | Causas que cambian cada pocos segundos; un convertidor que contesta a ratos | Con agua, cierra tras 4 lecturas buenas mojadas, también con la casa abierta (P52); lo demás, como §4.11 | Regla (i): una frase en ≤ 1 min, de algo visto en los últimos 15 s; con una fuga, siempre la 7 | Como §4.11 | Sin cambio | FR-VIG-09 | AGU-SIN-01 |
+| 13 | Actuador que no responde (AGU-MF-42) | `estado`=`falla` | Como §5 | `falla_valvula` por Telegram y la frase de agua abierta | Revisión en persona | Como §4.5 | FR-VIG-09, FR-VIG-10 | — |
+| 14 | Dos fuentes que se contradicen (AGU-MF-43) | `ciego`=true con `casa_cerrada` sin llegar | Manda `ciego` | Frase 3 | Solo | Sin cambio | FR-VIG-09 | — |
+| 15 | Orden duplicada o vieja | No aplica: no añade órdenes | — | — | — | — | — | — |
+| 16 | Evento crítico perdido (AGU-MF-44) | Si se pierde `fuga`, `bloqueo_fuga` queda retenido | Protege igual | La frase 7, y el aviso de FR-VIG-10 a los 30 s, salen del estado | Sola, con el retenido | Sin cambio | FR-PUB-02, FR-PUB-04, FR-VIG-09, FR-VIG-10 | — |
+| 17 | Dos automatizaciones que se pisan (AGU-MF-45) | Una fuga da el aviso del evento y la frase 7 | — | Dos mensajes distintos a propósito: qué pasó y cómo queda el agua | — | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
+| 18 | OTA mala o vuelta a una versión anterior (AGU-MF-46) | Firmware sin FR-PUB-06 | Protege igual | Puede quedar un retenido viejo hasta el próximo cambio | Al reconectar | Sin cambio | FR-PUB-02 | — |
+| 19 | Salitre o humedad | Como la 12 | Como la 12 | Como la 12 | Mantenimiento | Sin cambio | FR-VIG-09 | AGU-SIN-01 |
+| 20 | Casa cerrada 4 días | Nadie ve la válvula en persona | El agua sigue como quedó | La frase dice si el agua puede estar abierta | Alguien revisa | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
+
+**Límites conocidos** (en `fsd_pending`):
+- Con una fuga sin resolver, una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo.
+- Con un convertidor que contesta a ratos no hay un plazo fijo de cierre: depende de cuántas lecturas lleguen. Si no contesta nada y la casa está
+  abierta, una fuga en sus sondas no se ve; solo sale `falla_adc`.
+- Un convertidor dañado que dé lecturas falsas en la banda de `mojada` cierra el agua sin fuga (P52).
+- Con el convertidor caído, su sonda no cuenta como mojada en los permisos (P13), aunque la última lectura buena lo fuera: `abrir` se
+  acepta, y el agua corre hasta la siguiente lectura buena mojada, o sin fin si el convertidor deja de contestar.
+- Si una fuga ya avisada se resuelve y empieza otra con HA apagado, y se pierde también el evento, HA las toma por la misma. La frase 7
+  del hub sí sale.
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1127,6 +1178,12 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 - **FR-FUG-01** [Must] [user] D18 (P2): una sonda activa que pase a `mojada` deberá
   quedar **confirmada** tras 4 muestras seguidas en `mojada` con muestreo cada 250 ms. Con 1 o 2 lecturas perdidas, la última
   muestra buena se repite y cuenta (P49): bastan 2 muestras mojadas reales, y el cierre puede llegar hasta 0,5 s más tarde.
+  Con 3 o más, el convertidor cuenta como caído y se prueba cada 1 s: sus lecturas buenas siguen contando como muestras, y un
+  ciclo sin lectura no suma ni borra la cuenta (P52). Con un corte de hasta 2 s, el cierre llega en ≤ 8 s desde el agua; con uno
+  más largo, en ≤ 6 s desde que el convertidor vuelve a contestar sin más fallos [user, 2026-12-21, por medio del PM]. Si contesta
+  a ratos, cierra al juntar las 4 muestras, sin plazo fijo. Con el bloqueo por fuga puesto, la misma fuga (sin ninguna lectura buena de
+  esa sonda que no sea `mojada`) no repite el evento ni otro intento del motor porque el convertidor vaya y venga. Con la casa
+  cerrada y 2 o más sondas activas en ese convertidor, `g_ciego` cierra antes (FR-SON-05).
 - **FR-FUG-02** [Must] [user] D4 (P2): con una fuga confirmada y la válvula en ABIERTA,
   el nodo deberá activar IN1 (cerrar) en ≤ 500 ms, sin ninguna condición de red.
 - **FR-FUG-03** [Must] [derived] D7: una fuga confirmada no deberá cambiar el permiso
@@ -1150,6 +1207,8 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
+| FR-FUG-01, FR-FUG-02 | Lógica pura, casa abierta: una sonda se moja antes, al empezar o durante un corte de su ADS1115 de 0,75 a 2 s (cada 0,25 s) y de 5, 10 y 30 s, con el ciclo exacto y con hasta 20 ms de variación, fija y al azar | IN1 en ≤ 8 s desde el agua con cortes de hasta 2 s; en ≤ 6 s desde que el convertidor vuelve, con los más largos | Más tarde; no cerrar | host |
+| FR-FUG-01, FR-IO-06 | Lógica pura, casa abierta (P52): cortes de 0,75 a 5 s, cada 0,25 s; un ADS1115 que contesta 2 s sí y 2 s no, 1 de cada 5 ciclos y la mitad al azar, 10 min, con la sonda mojada y seca; con 2 s sí y 2 s no, además, una lectura seca cada 4 buenas; bloqueo quitado con la sonda aún mojada; valor viejo sin lectura nueva | Mojada: un evento `fuga` y un solo arranque del motor, en ≤ 60 s en los tres; vuelve a cerrar si se quitó el bloqueo. Seca, con una seca cada 4 o sin lectura nueva: ni fuga ni cierre | Un convertidor a ratos que no cierra nunca; el evento o el motor repetidos con la válvula en FALLA; cerrar con menos de 4 muestras (las repetidas de P49 cuentan) | host |
 | FR-FUG-01 | Lógica pura: secuencias de muestras | Confirma con 4 `mojada` seguidas; no confirma con 3 + 1 `seca` | Confirmar con < 4; no confirmar con 4 | host |
 | FR-FUG-02 | Válvula ABIERTA; **broker apagado y Wi-Fi caído**; el banco pasa la sonda 3 a `mojada` | IN1 en alto ≤ 1,5 s desde el estímulo; línea `val: ABIERTA -> CERRANDO (fuga s3)` | Esperar a la red; IN2 en alto; ninguna acción | bench |
 | FR-FUG-02 | Igual, con el nodo en PORTAL, en ESPERA y durante OTA_DESCARGA (Fase 3) | Igual | Igual | bench |
@@ -1634,7 +1693,7 @@ repositorio.
   `falla` (sondas → `falla_sonda`, nivel → `falla`) en ≤ 2 s y publicar `falla_adc`. Deberá hacerlo solo tras **3 intentos
   fallidos seguidos**; con 1 o 2 el nodo deberá seguir con las últimas lecturas buenas de ese convertidor, sin evento ni
   movimiento de la válvula. Caído, el nodo deberá volver a probarlo cada 1 s, y solo **3 lecturas buenas seguidas** terminan
-  la falla; hasta entonces cuenta como que no responde.
+  la falla; hasta entonces cuenta como que no responde, salvo para FR-FUG-01 (P52).
 - **FR-IO-07** [Must] [user, 2026-12-21] (P48): el nodo deberá publicar en `visibilidad` (§13.1) el estado vigente de
   la referencia de los lazos (`vref`), del convertidor 0x4A (`lector`) y de `g_ciego` (`ciego`). `vref` deberá pasar a
   `falla` cuando se declare `falla_vref` (FR-SON-04), y `lector`, cuando el 0x4A se declare caído (FR-IO-06). Cada uno deberá
@@ -1658,7 +1717,7 @@ repositorio.
 | FR-IO-06 | `casa_cerrada`=false; desconectar el ADS1115 0x49 en marcha. Repetir con `casa_cerrada`=true | Con false: línea A9 `eve: falla_adc` (en la Fase 2, además, el evento MQTT); sondas 5–8 en falla ≤ 2 s (A3); sin pánico. Con true: lo mismo y, además, cierre por V24 (FR-SON-05) | Reinicio; con false, cierre | bench |
 | FR-IO-06 | El lector real y el núcleo de protección, `casa_cerrada`=true, válvula ABIERTA: 1 y 2 lecturas perdidas seguidas de cada ADS1115, y de los tres a la vez; al arrancar y en marcha; después, un ADS1115 que deja de responder, uno que responde 1 de cada 5 ciclos y uno que falla 2 s de cada 4, durante 5 min; caído, 2 buenas, 1 mala y 3 buenas; una lectura de nivel fuera de rango seguida de 2 perdidas; una sonda mojada mientras se pierden 0, 1 o 2 lecturas; desborde del reloj de ms | Con 1 o 2: ningún evento y la válvula quieta. Al tercer fallo: `falla_adc` y sus sondas en falla en ≤ 2 s, y cierre por V24 (el 0x4A, a los 5 s más). Los dos intermitentes también cierran. Se levanta solo tras las 3 buenas. El nivel sigue válido. La fuga se confirma | Un cierre o un evento con 1 o 2 lecturas perdidas; un convertidor intermitente que no cierra nunca; más de 2 s para declarar la falla; una fuga sin confirmar | host |
 | FR-IO-07 | Lógica pura, cada caso desde el estado que dice: (a) `sin_dato`, arranque sano; (b) `ok`, referencia mala 6 s y buena después; (c) `ok`, 2 s mala y 2 s buena alternando; (d) `falla`, lo mismo que (c); (e) `falla`, una lectura mala cada 14 s; (f) `falla`, 2 s sin lecturas y 20 s sin lecturas, con el resto bueno; (g) 0x4A caído e intermitente; (h) `casa_cerrada`=false; (i) desborde del reloj de ms; (j) `ok` y luego `falla`, con 2 de cada 3 lecturas perdidas; (k) `falla`, una lectura perdida cada 14 s | (a) `ok` a los 15 s (+0,3 s); (b) `falla` a la vez que el evento y `ok` a los 15 s (+0,3 s) de la última mala; (c) sigue en `ok`; (d) y (e) siguen en `falla`; (f) con 2 s la cuenta sigue y con 20 s empieza de nuevo; (g) `lector` como (b), (d) y (e); (h) e (i) igual que (b); (j) sigue en `ok` y, desde `falla`, sigue en `falla`; (k) sigue en `falla` | `ok` antes de 15 s seguidos; un movimiento de la válvula por `visibilidad` | host |
-| FR-IO-07, FR-PUB-01, FR-PUB-02 | La tarea del publicador sobre un MQTT falso: cada campo cambia por separado; un cambio sin red; reconexión sin cambios | Una publicación retenida, QoS 1, en ≤ 1 s; al reconectar sale antes que la cola de eventos | Repetirse sin cambio; perder un cambio ocurrido sin red | host |
+| FR-IO-07, FR-PUB-01, FR-PUB-02 | La tarea del publicador sobre un MQTT falso: cada campo cambia por separado; un cambio sin red; reconexión sin cambios | Una publicación retenida, QoS 1, en ≤ 1 s; al reconectar sale antes que la cola de eventos | Repetirse sin cambio, salvo la repetición de FR-PUB-06; perder un cambio ocurrido sin red | host |
 | FR-IO-07 | Fase 2, en OPERATIVO, `casa_cerrada`=false: el banco baja A3 a 2,5 V durante 6 s y la devuelve a 3,3 V | `visibilidad` con `vref`=`falla` a 5 s ± 1 s y `vref`=`ok` a 15 s ± 1 s de volver, una vez cada uno | `ok` antes de 14 s; `ok` repetido; movimiento de la válvula | bench |
 
 ## 13. Publicador MQTT y órdenes
@@ -1691,8 +1750,8 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 `ts` como en el piloto (época Unix, o ausente si la hora no es válida).
 
 **Tópico del hub.** `hub/frase` lo publica el hub (`diagnostico/`), no el nodo: FR-PUB-02 no lo incluye. Va bajo el mismo
-prefijo, con QoS 1 y retenido: `{"id":1…11 o null,"causa":…,"frase":…,"episodio":<ms>,"t":<s>,"activas":{…}}`. `id` = null y
-`frase` vacía cuando no hay ninguna causa; `activas` es la memoria del hub para sus reinicios y HA no la usa (FR-VIG-09).
+prefijo, con QoS 1 y retenido: `{"id":1…11 o null,"causa":…,"frase":…,"episodio":<ms>,"t":<s>,"agua_abierta":false,"activas":{…}}`. `id` = null y
+`frase` vacía cuando no hay ninguna causa; `agua_abierta` dice si la frase es la del agua que puede estar abierta (P50); `activas` es la memoria del hub para sus reinicios y HA no la usa (FR-VIG-09).
 
 **Avisos de lectura (A-03).** Son avisos al propietario que salen de lo que el nodo ya publica; **no los
 publica el nodo ni están en la lista de `tipo` del tópico `evento`**. Los nombres son los de
@@ -1712,6 +1771,13 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
   flotador, red, batería y `visibilidad` deberá publicarse en ≤ 1 s mientras el nodo esté en OPERATIVO.
 - **FR-PUB-02** [Must] [derived]: al entrar en OPERATIVO, el nodo deberá publicar todos
   los tópicos con retain de §13.1 con el estado actual.
+- **FR-PUB-06** [Must] [derived] (P51): en OPERATIVO, el valor que el broker tiene retenido de cada tópico de **estado** de §13.1
+  (retenido con QoS 1, también `config/state`; menos `status`, que sale cada 60 s) deberá ser el estado vigente del nodo a más tardar **5 s** después de que
+  el broker confirme lo que estaba pendiente. (a) Si la publicación de un cambio no se acepta (sin memoria), el nodo no la da por
+  hecha y la reintenta. (b) Si un tópico se publica con otro mensaje suyo todavía sin confirmar, el nodo repite **una vez** el
+  estado vigente de ese tópico cuando no quede nada pendiente; vale también para lo pendiente de antes de una reconexión y para una
+  publicación que dio error pero quedó en la cola del cliente. (c) Si el cliente descarta un mensaje sin confirmar, el nodo vuelve a
+  publicar el estado vigente. Los eventos no se repiten por esta regla.
 - **FR-PUB-03** [Must] [user] (P8): las medidas deberán publicarse cada 60 s.
 - **FR-PUB-04** [Must] [user] H-93 (P23): un evento crítico (`fuga`, `falla_valvula`,
   `movimiento_manual`, `falla_sonda`, `falla_adc`, `falla_vref`, `bomba_seco`,
@@ -1748,6 +1814,8 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-PUB-01 | Suscriptor a `#`; cambiar cada entrada en el banco | Cada `…/state` ≤ 1 s | Retraso o ausencia | bench |
+| FR-PUB-06 | La tarea del publicador sobre un MQTT falso con confirmaciones, reenvíos, rechazos y descartes: (a) red sana; (b) dos cambios del mismo tópico sin confirmar el primero, que se reenvía después del segundo; (c) un cambio en dos tópicos a la vez; (d) la publicación se rechaza 1 y 20 veces; (e) un mensaje se descarta; (f) cae el Wi-Fi con mensajes pendientes, y el cliente los borra; (g) cae solo el broker, y el cliente los conserva y los reenvía después de lo nuevo; (h) lo mismo que (b) con `config/state` | (a) y (c) ninguna repetición; (b) el último retenido es el estado vigente en ≤ 5 s y con una sola repetición; (d) y (e) el estado llega; (f), (g) y (h) el último retenido es el vigente en ≤ 5 s desde que el broker confirma lo pendiente, o desde OPERATIVO si se borró | Un retenido viejo; una repetición sin fin; un evento repetido por esta regla | host |
+| FR-PUB-06 | Fase 2, en OPERATIVO: el banco congela el broker 8 s y en ese rato cambian dos veces `visibilidad` y una sonda | Al soltarlo, cada retenido es el estado vigente en ≤ 5 s | Un retenido viejo; reinicio del nodo | bench |
 | FR-PUB-02 | Reiniciar el broker | Todos los tópicos retain reaparecen tras reconectar | Faltan tópicos | bench |
 | FR-PUB-03 | 5 min en OPERATIVO | 5 ± 1 publicaciones de cada medida | Otro número | bench |
 | FR-PUB-04 | Suscriptor a `#`; broker apagado; el banco moja la sonda 3 y abre el lazo 6 (6 s); a los 3 min, broker encendido | `evento` `fuga` y luego `falla_sonda`, en ese orden, después de los tópicos con retain y en ≤ 75 s desde que vuelve el broker (clima:FR-CON-04); `edad_s` ≈ el tiempo transcurrido ± 5 s | Un evento ausente, duplicado o fuera de orden | bench |
@@ -2283,7 +2351,25 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   causas de la referencia y del lector: `falla` la empieza, `ok` la termina y `sin_dato` no empieza ni termina ninguna. Con `ok`
   retenido, un evento `falla_vref` o `falla_adc` del 0x4A sin `edad_s`, o con menos de 10 s, sí empieza la causa (el retenido puede
   ser de un nodo que volvió a un firmware sin el tópico); con 10 s o más es de la cola y ya terminó, porque `ok` pide 15 s. (h) La
-  frase 11 es la única que no sigue el patrón «No tengo visibilidad de…»: dice que la lectura volvió.
+  frase 11 es la única que no sigue el patrón «No tengo visibilidad de…»: dice que la lectura volvió. (i) Una causa nueva sale
+  cuando lleva 12 s seguidos (la 11, 15 s). Si las causas cambian sin quedarse quietas, a los 45 s sale la más prioritaria de las
+  que hubo en los **últimos 15 s**; una que terminó antes no sale, y la 11 y el fin nunca salen así. El estado de la válvula y el de la
+  casa son los del **momento de enviar**: una causa de casa cerrada (1, 3, 5) no sale con la casa abierta, ni una de casa abierta
+  (4, 6) con la casa cerrada. (j) Con la válvula sin cerrar,
+  la frase es la de la tabla «Agua que puede estar abierta» (P50). El cambio entre la frase normal y esa cuenta como frase nueva.
+  En `cerrando`, la 1, la 3 y la 7 esperan a `cerrada` o a `falla`; si 45 s después de entrar en `cerrando` sigue ahí, sale la
+  de agua abierta. (k) `ciego`=true implica casa cerrada (FR-SON-06): valen las filas 1, 3 y 5 aunque `casa_cerrada` no haya llegado todavía al hub.
+- **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
+  aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
+  desde que HA lo recibe, también si llega de la cola con `edad_s` (FR-PUB-04). Es aparte de la frase de FR-VIG-09 y no depende
+  del hub: con el hub caído, estos dos avisos salen igual. **El evento se puede perder** (el nodo se reinicia, o el cliente MQTT borra lo
+  pendiente): si `valvula/state` trae `bloqueo_fuga`=true o `estado`=`falla` durante 30 s, también al arrancar HA o al volver a conectar,
+  y ese episodio no se avisó, HA deberá mandar el mismo aviso sin hora («no sé a qué hora»), una vez por episodio.
+  `bloqueo_fuga` y `falla` llevan cada uno su episodio y su memoria, que se guarda aunque HA se reinicie, y un aviso solo calla eventos
+  de su mismo `tipo`. Un evento cuya hora cae en los 60 s antes del cambio de estado ya cuenta como aviso de ese episodio. El episodio
+  solo termina con un `valvula/state` recibido que ya no lo trae: perder la conexión no lo termina. Un evento que llega después del
+  aviso por estado, con una hora anterior a él, no se repite; si no trae `ts` ni `edad_s`, puede salir otra vez. El mismo evento (mismo `tipo`, `sonda` y `ts`) recibido dos veces en 60 s
+  da un solo aviso. HA no manda ninguna orden por ellos.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 
@@ -2295,14 +2381,26 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 | 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `visibilidad` con `vref`=`falla`; `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |
 | 5 | El lector de medidas no responde (nivel, presión y sondas), casa cerrada | `visibilidad` con `lector`=`falla`; `falla_adc` del 0x4A; `cerrada_por`=`sondas`; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por seguridad cierro el agua y no vuelvo a arrancar la bomba sola hasta que vuelva la lectura.» |
 | 6 | Lo mismo con la casa abierta | `visibilidad` con `lector`=`falla`; `falla_adc` del 0x4A; `nivel` y `presion` con `valido`=false | «No tengo visibilidad del nivel, la presión ni las sondas; por ahora no vuelvo a arrancar la bomba sola y la protege el flotador hasta que vuelva la lectura.» |
-| 7 | Fuga confirmada y agua cerrada (`bloqueo_fuga`) | `bloqueo_fuga`=1, `cerrada_por`=`fuga`; evento `fuga` | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
-| 8 | Batería crítica sin luz de la red | `bateria`=`critica`, `red`=`ausente`; `cerrada_por`=`bateria`; `bateria_critica` | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
+| 7 | Fuga confirmada (`bloqueo_fuga`) | `bloqueo_fuga`=true, sea cual sea `cerrada_por`; evento `fuga` | «No tengo visibilidad de si la fuga ya se arregló; por seguridad mantengo el agua cerrada hasta que alguien revise, seque la sonda y pida abrirla.» |
+| 8 | Batería crítica sin luz de la red | `bateria`=`critica` y `red`=`ausente`; o `cerrada_por`=`bateria` con `estado` `cerrada` o `cerrando`, hasta que el nodo reabra (V23); `bateria_critica` | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; por seguridad cierro el agua hasta que vuelva la luz de la red y la batería se recupere.» |
 | 9 | El nivel de la cisterna no es válido (dos publicaciones seguidas, FR-VIG-07) | `nivel_invalido` (hub) | «No tengo visibilidad del nivel de la cisterna; por seguridad la bomba no vuelve a arrancar sola y la protege el flotador hasta que el nivel vuelva a leerse.» |
 | 10 | Cualquier otro cierre por seguridad (`cerrada_por` que no sea `ninguno`, `orden` ni `ejercicio`) sin frase propia en esta tabla | `valvula/state` con `estado`=`cerrada` | «No tengo visibilidad de por qué cerré el agua; por seguridad la mantengo cerrada hasta que alguien revise y pida abrirla.» |
 | 11 | Volvió la lectura y el agua sigue cerrada por `sondas` | `valvula/state` con `estado`=`cerrada` y `cerrada_por`=`sondas`; `visibilidad` con `vref` y `lector` en `ok` y `ciego`=false; ninguna sonda activa sin lectura; todo durante 15 s seguidos | «Ya puedo leer las sondas de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 
-Si dos causas se dan a la vez, sale la de número menor, con una excepción: con `lector`=`falla`, la 5 y la 6 ganan a la 3 y la 4
-(P48). La 1 y la 2 siguen ganando. La excepción se mantiene mientras `lector` diga `sin_dato` después de una `falla`. La 10 y la 11
+**Agua que puede estar abierta (P50).** Con `estado` de `valvula/state` en `cerrada` vale la frase de arriba, y en `cerrando`,
+también para la 5 y la 8, que dicen «cierro». Con cualquier otro `estado`, o si el hub todavía no lo conoce, estas filas dicen lo
+siguiente. La 1, la 3 y la 7 en `cerrando`: regla (j).
+
+| # | Frase con el agua que puede estar abierta |
+|---|---|
+| 1 | «No tengo visibilidad de las sondas de fuga; ojo: el agua puede estar abierta, revisa la válvula.» |
+| 3 | «No tengo visibilidad de si las sondas de fuga leen bien; ojo: el agua puede estar abierta, revisa la válvula.» |
+| 5 | «No tengo visibilidad del nivel, la presión ni las sondas, y la bomba no vuelve a arrancar sola; ojo: el agua puede estar abierta, revisa la válvula.» |
+| 7 | «No tengo visibilidad de si la fuga ya se arregló; ojo: el agua puede estar abierta, revisa la válvula.» |
+| 8 | «No tengo visibilidad de cuánto más podré vigilar con la batería casi vacía; ojo: el agua puede estar abierta, revisa la válvula.» |
+
+Si dos causas se dan a la vez, sale **primero la 7** (P50) y después la de número menor, con una excepción: con `lector`=`falla`,
+la 5 y la 6 ganan a la 3 y la 4 (P48). La 1 y la 2 siguen ganando a esas cuatro. La excepción se mantiene mientras `lector` diga `sin_dato` después de una `falla`. La 10 y la 11
 nunca se dan a la vez: con las condiciones de la 11 no sale la 10, y durante sus 15 s se queda la frase que había. Con la válvula
 en `abierta`, `cerrando`, `abriendo`, `desconocida` o `falla` no sale ninguna de las dos, porque dirían que el agua está cerrada:
 quedan los avisos `movimiento_manual` y `falla_valvula`.
@@ -2331,6 +2429,10 @@ quedan los avisos `movimiento_manual` y `falla_valvula`.
 | FR-VIG-09 | Hub y HA con cada caso de la tabla de frases, uno por uno (publicar `valvula/state`, el evento o `nivel`/`bateria` que dice la columna 3 desde otro cliente MQTT) | La frase de la columna 4, igual en Telegram, en la tablet y en troubleshooting, en ≤ 1 min; sin códigos, sin `0x` ni voltios; una sola frase por episodio | Frases distintas por vía; la frase dos veces por el mismo episodio; un código en la frase; unidades que no sean galones | host (tabla del FSD = `ha/avisos_texto.yaml`) + field |
 | FR-VIG-09 | Hub: la referencia y el lector vuelven con la casa abierta y con la cerrada; `sin_dato` en medio de una falla; los retenidos en cualquier orden; nodo sin `visibilidad`; 0x4A caído con la referencia en falla; vuelve la lectura con el agua cerrada por `sondas`, sin ninguna sonda en falla y con una | La frase de la tabla; el fin sale solo; con el 0x4A caído, la 5 o la 6; con el agua cerrada, la 11, y la 2 si queda una sonda sin lectura | Terminar con `sin_dato`; una frase pegada tras `ok`; la 10 con la lectura de vuelta; la 11 con el agua abierta o sin `visibilidad` | host + field |
 | FR-VIG-09 | Hub, frases 10 y 11: `cerrada_por`=`sondas` y la lectura de vuelta con la válvula en `abierta` (palanca) y en `falla` (no llegó el final); dos sondas con un cable flojo, 25 s sin lectura y 10 s con lectura, durante 5 min; con `ok` retenido, un `falla_vref` sin `edad_s`, con 9 s y con 10 s | Ninguna de las dos con la válvula abierta o en `falla`; una sola frase 1 en los 5 min; la 3 con los dos primeros eventos y nada con el tercero | «Mantengo el agua cerrada» con la válvula sin cerrar; la 11 antes de 15 s seguidos | host |
+| FR-VIG-10 | HA con un `evento` `fuga` y uno `falla_valvula` del tópico del nodo: con `ts`, sin `ts`, con `edad_s`=3600 y los dos juntos; el mismo evento dos veces en 5 s; `valvula/state` retenido con `bloqueo_fuga`=true, y con `estado`=`falla`, al arrancar HA sin haber recibido el evento, y al arrancar otra vez; HA encendido, `valvula/state` pasa a `bloqueo_fuga`=true, o a `falla`, y el evento no llega nunca, llega a los 5 s, o llega 60 s después del aviso con su `ts`; el evento llega 0,2 s antes que el estado; el evento `fuga` y luego `estado`=`falla` con su evento perdido; el broker se cae y vuelve con el mismo bloqueo; la sonda 1 y, 10 min después, la 3, con el mismo bloqueo; un evento viejo de la cola con `bloqueo_fuga`=false, y después una fuga nueva; sin hub | Un aviso por evento, con el texto del yaml y la hora de RD en que ocurrió; uno por el retenido, y ninguno al arrancar otra vez; sin el evento, uno en ≤ 1 min desde el cambio de estado, y ninguno más si llega después; uno con el evento 0,2 s antes; dos con `fuga` y `falla` sin evento; ninguno más al volver el broker; dos con las sondas 1 y 3; la fuga nueva avisa | Sin aviso; dos por el mismo evento; dos avisos por estado en un episodio; la hora de llegada en vez de la del evento; una orden al nodo | host + field |
+| FR-VIG-09 | Hub, P50: fuga con cada una de las otras causas a la vez y con una sonda que alterna 5 s mal y 5 s bien; fuga y luego `cerrada_por`=`sondas`; cada fila de «Agua que puede estar abierta» con cada `estado` de la válvula; vuelve la luz con `cerrada_por`=`bateria`; `ciego`=true antes de `config/state` | Siempre la 7 con `bloqueo_fuga`; la frase de agua abierta en cada estado que no sea `cerrada` ni `cerrando`, y con el estado sin conocer; la 8 hasta que el nodo reabra; la 1, la 3 y la 5, y no la 2, la 4 ni la 6 | La fuga tapada; «mantengo el agua cerrada» con la válvula sin cerrar; la 10 mientras espera la batería | host |
+| FR-VIG-09 | Hub, P50: fuga con `cerrando` durante 8, 30 y 60 s, y luego `cerrada` o `falla`; cierre por batería, palanca a `abierta` y vuelve la luz; lo mismo con `falla` | Con 8 y 30 s, una sola frase, la del estado final, en ≤ 1 min desde `cerrada` o `falla`; con 60 s, la de agua abierta a los 45 s y después la del estado final; la 8 termina al volver la luz | «Mantengo el agua cerrada» en `cerrando`; la 8 pegada con la luz de vuelta y la válvula sin cerrar | host |
+| FR-VIG-09 | Hub, regla (i): causas que alternan cada 3, 5 y 10 s; dos sondas fallan 1 s, se abre la casa y queda una floja; la válvula pasa de `cerrada` a `abierta` a los 40 s | Una frase en ≤ 1 min, de una causa vista en los últimos 15 s, con la válvula y la casa de ese momento | «Mantengo el agua cerrada» con la casa abierta, o con la válvula abierta | host |
 | FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con la casa cerrada (o la bomba cortada), el nivel quieto (≤ 2 cm) y 66 gal de entrada; (a2) lo mismo con la casa abierta y la bomba permitida; (a3) lo mismo sin las señales `casa_cerrada` ni `bomba/state`; (a4) como (a) pero con un periodo permitido (`consumo_permitido`) que cubre todo el día; (b) como (a) con 40 gal; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 66 gal; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída; (i) como (c) pero con la casa abierta y la bomba permitida; (j) como (c) pero con una semana de las dos cubierta por periodos permitidos (o con la casa abierta); (k) como (c) pero con una semana de las dos con solo 12 h sin consumo, y la misma con 30 h | (a) `nivel_atascado` en ≤ 1 h con la hora; (a2), (a3) y (a4) ningún aviso; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (i), (j) y (k, con 12 h) ningún aviso, y (k, con 30 h) `nivel_deriva`; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (a2), (a3), (a4), (b), (d), (f), (i), (j) o (k con 12 h); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
 | FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false que HA recibe al reconectar (una vez con HA caído 2 h, y otra reconectando HA o el broker menos de 60 s después de una publicación `valido`=false) | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
@@ -2344,7 +2446,7 @@ quedan los avisos `movimiento_manual` y `falla_valvula`.
 
 ## Apéndice A — Constantes
 
-Ver §4.4 (D1–D18, P1–P49, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
+Ver §4.4 (D1–D18, P1–P52, H-93, H-95, H-96) y §19. Los valores numéricos normativos salen de
 esas dos tablas, de las restricciones de §2.2 (por ejemplo la referencia de los lazos,
 3,0–3,6 V y 5 s) o del propio requisito cuando el propietario lo fijó en él (por ejemplo
 FR-BOM-10). Hora (G6): servidor principal `sntp_host` o, vacío, `mqtt_host`, y respaldo

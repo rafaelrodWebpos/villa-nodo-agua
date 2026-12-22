@@ -603,3 +603,11 @@ El revisor independiente dio OPEN a los dos (`bbca240` y `6edd744`) y dejó esto
 - **N2 · Frase vieja por el tope de 45 s.** Puede salir la 1, «mantengo el agua cerrada», con la casa y el agua ya abiertas, y corregirse a los 92 s. Contar solo las causas vistas en los últimos 12 a 15 s.
 - **N3 · Pruebas que faltan:** no reiniciar `peor` al abrir otra ventana, no borrar `t0` cuando el tope calla, el orden 7 a 10 de `_GRAVEDAD`, `falla` que no borra `memo_fin` y `sin_dato` que bloquea la inferencia de la válvula.
 - **N4 · `falla_vref` entre `ciego`=true y `config/state`:** sale la 4, «solo aviso», con el agua cerrada, y se queda. Con `vis_ciego`=true, tomar `vref_cerrada`=true.
+
+## FSD 0.8.38: SHUT y corrección (21-dic-2026, noche)
+
+El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alto. Rafael contestó por medio del PM «1 a, 2 a, 3 a»: las lecturas buenas de un convertidor caído cuentan para la fuga (P52), plazos ≤ 8 s y ≤ 6 s, y la frase de batería termina también si la válvula ya no está cerrada y volvió la luz. Los seis medios y los bajos están corregidos en el texto; la segunda revisión (`fa326b0`) dio otro SHUT por un solo medio: el evento de fuga perdido con HA encendido no daba aviso. Corregido en FR-VIG-10; la tercera (`d3d8f82`) dio **OPEN** con cinco bajos de texto, ya cerrados.
+
+- **#231 (firmware, FR-PUB-06):** borrador, sin revisión independiente. Falta incluir `config/state` (la 0.8.38 ya lo pide).
+- **P52 (firmware):** hecho en host en la rama `agua/a22-fuga-convertidor`. Peor caso medido: 5,7 s desde el agua y 3,75 s desde que vuelve; a ratos, 11 s (2 s sí y 2 s no), 22 s (la mitad al azar) y 42 s (1 de cada 5).
+- **Hub y HA (P50, FR-VIG-10, N1 a N4):** rama `agua/a22-hub-p50`.

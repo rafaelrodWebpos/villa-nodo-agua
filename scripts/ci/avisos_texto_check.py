@@ -51,6 +51,15 @@ for r in fv:
     if not fr.endswith(".") or fr.count(".") != 1: err.append(f"frase {n}: debe ser una sola frase que termine en punto")
     if len(fr) > 260: err.append(f"frase {n}: demasiado larga ({len(fr)} caracteres)")
     if re.search(r"\d|0x|\bbar(es)?\b|\bkpa\b|\bmpa\b|\bvoltios?\b|\bmA\b|g_ciego|litros?|\b_?[a-z]+_[a-z_]+\b|\{", fr, re.I): err.append(f"frase {n}: lleva un código, número, unidad prohibida o marcador")
+# P50: la tabla «Agua que puede estar abierta» del FSD es igual a `frase_agua_abierta` del yaml
+k = fsd.find("| # | Frase con el agua que puede estar abierta |")
+abierta = {int(n): f for n, f in re.findall(r"^\| (\d+) \| «(.+?)» \|$", fsd[k:k + 2000], re.M)} if k >= 0 else {}
+if set(abierta) != {1, 3, 5, 7, 8}: err.append(f"la tabla de agua abierta del FSD debe traer las filas 1, 3, 5, 7 y 8, trae {sorted(abierta)}")
+del_yaml = {r.get("id"): r["frase_agua_abierta"] for r in fv if "frase_agua_abierta" in r}
+if del_yaml != abierta: err.append("frase_agua_abierta del yaml no es igual a la tabla de agua abierta del FSD")
+for n, fr in del_yaml.items():
+    if not re.match(r"^No tengo visibilidad de(l| si)? ", fr) or not fr.endswith("; ojo: el agua puede estar abierta, revisa la válvula."): err.append(f"frase de agua abierta {n}: debe ser «No tengo visibilidad de…; ojo: el agua puede estar abierta, revisa la válvula.»")
+    if len(fr) > 260 or re.search(r"\d|cerrad[ao]|cierro", fr): err.append(f"frase de agua abierta {n}: larga, con números o dice que el agua está cerrada")
 print(f"{len(t)} textos + {len(tl)} de lectura; {len(fv)} frases de visibilidad; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
 for x in err: print("::error title=avisos_texto::" + x)
 sys.exit(1 if err else 0)
