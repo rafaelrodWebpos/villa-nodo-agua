@@ -431,6 +431,10 @@ class FinDeLaReferencia(unittest.TestCase):
         h.llega(valv("cerrada", "fuga", bloqueo_fuga=False), segundos=60)
         self.assertEqual(h.ids(), [3, 7, 3])                                # la fuga primero (P50) y la referencia sigue caída
 
+    def test_de_cerrada_por_sondas_a_abierta_por_fuga_no_termina_la_referencia(self):   # revisión del 22-dic, N4
+        e = estado(CERRADA, valv("cerrada", "sondas"), VREF, valv("abierta", "fuga"))
+        self.assertTrue(e["vref"])
+
     def test_la_palanca_con_una_republicacion_en_medio(self):                         # B13 y B15
         for repeticiones in (0, 1, 3):                                     # sin red el estado llega ya en «abierta»
             pasos = [CERRADA, valv("cerrada", "sondas"), VREF, valv("abierta", "ninguno")]
@@ -524,6 +528,9 @@ class OrdenDeLosRetenidos(unittest.TestCase):
     CASOS = {
         "ciego por sondas ya arreglado": ([CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})],
                                           [ABIERTA, sonda(1, "seca"), sonda(2, "seca"), valv("abierta", "ninguno")], None),
+        "ciego ya arreglado, agua cerrada por orden": (                  # U18-6 desde P50 (revisión del 22-dic, N2)
+            [CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})],
+            [ABIERTA, sonda(1, "seca"), sonda(2, "seca"), valv("cerrada", "orden")], None),
         "ciego por sondas vigente": ([CERRADA, sonda(1, "abierta"), sonda(2, "abierta"), ("evento", {"tipo": "ciego"})], [], 1),
         "referencia, casa cerrada": ([CERRADA, valv("cerrada", "sondas"), VREF], [], 3),
         "referencia, casa abierta": ([ABIERTA, VREF], [], 4),

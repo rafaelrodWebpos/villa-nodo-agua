@@ -49,7 +49,7 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 |---|---|---|---|
 | 37 | La tarea de la pinza no está vigilada: si se cuelga, no se detecta la marcha en seco | El mismo trato que P54; y repetir NFR-WDT-A1 en banco | ALTO (firmware) |
 | 39 | Falta un síntoma para un solo convertidor muerto | Agregarlo en `diagnostico/sintomas.yaml` | BAJO |
-| 2 | El `ciego` todavía no le llega al propietario: la lógica de las frases está, pero el proceso del hub no está escrito (condición H2) | Escribir el proceso e instalarlo | ALTO (cosa de seguridad) |
+| 2 | El `ciego` todavía no le llega al propietario: el proceso del hub ya está escrito (H2), pero no instalado | Instalarlo cuando se cumplan sus condiciones | ALTO (cosa de seguridad) |
 | 35 | `check_config` de los paquetes de HA con la imagen de Home Assistant | Agregarlo a la CI | BAJO |
 | 3 | El medidor pasa de L a gal en HA con el mismo `unique_id` | Anotar en `ha/README.md` cómo arreglar las estadísticas, o cambiar el `unique_id` | MEDIO |
 | 14 | Textos de `eventos` y aviso `nivel_invalido` | El hub ya elige la frase por fila; los textos de eventos no cambiaron, y falta llevar `nivel_invalido` al hub (condición H3) | MEDIO |
