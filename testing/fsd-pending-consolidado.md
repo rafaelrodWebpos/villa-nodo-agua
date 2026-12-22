@@ -36,6 +36,9 @@ Las 9 están **decididas** por Rafael, directo en la sesión de AGUA. Falta el c
 **Estado del código (22-dic, tarde):** [41], [21] y [33] en el #243; [29] y [19] (frases 12 y 13) y el texto del FSD 0.8.42 en la
 rama `agua/frases-12-13`. [40] y [38] y el FSD 0.8.43 en el PR de firmware #245 (riesgo alto, sin instalar; la OTA aún sin conectar).
 
+**Tope del motor (decisión de Rafael, 22-dic, vía PM):** con la fuente floja y una causa activa (fuga, batería crítica o sondas sin
+lectura), el nodo sigue reintentando cerrar en cada arranque, sin tope. Es la conducta que ya había; sin cambio de código.
+
 **Decidido además por Rafael (directo, 22-dic):** cerrar el #224 (propuesta de la ronda 0.8.37); lo reemplazan #241 y #242. Cerrado.
 
 ## B. Texto del FSD o del plan

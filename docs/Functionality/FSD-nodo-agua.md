@@ -1322,7 +1322,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
   con el final «abierta» todavía puesto. La marca `cierre` se guarda en NVS al empezar a cerrar y se borra al llegar a «cerrada», al
   fallar el recorrido (V07), al abrir o al verse la palanca. Tras 3 reintentos que no llegan, el nodo deja de mover el motor y
   declara `falla_valvula` (V32). El tope es solo del cierre retomado: una causa activa (fuga, batería crítica o `g_ciego`) sigue
-  cerrando por V20, V22 o V24, como antes. Todo cierre se guarda antes de mover; si la NVS falla, se mueve igual (cerrar es el lado
+  cerrando por V20, V22 o V24, como antes, sin tope [user, 2026-12-22, por medio del PM]. Todo cierre se guarda antes de mover; si la NVS falla, se mueve igual (cerrar es el lado
   seguro) y la marca puede perderse o quedar puesta. Límite conocido: tras un rollback el firmware anterior no borra la marca. Riesgo aceptado: si durante el corte alguien abrió a mano,
   el nodo vuelve a cerrar.
 - **FR-VAL-07** [Must] [user] D5: con la válvula CERRADA, una orden `abrir` con alguna sonda
