@@ -2,6 +2,8 @@
 
 Documento, no código. Salen de la auditoría U-09 sobre el PR #215. Se cumplen **antes de instalar** el hub en la casa; la prueba en la villa es TC-VIG-A7.
 
+Lista única de todo lo que falta para instalar: `condiciones-instalar-agua.md`.
+
 **0. BLOQUEO: el hub NO se instala hasta que el nodo publique el fin de `falla_vref`** y que lo que queda retenido en el broker sea siempre lo vigente. El tópico `visibilidad` ya está en main (#222), pero **no está instalado en ningún nodo**. Falta: (a) FR-PUB-06 en el firmware (revisión del #222: con la red frenada, esp-mqtt reenvía un mensaje viejo después del nuevo y el broker se queda con el viejo, M1; una publicación rechazada se daba por hecha, M2), con el «autorizo» de Rafael para ese PR; (b) sus pruebas de banco TC-PUB-A7 y la de FR-IO-07. Sin eso la frase de la referencia se queda pegada, tapa a las causas 7, 8 y 9 y, pasados 7 días, la tablet solo dice «sin confirmar desde …» (U-17, N1).
 
 1. **El hub corre en la Pi** (decisión A = 1). Hoy `diagnostico/frases_visibilidad.py` es una biblioteca de host: falta el proceso que se suscribe al broker, llama a `aplicar` con cada mensaje del nodo y publica en `<base>/hub/frase` (retenido). Sin él no sale ninguna frase; el vigilante externo (FR-VIG-01) cubre la Pi caída.
