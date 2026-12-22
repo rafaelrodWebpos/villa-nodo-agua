@@ -2,6 +2,7 @@
 HA pequeño con reloj de 1 s: las colas de los scripts viven en memoria y un corte las borra; los estados vuelven con la última
 foto de `save_persistent_states`. Comprobado también en HA real (contenedor) antes de unir."""
 import ast
+import functools
 import pathlib
 import sys
 from datetime import datetime, timezone
@@ -20,6 +21,11 @@ AVISO, ENVIO = PAQ["script"]["agua_aviso"], PAQ["script"]["agua_aviso_envio"]
 LISTA = "sensor.agua_avisos_pendientes"
 
 
+ENV = jinja2.nativetypes.NativeEnvironment()
+ENV.filters["bool"] = lambda x: str(x).lower() in ("true", "on", "1")
+plantilla = functools.lru_cache(None)(ENV.from_string)
+
+
 class Obj:
     def __init__(self, **k):
         self.__dict__.update(k)
@@ -29,6 +35,10 @@ class Corte(Exception):
     pass
 
 
+class Fin(Exception):
+    """`stop`: termina el script entero, también desde un `if`."""
+
+
 class Ha:
     """`tarda`: segundos de villa_mensaje; `corta_en`: el paso (contado) en que se va la corriente."""
 
@@ -36,15 +46,14 @@ class Ha:
         self.t, self.tarda, self.sensor, self.corta_en = 1_800_000_000.0, tarda, sensor, corta_en
         self.lista = self.disco = None
         self.cola, self.telegram, self.paso, self.falla, self.canal = [], [], 0, 0, "off"
-        self.env = jinja2.nativetypes.NativeEnvironment()
-        self.env.filters["bool"] = lambda x: str(x).lower() in ("true", "on", "1")
+        self.notas, self.registro = {}, []
 
     def r(self, x, ctx):
         if isinstance(x, dict):
             return {k: self.r(v, ctx) for k, v in x.items()}
         if not isinstance(x, str) or "{" not in x:
             return x
-        out = self.env.from_string(x).render(
+        out = plantilla(x).render(
             now=lambda: datetime.fromtimestamp(self.t, timezone.utc), states=lambda e: self.canal,
             state_attr=lambda e, a: {LISTA: {"lista": self.lista}}[e][a], is_state=lambda e, v: v == ("on" if self.cola else "off"), **ctx)
         if isinstance(out, str):
@@ -63,6 +72,8 @@ class Ha:
             if "variables" in a:
                 for k, v in a["variables"].items():
                     ctx[k] = self.r(v, ctx)
+            elif "stop" in a:
+                raise Fin
             elif "event" in a:
                 assert a["event"] == "agua_aviso_pendiente"
                 if self.sensor:
@@ -95,9 +106,15 @@ class Ha:
                     raise RuntimeError("villa_mensaje")
                 self.t += self.tarda
                 self.telegram.append(self.r(a["data"], ctx))
+            elif a["action"] == "system_log.write":
+                assert a["continue_on_error"] is True and a["data"]["level"] == "error"
+                self.registro.append(a["data"]["message"])
+            elif a["action"] == "persistent_notification.dismiss":
+                self.notas.pop(self.r(a["data"], ctx)["notification_id"], None)
             else:
                 assert a["action"] == "persistent_notification.create"
-                self.telegram.append(self.r(a["data"], ctx))
+                d = self.r(a["data"], ctx)
+                self.notas[d["notification_id"]] = d["message"]
 
     def aviso(self, mensaje, **k):
         self.t += 0.01
@@ -108,7 +125,7 @@ class Ha:
             ctx = self.cola[0]
             try:
                 self.corre(ENVIO["sequence"], dict(ctx))
-            except RuntimeError:
+            except (RuntimeError, Fin):
                 pass
             self.cola.pop(0)
             n = None if n is None else n - 1
@@ -123,7 +140,7 @@ class Ha:
         self.reenvia("arranque")
 
     def textos(self):
-        return [m.get("detalle", m.get("message")) for m in self.telegram]
+        return [m["detalle"] for m in self.telegram]
 
 
 @pytest.mark.parametrize("salieron", range(6))
@@ -195,12 +212,45 @@ def test_sin_la_lista_el_aviso_sale_igual():
     assert ha.textos() == ["Fuga"]
 
 
-def test_sin_villa_mensaje_queda_en_las_notificaciones_y_sale_de_la_lista():
+@pytest.mark.parametrize("canal", ["unknown", "unavailable"])        # falta el script, o no carga
+def test_sin_villa_mensaje_sigue_pendiente_y_sale_al_volver(canal):
     ha = Ha()
-    ha.canal = "unknown"
-    ha.aviso("Fuga")
+    ha.canal = canal
+    ha.aviso("Fuga", hora="04:01")
+    ha.aviso("Batería", hora="04:02")
     ha.vacia()
-    assert len(ha.telegram) == 1 and ha.textos()[0].startswith("Fuga (No salió") and ha.lista == []
+    ha.reenvia()
+    ha.vacia()
+    assert ha.telegram == [] and len(ha.lista) == 2 and len(ha.notas) == 2   # una nota por aviso, sin repetirse
+    assert any(n.startswith("Fuga (04:01. No salió") for n in ha.notas.values())
+    ha.arranca()                                                 # ni un corte lo borra
+    ha.vacia()
+    assert ha.telegram == [] and len(ha.disco) == 2
+    ha.canal = "off"
+    ha.reenvia()
+    ha.vacia()
+    assert ha.textos() == ["Fuga", "Batería"] and ha.lista == ha.disco == [] and ha.notas == {}
+    assert [m["hora"] for m in ha.telegram] == ["04:01", "04:02"]
+
+
+def test_con_la_lista_llena_no_se_pierden_los_viejos():
+    """El canal se cuelga y entran 320: los 300 primeros quedan guardados, el resto sale sin guardar y lo dice el registro."""
+    ha = Ha(tarda=0)
+    todos = [f"Aviso {i}" for i in range(320)]
+    for m in todos:
+        ha.aviso(m)
+    assert [x["mensaje"] for x in ha.lista] == todos[:300] and len(ha.registro) == 20
+    assert len(ha.cola) <= ENVIO["max"]
+    ha.vacia()
+    assert ha.textos() == todos and ha.lista == []
+    ha.aviso("Otro")                                             # vaciada, vuelve a guardar
+    assert len(ha.lista) == 1 and len(ha.registro) == 20
+    ha = Ha(tarda=0)
+    for m in todos:
+        ha.aviso(m)
+    ha.arranca()
+    ha.vacia()
+    assert ha.textos() == todos[:300]
 
 
 def test_la_hora_es_la_del_aviso_no_la_del_reenvio():
@@ -214,7 +264,7 @@ def test_la_hora_es_la_del_aviso_no_la_del_reenvio():
 
 
 def test_quien_avisa_no_espera_el_envio():
-    assert AVISO["mode"] == ENVIO["mode"] == "queued" and AVISO["max"] >= 100 and ENVIO["max"] >= 200
+    assert AVISO["mode"] == ENVIO["mode"] == "queued" and AVISO["max"] >= 100 and ENVIO["max"] >= 400
     assert "villa_mensaje" not in str(AVISO["sequence"])
     for s in (AVISO, ENVIO):
         assert "variables" not in s                              # HA las calcularía al llegar, no al tocarle el turno
