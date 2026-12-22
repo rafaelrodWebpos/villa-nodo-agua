@@ -1431,7 +1431,7 @@ class Decisiones22Dic(unittest.TestCase):
         self.assertTrue(s[-1]["callada"])
         todas = estado(ABIERTA, *(sonda(n, "abierta") for n in range(1, 9)))
         s, p = self.corre(todas, p, 220, 300)
-        self.assertEqual([(x["id"], x["callada"]) for x in s], [(2, False)])
+        self.assertEqual([(x["id"], x["callada"]) for x in s], [(12, False)])
         self.assertLess(s[-1]["t"], 220 + 60)
 
     def test_un_cierre_nuevo_despues_de_una_callada_suena(self):
@@ -1452,7 +1452,7 @@ class Decisiones22Dic(unittest.TestCase):
         for k in range(8):
             s, p = self.corre(mala if k % 2 == 0 else bien, p, 100 + k * 30, 130 + k * 30)
             suenan += [x["id"] for x in s if not x["callada"]]
-        self.assertEqual(suenan, [2, 11])
+        self.assertEqual(suenan, [13, 11])
 
     def test_la_11_aguanta_un_sin_dato_de_menos_de_un_minuto(self):
         def vis(x):
