@@ -36,7 +36,7 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | H6 | Con dos nodos de agua, un sensor y un ayudante por nodo | No aplica con un solo nodo | A | Pi | mismas condiciones, punto 5 |
 | H7 | Instalar juntos los paquetes de `ha/README.md` (`agua`, `avisos_nodo`, `avisos_lectura`, `frases_visibilidad`, `mantenimiento_agua`, `estacion_tiempo` y el de la casa que genera `ha_agua.py`) y las vistas | Sin hacer | A, R | Pi | mismas condiciones, punto 7; `ha/README.md`, «Instalación» |
 | H8 | Antes de instalar HA: avisar el cambio de litros a galones del medidor (historial) | Sin hacer | A | Pi | `fsd_pending` «P07-8» |
-| H9 | Antes de conectar `nivel_deriva` al hub real: medir el ruido de la sonda de nivel | Sin medir | A, R | casa | `fsd-pending-consolidado.md` C2 |
+| H9 | Antes de conectar `nivel_deriva` al hub real: medir el ruido de la sonda de nivel | Sin medir | A, R | casa | `fsd-pending-consolidado.md` D [5] |
 
 ## 3. En la puesta en marcha (casa)
 
