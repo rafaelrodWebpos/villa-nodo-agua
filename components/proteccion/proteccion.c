@@ -410,6 +410,36 @@ static void orden(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     s->resp_rechazo = bom_rechazo_nombre(a.rechazo);
 }
 
+/* P54, FR-IO-08: sin medidas nuevas PROT_SIN_MEDIDAS_MS, los tres ADS cuentan como caídos (lado seguro) hasta
+ * PROT_MEDIDAS_VUELVEN entregas seguidas. El tiempo se suma por pasos, con tope: si se paró el nodo entero, no es
+ * la tarea de medidas (de eso se encarga el watchdog). */
+static void vigilar_medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
+{
+    uint32_t dt = e->t_ms - p->med_previo_ms;
+    p->med_previo_ms = e->t_ms;
+    if (e->hay_medidas) {
+        p->med_falta_ms = 0;
+        if (!p->sin_medidas || ++p->med_vueltas >= PROT_MEDIDAS_VUELVEN) {
+            p->sin_medidas = false;
+            medidas(p, e, s);
+            return;
+        }
+    } else {
+        if (p->med_falta_ms < PROT_SIN_MEDIDAS_MS) p->med_falta_ms += dt < PROT_PASO_TOPE_MS ? dt : PROT_PASO_TOPE_MS;
+        if (p->med_falta_ms >= PROT_SIN_MEDIDAS_MS) {
+            p->med_vueltas = 0;
+            p->sin_medidas = true;
+        }
+        if (!p->sin_medidas) return;
+    }
+    prot_entrada_t f = *e;                                     /* lo que llegue fresco aún cuenta para la fuga (P52) y para P53 */
+    for (int k = 0; k < ES_N_ADS; k++) {
+        f.ads_ok[k] = f.ads_repetida[k] = false;
+        f.ads_fresca[k] = e->hay_medidas && e->ads_fresca[k];
+    }
+    medidas(p, &f, s);
+}
+
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     s->n_ev = 0;
@@ -446,7 +476,7 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         aplicar_bom(p, e, BEV_PULSACION, s);
     }
     if (e->orden != PORD_NINGUNA && p->arrancado) orden(p, e, s);    /* FR-ORD-01 */
-    if (e->hay_medidas) medidas(p, e, s);
+    vigilar_medidas(p, e, s);
     if (e->hay_corriente) corriente(p, e, s);
     aplicar_val(p, e, VEV_TICK, s);                             /* V07 */
     if (p->arrancado) {                                         /* A11: al arrancar y en cada cambio */

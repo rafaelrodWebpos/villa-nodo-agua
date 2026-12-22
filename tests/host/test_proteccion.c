@@ -268,6 +268,74 @@ static void lector_caido(void)
     OK(m.p.val.estado == VAL_ABIERTA && !m.motor_movido_ms, "la palanca no manda");
 }
 
+static bool abre_ciega(sim_t *x)                               /* V25: el motivo es sondas_en_falla */
+{
+    prot_salida_t s = ordenar(x, PORD_ABRIR);
+    OK(s.resp_rechazo && !strcmp(s.resp_rechazo, "sondas_en_falla"), "rechazo %s", s.resp_rechazo ? s.resp_rechazo : "-");
+    return x->p.val.estado == VAL_ABRIENDO;
+}
+
+/* TC-IO-A9 (P54, FR-IO-08): la tarea de medidas deja de entregar. A los 5 s, como si cayeran los tres convertidores */
+static void entrega(sim_t *x, uint32_t cada_ms)                /* una sola entrega y vuelve a callar */
+{
+    x->pl.sin_medidas = false; correr(x, x->t + 250); x->pl.sin_medidas = true; correr(x, x->t + cada_ms - 250);
+}
+static void sin_medidas(void)
+{
+    for (int arr = 0; arr < 2; arr++) for (int reloj = 0; reloj < 2; reloj++) {   /* en marcha o desde el arranque; con desborde del reloj */
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+        if (reloj) x.base_ms = 0x100000000ull - 6000;
+        if (!arr) correr(&x, 3000);
+        uint32_t t0 = x.t; x.pl.sin_medidas = true;
+        correr(&x, t0 + 4700); OK(!x.p.sin_medidas && !x.motor_movido_ms, "falla antes de 5 s");
+        correr(&x, t0 + 20000);
+        OK(x.motor_movido_ms && x.motor_movido_ms - t0 <= 5500, "casa cerrada: cierra a los %u ms", x.motor_movido_ms - t0);
+        OK(x.p.val.estado == VAL_CERRADA && x.p.val.cerrada_por == VCP_SONDAS && !x.p.val.bloqueo_fuga, "%s", val_nombre_estado(x.p.val.estado));
+        for (int k = 0; k < 3; k++) OK(cuantos(&x, PEV_FALLA_ADC, k) == 1, "falla_adc %d: %d", k, cuantos(&x, PEV_FALLA_ADC, k));
+        for (int i = 1; i <= 8; i++) OK(cuantos(&x, PEV_FALLA_SONDA, i) == 1, "falla_sonda %d: %d", i, cuantos(&x, PEV_FALLA_SONDA, i));
+        OK(cuantos(&x, PEV_FALLA_VREF, 1) == 1 && cuantos(&x, PEV_CIEGO, 1) == 1, "falla_vref o ciego");
+        OK(!x.p.nivel_valido && !x.p.presion_valida && x.p.vis_lector.estado == PVIS_FALLA, "nivel, presión o lector siguen con el dato viejo");
+        OK(!abre_ciega(&x), "abre a ciegas con la casa cerrada");
+        x.pl.sin_medidas = false; correr(&x, x.t + 500); OK(x.p.sin_medidas, "vuelve con menos de 3 entregas");
+        correr(&x, x.t + 260); OK(!x.p.sin_medidas, "no vuelve con la 3.ª entrega");
+        correr(&x, x.t + 20000);
+        OK(!x.p.sin_medidas && x.p.nivel_valido && x.p.vis_lector.estado == PVIS_OK && !prot_g_ciego(&x.p), "no se recupera sola");
+        OK(x.p.val.estado == VAL_CERRADA, "reabre sola");
+    }
+    /* casa abierta: avisa y no mueve nada; 4,5 s sin entregas no son nada; ni una entrega cada 4 s */
+    static sim_t o; sim_iniciar(&o, &LIMPIO, 1.0);
+    o.p.cfg.casa_cerrada = false;
+    correr(&o, 3000); int n = o.n_log;
+    o.pl.sin_medidas = true; correr(&o, o.t + 4500);
+    for (int i = 0; i < 10; i++) entrega(&o, 4000);
+    OK(!o.p.sin_medidas && o.n_log == n, "un hueco corto da eventos: %d", o.n_log - n);
+    correr(&o, o.t + 60000); OK(o.p.sin_medidas && !o.motor_movido_ms, "casa abierta");
+    n = o.n_log;                                               /* una entrega cada 6 s: sigue en falla, sin repetir eventos */
+    for (int i = 0; i < 20; i++) { entrega(&o, 6000); OK(o.p.sin_medidas, "entregas sueltas la levantan"); }
+    OK(o.n_log == n, "repite eventos: %d", o.n_log - n);
+    o.pl.sonda[6] = MOJADA;                                    /* P52: lo poco que llega cuenta para la fuga */
+    for (int i = 0; i < 4; i++) entrega(&o, 6000);
+    OK(cuantos(&o, PEV_FUGA, 7) == 1 && o.p.val.bloqueo_fuga && o.motor_movido_ms, "no ve la fuga");
+    /* P53: callada con la última lectura mojada, no abre hasta que vuelva y lea seca */
+    static sim_t m; sim_iniciar(&m, &LIMPIO, 0.0);
+    m.p.cfg.casa_cerrada = false;
+    correr(&m, 3000); m.pl.sonda[5] = MOJADA; correr(&m, 3250); m.pl.sin_medidas = true; correr(&m, 12000);
+    OK(!m.p.val.bloqueo_fuga && !abre(&m), "abre con la última lectura mojada");
+    m.pl.sonda[5] = SECA; m.pl.sin_medidas = false; correr(&m, m.t + 1500); OK(abre(&m), "no abre al volver seca");
+    /* protección lenta: con pasos de hasta 250 ms el plazo sigue siendo 5 s */
+    for (uint32_t dt = 20; dt <= 250; dt += 230) {
+        prot_t p; prot_config_t c; prot_config_fabrica(&c); prot_iniciar(&p, &c, &LIMPIO, 0);
+        static prot_salida_t s; uint32_t t = 0;
+        while (!p.sin_medidas && t < 60000) { prot_entrada_t e = { .t_ms = t, .t_s = t / 1000, .flotador_agua = true, .red_presente = true }; prot_paso(&p, &e, &s); t += dt; }
+        OK(t >= 5000 && t <= 5500, "con pasos de %u ms detecta a los %u ms", dt, t);
+    }
+    /* el nodo entero parado (sin pasos) no es la tarea de medidas: al seguir no hay falla */
+    static sim_t d; sim_iniciar(&d, &LIMPIO, 1.0);
+    correr(&d, 3010); n = d.n_log;
+    for (int i = 0; i < 5; i++) { d.base_ms += 60000; correr(&d, d.t + 1010); }
+    OK(d.n_log == n && !d.motor_movido_ms, "un salto del reloj da falla: %d", d.n_log - n);
+}
+
 /* FR-PER-03: sonda 4 mojada desde antes del arranque, válvula abierta → CERRANDO ≤ 1,5 s */
 static void arranque_mojado(void)
 {
@@ -1360,10 +1428,10 @@ static void visibilidad(void)
     correr(&l, 15500); OK(VREF(l) == PVIS_OK, "un hueco corto no reinicia la cuenta");
     static sim_t h; sim_iniciar(&h, &LIMPIO, 1.0);
     correr(&h, 5000); h.pl.sin_medidas = true; correr(&h, 25000); h.pl.sin_medidas = false;
-    t = vis_hasta(&h, PVIS_OK, 45000);
-    OK(t >= 40000 && t <= 40300, "20 s sin lecturas no cuentan como buenas: ok a los %u ms", t);
+    t = vis_hasta(&h, PVIS_OK, 45000);                  /* P54: el hueco es falla y la terminan 3 entregas */
+    OK(t >= 40500 && t <= 40800, "20 s sin lecturas no cuentan como buenas: ok a los %u ms", t);
 
-    /* lo mismo desde falla y al borde de los 5 s: 2 y 4,5 s no reinician la cuenta; 6 y 20 s, sí. Un hueco nunca es falla */
+    /* lo mismo desde falla y al borde de los 5 s: 2 y 4,5 s no reinician la cuenta; 6 y 20 s, sí (P54) */
     static const uint32_t HUECO[] = { 2000, 4500, 6000, 20000 };
     for (int i = 0; i < 4; i++) {
         static sim_t g; sim_iniciar(&g, &LIMPIO, 1.0);
@@ -1372,9 +1440,10 @@ static void visibilidad(void)
         correr(&g, t0 + 8000); g.pl.sin_medidas = true; correr(&g, g.t + HUECO[i]); g.pl.sin_medidas = false;
         uint32_t base = HUECO[i] > 5000 ? g.t : t0;
         t = vis_hasta(&g, PVIS_OK, base + 25000);
-        OK(t - base >= 15000 && t - base <= 15300, "hueco de %u ms: ok a los %u", HUECO[i], t - base);
+        uint32_t vuelve = HUECO[i] > 5000 ? 500 : 0;    /* P54: 3 entregas para volver */
+        OK(t - base >= 15000 + vuelve && t - base <= 15300 + vuelve, "hueco de %u ms: ok a los %u", HUECO[i], t - base);
         g.pl.sin_medidas = true;
-        OK(vis_hasta(&g, PVIS_FALLA, g.t + 20000) == UINT32_MAX, "un hueco no es una falla");
+        OK(vis_hasta(&g, PVIS_FALLA, g.t + 4500) == UINT32_MAX && LECTOR(g) == PVIS_OK, "un hueco corto no es una falla");
         g.pl.sin_medidas = false;
         OK(vis_hasta(&g, PVIS_FALLA, g.t + 3000) == UINT32_MAX && VREF(g) == PVIS_OK, "ni al volver");
     }
@@ -1445,6 +1514,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "eje_saltos")) eje_saltos();
     else if (!strcmp(c, "eje_reinicio")) eje_reinicio();
     else if (!strcmp(c, "lector_caido")) lector_caido();
+    else if (!strcmp(c, "sin_medidas")) sin_medidas();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;
