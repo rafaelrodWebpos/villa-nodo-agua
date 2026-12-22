@@ -171,6 +171,11 @@ automation:
       - repeat:
           for_each: "{{ state_attr('sensor.agua_avisos_pendientes', 'lista') }}"
           sequence:
+            # con más de 24 h sin salir: 1 vez al día (mediodía) y al arrancar; nunca se descarta (decisión del 22-dic)
+            - condition: template
+              value_template: >-
+                {{ trigger.id == 'arranque' or (now().hour == 12 and now().minute < 10)
+                   or as_timestamp(now()) - (repeat.item.id | int(0)) / 1000000 < 86400 }}
             - action: script.turn_on
               target:
                 entity_id: script.agua_aviso_envio

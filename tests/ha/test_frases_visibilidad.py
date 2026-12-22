@@ -117,7 +117,7 @@ def test_una_vez_por_episodio_aunque_el_broker_reentregue_el_retenido():
 
 def test_la_frase_que_reemplaza_sale_y_el_episodio_nuevo_tambien():
     sal = hub((100, *CERRADA), (100, *AGUA), (101, "fuga/1", {"estado": "abierta"}), (200, "fuga/2", {"estado": "abierta"}),
-              (300, "fuga/1", {"estado": "seca"}), (300, "fuga/2", {"estado": "seca"}), (900, "fuga/1", {"estado": "abierta"}))
+              (300, "fuga/1", {"estado": "seca"}), (300, "fuga/2", {"estado": "seca"}), (4000, "fuga/1", {"estado": "abierta"}))     # pasada la hora: antes, la sonda floja no repite
     ha = Ha()
     for s in sal:
         ha.llega(s)
@@ -195,6 +195,14 @@ def test_no_reenvia_lo_que_no_es_una_frase(topic, payload):
     ha = Ha()
     ha.llega(payload, topic)
     assert ha.mensajes == []
+
+
+def test_la_frase_callada_va_a_la_tablet_y_no_a_telegram():
+    ha = Ha()
+    ha.llega({"id": 2, "frase": "x", "episodio": 9, "callada": True})
+    assert ha.mensajes == []
+    ha.llega({"id": 2, "frase": "x", "episodio": 10, "callada": False})
+    assert ha.mensajes == ["x"]
 
 
 def test_el_paquete_solo_reenvia_sin_ordenes():

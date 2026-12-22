@@ -1,11 +1,12 @@
 # Paquete de Home Assistant: la frase de visibilidad del nodo de agua (FSD FR-VIG-09, A-19, P46; P07-4).
 # El hub (diagnostico/frases_visibilidad.py) calcula la frase con lo que el nodo ya publica y la publica en
 # «<sitio>/<zona>/agua-<id>/hub/frase», retenida:
-#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>,"activas":{…},"tapadas":["…"],"declarada":false}
+#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>,"activas":{…},"tapadas":["…"],"declarada":false,"callada":false,"sonda_avisada":<ms>,"sonda":"3"}
 # `activas` es la memoria del hub para sus reinicios: HA no la usa. Si solo cambia ella, el hub publica otra vez con el
 # mismo `episodio` y no sale otro mensaje (U18-4).
 # `tapadas` son los textos cortos de las causas que tapa la frase de la fuga (P55). Van solo a la tablet: si cambian, el
 # `episodio` es el mismo y Telegram no repite nada.
+# `callada`=true (sonda floja que vuelve antes de 1 h): la tablet la muestra y Telegram no la repite.
 # Al terminar el episodio publica {"id":null,"frase":"",…}. HA NO decide nada: solo reenvía esa misma frase.
 #   - Telegram: script.agua_aviso (script.villa_mensaje o, si falta, notificación de HA), una vez por `episodio`
 #     (el ayudante `agua_frase_episodio` evita repetirla cuando HA se reinicia y el broker reentrega el retenido).
@@ -60,6 +61,7 @@ automation:
           {{ trigger.topic.split('/')[2].startswith('agua-')
              and trigger.payload_json is defined and trigger.payload_json is mapping
              and trigger.payload_json.get('frase') is string and trigger.payload_json.get('frase') != ''
+             and trigger.payload_json.get('callada') is not sameas true
              and trigger.payload_json.get('episodio') is number
              and trigger.payload_json.get('episodio') | int(0) != states('input_number.agua_frase_episodio') | int(0) }}
     actions:
