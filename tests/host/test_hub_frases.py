@@ -229,6 +229,15 @@ class BrokerAtrasado(unittest.TestCase):
         self.assertEqual(a.salidas[-1][1]["episodio"], dada["episodio"])
         self.assertNotIn(None, [s["id"] for _, s in a.salidas[1:]])
 
+    def test_una_fuga_que_solo_dice_un_retenido_sale_en_el_acto(self):          # 4.ª revisión
+        b = Banco().arrancado(*SECO, ("fuga/3", {"estado": "abierta"}))
+        b.pasan(30)
+        vieja = b.salidas[-1][1]
+        self.assertEqual(vieja["id"], 2)
+        c = Banco().arrancado(*SECO, FUGA, ("hub/frase", vieja), retenido=True)      # el hub murió antes de publicarla
+        c.pasan(45)
+        self.assertEqual(c.salidas[-1][1]["id"], 7)
+
     def test_haber_oido_al_nodo_antes_del_corte_no_vale_despues(self):
         a = Banco().arrancado(*SECO, FUGA)
         a.pasan(30)

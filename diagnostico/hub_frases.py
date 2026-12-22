@@ -14,7 +14,8 @@ Se suscribe a lo que el nodo ya publica (FSD §13.1), calcula la frase y la publ
     baja por una menos grave hasta haber visto del nodo todos los tópicos de PRUEBA. Un retenido no vale: el broker
     puede haber vuelto atrasado (corte de luz), vacío o con la ACL incompleta. Cuentan los mensajes en vivo, o los
     retenidos pedidos otra vez REPEDIR_S después de oír al nodo (`nivel`, cada 60 s).
-    Una avería nueva sale igual si ya se vieron la válvula y la casa. Si faltan datos, lo dice en el registro.
+    **La duda solo frena las buenas noticias:** una avería más grave sale en el acto, venga de donde venga; otra menos
+    grave, si ya se vieron la válvula y la casa. Si faltan datos, lo dice en el registro.
   - Para olvidar un nodo retirado: con el hub andando, borrar su retenido `hub/frase` (publicarlo vacío).
   - Guarda en disco (STATE_DIRECTORY) su última salida y los eventos del arranque: un corte de luz que deje al
     broker con datos viejos no repite el aviso, y un evento ya confirmado al broker no se pierde.
@@ -244,14 +245,15 @@ def _episodio(dato):
 
 
 def _sin_buena_noticia(n, salida, previo):
-    """(salida, previo) mientras faltan datos: nunca un fin ni un «ya pasó»; una avería nueva y comprobada sí. La fuga
-    (P50) no se tapa sin ver la válvula: con `valvula/state` visto, otra frase quiere decir que ya no hay bloqueo."""
+    """(salida, previo) mientras faltan datos: nunca un fin ni un «ya pasó». Una avería MÁS grave sale aunque solo la
+    diga un retenido (equivocarse ahí es del lado seguro); una menos grave, solo vistas la válvula y la casa."""
     viejo = n["previo"]
     if salida is None or viejo is None:
         return salida, previo
+    nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
+    mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
-    necesita = {"valvula/state"} if salida["id"] == 7 else {"valvula/state", "config/state"}
-    if salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA and necesita <= n["vistos"]:
+    if mas_grave or (nueva and {"valvula/state", "config/state"} <= n["vistos"]):
         texto = fv.frases()[viejo["id"]]["lista"] if viejo["id"] is not None else None
         tapadas = list(dict.fromkeys([*salida["tapadas"], *([texto] if texto else [])]))     # la anterior no se olvida
         return {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
