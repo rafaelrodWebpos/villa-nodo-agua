@@ -1,7 +1,7 @@
 # Paquete de Home Assistant: la frase de visibilidad del nodo de agua (FSD FR-VIG-09, A-19, P46; P07-4).
 # El hub (diagnostico/frases_visibilidad.py) calcula la frase con lo que el nodo ya publica y la publica en
 # «<sitio>/<zona>/agua-<id>/hub/frase», retenida:
-#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>,"activas":{…},"tapadas":["…"]}
+#   {"id":1,"causa":"dos_o_mas_sondas_sin_lectura","frase":"No tengo visibilidad de …","episodio":<época ms, creciente>,"t":<época s>,"activas":{…},"tapadas":["…"],"declarada":false}
 # `activas` es la memoria del hub para sus reinicios: HA no la usa. Si solo cambia ella, el hub publica otra vez con el
 # mismo `episodio` y no sale otro mensaje (U18-4).
 # `tapadas` son los textos cortos de las causas que tapa la frase de la fuga (P55). Van solo a la tablet: si cambian, el
@@ -40,6 +40,7 @@ template:
         attributes:
           episodio: "{{ trigger.payload_json.get('episodio', 0) }}"      # ms; la tablet muestra desde cuándo (hora de RD)
           fila: "{{ trigger.payload_json.get('id') | int(0) }}"           # fila de la tabla; 0 = sin causa (U18-2)
+          declarada: "{{ trigger.payload_json.get('declarada') is sameas true }}"   # el nodo la dice ahora (N3)
           tapadas: >-
             {%- set t = trigger.payload_json.get('tapadas') -%}
             {{ (t | select('string') | list) if t is iterable and t is not string and t is not mapping else [] }}
