@@ -973,7 +973,7 @@ class SoloFrases(unittest.TestCase):
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde"})
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1420,6 +1420,20 @@ class Decisiones22Dic(unittest.TestCase):
         self.assertGreater(s[-1]["episodio"], ep)
         s, p = self.corre(mala, p, 3800, 3900)
         self.assertEqual(s, [])
+
+    def test_callada_y_despues_caen_las_demas_suena_en_el_acto(self):
+        s, p = self.corre(estado(ABIERTA, sonda(3, "abierta")), self.floja(), 180, 220)
+        self.assertTrue(s[-1]["callada"])
+        todas = estado(ABIERTA, *(sonda(n, "abierta") for n in range(1, 9)))
+        s, p = self.corre(todas, p, 220, 300)
+        self.assertEqual([(x["id"], x["callada"]) for x in s], [(2, False)])
+        self.assertLess(s[-1]["t"], 220 + 60)
+
+    def test_un_cierre_nuevo_despues_de_una_callada_suena(self):
+        s, p = self.corre(estado(ABIERTA, sonda(3, "abierta")), self.floja(), 180, 220)
+        cierre = (ABIERTA, valv("cerrada", "sondas"), ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False}))
+        s, p = self.corre(estado(*cierre, sonda(3, "seca"), sonda(4, "seca")), p, 220, 300)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (11, False))
 
     def test_si_el_reloj_retrocede_no_se_calla(self):
         p = self.floja()

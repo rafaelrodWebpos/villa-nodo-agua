@@ -33,7 +33,8 @@ Reglas (FR-VIG-09):
     Sin prueba de fin la causa se mantiene (lado seguro).
   - Sonda floja (decisión del 22-dic): si la fila 2 de LA MISMA sonda (la única sin lectura) vuelve, tras un fin o tras la 8,
     10 u 11, antes de SONDA_S desde su último Telegram, sale con `callada`=true (la tablet la muestra, HA no manda Telegram),
-    y la 11 que la sigue, igual. Si sigue callada al cumplirse la hora, sale otra vez y suena. Una causa más grave no se calla.
+    y la 11 que la sigue, igual si ya sonó una 11 en ese mismo cierre. Si sigue callada al cumplirse la hora, o quedan sin
+    lectura otras sondas además de esa, sale otra vez y suena. Una causa más grave no se calla.
     `sonda_avisada` (ms) y `sonda` van en `hub/frase` para los reinicios.
   - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
   - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
@@ -351,7 +352,7 @@ _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", 
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
                  "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False,
                  "callada": False, "sonda_avisada": 0, "sonda": None,
-                 "sin_dato_desde": None}
+                 "sin_dato_desde": None, "once_sono": False, "otra_desde": None}
 _TABLA = []
 
 
@@ -434,8 +435,16 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
                 sale = grave
     ms = int(ahora * 1000)
     en_la_hora = prev["sonda_avisada"] > 0 and 0 <= ms - prev["sonda_avisada"] < SONDA_S * 1000
-    if sale == "-" and prev["callada"] and not en_la_hora and (fila, ab) == (prev["id"], prev["abierta"]):
-        sale = fila                      # sigue ahí al cumplirse la hora (o el reloj retrocedió): ahora sí suena
+    sin = {k for k, v in estado["sondas"].items() if v in _SIN_LECTURA}
+    if not (estado["valvula"] == "cerrada" and estado["cerrada_por"] == "sondas"):
+        prev["once_sono"] = False        # otro cierre: su «ya puedo leer» tiene que sonar
+    if prev["callada"] and prev["id"] == 2 and sin - {prev["sonda"]}:     # ya no es solo la sonda floja
+        prev["otra_desde"] = reloj if prev["otra_desde"] is None else prev["otra_desde"]
+    else:
+        prev["otra_desde"] = None
+    otra = prev["otra_desde"] is not None and reloj - prev["otra_desde"] >= ESTABILIZACION_S
+    if sale == "-" and prev["callada"] and (otra or not en_la_hora) and (fila, ab) == (prev["id"], prev["abierta"]):
+        sale = fila                      # sigue ahí al cumplirse la hora, o ya son otras sondas: ahora sí suena
     if sale == "-":
         antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
         cambio = cambio or prev["tapadas"] != antes
@@ -444,13 +453,15 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["declarada"] = dec
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
-    sin = [k for k, v in estado["sondas"].items() if v in _SIN_LECTURA]
-    una = sin[0] if len(sin) == 1 else None
+    una = next(iter(sin)) if len(sin) == 1 else None
     vuelve = sale == 2 and prev["id"] in (None, 8, 10, 11) and una is not None and una == prev["sonda"]
-    sigue = sale == 11 and prev["id"] == 2 and prev["callada"]
+    sigue = sale == 11 and prev["id"] == 2 and prev["callada"] and prev["once_sono"]
     prev["callada"] = en_la_hora and (vuelve or sigue)
     if sale == 2 and not prev["callada"]:
         prev["sonda_avisada"], prev["sonda"] = ep, una
+    if sale == 11 and not prev["callada"]:
+        prev["once_sono"] = True
+    prev["otra_desde"] = None
     prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
     prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
     prev["declarada"] = declarada(estado, sale)
