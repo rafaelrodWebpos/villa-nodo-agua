@@ -970,9 +970,10 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar", "lector_visto", "declarada"})
+                                     "tapadas", "sembrar", "lector_visto", "declarada",
+                                     "callada", "sonda_avisada", "sin_dato_desde"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1364,6 +1365,50 @@ class MenoresU18(unittest.TestCase):
         atrasado = ("evento", {"tipo": "falla_vref", "edad_s": 0})
         self.assertEqual(sale(CERRADA, ok, atrasado), 3)          # puede ser un firmware sin el tópico: se avisa
         self.assertIsNone(sale(CERRADA, ok, atrasado, ok))
+
+
+class Decisiones22Dic(unittest.TestCase):
+    def corre(self, e, previo, desde, hasta):
+        salidas = []
+        for t in range(desde, hasta):
+            o, previo = fv.evaluar(e, previo, t)
+            salidas += [o] if o else []
+        return salidas, previo
+
+    def test_la_sonda_floja_solo_suena_una_vez_por_hora(self):
+        mala, bien = estado(ABIERTA, sonda(3, "abierta")), estado(ABIERTA, sonda(3, "seca"))
+        s, p = self.corre(mala, None, 100, 130)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))
+        primera = s[-1]["episodio"]
+        s, p = self.corre(bien, p, 130, 160)
+        self.assertEqual((s[-1]["id"], s[-1]["sonda_avisada"]), (None, primera))
+        p = fv.previo_desde_retenido(s[-1])                       # reinicio del hub: la hora no se pierde
+        s, p = self.corre(mala, p, 160, 200)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, True))
+        s, p = self.corre(bien, p, 200, 240)
+        s, p = self.corre(mala, p, 3800, 3840)                    # pasada la hora, vuelve a sonar
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))
+
+    def test_una_causa_mas_grave_nunca_se_calla(self):
+        s, p = self.corre(estado(CERRADA, sonda(3, "abierta")), None, 100, 130)
+        s, p = self.corre(estado(CERRADA, sonda(3, "seca")), p, 130, 160)
+        s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "abierta")), p, 160, 200)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (1, False))
+        s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "seca")), p, 200, 240)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))     # venía de otra frase, no de un fin
+
+    def test_la_11_aguanta_un_sin_dato_de_menos_de_un_minuto(self):
+        def vis(x):
+            return ("visibilidad", {"vref": x, "lector": x, "ciego": False})
+        base = (CERRADA, valv("cerrada", "sondas"), sonda(1, "seca"), sonda(2, "seca"))
+        s, p = self.corre(estado(*base, vis("ok")), None, 0, 30)
+        self.assertEqual(s[-1]["id"], 11)
+        s, q = self.corre(estado(*base, vis("sin_dato")), p, 30, 30 + fv.SIN_DATO_S - 1)
+        self.assertEqual([x["id"] for x in s if x["id"] != 11], [])
+        s, q = self.corre(estado(*base, vis("ok")), q, 90, 130)
+        self.assertEqual([x for x in s if x["episodio"] != q["episodio"]], [])
+        s, _ = self.corre(estado(*base, vis("sin_dato")), p, 30, 120)     # si dura más, sale la 10
+        self.assertEqual(s[-1]["id"], 10)
 
 
 if __name__ == "__main__":
