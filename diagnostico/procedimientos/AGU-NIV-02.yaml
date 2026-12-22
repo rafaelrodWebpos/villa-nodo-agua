@@ -52,4 +52,4 @@ piezas: ["multímetro", "destornillador plano pequeño", "limpiador de contactos
          "pasacable de goma", "termocontráctil con adhesivo", "bolsita de sílica"]
 prueba_banco:
   id: TB-DIAG-NIV-02
-  provoca: "El MCP4728 alterna 1,8 V (12 mA) 60 s y 0 V (0 mA) 15 s, 5 veces seguidas (más de 3 cambios en una hora)."
+  provoca: "El MCP4728 alterna 1,8 V (12 mA) 70 s y 0 V (0 mA) 70 s, 5 veces seguidas (más de 3 cambios en una hora)."

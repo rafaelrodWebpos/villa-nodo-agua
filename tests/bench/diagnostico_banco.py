@@ -13,7 +13,7 @@ después se deja el lazo en 12 mA y se pide deshacer el paso físico, si lo hubo
 
 Casos (el id es el `prueba_banco.id` de cada diagnostico/procedimientos/AGU-NIV-nn.yaml):
   "TB-DIAG-NIV-01"  12 mA 60 s y luego 0 mA 120 s                         → AGU-NIV-01 (fija)
-  "TB-DIAG-NIV-02"  12 mA 60 s / 0 mA 15 s, 5 veces                       → AGU-NIV-02 (intermitente)
+  "TB-DIAG-NIV-02"  12 mA 70 s / 0 mA 70 s, 5 veces                       → AGU-NIV-02 (intermitente)
   "TB-DIAG-NIV-03"  12 mA 60 s y luego 21 mA 120 s                        → AGU-NIV-03
   "TB-DIAG-NIV-04"  12 mA; el operador suelta el SDA de la ADS1115 0x4A    → AGU-NIV-04
   "TB-DIAG-NIV-05"  12 mA fijos 10 min; el operador sopla 5 galones de aire por el DAE → AGU-NIV-05 (a escala)
@@ -113,9 +113,11 @@ def caso_01(g):
 
 
 def caso_02(g):
+    # El nodo publica `nivel` cada 60 s y no al cambiar: cada tramo dura más que ese periodo
+    # para que el corte y la vuelta queden grabados (22-dic: con cortes de 15 s se grabó 1 de 5).
     for _ in range(5):
-        g.lazo(MA_NORMAL); g.esperar(60)
-        g.lazo(0.0); g.esperar(15)
+        g.lazo(MA_NORMAL); g.esperar(70)
+        g.lazo(0.0); g.esperar(70)
 
 
 def caso_03(g):

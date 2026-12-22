@@ -5,7 +5,7 @@
 # con aviso), trae el historial MQTT y lo pasa por el motor en la laptop
 # (scripts/diagnostico/verificar_banco.py): pasa si da el código y la primera causa del procedimiento.
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-01      # lazo abierto fijo          (~3 min)
-#   scripts/bench/diagnostico.sh TB-DIAG-NIV-02      # intermitente               (~7 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-02      # intermitente               (~12 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-03      # 21 mA                      (~3 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-04      # SDA del 0x4A suelto (físico) (~2 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-05      # nivel fijo + 5 gal por el DAE (físico) (~11 min)
