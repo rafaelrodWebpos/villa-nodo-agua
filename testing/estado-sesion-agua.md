@@ -623,3 +623,20 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 - **Lista de la tablet (P55, FSD 0.8.41, «4 a»):** #237 unido el 22-dic (`f9d56c1`), sin instalar; cambian el hub y HA, no el firmware. Todo lo que hace falta para instalar está en `testing/condiciones-instalar-agua.md`.
 - Pendiente que salió de ahí: la tarea de la pinza tampoco está vigilada (en `fsd_pending`).
 - Nada compilado para flashear ni instalado.
+
+## Bloque TB-DIAG-NIV del 22-dic-2026 (6:40–7:40 p. m. RD)
+
+**Nivel de riesgo:** IMPORTANTE · **Regla:** 4.1 y 4.11. ES32-A sin regrabar (imagen `0.0.0-c6aa677-bench`), herramienta `d277975`, con `testing/pasos-banco-niv-22dic.md`. Guarda de MAC A.2: «ES32-A: COINCIDE».
+
+| Caso | Resultado | Evidencia (`test-results/diagnostico/`) |
+|---|---|---|
+| NIV-01 | **PASA** en la repetición. El primer intento FALLA (dio AGU-NIV-02): el primer `nivel` grabado era un inválido retenido de antes de la corrida y contó como segundo corte | `20261222T233337Z-…` (PASA) y `20261222T224231Z-…` (FALLA) |
+| NIV-02 | **FALLA** («el motor dio nada») | `20261222T224623Z-…` |
+| NIV-06 | **PASA** | `20261222T225439Z-…` |
+| NIV-04 | **PASA**; cable SDA repuesto y nivel válido a las 7:32:48 p. m. | `20261222T232843Z-…` |
+
+- **NIV-02:** la consola de la ES32-A registró los 5 `niv: valido -> falla` (6:47–6:52 p. m.), pero `nivel` sale por MQTT cada 60 s y los cortes duran 15 s: solo 1 quedó grabado. Propuesta sin probar: cortes y tramos válidos de unos 70 s en el caso; publicar `nivel` al cambiar de validez queda como idea de firmware para la montaña.
+- **NIV-04:** `eve: falla_adc 0x4a` a las 7:30:27 p. m. El «≤ 2 s» no se midió (no hay hora del momento en que se soltó el cable). Al soltarlo hubo además unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas.
+- El registro UDP quedó solo en la laptop (no se versiona).
+- **Sigue igual:** TC-DIAG-B1 en xfail (NIV-03 bloqueado). El comentario de `test-plan.yaml` que dice NIV-01, 02 y 06 sin respaldo está por actualizar.
+- **Banco:** soltado a HARNESS para H-25 con `dac_cero` PASA; el AP y el broker quedan **encendidos** por orden de Rafael (se apagan después, o con A5–A7 de `runbook-viaje-banco-2026-12-23.md`).
