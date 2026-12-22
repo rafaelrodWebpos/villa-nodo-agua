@@ -1,6 +1,6 @@
 # Procedimiento de TC-DIAG-B1 con el medidor DAE (caso TB-DIAG-NIV-05) — A-04
 
-**Estado: ESCRITO, NO CORRIDO.** El medidor DAE AS200U-75P todavía no está en el banco. Este texto se puede escribir y revisar sin él; se corre cuando llegue y Rafael diga «banco libre».
+**Estado (22-dic-2026): CORRIDO con aire y PASA** (18-dic y 20-dic; §0 y el estado por caso en `testing/test-plan.yaml`). El medidor DAE AS200U-75P (1 pulso por galón) está en casa. La variante con agua (cubeta) no se ha corrido: va en la instalación. Antes de repetir, rearmar la línea (§0.1) y que Rafael diga «banco libre».
 **Nivel de riesgo:** IMPORTANTE (diagnóstico, no corta nada) · **Regla que lo permite:** 4.1 (CI + prueba corta de banco; sin 24 h).
 Relacionado: `testing/runbook-banco-2026-12-17.md` §4 (los otros cinco casos), `testing/plan-medidor-dae.md` (DAE-1…4), `tests/bench/diagnostico_banco.py` (`caso_05`), `diagnostico/procedimientos/AGU-NIV-05.yaml` (`prueba_banco`).
 
@@ -44,7 +44,7 @@ Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 50 gal a 4
 Si falta 1 o 2, **NIV-05 no se corre** y TC-DIAG-B1 queda en xfail con ese motivo.
 
 ## 3. Pasos (cada uno dice el dispositivo y qué debes ver)
-Los pasos de cable de DAE-2 llevan su ubicación física (placa, fila, posición, color); si no se conoce, **se pide una foto antes de dar el paso** (regla 4.9). Aquí solo se opera el agua.
+Los pasos de cable de DAE-2 llevan su ubicación física (placa, fila, posición, color); si no se conoce, no se da el paso (regla 4.9); la de la línea DAE está en §0.1. Aquí solo se opera el agua.
 
 | # | Dispositivo | Qué haces | Qué debes ver |
 |---|---|---|---|
@@ -76,6 +76,6 @@ Nota: el banco no tiene panel de HA, así que el «total del medidor sube 5 galo
 Evidencia: el JSON de arriba va directo a `main` (regla 3.1) tras `scripts/ci/ids_nodo.py --redactar` (lo hace el script).
 
 ## 6. Después
-- Marcar TC-DIAG-B1 como pasado **solo si corren los seis casos** (NIV-01…06); mientras NIV-05 no corra, sigue en xfail con el motivo «medidor DAE no montado».
+- Marcar TC-DIAG-B1 como pasado **solo si corren los seis casos** (NIV-01…06); NIV-05 ya pasó con aire; TC-DIAG-B1 sigue en xfail por los casos que faltan (ver su estado en el plan).
 - `scripts/bench/dejar_operativo.sh --apagar` al terminar el día; avisar a HARNESS «lo solté».
 - Hallazgo menor a pasar al plan: el aviso del script habla de «panel»; en el banco debería decir «la esfera del medidor» y dejar el total para la verificación posterior (cambio de `tests/bench/diagnostico_banco.py`, otro PR; no se toca aquí).
