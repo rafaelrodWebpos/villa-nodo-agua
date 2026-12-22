@@ -8,11 +8,15 @@
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-typedef struct { int niv, adc, sonda, vref, ciego, fuga; bool cerrado; uint32_t t_adc, t_cierre, t_fuga; int primera; } res_t;
+typedef struct { int niv, adc, sonda, vref, ciego, fuga; bool cerrado; int cierres; uint32_t t_adc, t_cierre, t_fuga; int primera; } res_t;
 static float g_v[ES_N_ADS][4];
 static uint32_t g_ciclo;
 static bool (*g_pierde)(int k, uint32_t ciclo);
-static bool g_antes, g_varia;                                  /* g_varia: el ciclo se corre hasta 19 ms, como en el nodo */
+static bool g_antes;
+static int g_varia;                                            /* el ciclo se corre hasta 19 ms, como en el nodo: 1 con un patrón, 2 al azar */
+static int g_seca_cada, g_buenas;                              /* una de cada N lecturas buenas de la sonda mojada sale seca */
+static uint32_t g_dado = 1;
+static uint32_t corre(uint32_t ciclo) { if (g_varia < 2) return g_varia ? ciclo * 7u % 20u : 0; g_dado = g_dado * 1103515245u + 12345u; return (g_dado >> 16) % 20u; }
 static int g_lecturas[ES_N_ADS];
 static uint32_t g_nivel_malo = 0xFFFFFFFFu;                    /* ciclo con el transductor fuera de rango */
 
@@ -20,6 +24,7 @@ static bool leer(int k, int c, float *v)
 {
     if (c == 0) g_lecturas[k]++;
     if (g_pierde(k, g_ciclo) && c == 2) return false;      /* falla a mitad: los canales 0 y 1 ya se leyeron */
+    if (k == 0 && c == 0 && g_seca_cada && !g_pierde(k, g_ciclo) && ++g_buenas % g_seca_cada == 0) { *v = 1.65f; return true; }
     *v = k == 2 && c == 0 && g_ciclo == g_nivel_malo ? 0.3f : g_v[k][c];
     return true;
 }
@@ -40,6 +45,7 @@ static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, ui
     prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
     es_ads_t m[ES_N_ADS] = { 0 };
     res_t r = { .primera = -1 };
+    bool in1 = false;
     prot_config_fabrica(&c);
     c.casa_cerrada = casa_cerrada;
     prot_iniciar(&p, &c, &nvs, t0);
@@ -51,14 +57,14 @@ static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, ui
         uint32_t t = t0 + d;
         prot_entrada_t e = { .t_ms = t, .t_s = d / 1000, .fin_abierta = true, .flotador_agua = true, .red_presente = true, .conectado = true };
         prot_salida_t s;
-        if (moja_ms && d == moja_ms) g_v[0][0] = 0.18f * 3.3f;
+        if (moja_ms && d >= moja_ms) g_v[0][0] = 0.18f * 3.3f;
         if (d % 250 == 0) {
-            bool listas = g_antes ? medir_antes(m, t) : es_ads_medir(m, t + (g_varia ? g_ciclo * 7u % 20u : 0), leer);
+            bool listas = g_antes ? medir_antes(m, t) : es_ads_medir(m, t + corre(g_ciclo), leer);
             g_ciclo++;
             if (listas) {
                 if (r.primera < 0) r.primera = (int)d;
                 e.hay_medidas = true;
-                for (int k = 0; k < ES_N_ADS; k++) { e.ads_ok[k] = m[k].ok; e.ads_repetida[k] = es_ads_repetida(&m[k]); }
+                for (int k = 0; k < ES_N_ADS; k++) { e.ads_ok[k] = m[k].ok; e.ads_repetida[k] = es_ads_repetida(&m[k]); e.ads_fresca[k] = m[k].fresca; }
                 for (int i = 0; i < 8; i++) e.v_sonda[i] = m[i / 4].v[i % 4];
                 e.v_nivel = m[2].v[0]; e.v_presion = m[2].v[1]; e.v_bat = m[2].v[2]; e.v_ref = m[2].v[3];
             }
@@ -72,6 +78,8 @@ static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, ui
             if (s.ev[i].tipo == PEV_CIEGO) r.ciego++;
             if (s.ev[i].tipo == PEV_FUGA) { if (!r.fuga++) r.t_fuga = d; }
         }
+        if (s.in1 && !in1) r.cierres++;
+        in1 = s.in1;
         if (s.in1 && !r.cerrado) { r.cerrado = true; r.t_cierre = d; }
     }
     return r;
@@ -88,6 +96,104 @@ static int PCT;
 static bool azar(int k, uint32_t c) { (void)c; if (k != K) return false; g_azar = g_azar * 1103515245u + 12345u; return (int)(g_azar >> 16 & 0x7FFF) % 100 < PCT; }
 static bool nada(int k, uint32_t c) { (void)k; (void)c; return false; }
 static bool cada_4s(int k, uint32_t c) { return k == K && c >= 20 && c % 16 != 0; }
+
+/* n ciclos de medidas directos al núcleo con el 0x48 caído: `fresca` = llegó una lectura; devuelve los eventos `fuga` */
+static uint32_t n_t, n_zum;                                    /* n_zum: pasos con el zumbador sonando */
+static bool n_boton;
+static int n_k;                                                /* el convertidor caído: 0x48 o 0x49 */
+static int caido(prot_t *p, int n, bool fresca, float x)
+{
+    int f = 0;
+    for (int i = 0; i < n * 25; i++, n_t += 10) {
+        prot_entrada_t e = { .t_ms = n_t, .t_s = n_t / 1000, .fin_abierta = true, .flotador_agua = true, .red_presente = true, .conectado = true, .boton = n_boton };
+        prot_salida_t s;
+        if (i % 25 == 0) {
+            e.hay_medidas = true;
+            for (int k = 0; k < ES_N_ADS; k++) e.ads_ok[k] = e.ads_fresca[k] = k != n_k;
+            e.ads_fresca[n_k] = fresca;
+            for (int c = 0; c < 8; c++) e.v_sonda[c] = 1.65f;
+            e.v_sonda[n_k * 4] = x * 3.3f;
+            e.v_nivel = 1.2f; e.v_presion = 1.0f; e.v_bat = 13.2f / 6.0f; e.v_ref = 3.3f;
+        }
+        prot_paso(p, &e, &s);
+        n_zum += s.zumbador;
+        for (int j = 0; j < s.n_ev; j++) f += s.ev[j].tipo == PEV_FUGA;
+    }
+    return f;
+}
+static void nucleo_caido(void)                                 /* P52 */
+{
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_config_fabrica(&c);
+    c.casa_cerrada = false;
+    prot_iniciar(&p, &c, &nvs, 0);
+    OK(caido(&p, 40, false, 0.18f) == 0, "un valor viejo, sin lectura nueva, cuenta para la fuga");
+    OK(caido(&p, 3, true, 0.18f) == 0 && !prot_sonda_mojada(&p), "caído y con lectura nueva, la sonda cuenta como mojada para los permisos (P13)");
+    OK(caido(&p, 40, false, 0.5f) == 0, "confirma con 3");
+    OK(!prot_sonda_mojada(&p) && !p.val.bloqueo_fuga, "caído, la sonda no cuenta como mojada para los permisos (P13)");
+    OK(caido(&p, 1, true, 0.18f) == 1 && p.val.bloqueo_fuga && p.val.cerrada_por == VCP_FUGA, "la cuarta no cierra");
+    OK(caido(&p, 5, false, 0.5f) + caido(&p, 5, true, 0.18f) == 0, "la misma fuga repite el evento");
+    OK(caido(&p, 1, true, 0.5f) == 0 && caido(&p, 4, true, 0.18f) == 1, "una fuga nueva tras secarse no avisa");
+    p.val.bloqueo_fuga = false; p.val.estado = VAL_ABIERTA;    /* alguien quitó el bloqueo y abrió con la sonda aún mojada */
+    OK(caido(&p, 3, false, 0.18f) == 0 && caido(&p, 1, true, 0.18f) == 1 && p.val.bloqueo_fuga, "abierta sin bloqueo y mojada: no vuelve a cerrar");
+    c.sonda_activa[0] = false; prot_reconfigurar(&p, &c); caido(&p, 2, true, 0.18f);
+    c.sonda_activa[0] = true; prot_reconfigurar(&p, &c);
+    OK(caido(&p, 3, true, 0.18f) == 0 && caido(&p, 1, true, 0.18f) == 1, "tras activarla de nuevo empieza de cero");
+}
+/* La fuga ya dicha se olvida tras 60 s sin lecturas buenas: se secó sin que nadie lo viera, se abrió con la palanca y hay otra */
+static void fuga_nueva_tras_un_corte(void)
+{
+    for (n_k = 0; n_k < 2; n_k++) for (int largo = 0; largo < 2; largo++) {
+        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        prot_config_fabrica(&c);
+        c.casa_cerrada = false;
+        n_t = largo ? 0xFFFFFFFFu - 30000u : 0;                /* y con el reloj de ms dando la vuelta */
+        prot_iniciar(&p, &c, &nvs, n_t);
+        caido(&p, 8, false, 0.18f);                            /* los finales de carrera se estabilizan */
+        OK(caido(&p, 4, true, 0.18f) == 1 && p.val.bloqueo_fuga, "la primera fuga no cierra");
+        p.val.estado = VAL_ABIERTA;                            /* V15: la palanca abre y el bloqueo sigue */
+        int f = caido(&p, largo ? 244 : 220, false, 0.18f) + caido(&p, 3, true, 0.18f);
+        OK(f == 0 && p.val.estado == VAL_ABIERTA, "una fuga nueva con menos de 4 muestras: %d", f);
+        f += caido(&p, 1, true, 0.18f);
+        OK(f == largo && (p.val.estado != VAL_ABIERTA) == largo, "corte de %d s: %d fugas, estado %d", largo ? 61 : 55, f, p.val.estado);
+    }
+}
+/* Válvula trabada (V20) y un convertidor casi muerto que da una lectura mojada cada 65 s, 1 h: un intento cada 4 lecturas, no uno por lectura */
+static void trabada_casi_muerto(void)
+{
+    n_k = 0;
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_config_fabrica(&c);
+    c.casa_cerrada = false;
+    prot_iniciar(&p, &c, &nvs, n_t);
+    caido(&p, 8, false, 0.18f);
+    int f = 0;
+    for (int i = 0; i < 4; i++) f += caido(&p, 259, false, 0.18f) + caido(&p, 1, true, 0.18f);
+    OK(f == 1, "la primera fuga, con una lectura cada 65 s: %d", f);
+    for (int i = 0; i < 55; i++) f += caido(&p, 259, false, 0.18f) + caido(&p, 1, true, 0.18f);
+    OK(p.val.estado == VAL_FALLA && f > 1 && f <= 15, "trabada: %d eventos en 1 h, estado %d", f, p.val.estado);
+}
+/* FR-LOC-01/02 con el convertidor contestando a ratos: suena seguido, la pulsación lo calla y no empieza de nuevo */
+static void alarma_a_ratos(void)
+{
+    for (int k = 0; k < 2; k++) {
+        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        prot_config_fabrica(&c);
+        c.casa_cerrada = false;
+        prot_iniciar(&p, &c, &nvs, n_t);
+        caido(&p, 8, false, 0.18f);
+        OK(caido(&p, 4, true, 0.18f) == 1, "alarma: la fuga no se confirma");
+        n_zum = 0;
+        for (int i = 0; i < 40; i++) { caido(&p, 4, false, 0.18f); caido(&p, 1, true, 0.18f); }      /* 50 s */
+        OK(n_zum >= 2400 && n_zum <= 2600, "suena %u de 5000 pasos", (unsigned)n_zum);
+        if (k) { n_boton = true; caido(&p, 2, false, 0.18f); n_boton = false; caido(&p, 2, false, 0.18f); }
+        else for (int i = 0; i < (int)c.zumbador_min * 48; i++) { caido(&p, 4, false, 0.18f); caido(&p, 1, true, 0.18f); }
+        n_zum = 0;
+        for (int i = 0; i < 200; i++) { caido(&p, 4, false, 0.18f); caido(&p, 1, true, 0.18f); }
+        OK(n_zum == 0, "%s: sigue sonando (%u)", k ? "tras la pulsación" : "pasados los minutos", (unsigned)n_zum);
+        OK(caido(&p, 1, true, 0.5f) == 0 && !p.fuga_activa, "seca: la alarma sigue");
+    }
+}
 
 int main(int argc, char **argv)
 {
@@ -157,21 +263,44 @@ int main(int argc, char **argv)
         OK(r.fuga == 1 && r.cerrado && r.t_fuga - 10000u <= 1250u + 250u * (uint32_t)N, "fuga con %d perdidas en %d: a %u ms", N, DESDE, (unsigned)(r.t_fuga - 10000u));
     }
     /* TC-FUG-A9 · FR-FUG-01: la sonda se moja con su convertidor cayéndose, en cualquier punto del corte, con la casa abierta */
-    const int CORTES[] = { 3, 4, 5, 6, 7, 8, 20, 40, 120 };
-    for (int j = 0; j < 2; j++) {
+    for (int j = 0; j < 3; j++) {
         uint32_t agua = 0, vuelta = 0;
         g_varia = j;
-        for (int i = 0; i < 9; i++) for (DESDE = 34; DESDE <= 44; DESDE++) for (uint32_t moja = 10000; moja < 10250; moja += 60) {
-            N = CORTES[i];
+        for (N = 3; N <= 120; N += N < 20 ? 1 : 20) for (DESDE = 34; DESDE <= 44; DESDE++) for (uint32_t moja = 10000; moja < 10250; moja += 60) {
             r = correr(rafaga, 60, 0, moja, false);
             uint32_t fin = (uint32_t)(DESDE + N) * 250u;
-            OK(r.fuga >= 1 && r.cerrado, "fuga con un corte de %d ciclos en %d: no cierra", N, DESDE);
+            OK(r.fuga == 1 && r.cierres == 1, "corte de %d ciclos en %d: fuga %d, cierres %d", N, DESDE, r.fuga, r.cierres);
             if (N <= 8 && r.t_cierre - moja > agua) agua = r.t_cierre - moja;
             if (N > 8 && r.t_cierre > fin && r.t_cierre - fin > vuelta) vuelta = r.t_cierre - fin;
         }
-        OK(agua <= 7000, "cortes de hasta 2 s: cierre a los %u ms del agua", (unsigned)agua);
-        OK(vuelta <= 5000, "cortes largos: cierre a los %u ms de volver", (unsigned)vuelta);
+        OK(agua <= 8000, "cortes de hasta 2 s: cierre a los %u ms del agua", (unsigned)agua);
+        OK(vuelta <= 6000, "cortes largos: cierre a los %u ms de volver", (unsigned)vuelta);
         printf("fuga con el convertidor cayéndose: %u ms desde el agua, %u ms desde que vuelve\n", (unsigned)agua, (unsigned)vuelta);
+        /* P52: un convertidor que contesta a ratos y no se levanta nunca. Cierra una vez, con un evento, y no insiste con el motor */
+        struct { const char *n; bool (*f)(int, uint32_t); } RATOS[] = { { "2 s sí y 2 s no", ratos_2s }, { "1 de cada 5", uno_de_cinco }, { "la mitad al azar", azar } };
+        DESDE = 40;
+        for (int i = 0; i < 3; i++) {
+            uint32_t peor = 0;
+            for (uint32_t moja = 10000; moja < 14000; moja += 210) {
+                g_azar = 7 + moja; PCT = 50;
+                r = correr(RATOS[i].f, 600, 0, moja, false);
+                OK(r.fuga == 1 && r.cierres == 1, "%s, agua a los %u: fuga %d, cierres %d", RATOS[i].n, (unsigned)moja, r.fuga, r.cierres);
+                if (r.t_cierre - moja > peor) peor = r.t_cierre - moja;
+            }
+            printf("%s: cierre a los %u ms\n", RATOS[i].n, (unsigned)peor);
+            OK(peor <= 60000, "%s: %u ms", RATOS[i].n, (unsigned)peor);
+            g_azar = 7;                                           /* seca: ni fuga ni cierre con la casa abierta */
+            r = correr(RATOS[i].f, 600, 0, 0, false);
+            OK(!r.fuga && !r.cerrado && r.adc >= 1, "%s, seca: fuga %d, cerrado %d", RATOS[i].n, r.fuga, r.cerrado);
+        }
+        /* Una lectura seca entre las mojadas borra la cuenta, también caído */
+        g_seca_cada = 4;
+        r = correr(ratos_2s, 600, 0, 10000, false);
+        OK(!r.fuga && !r.cerrado, "mojada y seca a ratos: fuga %d", r.fuga);
+        g_seca_cada = 5;
+        r = correr(ratos_2s, 60, 0, 10000, false);
+        OK(r.fuga >= 1 && r.cerrado, "cuatro mojadas y una seca: no cierra");
+        g_seca_cada = 0;
         int c2 = 0;
         K = 2;
         for (int d = 40; d < 44; d++) for (N = 3; N < 40; N++) { DESDE = d; if (correr(rafaga, 40, 0, 0, true).cerrado) { if (!c2 || N * 250 < c2) c2 = N * 250; break; } }
@@ -179,7 +308,11 @@ int main(int argc, char **argv)
         printf("corte del 0x4A que cierra: %d ms\n", c2);
         K = 0;
     }
-    g_varia = false;
+    g_varia = 0;
+    nucleo_caido();
+    fuga_nueva_tras_un_corte();
+    trabada_casi_muerto();
+    alarma_a_ratos();
     printf("test_ads_sueltos%s: %d fallos\n", g_antes ? " (regla anterior)" : "", fallos);
     return fallos != 0;
 }

@@ -1134,7 +1134,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.38 (P49): una sonda se moja con su ADS1115 cayéndose: IN1 en <= 8 s desde el agua con cortes de 0,75 a 2 s, y en <= 6 s desde que el convertidor vuelve con cortes de 5, 10 y 30 s
-    impl: "tests/host/test_ads_sueltos.c (ctest TC-IO-A8)"   # la variación al azar entra con el PR de P52
+    impl: "tests/host/test_ads_sueltos.c (ctest TC-IO-A8)"
     status: implemented
   - id: TC-FUG-A10
     shape: workflow
@@ -1147,8 +1147,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.38 (P52), casa abierta: con el ADS1115 caído o contestando a ratos (2 s sí y 2 s no, 1 de cada 5, la mitad al azar) y la sonda mojada, un evento fuga y un solo arranque del motor en <= 60 s; seca, con una lectura seca cada 4 buenas (con 2 s sí y 2 s no) o con un valor viejo, nada; con el bloqueo quitado y la sonda aún mojada, vuelve a cerrar
-    impl: null   # PR de firmware aparte, riesgo alto
-    status: not_run
+    impl: "tests/host/test_ads_sueltos.c (ctest TC-IO-A8)"
+    status: implemented
   - id: TC-VIG-A10
     shape: workflow
     kind: standard

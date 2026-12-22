@@ -40,6 +40,27 @@ int main(void)
         proteccion_foto(&f);
         OK(f.vis_vref == (int)E[i] && f.vis_lector == (int)E[j] && f.ciego == (bool)c, "foto(%d, %d, %d) = %d, %d, %d", i, j, c, f.vis_vref, f.vis_lector, f.ciego);
     }
+    /* P52: cada marca de cada convertidor llega a la protección, por separado: dejar_medidas() y tomar_medidas() */
+    uint32_t seq = 0;
+    for (int b = 0; b < 1 << (3 * ES_N_ADS); b++) {
+        es_ads_t a[ES_N_ADS] = { 0 };
+        prot_entrada_t e = { 0 };
+        for (int k = 0; k < ES_N_ADS; k++) {
+            a[k].ok = b >> k & 1; a[k].fresca = b >> (3 + k) & 1; a[k].fallos = b >> (6 + k) & 1;
+            for (int c = 0; c < ES_ADS_CANALES; c++) a[k].v[c] = (float)(10 * k + c + 1);
+        }
+        dejar_medidas(a, true);
+        tomar_medidas(&e, &seq);
+        for (int k = 0; k < ES_N_ADS; k++)
+            OK(e.hay_medidas && e.ads_ok[k] == a[k].ok && e.ads_fresca[k] == a[k].fresca && e.ads_repetida[k] == es_ads_repetida(&a[k]), "marcas %d del ADS %d", b, k);
+        for (int i = 0; i < 8; i++) OK(e.v_sonda[i] == (float)(10 * (i / 4) + i % 4 + 1), "sonda %d", i + 1);
+        OK(e.v_nivel == 21.0f && e.v_presion == 22.0f && e.v_bat == 23.0f && e.v_ref == 24.0f, "nivel, presión, batería y referencia");
+        prot_entrada_t otra = { 0 };
+        tomar_medidas(&otra, &seq);
+        dejar_medidas(a, false);
+        tomar_medidas(&otra, &seq);
+        OK(!otra.hay_medidas, "una medida ya tomada, o sin listar, cuenta otra vez");
+    }
     printf("foto: %d fallos\n", fallos);
     return fallos != 0;
 }
