@@ -65,7 +65,7 @@ sections:
       - type: markdown
         content: Se cierra sola si hay fuga con la casa cerrada.
       - type: markdown               # FR-VIG-09: la misma frase que Telegram, con desde cuándo (hora de RD, 12 h); vacía si no hay causa. Debajo, la lista de lo que tapa la fuga (P55)
-        content: >-                  # «Sin confirmar» solo en las filas que nacen de un evento, a los 7 días (U18-2)
+        content: >-                  # «Sin confirmar» solo en las filas que nacen de un evento, a los 7 días y si el nodo no la declara (U18-2, N3)
           {%- set f = states('sensor.agua_frase_visibilidad') -%}
           {%- if f not in ['unknown', 'unavailable', ''] -%}
           {%- set t = state_attr('sensor.agua_frase_visibilidad', 'episodio') | float(0) / 1000 -%}
@@ -74,7 +74,7 @@ sections:
           {%- set mismo_dia = t | timestamp_custom('%d/%m/%Y') == as_timestamp(now()) | timestamp_custom('%d/%m/%Y') -%}
           {%- set cuando = hora if mismo_dia else 'el ' ~ (t | timestamp_custom('%d/%m')) ~ ' a las ' ~ hora -%}
           {%- set fila = state_attr('sensor.agua_frase_visibilidad', 'fila') | int(0) -%}
-          {%- if fila in [3, 4, 5, 6] and as_timestamp(now()) - t > 604800 -%}
+          {%- if fila in [3, 4, 5, 6] and as_timestamp(now()) - t > 604800 and state_attr('sensor.agua_frase_visibilidad', 'declarada') not in [true, 'True'] -%}
           Sin confirmar desde {{ cuando if not mismo_dia else 'las ' ~ cuando }}: {{ f }}
           {%- else -%}
           {{ f }} (desde {{ cuando if not mismo_dia else 'las ' ~ cuando }})

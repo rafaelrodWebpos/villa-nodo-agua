@@ -27,7 +27,9 @@ Reglas (FR-VIG-09):
       · la referencia, solo cuando `cerrada_por` pasa a `ninguno` con la casa cerrada y sin palanca (U18-3): el nodo no
         abre mientras hay `g_ciego` (V08, V10, V14, V16, V23, V30). `estado` tiene que ser `abriendo` o `abierta`: con `cerrada` fue la palanca (V15).
         No la terminan: el paso a `fuga` (V17, U18-5), abrir con la casa abierta, ni la republicación de `fuga/<n>` (con
-        la referencia caída el nodo clasifica con la nominal y las sondas siguen en `seca`).
+        la referencia caída el nodo clasifica con la nominal y las sondas siguen en `seca`). Si la «casa abierta» llega
+        justo DESPUÉS de ese estado (al reconectar, sin `visibilidad`), el fin se deshace: la marca dura hasta otro cambio
+        de la válvula o hasta el segundo `nivel` (≥ 60 s), lo que llegue antes (N1).
     Sin prueba de fin la causa se mantiene (lado seguro).
   - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
     lector y `ok` la termina; mientras diga `falla`, ninguna inferencia de arriba la termina. `sin_dato` (nodo recién
@@ -88,7 +90,7 @@ def frases(ruta=None):
 def vacio():
     """Estado inicial del hub: no sabe nada. Sin datos no hay causa (no se inventa una falla)."""
     return {"casa_cerrada": None, "sondas": {}, "vref": False, "adc": False, "ciego": False,
-            "manual": False, "memo_fin": None, "nivel_valido": None,
+            "manual": False, "memo_fin": None, "memo_niveles": 0, "nivel_valido": None,
             "bloqueo_fuga": False, "valvula": None, "cerrada_por": "ninguno", "bateria": "ok", "red": "presente",
             "nivel_invalido": False, "lector_manda": False, "vis_vref": None, "vis_lector": None, "vis_ciego": None}
 
@@ -119,6 +121,20 @@ def _aplicar_visibilidad(est, payload):
         est["vis_lector"] = lector
         if lector != "sin_dato":
             est["adc"] = est["lector_manda"] = lector == "falla"
+
+
+def _deshacer_fin(est):
+    """Ese «fin» no lo era (palanca o casa abierta que llegaron tarde)."""
+    est.update(est["memo_fin"])
+    if est["sondas"] and _sin_lectura(est) < 2 and not est["vref"]:
+        est["ciego"] = False             # las sondas ya volvieron: el dato atrasado no revive un `ciego` terminado
+    est["memo_fin"] = None
+
+
+def _casa(est, cerrada):
+    if not cerrada and est["casa_cerrada"] is True and est["memo_fin"]:
+        _deshacer_fin(est)               # abrir con la casa abierta no prueba nada (N1)
+    est["casa_cerrada"] = cerrada
 
 
 def aplicar(estado, tema, payload):
@@ -153,19 +169,20 @@ def aplicar(estado, tema, payload):
             if payload.get("ads") not in ("0x48", "0x49"):   # esos solo leen sondas: salen por `fuga/<n>`
                 est["adc"] = True
         elif t == "casa_cerrada" and isinstance(payload.get("v"), bool):
-            est["casa_cerrada"] = payload["v"]
+            _casa(est, payload["v"])
         elif t == "movimiento_manual":
             if est["memo_fin"]:              # el evento llegó después del estado: ese «fin» era la palanca, se deshace
-                est.update(est["memo_fin"])
-                if est["sondas"] and _sin_lectura(est) < 2 and not est["vref"]:
-                    est["ciego"] = False     # las sondas ya volvieron: el evento atrasado no revive un `ciego` terminado
-                est["memo_fin"] = None
+                _deshacer_fin(est)
             else:
                 est["manual"] = True
     elif tema == "config/state":
         if isinstance(payload.get("casa_cerrada"), bool):
-            est["casa_cerrada"] = payload["casa_cerrada"]
+            _casa(est, payload["casa_cerrada"])
     elif tema == "nivel":
+        if est["memo_fin"]:                  # la «casa abierta» atrasada llega en la ráfaga, no un minuto después (N1)
+            est["memo_niveles"] += 1
+            if est["memo_niveles"] >= 2:
+                est["memo_fin"] = None
         if isinstance(payload.get("valido"), bool):
             est["nivel_valido"] = payload["valido"]
             if payload["valido"] and est["vis_lector"] != "falla":
@@ -182,6 +199,7 @@ def aplicar(estado, tema, payload):
         if por == "ninguno" and estado["casa_cerrada"] is True and estado["vis_vref"] != "falla" and (motor or otro):
             if not motor:                    # pudo ser la palanca, con el evento todavía por llegar
                 est["memo_fin"] = {k: est[k] for k in ("vref", "ciego")}
+                est["memo_niveles"] = 0
             est["vref"] = False
             if _sin_lectura(est) < 2:
                 est["ciego"] = False
@@ -268,6 +286,12 @@ def activas(estado):
     return {k: estado[k] for k in ("vref", "adc", "lector_manda")}
 
 
+def declarada(estado, fila):
+    """¿El nodo declara AHORA la causa de `fila` en `visibilidad`? Entonces la tablet no dice «Sin confirmar» (N3)."""
+    return ((fila in (3, 4) and estado["vis_vref"] == "falla")
+            or (fila in (5, 6) and estado["vis_lector"] == "falla"))
+
+
 def _activas_del_retenido(payload):
     """`activas` del retenido, ya comprobadas; None si no las trae o vienen mal (retenido de una versión anterior)."""
     a = payload.get("activas")
@@ -309,13 +333,14 @@ def previo_desde_retenido(payload):
     if isinstance(payload, dict) and type(payload.get("episodio")) is int:
         return {**_VACIO_PREVIO, "id": _id_del_retenido(payload), "abierta": payload.get("agua_abierta") is True,
                 "episodio": payload["episodio"],
-                "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True}
+                "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True,
+                "declarada": payload.get("declarada") is True}
     return None
 
 
 _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
-                 "tapadas": [], "sembrar": False, "lector_visto": None}
+                 "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False}
 _TABLA = []
 
 
@@ -323,7 +348,7 @@ def _salida(prev, act, tabla, ahora):
     i, ab = prev["id"], prev["abierta"]
     return {"id": i, "causa": tabla[i]["causa"] if i else None, "frase": tabla[i]["abierta" if ab else "frase"] if i else "",
             "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
-            "tapadas": prev["tapadas"]}
+            "tapadas": prev["tapadas"], "declarada": prev["declarada"]}
 
 
 def _la_mas_grave_vista(vistas, estado):
@@ -337,8 +362,8 @@ def _la_mas_grave_vista(vistas, estado):
 
 def evaluar(estado, previo, ahora, tabla=None, mono=None):
     """(salida, previo_nuevo). `salida` es None si no hay nada que decir ahora; si no, un dict
-    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas"} con `id` = None y `frase` = "" cuando el episodio terminó.
-    Toda salida se publica retenida. Si solo cambiaron las `activas` o las `tapadas`, sale en el acto con la frase y el `episodio` que ya
+    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada"} con `id` = None y `frase` = "" cuando el episodio terminó.
+    Toda salida se publica retenida. Si solo cambiaron las `activas`, las `tapadas` o `declarada`, sale en el acto con la frase y el `episodio` que ya
     estaban: no es una frase nueva, pero un reinicio dentro de la ventana no pierde la causa (U18-4).
     `previo` lo guarda en memoria quien llama y lo devuelve en la vuelta siguiente; llamar con un reloj.
     `ahora` = reloj de pared (para `episodio` y `t`); `mono` = time.monotonic() para la ventana (si falta, `ahora`)."""
@@ -391,8 +416,12 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
     if sale == "-":
         antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
         cambio = cambio or prev["tapadas"] != antes
+        dec = declarada(estado, prev["id"])
+        cambio = cambio or dec != prev["declarada"]
+        prev["declarada"] = dec
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
     prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
     prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
+    prev["declarada"] = declarada(estado, sale)
     return _salida(prev, act, tabla, ahora), prev

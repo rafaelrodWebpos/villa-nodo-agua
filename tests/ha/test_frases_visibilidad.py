@@ -215,11 +215,11 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
 
 
-def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3, tapadas=None):
+def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3, tapadas=None, declarada=None):
     vista = cargar(RAIZ / "ha/vistas/agua.yaml")
     (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     env = _env_ha()
-    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila, "tapadas": tapadas}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
+    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila, "tapadas": tapadas, "declarada": declarada}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
     env.globals["now"] = lambda: ahora
     env.globals["as_timestamp"] = lambda x: x
     return env.from_string(md["content"]).render(states=lambda e: frase).strip()
@@ -247,6 +247,20 @@ def test_sin_confirmar_solo_en_las_filas_que_nacen_de_un_evento_y_a_los_7_dias(f
         assert _tablet(F, T0 + dias * DIA, fila=fila) == con_edad
     for dias in (7.1, 30):
         assert _tablet(F, T0 + dias * DIA, fila=fila) == (SIN_CONFIRMAR if fila in (3, 4, 5, 6) else con_edad)
+
+
+@pytest.mark.parametrize("fila", (3, 4, 5, 6))
+def test_si_el_nodo_la_declara_no_dice_sin_confirmar(fila):                  # N3
+    for si in (True, "True"):
+        assert _tablet(F, T0 + 30 * DIA, fila=fila, declarada=si) == F + " (desde el 15/01 a las 4:00 a. m.)"
+    for no in (False, "False", None):
+        assert _tablet(F, T0 + 30 * DIA, fila=fila, declarada=no) == SIN_CONFIRMAR
+
+
+def test_el_sensor_lleva_si_el_nodo_la_declara():
+    plantilla = PLANTILLA["sensor"][0]["attributes"]["declarada"]
+    for dato, sale in (({"declarada": True}, "True"), ({"declarada": False}, "False"), ({"declarada": "true"}, "False"), ({}, "False")):
+        assert _env_ha().from_string(plantilla).render(trigger={"payload_json": dato}) == sale
 
 
 def test_sin_la_fila_la_tablet_muestra_la_frase_con_su_edad():

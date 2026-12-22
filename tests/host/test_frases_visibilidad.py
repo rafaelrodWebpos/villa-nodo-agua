@@ -970,9 +970,9 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar", "lector_visto"})
+                                     "tapadas", "sembrar", "lector_visto", "declarada"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1315,6 +1315,48 @@ class ListaDeLaTablet(unittest.TestCase):                                     # 
         h.reinicia()
         h.pasa(20)
         self.assertEqual((h.frase["tapadas"], h.ids()), (self.textos(2), [7]))
+
+
+class MenoresU18(unittest.TestCase):
+    VREF = ("evento", {"tipo": "falla_vref"})
+
+    def caida(self):
+        """Casa cerrada, referencia caída y el agua cerrada; sin `visibilidad` (frase 3)."""
+        return (CERRADA, valv("cerrada", "orden"), self.VREF)
+
+    def test_n1_la_casa_abierta_que_llega_despues_deshace_el_fin(self):
+        for tarde in (ABIERTA, ("evento", {"tipo": "casa_cerrada", "v": False})):
+            self.assertEqual(sale(*self.caida(), valv("abierta", "ninguno"), tarde), 4, tarde)
+            self.assertEqual(sale(*self.caida(), valv("abierta", "ninguno"), ("nivel", {"valido": False}), tarde), 4)
+
+    def test_n1_el_fin_de_verdad_sigue_saliendo(self):
+        self.assertIsNone(sale(*self.caida(), valv("abierta", "ninguno")))
+        self.assertIsNone(sale(*self.caida(), valv("abriendo", "ninguno"), ABIERTA))     # el motor sí lo prueba
+
+    def test_n1_un_minuto_despues_abrir_la_casa_ya_no_revive(self):
+        nivel = ("nivel", {"valido": False})
+        self.assertIsNone(sale(*self.caida(), valv("abierta", "ninguno"), nivel, nivel, ABIERTA))
+
+    def test_n3_declarada_solo_si_el_nodo_lo_dice_ahora(self):
+        e = estado(CERRADA, valv("cerrada", "orden"), self.VREF)
+        out, prev = None, None
+        for t in range(20):
+            o, prev = fv.evaluar(e, prev, t)
+            out = o or out
+        self.assertEqual((out["id"], out["declarada"]), (3, False))
+        ep = out["episodio"]
+        for vis, si in (("falla", True), ("sin_dato", False)):
+            e = fv.aplicar(e, "visibilidad", {"vref": vis, "lector": "ok", "ciego": False})
+            out, prev = fv.evaluar(e, prev, 30)
+            self.assertEqual((out["id"], out["declarada"], out["episodio"]), (3, si, ep), vis)    # sin otro Telegram
+            self.assertEqual(fv.previo_desde_retenido(out)["declarada"], si)
+            self.assertEqual(fv.evaluar(e, prev, 31)[0], None)
+
+    def test_n5_el_evento_atrasado_se_cura_con_la_siguiente_visibilidad(self):
+        ok = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+        atrasado = ("evento", {"tipo": "falla_vref", "edad_s": 0})
+        self.assertEqual(sale(CERRADA, ok, atrasado), 3)          # puede ser un firmware sin el tópico: se avisa
+        self.assertIsNone(sale(CERRADA, ok, atrasado, ok))
 
 
 if __name__ == "__main__":
