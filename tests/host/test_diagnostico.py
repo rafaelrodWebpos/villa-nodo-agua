@@ -275,7 +275,19 @@ class Banco(unittest.TestCase):
 
     def test_01_02(self):
         self.assertEqual(self.v(grabar("TB-DIAG-NIV-01", [(60, 12.0), (120, 0.0)])), "PASA")
-        self.assertEqual(self.v(grabar("TB-DIAG-NIV-02", [(60, 12.0), (15, 0.0)] * 5)), "PASA")
+        self.assertEqual(self.v(grabar("TB-DIAG-NIV-02", [(70, 12.0), (70, 0.0)] * 5)), "PASA")
+
+    def test_02_con_el_periodo_real_del_nodo(self):
+        """El nodo publica `nivel` cada 60 s: los tramos de 70 s se ven con cualquier desfase y
+        los cortes de 15 s (la versión del 22-dic) pueden quedar casi todos sin grabar."""
+        def muestreada(tramos, desfase):
+            g = grabar("TB-DIAG-NIV-02", tramos, paso=1.0)
+            g["mensajes"] = g["mensajes"][desfase::60]
+            return self.v(g)
+
+        for desfase in range(60):
+            self.assertEqual(muestreada([(70, 12.0), (70, 0.0)] * 5, desfase), "PASA", desfase)
+        self.assertEqual(muestreada([(60, 12.0), (15, 0.0)] * 5, 46), "FALLA")
 
     def test_03_bloqueada_sin_ma(self):
         self.assertEqual(self.v(grabar("TB-DIAG-NIV-03", [(60, 12.0), (120, 21.0)])), "BLOQUEADO")

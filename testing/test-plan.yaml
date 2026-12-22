@@ -842,13 +842,16 @@ tests:
     impl: "scripts/bench/diagnostico.sh todo (tests/bench/diagnostico_banco.py + scripts/diagnostico/verificar_banco.py)"
     status: not_run
     xfail: {strict: true, reason: "sin banco hoy (16-dic): se corre con Rafael en casa; escrita y sin correr (A-34 F1)"}
-    # Estado por caso al 20-dic-2026 (el status del test NO cambia: faltan casos). Solo cuenta lo que respalda un historial con id_corrida:
+    # Estado por caso al 22-dic-2026 (el status del test NO cambia: faltan casos). Solo cuenta lo que respalda un historial con id_corrida:
     #  - NIV-05 RESPALDADO: PASA con aire el 18-dic (1f9b1cc, test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json)
     #    y el 20-dic (c940944, 20261220T102236Z-TB-DIAG-NIV-05-c940944.json); primera causa venteo_tapado.
-    #  - NIV-01, NIV-02, NIV-06 SIN RESPALDO: JSON del 17-dic (4ef8e40) sin id_corrida y con horas incompatibles (NIV-06 dura ~31 min y
-    #    sale un minuto después de otra corrida); el JSON «NIV-03» de esa tanda es una copia de NIV-02. Hay que repetirlos.
+    #  - NIV-01 RESPALDADO (22-dic, d277975): PASA en la repetición (20261222T233337Z). El primer intento (20261222T224231Z) FALLA porque
+    #    el primer `nivel` grabado era un inválido retenido de antes y contó como segundo corte.
+    #  - NIV-06 RESPALDADO (22-dic, d277975): PASA (20261222T225439Z).
+    #  - NIV-02 SIN RESPALDO: FALLA el 22-dic (20261222T224623Z): `nivel` sale cada 60 s y los cortes duraban 15 s. El caso pasa a
+    #    tramos de 70 s; falta correrlo. Los JSON del 17-dic (4ef8e40) no valen (sin id_corrida).
     #  - NIV-03 BLOQUEADO: la única corrida con datos propios (59d8891) da BLOQUEADO; depende de fsd_pending (el nodo no publica la corriente del lazo).
-    #  - NIV-04 SIN CORRER: no hay historial.
+    #  - NIV-04 RESPALDADO (22-dic, d277975): PASA (20261222T232843Z); el «≤ 2 s» de falla_adc no se midió.
   - id: TC-VAL-B2
     shape: atomic
     kind: standard
@@ -3766,6 +3769,7 @@ tier_checks:
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
 
 fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
+  - {date: 2026-12-22, origen: "TB-DIAG-NIV-02 (banco, 22-dic)", nota: "El nodo publica nivel por MQTT cada 60 s y no al cambiar la validez: en el banco, 5 cortes de 15 s salieron los 5 en la consola (niv: valido -> falla) y solo 1 quedó en MQTT, así que un falso contacto de menos de 60 s puede no llegar al diagnóstico ni al «≤ 2 s» visto por fuera. Requisito propuesto: publicar nivel también al cambiar la validez (con holgura para no inundar si parpadea). Es firmware: para la montaña, riesgo por clasificar"}
   - {date: 2026-12-19, origen: "auditoría reforzada de P-07 (2026-12-19), P07-3", nota: "El evento ciego no tiene tope de re-armado: con un dupont flojo o una sonda en el límite, g_ciego va y viene cada ~5 s (~12 ciego por minuto) y sin red la cola de 32 se llena de ciego y falla_sonda y desplaza críticos viejos que no son fuga (la fuga no se desplaza). Decisión de Rafael (19-dic): no poner tope ahora; ESPERA LOS DATOS DEL BANCO. Opciones cuando se decida: histéresis de 30–60 s con g_ciego en falso antes de re-armar, o un mínimo de 10 min entre dos ciego. La válvula cierra igual por V24 cada vez. Hace falta la prueba de banco antes de la villa"}
   - {date: 2026-12-19, origen: "auditoría reforzada de P-07 (2026-12-19), P07-4", nota: "El evento ciego no le llega al propietario por HA: ha/paquetes/avisos_nodo.yaml filtra solo casa_cerrada, sondas_config, consumo_permitido, falla_nvs y flotador_pegado. DEPENDE DEL PR DE HA Y HUB de FR-VIG-09 (cableado de ciego y selección de la frase); ese PR es condición para dar FR-SON-06 por cerrado de punta a punta, no para unir el evento"}
   - {date: 2026-12-19, origen: "auditoría reforzada de P-07 (2026-12-19), P07-8", nota: "HA: la unidad del medidor pasa de L a gal con el mismo unique_id y sin device_class water: HA avisará que la unidad cambió, el historial queda mezclado, total_increasing verá la bajada como reinicio y la entidad no sirve para el panel de Agua. Pendiente: anotar en ha/README.md que se arreglan las estadísticas una vez tras instalar, o cambiar el unique_id de los dos sensores del medidor (y valorar device_class water). No es seguridad"}

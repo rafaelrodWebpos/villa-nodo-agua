@@ -8,7 +8,7 @@
 
 **Orden: 01, 02, 06 y 04.** Los tres primeros no tienen pasos físicos. El 04 va de último: Rafael mueve un cable una sola vez, y si ese cable queda mal no daña las otras corridas. No se usa `todo`, porque incluye el 05.
 
-**Duración (según el código):** preparar ≈ 3 min (más las comprobaciones) · 01 ≈ 3 min · 02 ≈ 6 min 15 s · 06 ≈ 31 min · 04 ≈ 2 min más lo que tarde Rafael · en total ≈ 50 min.
+**Duración (según el código):** preparar ≈ 3 min (más las comprobaciones) · 01 ≈ 3 min · 02 ≈ 11 min 40 s · 06 ≈ 31 min · 04 ≈ 2 min más lo que tarde Rafael · en total ≈ 55 min.
 
 **Quién corre qué:** `diagnostico.sh` y `autodiagnostico_banco.sh` usan ssh y los corre **Rafael** en una ventana de terminal (no con `!`: el 04 necesita leer el Enter). Claude puede correr lo que no usa ssh a la Pi y `protoboard.sh` (lo autorizado con la llave).
 
@@ -62,7 +62,7 @@ Cada comando imprime notas con el tiempo (`[   0.0 s] TB-DIAG-NIV-0N: empieza`, 
 | # | Dispositivo | Qué hacer | Dura | Debes ver | Si no coincide |
 |---|---|---|---|---|---|
 | 1 | Laptop (Rafael) | `scripts/bench/diagnostico.sh TB-DIAG-NIV-01` (lazo 12 mA 60 s, 0 mA 120 s) | ≈ 3 min | `PASA TB-DIAG-NIV-01: AGU-NIV-01 falta/fija, primera causa borne_flojo` | Ver A.5 |
-| 2 | Laptop (Rafael) | `scripts/bench/diagnostico.sh TB-DIAG-NIV-02` (5 veces 12 mA 60 s y 0 mA 15 s) | ≈ 6 min 15 s | `PASA TB-DIAG-NIV-02: AGU-NIV-02 falta/intermitente, primera causa borne_flojo` | Ver A.5 |
+| 2 | Laptop (Rafael) | `scripts/bench/diagnostico.sh TB-DIAG-NIV-02` (5 veces 12 mA 70 s y 0 mA 70 s) | ≈ 11 min 40 s | `PASA TB-DIAG-NIV-02: AGU-NIV-02 falta/intermitente, primera causa borne_flojo` | Ver A.5 |
 | 3 | Laptop (Rafael) | `scripts/bench/diagnostico.sh TB-DIAG-NIV-06` (31 escalones de 60 s, de 12,0 a 11,6 mA). La laptop no se duerme ni se cierra la ventana | ≈ 31 min | `PASA TB-DIAG-NIV-06: AGU-NIV-06 fuera_rango/deriva, primera causa fuga_cisterna` | Ver A.5 |
 | 4 | Laptop (Rafael) | `scripts/bench/diagnostico.sh TB-DIAG-NIV-04` y esperar 60 s sin tocar nada | 60 s | `OPERADOR: Suelta SOLO el cable SDA que llega a la ADS1115 0x4A (la del nivel). …` y `>>> Cuando esté hecho, pulsa Enter:` | No tocar cables antes del aviso |
 | 5 | **Protoboard, Azul-3** (Rafael) | **Suelta solo el cable SDA de la Azul-3** (detalle abajo) y **después** pulsa Enter en la laptop | a mano | `operador listo`. La ES32-A escribe `eve: falla_adc 0x4a` en ≤ 2 s; no sale en esta ventana: Claude lo mira enseguida con `scripts/bench/leer_udplog.sh` | Si aparece `falla_adc 0x48` o `0x49`: era otro cable; devolverlo enseguida |
