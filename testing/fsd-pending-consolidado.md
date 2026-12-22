@@ -13,9 +13,9 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 |---|---|---|
 | A. Decisión del propietario | 9 | Rafael |
 | B. Texto del FSD o del plan | 7 | la próxima ronda del FSD (revisor, solo el diff) |
-| C. Código, CI o configuración | 6 | PR aparte |
+| C. Código, CI o configuración | 7 | PR aparte |
 | D. Esperan una medida | 3 | banco o puesta en marcha |
-| E. Resueltas (se pueden quitar del bloque) | 16 | nadie; solo limpiar |
+| E. Resueltas (se pueden quitar del bloque) | 15 | nadie; solo limpiar |
 
 ## A. Decisión del propietario
 
@@ -49,6 +49,7 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 |---|---|---|---|
 | 37 | La tarea de la pinza no está vigilada: si se cuelga, no se detecta la marcha en seco | El mismo trato que P54; y repetir NFR-WDT-A1 en banco | ALTO (firmware) |
 | 39 | Falta un síntoma para un solo convertidor muerto | Agregarlo en `diagnostico/sintomas.yaml` | BAJO |
+| 2 | El `ciego` todavía no le llega al propietario: la lógica de las frases está, pero el proceso del hub no está escrito (condición H2) | Escribir el proceso e instalarlo | ALTO (cosa de seguridad) |
 | 35 | `check_config` de los paquetes de HA con la imagen de Home Assistant | Agregarlo a la CI | BAJO |
 | 3 | El medidor pasa de L a gal en HA con el mismo `unique_id` | Anotar en `ha/README.md` cómo arreglar las estadísticas, o cambiar el `unique_id` | MEDIO |
 | 14 | Textos de `eventos` y aviso `nivel_invalido` | El hub ya elige la frase por fila; los textos de eventos no cambiaron, y falta llevar `nivel_invalido` al hub (condición H3) | MEDIO |
@@ -66,7 +67,6 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 
 | [n] | Cómo se resolvió |
 |---|---|
-| 2 | El `ciego` llega al propietario por las frases del hub (FR-VIG-09); falta instalar el hub |
 | 17 | `hub/frase` está escrito en §13.1 |
 | 18, 20 | FR-IO-07 y `visibilidad` (#222, #225, #227) y FR-PUB-06 (#231); faltan las pruebas de banco |
 | 22 a 27 | U18-1 a U18-6 hechas en la laptop. El plan todavía dice que falta su revisión independiente y no encontré un informe posterior que las nombre |
@@ -80,7 +80,7 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 
 1. **Antes de instalar:** [40] y [38] con Rafael, la prueba de banco de [1] y [13], y la [37].
 2. **Próxima ronda del FSD** (una sola versión): B [9], [7], [8], [11] y [4], con modos de falla completos.
-3. **Limpiar el bloque:** quitar las 16 del grupo E en ese mismo PR (con `yaml.safe_load` antes de agregar el plan).
+3. **Limpiar el bloque:** quitar las 15 del grupo E en ese mismo PR (con `yaml.safe_load` antes de agregar el plan).
 
 ## Desde la versión anterior (FSD 0.8.30)
 
