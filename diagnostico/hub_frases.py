@@ -10,6 +10,11 @@ Se suscribe a lo que el nodo ya publica (FSD §13.1), calcula la frase y la publ
   - Llama a `evaluar` en cada mensaje y cada segundo, con `time.monotonic()` para la ventana.
   - Un solo hilo: si se cuelga, deja de avisarle a systemd (WatchdogSec) y systemd lo reinicia.
   - Al reconectar vuelve a publicar la última salida de cada nodo (broker que perdió los retenidos).
+  - **Sin datos no hay buena noticia:** si tras reiniciar tenía una causa puesta, no la termina ni la baja por una
+    menos grave hasta haber recibido del nodo todos los tópicos de PRUEBA (broker sin retenidos, ACL incompleta).
+    Una causa más grave sale igual. Si faltan, lo dice en el registro.
+  - Guarda en disco (STATE_DIRECTORY) su última salida y los eventos del arranque: un corte de luz que deje al
+    broker con datos viejos no repite el aviso, y un evento ya confirmado al broker no se pierde.
 
 La clave y la dirección del broker salen del entorno (ver diagnostico/servicio/README.md); aquí no hay ninguna.
 """
@@ -29,6 +34,10 @@ ESPERA_MAX_S = 30           # tope entre intentos de conexión
 SUSCRIPCIONES = ["+/+/+/" + t for t in ("hub/frase", "fuga/+", "config/state", "valvula/state", "visibilidad",
                                         "nivel", "bateria", "red", "evento")]
 _TEMAS = {s[len("+/+/+/"):] for s in SUSCRIPCIONES} - {"fuga/+"}
+# lo que el nodo tiene retenido y hace falta haber visto para creer que una causa terminó (FR-PUB-02)
+PRUEBA = frozenset(["config/state", "valvula/state", "bateria", "red"] + [f"fuga/{n}" for n in range(1, 9)])
+AVISO_FALTAN_S = 60         # después de esto sin datos completos, se dice en el registro (y cada hora)
+MAX_PENDIENTES = 200        # eventos del arranque que se guardan en disco
 
 
 def log(texto):
@@ -46,9 +55,11 @@ def partir(topico):
 class Hub:
     """La lógica, sin red: recibe mensajes y relojes, y llama a `publicar(topico, texto)`."""
 
-    def __init__(self, publicar, pared=time.time, mono=time.monotonic):
-        self.publicar, self.pared, self.mono = publicar, pared, mono
-        self.nodos = {}             # base → {"estado", "previo", "ultima"}
+    def __init__(self, publicar, pared=time.time, mono=time.monotonic, disco=None):
+        self.publicar, self.pared, self.mono, self.disco = publicar, pared, mono, disco
+        self.nodos = {}             # base → {"estado", "previo", "ultima", "vistos", "por_probar", "avisar"}
+        self.guardado = self._leer()
+        self.pendientes = self.guardado["pendientes"]       # eventos confirmados al broker y aún sin reflejar
         self.espera = []            # mensajes juntados durante el arranque
         self.fin_arranque = None    # reloj monótono; None = todavía sin suscribir
         self.listo = False
@@ -61,7 +72,7 @@ class Hub:
             return
         for base, n in self.nodos.items():
             if n["ultima"] is not None:
-                self.publicar(base + "/hub/frase", n["ultima"])
+                self.publicar(base + "/hub/frase", json.dumps(n["ultima"], ensure_ascii=False))
 
     def al_desconectar(self):
         self.conectado = False
@@ -80,6 +91,9 @@ class Hub:
             return
         if not self.listo:
             self.espera.append((*partes, dato))
+            if partes[1] == "evento":           # paho confirma al volver de aquí: antes, al disco
+                self.pendientes = (self.pendientes + [[*partes, dato]])[-MAX_PENDIENTES:]
+                self._guardar()
         elif partes[1] != "hub/frase":          # después del arranque, lo propio no se lee
             self._aplicar(*partes, dato)
             self._evaluar(partes[0])
@@ -91,20 +105,35 @@ class Hub:
             self._arrancar()
         for base in list(self.nodos):
             self._evaluar(base)
+        if self.pendientes:                     # ya evaluados: sus causas van en la frase guardada (`activas`)
+            self.pendientes = []
+            self._guardar()
 
     def _nodo(self, base):
-        return self.nodos.setdefault(base, {"estado": fv.vacio(), "previo": None, "ultima": None})
+        return self.nodos.setdefault(base, {"estado": fv.vacio(), "previo": None, "ultima": None,
+                                            "vistos": set(), "por_probar": False, "avisar": None})
 
     def _arrancar(self):
-        for base, tema, dato in self.espera:            # primero la siembra (U18-6, condición 25)
-            if tema == "hub/frase":
-                n = self._nodo(base)
-                n["estado"] = fv.estado_desde_retenido(n["estado"], dato)
-                n["previo"] = fv.previo_desde_retenido(dato)
-                n["ultima"] = json.dumps(dato, ensure_ascii=False)
+        frases = {}                                      # base → (salida, ¿la tiene el broker?)
+        for base, texto in self.guardado["frases"].items():
+            frases[base] = (texto, False)
         for base, tema, dato in self.espera:
-            if tema != "hub/frase":
-                self._aplicar(base, tema, dato)
+            if tema == "hub/frase":
+                disco = frases.get(base)
+                if disco is None or _episodio(dato) >= _episodio(disco[0]):      # manda la más nueva
+                    frases[base] = (dato, True)
+        for base, (dato, en_broker) in frases.items():   # primero la siembra (U18-6, condición 25)
+            n = self._nodo(base)
+            n["estado"] = fv.estado_desde_retenido(n["estado"], dato)
+            n["previo"] = fv.previo_desde_retenido(dato)
+            n["ultima"] = dato
+            n["por_probar"] = bool(n["previo"] and n["previo"]["id"] is not None)
+            if not en_broker and n["previo"]:            # el broker la perdió o nunca llegó: mismo `episodio`
+                self.publicar(base + "/hub/frase", json.dumps(dato, ensure_ascii=False))
+        cola = [(b, t, d) for b, t, d in self.espera if t != "hub/frase"]
+        viejos = [(b, t, d) for b, t, d in self.pendientes if [b, t, d] not in [list(x) for x in cola]]
+        for base, tema, dato in viejos + cola:
+            self._aplicar(base, tema, dato)
         self.espera, self.listo = [], True
         log(f"hub listo: {len(self.nodos)} nodo(s) de agua")
 
@@ -112,6 +141,7 @@ class Hub:
         n = self._nodo(base)
         try:
             n["estado"] = fv.aplicar(n["estado"], tema, dato)
+            n["vistos"].add(tema)
         except Exception as e:                  # un mensaje raro no puede tumbar los avisos
             log(f"mensaje ignorado en {tema}: {type(e).__name__}")
 
@@ -119,12 +149,86 @@ class Hub:
         n = self.nodos.get(base)
         if n is None:
             return
-        salida, n["previo"] = fv.evaluar(n["estado"], n["previo"], self.pared(), mono=self.mono())
+        salida, previo = fv.evaluar(n["estado"], n["previo"], self.pared(), mono=self.mono())
+        if n["por_probar"]:
+            faltan = PRUEBA - n["vistos"]
+            if not faltan:
+                n["por_probar"] = False
+            else:
+                self._avisar_faltan(base, n, faltan)
+                salida, previo = _sin_buena_noticia(n, salida, previo)
+        n["previo"] = previo
         if salida is None:
             return
-        n["ultima"] = json.dumps(salida, ensure_ascii=False)
+        n["ultima"] = salida
+        self._guardar()
         if self.conectado:                      # sin conexión no se encola: al reconectar sale la última
-            self.publicar(base + "/hub/frase", n["ultima"])
+            self.publicar(base + "/hub/frase", json.dumps(salida, ensure_ascii=False))
+
+    def _avisar_faltan(self, base, n, faltan):
+        ahora = self.mono()
+        if n["avisar"] is None:
+            n["avisar"] = ahora + AVISO_FALTAN_S
+        elif ahora >= n["avisar"]:
+            n["avisar"] = ahora + 3600
+            log(f"{base}: faltan datos del nodo ({', '.join(sorted(faltan))}); mantengo la frase anterior. "
+                "Revisar el broker (retenidos) y la ACL del hub")
+
+    def _leer(self):
+        nada = {"frases": {}, "pendientes": []}
+        if not self.disco:
+            return nada
+        try:
+            with open(self.disco, encoding="utf-8") as f:
+                d = json.load(f)
+            return {"frases": {b: x for b, x in d["frases"].items() if isinstance(x, dict)},
+                    "pendientes": [x for x in d["pendientes"]
+                                   if isinstance(x, list) and len(x) == 3 and isinstance(x[2], dict)
+                                   and isinstance(x[0], str) and x[1] == "evento"]}
+        except FileNotFoundError:
+            return nada
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
+            log(f"no pude leer el estado guardado: {type(e).__name__}")
+            return nada
+
+    def _guardar(self):
+        if not self.disco:
+            return
+        frases = {**self.guardado["frases"], **{b: n["ultima"] for b, n in self.nodos.items() if n["ultima"]}}
+        try:
+            with open(self.disco + ".tmp", "w", encoding="utf-8") as f:
+                json.dump({"frases": frases, "pendientes": self.pendientes}, f, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(self.disco + ".tmp", self.disco)
+        except OSError as e:                    # disco lleno o de solo lectura: los avisos siguen
+            log(f"no pude guardar el estado: {type(e).__name__}")
+
+
+def _episodio(dato):
+    e = dato.get("episodio")
+    return e if type(e) is int else -1
+
+
+def _sin_buena_noticia(n, salida, previo):
+    """(salida, previo) mientras faltan datos: pasa lo que sea igual o más grave; nunca un fin ni algo menos grave."""
+    viejo = n["previo"]
+    if salida is None or viejo is None:
+        return salida, previo
+    mas_grave = salida["id"] is not None and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
+    if mas_grave:
+        return salida, previo
+    anterior = n["ultima"]
+    tapadas = list(dict.fromkeys([*viejo["tapadas"], *salida["tapadas"]]))
+    cambia_agua = salida["agua_abierta"] != viejo["abierta"] and "valvula/state" not in n["vistos"]
+    if salida["id"] == viejo["id"] and not cambia_agua:
+        salida, previo = {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
+        return (salida if salida != anterior else None), previo
+    # la frase se queda como estaba; si hay causas nuevas en eventos, se guardan en ella (U18-4)
+    activas = {k: bool(v or (anterior.get("activas") or {}).get(k)) for k, v in salida["activas"].items()}
+    if activas == anterior.get("activas"):
+        return None, viejo
+    return {**anterior, "activas": activas}, {**viejo, "activas": activas}
 
 
 def avisar_systemd(texto):
@@ -141,6 +245,11 @@ def avisar_systemd(texto):
         pass
 
 
+def archivo_estado(entorno):
+    carpeta = entorno.get("STATE_DIRECTORY")            # lo pone systemd (StateDirectory=)
+    return entorno.get("HUB_ESTADO") or (os.path.join(carpeta, "estado.json") if carpeta else None)
+
+
 def cliente_mqtt(hub_publicar_en, entorno):
     """Cliente paho (1.6 o 2.x) con sesión persistente; devuelve (cliente, hub)."""
     import paho.mqtt.client as mqtt
@@ -153,7 +262,9 @@ def cliente_mqtt(hub_publicar_en, entorno):
         c.username_pw_set(entorno["HUB_MQTT_USUARIO"], entorno.get("HUB_MQTT_CLAVE"))
     if entorno.get("HUB_MQTT_CA"):
         c.tls_set(ca_certs=entorno["HUB_MQTT_CA"])
-    hub = hub_publicar_en(lambda t, m: c.publish(t, m, qos=1, retain=True))
+    hub = hub_publicar_en(lambda t, m: c.publish(t, m, qos=1, retain=True), disco=archivo_estado(entorno))
+    if not hub.disco:
+        log("sin STATE_DIRECTORY: no se guarda nada en disco")
 
     def al_conectar(cl, _u, _f, rc):
         if rc != 0:

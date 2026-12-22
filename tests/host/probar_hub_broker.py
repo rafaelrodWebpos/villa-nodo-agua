@@ -2,7 +2,7 @@
 
 Se ejecuta donde haya `mosquitto`, `mosquitto_pub`, `mosquitto_sub`, paho-mqtt y PyYAML, por ejemplo en un contenedor sin red:
     python3 tests/host/probar_hub_broker.py
-Tarda un minuto y medio.
+Tarda dos minutos y medio.
 """
 import json
 import os
@@ -48,7 +48,8 @@ def main():
     avisos.bind(str(d / "systemd"))
     textos = []
     threading.Thread(target=lambda: [textos.append(avisos.recv(100)) for _ in iter(int, 1)], daemon=True).start()
-    entorno = {**os.environ, "HUB_MQTT_PUERTO": PUERTO, "NOTIFY_SOCKET": str(d / "systemd")}
+    entorno = {**os.environ, "HUB_MQTT_PUERTO": PUERTO, "NOTIFY_SOCKET": str(d / "systemd"),
+               "HUB_ESTADO": str(d / "estado.json")}
     procesos = []
 
     def arrancar(args):
@@ -91,9 +92,20 @@ def main():
         assert hasta(lambda f: True, 45)["episodio"] >= ultima["episodio"]
         print("4. broker reiniciado sin retenidos: el hub vuelve a publicar: bien")
 
+        antes = frase()
+        for p in procesos:                           # corte de luz: caen juntos y el broker vuelve vacío
+            p.kill()
+            p.wait(10)
+        arrancar(broker)
+        h = arrancar(hub)
+        time.sleep(40)
+        ahora_ = frase()
+        assert (ahora_["id"], ahora_["episodio"]) == (antes["id"], antes["episodio"]), (antes, ahora_)
+        print("5. corte de luz con el broker vacío: ni fin falso ni aviso nuevo: bien")
+
         texto = b"\n".join(textos)
         assert b"READY=1" in texto and texto.count(b"WATCHDOG=1") > 30, texto[:200]
-        print("5. avisa a systemd (READY y WATCHDOG): bien")
+        print("6. avisa a systemd (READY y WATCHDOG): bien")
     finally:
         for p in procesos:
             if p.poll() is None:

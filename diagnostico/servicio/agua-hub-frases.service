@@ -12,6 +12,7 @@ Restart=always
 RestartSec=5
 WatchdogSec=60
 DynamicUser=yes
+StateDirectory=agua-hub-frases
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
