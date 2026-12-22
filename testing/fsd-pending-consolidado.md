@@ -69,8 +69,8 @@ casi nada de eso está instalado: lo que falta para instalar está en `condicion
 |---|---|
 | 17 | `hub/frase` está escrito en §13.1 |
 | 18, 20 | FR-IO-07 y `visibilidad` (#222, #225, #227) y FR-PUB-06 (#231); faltan las pruebas de banco |
-| 22 a 27 | U18-1 a U18-6 hechas en la laptop. El plan todavía dice que falta su revisión independiente y no encontré un informe posterior que las nombre |
-| 28 | B13 a B15 hechas, con la misma salvedad; B17 (plazo) se mide en TC-VIG-A7 |
+| 22 a 27 | U18-1 a U18-6 hechas en la laptop. Revisión independiente del 22-dic: cerradas (`revision-u18-2026-12-22.md`); el texto del bloque del plan no se ha cambiado |
+| 28 | B13 a B15 hechas y revisadas (mismo informe); B17 (plazo) se mide en TC-VIG-A7 |
 | 30 | FSD 0.8.40, P54 (#236) |
 | 31, 32 | FSD 0.8.38, P50 y FR-VIG-10, con el código del hub y de HA (#233) |
 | 34 | P52 en el firmware (#232) |
