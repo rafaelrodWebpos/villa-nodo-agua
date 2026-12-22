@@ -10,7 +10,7 @@ void vigia_iniciar(vigia_t *v, vigia_rtc_t *rtc, bool por_wdt, uint32_t t_ms)
     *v = (vigia_t){ rtc, 0, t_ms, t_ms };
 }
 
-bool vigia_paso(vigia_t *v, uint32_t t_ms, uint32_t vueltas, bool motor_parado)
+bool vigia_paso(vigia_t *v, uint32_t t_ms, uint32_t vueltas, bool motor_parado, bool casa_cerrada)
 {
     if (vueltas != v->vueltas) { v->vueltas = vueltas; v->ultima_ms = t_ms; }
     uint32_t callada = t_ms - v->ultima_ms;
@@ -20,6 +20,7 @@ bool vigia_paso(vigia_t *v, uint32_t t_ms, uint32_t vueltas, bool motor_parado)
         return true;
     }
     v->sana_ms = t_ms;
-    v->rtc->pedido = motor_parado && callada >= (v->rtc->reinicios < VIGIA_RAPIDOS ? VIGIA_COLGADA_MS : VIGIA_LARGA_MS);
+    uint32_t espera = v->rtc->reinicios < VIGIA_RAPIDOS ? VIGIA_COLGADA_MS : casa_cerrada ? VIGIA_LARGA_MS : VIGIA_ABIERTA_MS;
+    v->rtc->pedido = motor_parado && callada >= espera;
     return !v->rtc->pedido;
 }

@@ -7,6 +7,7 @@
 #include <string.h>
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -621,7 +622,7 @@ static void tarea_proteccion(void *arg)
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }
         if (s_prot.arrancado) autoprueba(&s_prot, e.t_ms, t0_tarea);
-        bool alimentar = vigia_paso(&s_vigia, e.t_ms, s_vueltas_med, !s.in1 && !s.in2);
+        bool alimentar = vigia_paso(&s_vigia, e.t_ms, s_vueltas_med, !s.in1 && !s.in2, s_prot.cfg.casa_cerrada);
         if (alimentar && !(s_g.wdt_bloquear && *s_g.wdt_bloquear)) esp_task_wdt_reset();
         vTaskDelayUntil(&ultimo, ES_TICKS(PROT_PERIODO_MS));
     }
@@ -663,7 +664,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
     char ack[32];
     es_hw_i2c_iniciar(ack, sizeof ack);
     ESP_LOGI(TAG, "i2c: scan sda=%d scl=%d hz=%d ack=%s", ES_GPIO_SDA, ES_GPIO_SCL, ES_I2C_HZ, ack);   /* A7 */
-    vigia_iniciar(&s_vigia, &s_vigia_rtc, g->por_task_wdt, ms());
+    vigia_iniciar(&s_vigia, &s_vigia_rtc, esp_reset_reason() == ESP_RST_TASK_WDT, ms());
     xTaskCreate(tarea_medidas, "medidas", 3072, NULL, 5, NULL);
     xTaskCreate(tarea_pinza, "pinza", 3072, NULL, 2, NULL);
     xTaskCreate(tarea_proteccion, "proteccion", 4096, NULL, 7, NULL);

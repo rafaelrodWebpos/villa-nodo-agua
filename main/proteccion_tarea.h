@@ -8,7 +8,6 @@ typedef struct {
     bool (*conectado)(void);                            /* OPERATIVO (LED, prioridad 4) */
     volatile bool *wdt_bloquear;                        /* E13 wdt-test (NFR-WDT-A1) */
     void (*reentrada_portal)(void);                     /* FR-LOC-06: borra Wi-Fi/MQTT/zona/sitio y reinicia */
-    bool por_task_wdt;                                  /* el reinicio fue `task_wdt` (P54, vigia.h) */
     int nvs_estado;                                     /* FR-PER-04: prot_nvs_t (0 = bien) */
 } proteccion_ganchos_t;
 

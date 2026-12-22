@@ -3136,7 +3136,7 @@ tests:
     expect: >
       La tarea de protección real con válvula, NVS y watchdog falsos: con las medidas colgadas el nodo solo se reinicia 30 s después de parar el motor
       (carreras de 3 a 115 s, siempre CERRADA por sondas al volver); colgada en cada arranque y con la válvula trabada, 3 reinicios rápidos y luego uno
-      cada 10 min, con falla_valvula en cada arranque; 60 s sanos u otra causa de reinicio borran la cuenta; el medidor sigue avisando del consumo
+      cada 10 min (cada 2 min con la casa abierta), con falla_valvula en cada arranque; una apertura tampoco se corta; 60 s sanos u otra causa de reinicio borran la cuenta; el medidor sigue avisando del consumo
     impl: "tests/host/test_foto.c (ctest TC-PUB-A5-foto)"
     status: implemented
   - id: TC-CON-A3
