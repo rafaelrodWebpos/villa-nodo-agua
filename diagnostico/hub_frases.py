@@ -10,11 +10,11 @@ Se suscribe a lo que el nodo ya publica (FSD §13.1), calcula la frase y la publ
   - Llama a `evaluar` en cada mensaje y cada segundo, con `time.monotonic()` para la ventana.
   - Un solo hilo: si se cuelga, deja de avisarle a systemd (WatchdogSec) y systemd lo reinicia.
   - Al reconectar vuelve a publicar la última salida de cada nodo (broker que perdió los retenidos).
-  - **Sin datos no hay buena noticia:** si tras reiniciar tenía una causa puesta, no la termina ni la baja por una
-    menos grave hasta haber recibido del nodo todos los tópicos de PRUEBA (broker sin retenidos, ACL incompleta).
+  - **Sin datos no hay buena noticia:** si tras arrancar **o reconectar** tiene una causa puesta, no la termina ni la
+    baja por una menos grave hasta haber visto del nodo todos los tópicos de PRUEBA. Un retenido no vale: el broker
+    puede haber vuelto atrasado (corte de luz), vacío o con la ACL incompleta. Cuentan los mensajes en vivo, o los
+    retenidos pedidos otra vez REPEDIR_S después de oír al nodo (`nivel`, cada 60 s).
     Una avería nueva sale igual si ya se vieron la válvula y la casa. Si faltan datos, lo dice en el registro.
-  - Si el disco es más nuevo que el broker (el broker volvió atrasado), sus retenidos no prueban nada: cuentan los
-    mensajes en vivo, o los retenidos pedidos otra vez REPEDIR_S después de oír al nodo (`nivel`, cada 60 s).
   - Para olvidar un nodo retirado: con el hub andando, borrar su retenido `hub/frase` (publicarlo vacío).
   - Guarda en disco (STATE_DIRECTORY) su última salida y los eventos del arranque: un corte de luz que deje al
     broker con datos viejos no repite el aviso, y un evento ya confirmado al broker no se pierde.
@@ -80,6 +80,9 @@ class Hub:
                 self.publicar(base + "/hub/frase", json.dumps(n["ultima"]))
 
     def al_desconectar(self):
+        if self.conectado and self.listo:       # al volver, el broker puede traer retenidos viejos
+            for n in self.nodos.values():
+                _sospechar(n)
         self.conectado = False
         if not self.listo:
             self.fin_arranque = None            # la ventana empieza de nuevo; lo juntado se conserva
@@ -147,9 +150,8 @@ class Hub:
             n["estado"] = fv.estado_desde_retenido(n["estado"], dato)
             n["previo"] = fv.previo_desde_retenido(dato)
             n["ultima"] = dato
-            n["por_probar"] = bool(n["previo"] and n["previo"]["id"] is not None)
+            _sospechar(n)
             if not en_broker and n["previo"]:            # el broker la perdió o nunca llegó: mismo `episodio`
-                n["rancio"] = True
                 self.publicar(base + "/hub/frase", json.dumps(dato))
         cola = [(b, t, d, r) for b, t, d, r in self.espera if t != "hub/frase"]
         ya = [[b, t, d] for b, t, d, _ in cola]
@@ -228,6 +230,12 @@ class Hub:
             os.replace(self.disco + ".tmp", self.disco)
         except (OSError, ValueError, TypeError) as e:      # disco lleno o de solo lectura: los avisos siguen
             log(f"no pude guardar el estado: {type(e).__name__}")
+
+
+def _sospechar(n):
+    """Tras arrancar o perder el broker: con una causa puesta, lo visto y lo retenido dejan de ser prueba."""
+    if n["previo"] and n["previo"]["id"] is not None:
+        n.update(por_probar=True, rancio=True, vivo=None, vistos=set())
 
 
 def _episodio(dato):

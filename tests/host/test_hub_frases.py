@@ -107,6 +107,9 @@ class Proceso(unittest.TestCase):
         self.assertEqual(len(b.salidas), n)
         b.hub.al_suscribir()
         self.assertEqual(len(b.salidas), n + 1)
+        for tema, dato in (CERRADA, CERRADA_SONDAS):          # el nodo vuelve a publicar
+            b.llega(tema, dato)
+        b.pasan(30)
         self.assertEqual(b.salidas[-1][1]["id"], 2)
 
     def test_mensajes_rotos_o_ajenos_no_tumban_ni_crean_nada(self):
@@ -208,6 +211,45 @@ class BrokerAtrasado(unittest.TestCase):
         c.pasan(7200)
         self.assertEqual({(s["id"], s["episodio"]) for _, s in c.salidas}, {(7, dada["episodio"])})
         self.assertEqual(c.repedidos, [])
+
+    def sin_fin(self, c, dada):
+        c.pasan(600)
+        self.assertEqual({(s["id"], s["episodio"]) for _, s in c.salidas}, {(7, dada["episodio"])})
+
+    def test_cae_solo_el_broker_y_vuelve_atrasado_con_el_hub_vivo(self):          # 3.ª revisión, caso 1
+        a = Disco.banco(self).arrancado(*SECO, FUGA)
+        a.pasan(30)
+        dada = a.salidas[-1][1]
+        a.hub.al_desconectar()
+        a.pasan(10)
+        a.hub.al_suscribir()
+        for tema, dato in SECO:
+            a.llega(tema, dato, retenido=True)
+        a.pasan(600)
+        self.assertEqual(a.salidas[-1][1]["episodio"], dada["episodio"])
+        self.assertNotIn(None, [s["id"] for _, s in a.salidas[1:]])
+
+    def test_haber_oido_al_nodo_antes_del_corte_no_vale_despues(self):
+        a = Banco().arrancado(*SECO, FUGA)
+        a.pasan(30)
+        a.llega("nivel", {"valido": True})
+        a.hub.al_desconectar()
+        a.pasan(h.REPEDIR_S + 30)
+        repedidos = []
+        a.hub.repedir = lambda: repedidos.append(1)
+        a.hub.al_suscribir()
+        for tema, dato in SECO:
+            a.llega(tema, dato, retenido=True)
+        a.pasan(600)
+        self.assertEqual(repedidos, [])
+        self.assertNotIn(None, [s["id"] for _, s in a.salidas[1:]])
+
+    def test_segundo_reinicio_con_la_frase_ya_en_el_broker(self):                 # caso 2 y 3
+        dada, _ = self.escena()
+        for broker_tiene in (dada, {**dada}):
+            d = Disco.banco(self).arrancado(*SECO, ("hub/frase", broker_tiene), retenido=True)
+            d.pasan(600)
+            self.assertEqual({(s["id"], s["episodio"]) for _, s in d.salidas} - {(7, dada["episodio"])}, set())
 
     def test_el_nodo_publica_en_vivo_y_la_fuga_sigue_sin_aviso_nuevo(self):
         dada, c = self.escena()
