@@ -36,6 +36,9 @@ Reglas (FR-VIG-09):
   - `hub/frase` lleva en `activas` las causas que solo llegan en eventos no retenidos, también las tapadas por otra de
     número menor (U18-4). Al arrancar, `estado_desde_retenido` las siembra. Si cambian sin que cambie la fila, `evaluar`
     devuelve la misma frase con el MISMO `episodio`: hay que publicarla (HA no repite el Telegram).
+  - `hub/frase` lleva en `tapadas` los textos cortos (`en_lista` del yaml) de las causas que tapa la 7, y solo mientras la que está
+    puesta es la 7 (P55). Son para la lista de la tablet: si cambian, sale la misma frase con el MISMO `episodio` y no hay otro
+    Telegram. Una causa entra al verse y sale cuando lleva más de VISTA_S sin verse: un cable flojo no la hace parpadear.
   - Ventana de estabilización: una causa nueva se publica solo tras ESTABILIZACION_S segundos sin cambiar (una ráfaga de
     reconexión da una sola frase, la más grave) y, si no se estabiliza, a los TOPE_S sale la más grave de las vistas en los
     últimos VISTA_S, si todavía es cierta con la casa y la válvula de ese momento. Hay que llamar a `evaluar` con un
@@ -74,10 +77,12 @@ _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
 
 def frases(ruta=None):
-    """{id: {"causa", "frase", "abierta"}} desde ha/avisos_texto.yaml (la única fuente). `abierta`: la de agua abierta, o None."""
+    """{id: {"causa", "frase", "abierta", "lista"}} desde ha/avisos_texto.yaml (la única fuente). `abierta`: la de agua abierta, o None.
+    `lista`: el texto corto para cuando la tapa la fuga, o None si no va en la lista (la 7, la 10 y la 11)."""
     with open(ruta or _TEXTOS, encoding="utf-8") as f:
         filas = yaml.safe_load(f)["frases_visibilidad"]
-    return {int(x["id"]): {"causa": x["causa"], "frase": x["frase"], "abierta": x.get("frase_agua_abierta")} for x in filas}
+    return {int(x["id"]): {"causa": x["causa"], "frase": x["frase"], "abierta": x.get("frase_agua_abierta"),
+                         "lista": x.get("en_lista")} for x in filas}
 
 
 def vacio():
@@ -240,6 +245,21 @@ def _abierta(fila, estado, tabla, espera_vencida):
     return True
 
 
+def _tapadas(prev, estado, tabla):
+    """Textos de las causas que tapa la fuga (P55), de la más grave a la menos; vacía si la frase puesta no es la 7."""
+    if prev["id"] != 7:
+        return []
+    filas = set(prev["vistas"])
+    if estado["casa_cerrada"] is not None or estado["vis_ciego"] is True:      # sin saber la casa no se descarta ninguna
+        filas -= {4, 6} if _casa_cerrada(estado) else {1, 3, 5}
+    if 1 in filas:
+        filas.discard(2)                                 # ya lo dice la 1
+    if filas & {5, 6}:
+        filas.discard(9)                                 # ya lo dicen la 5 y la 6
+    textos = [tabla[f]["lista"] for f in sorted(filas, key=_GRAVEDAD.index) if tabla[f].get("lista")]
+    return list(dict.fromkeys(textos))                   # la 3 y la 4 (y la 5 y la 6) dicen lo mismo
+
+
 def activas(estado):
     """Causas que solo llegan en eventos no retenidos; van en `hub/frase` para sembrarlas tras un reinicio (U18-4).
     `ciego` no va: la fila 1 se rehace con los `fuga/<n>` retenidos y sembrarlo depende del orden de llegada (U18-6)."""
@@ -252,6 +272,11 @@ def _activas_del_retenido(payload):
     if (isinstance(a, dict) and isinstance(a.get("vref"), bool) and isinstance(a.get("adc"), bool)):
         return {"vref": a["vref"], "adc": a["adc"], "lector_manda": a.get("lector_manda") is True}
     return None
+
+
+def _tapadas_del_retenido(payload):
+    t = payload.get("tapadas")
+    return [x for x in t if isinstance(x, str)] if isinstance(t, list) else []
 
 
 def _id_del_retenido(payload):
@@ -282,19 +307,21 @@ def previo_desde_retenido(payload):
     if isinstance(payload, dict) and type(payload.get("episodio")) is int:
         return {**_VACIO_PREVIO, "id": _id_del_retenido(payload), "abierta": payload.get("agua_abierta") is True,
                 "episodio": payload["episodio"],
-                "activas": _activas_del_retenido(payload)}
+                "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True}
     return None
 
 
 _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
-                 "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio())}
+                 "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
+                 "tapadas": [], "sembrar": False}
 _TABLA = []
 
 
 def _salida(prev, act, tabla, ahora):
     i, ab = prev["id"], prev["abierta"]
     return {"id": i, "causa": tabla[i]["causa"] if i else None, "frase": tabla[i]["abierta" if ab else "frase"] if i else "",
-            "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act}
+            "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
+            "tapadas": prev["tapadas"]}
 
 
 def _la_mas_grave_vista(vistas, estado):
@@ -308,8 +335,8 @@ def _la_mas_grave_vista(vistas, estado):
 
 def evaluar(estado, previo, ahora, tabla=None, mono=None):
     """(salida, previo_nuevo). `salida` es None si no hay nada que decir ahora; si no, un dict
-    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas"} con `id` = None y `frase` = "" cuando el episodio terminó.
-    Toda salida se publica retenida. Si solo cambiaron las `activas`, sale en el acto con la frase y el `episodio` que ya
+    {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas"} con `id` = None y `frase` = "" cuando el episodio terminó.
+    Toda salida se publica retenida. Si solo cambiaron las `activas` o las `tapadas`, sale en el acto con la frase y el `episodio` que ya
     estaban: no es una frase nueva, pero un reinicio dentro de la ventana no pierde la causa (U18-4).
     `previo` lo guarda en memoria quien llama y lo devuelve en la vuelta siguiente; llamar con un reloj.
     `ahora` = reloj de pared (para `episodio` y `t`); `mono` = time.monotonic() para la ventana (si falta, `ahora`)."""
@@ -330,6 +357,9 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["cerrando"] = None
     vencida = prev["cerrando"] is not None and reloj - prev["cerrando"] >= TOPE_S
     prev["vistas"] = {**{f: t for f, t in prev["vistas"].items() if reloj - t <= VISTA_S}, **{f: reloj for f in causas(estado)}}
+    if prev["sembrar"]:                  # tras reiniciar el hub, la lista no se vacía mientras llegan los retenidos: vale VISTA_S
+        prev["vistas"] = {**{f: reloj for f, x in tabla.items() if x.get("lista") in prev["tapadas"]}, **prev["vistas"]}
+        prev["sembrar"] = False
     fila = causa(estado)
     ab = _abierta(fila, estado, tabla, vencida)
     sale = "-"
@@ -355,7 +385,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
             if (grave, ab) != (prev["id"], prev["abierta"]):
                 sale = grave
     if sale == "-":
+        antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla)
+        cambio = cambio or prev["tapadas"] != antes
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
     prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
+    prev["tapadas"] = _tapadas(prev, estado, tabla)
     return _salida(prev, act, tabla, ahora), prev

@@ -64,7 +64,7 @@ sections:
           action: none
       - type: markdown
         content: Se cierra sola si hay fuga con la casa cerrada.
-      - type: markdown               # FR-VIG-09: la misma frase que Telegram, con desde cuándo (hora de RD, 12 h); vacía si no hay causa
+      - type: markdown               # FR-VIG-09: la misma frase que Telegram, con desde cuándo (hora de RD, 12 h); vacía si no hay causa. Debajo, la lista de lo que tapa la fuga (P55)
         content: >-                  # «Sin confirmar» solo en las filas que nacen de un evento, a los 7 días (U18-2)
           {%- set f = states('sensor.agua_frase_visibilidad') -%}
           {%- if f not in ['unknown', 'unavailable', ''] -%}
@@ -78,6 +78,11 @@ sections:
           Sin confirmar desde {{ cuando if not mismo_dia else 'las ' ~ cuando }}: {{ f }}
           {%- else -%}
           {{ f }} (desde {{ cuando if not mismo_dia else 'las ' ~ cuando }})
+          {%- endif -%}
+          {%- set tapadas = state_attr('sensor.agua_frase_visibilidad', 'tapadas') or [] -%}
+          {%- if tapadas -%}
+          {{ '\n\nAdemás:\n' }}
+          {%- for x in tapadas -%}{{ '\n- ' ~ x }}{%- endfor -%}
           {%- endif -%}
           {%- endif -%}
       - type: tile                     # cerrar: contorno rojo (tile), nunca relleno; siempre confirma

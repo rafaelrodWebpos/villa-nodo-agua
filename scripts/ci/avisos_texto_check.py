@@ -60,6 +60,13 @@ if del_yaml != abierta: err.append("frase_agua_abierta del yaml no es igual a la
 for n, fr in del_yaml.items():
     if not re.match(r"^No tengo visibilidad de(l| si)? ", fr) or not fr.endswith("; ojo: el agua puede estar abierta, revisa la válvula."): err.append(f"frase de agua abierta {n}: debe ser «No tengo visibilidad de…; ojo: el agua puede estar abierta, revisa la válvula.»")
     if len(fr) > 260 or re.search(r"\d|cerrad[ao]|cierro", fr): err.append(f"frase de agua abierta {n}: larga, con números o dice que el agua está cerrada")
+# P55: la tabla «Lista de la tablet» del FSD es igual a `en_lista` del yaml
+q = fsd.find("| # | En la lista de la tablet |")
+lista = {int(n): f for n, f in re.findall(r"^\| (\d+) \| ([^|«]+?) \|$", fsd[q:q + 1500], re.M)} if q >= 0 else {}
+if set(lista) != {1, 2, 3, 4, 5, 6, 8, 9}: err.append(f"la tabla de la lista de la tablet debe traer las filas 1 a 6, 8 y 9, trae {sorted(lista)}")
+if {r.get("id"): r["en_lista"] for r in fv if "en_lista" in r} != lista: err.append("en_lista del yaml no es igual a la tabla de la lista de la tablet del FSD")
+for n, fr in lista.items():
+    if len(fr) > 70 or not fr.endswith(".") or fr.count(".") != 1 or re.search(r"\d|_|cerrad[ao]|abiert[ao]|cierro", fr): err.append(f"lista de la tablet {n}: larga, con números o códigos, o habla de si el agua está abierta o cerrada")
 print(f"{len(t)} textos + {len(tl)} de lectura; {len(fv)} frases de visibilidad; {len(del_fsd)} eventos en el FSD; {len(err)} errores")
 for x in err: print("::error title=avisos_texto::" + x)
 sys.exit(1 if err else 0)

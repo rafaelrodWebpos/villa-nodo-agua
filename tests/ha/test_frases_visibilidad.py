@@ -2,6 +2,7 @@
 
 Se simula la automatización como lo hace HA (condición, acciones con plantillas, ayudante input_number) y el
 sensor de la tablet. El plazo de ≤ 1 min y el mensaje en el teléfono son de la casa (field, TC-VIG-A7)."""
+import ast
 import pathlib
 import sys
 
@@ -214,11 +215,11 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
 
 
-def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3):
+def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3, tapadas=None):
     vista = cargar(RAIZ / "ha/vistas/agua.yaml")
     (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     env = _env_ha()
-    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
+    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila, "tapadas": tapadas}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
     env.globals["now"] = lambda: ahora
     env.globals["as_timestamp"] = lambda x: x
     return env.from_string(md["content"]).render(states=lambda e: frase).strip()
@@ -256,3 +257,39 @@ def test_sin_la_fila_la_tablet_muestra_la_frase_con_su_edad():
 def test_la_tablet_vacia_sin_causa():
     for estado in ("unknown", "unavailable", ""):
         assert _tablet(estado, T0) == ""
+
+
+FUGA7 = {"estado": "cerrada", "cerrada_por": "fuga", "bloqueo_fuga": True}
+
+
+def test_la_lista_va_a_la_tablet_y_no_a_telegram():                               # P55, TC-VIG-A13
+    sal = publicado((100, *CERRADA), (100, "valvula/state", FUGA7), (200, "fuga/1", {"estado": "abierta"}),
+                    (300, "evento", {"tipo": "falla_vref"}), (400, "fuga/1", {"estado": "seca"}))
+    ha, listas, t = Ha(), [], fv.frases()
+    for s in sal:
+        ha.llega(s)
+        listas.append(ast.literal_eval(ha.atributos["tapadas"]))
+    assert ha.mensajes == [t[7]["frase"]]
+    vistas = [x for i, x in enumerate(listas) if i == 0 or x != listas[i - 1]]
+    assert vistas == [[], [t[2]["lista"]], [t[2]["lista"], t[3]["lista"]], [t[3]["lista"]]]
+
+
+@pytest.mark.parametrize("tapadas,sale", [
+    (["a.", "b."], ["a.", "b."]), ([], []), (None, []), ("texto", []), (7, []), ({"a": 1}, []), (["a.", 3, None], ["a."])])
+def test_el_atributo_solo_deja_pasar_textos(tapadas, sale):
+    ha = Ha()
+    ha.llega({"id": 7, "frase": F, "episodio": 5, "tapadas": tapadas})
+    assert ast.literal_eval(ha.atributos["tapadas"]) == sale and ha.mensajes == [F]
+
+
+def test_un_hub_sin_lista_sigue_valiendo():
+    ha = Ha()
+    ha.llega({"id": 7, "frase": F, "episodio": 5})
+    assert ha.atributos["tapadas"] == "[]"
+
+
+def test_la_tablet_pone_la_lista_debajo_de_la_frase():
+    base = _tablet(F, T0 + 60, fila=7)
+    assert _tablet(F, T0 + 60, fila=7, tapadas=["Una.", "Dos."]) == base + "\n\nAdemás:\n\n- Una.\n- Dos."
+    assert _tablet(F, T0 + 60, fila=7, tapadas=[]) == base and "Además" not in base
+    assert _tablet("", T0 + 60, fila=0, tapadas=["Una."]) == ""

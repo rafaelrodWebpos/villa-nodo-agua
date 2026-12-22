@@ -619,6 +619,7 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 ## Firmware tras el #233 (21-dic-2026, noche)
 
 - **#235** (P53, FSD 0.8.39) unido el 22-dic (`aedfbf1`), sin instalar. Rafael, «1 a» por medio del PM: tras un reinicio con el convertidor aún dañado no se exige leer la sonda seca.
-- **#236**, rama `agua/a22-medidas-vigiladas` (FSD 0.8.40, P54, FR-IO-08): 5 s sin medidas nuevas cuentan como los tres convertidores caídos. La primera revisión (`2720aba`) dio SHUT: el reinicio a los 30 s podía cortar el cierre a mitad, y con la válvula trabada el motor trabajaba el 81 % del tiempo sin avisar. Corregido: el nodo se reinicia 30 s después de parar el motor, y tras 3 seguidos, cada 10 min (2 min con la casa abierta: Rafael, 22-dic, «1», por medio del PM). La segunda (`1bc4515`) y la tercera (`ebeb157`) dieron OPEN. Se une después del #234.
+- **#236**, rama `agua/a22-medidas-vigiladas` (FSD 0.8.40, P54, FR-IO-08): 5 s sin medidas nuevas cuentan como los tres convertidores caídos. La primera revisión (`2720aba`) dio SHUT: el reinicio a los 30 s podía cortar el cierre a mitad, y con la válvula trabada el motor trabajaba el 81 % del tiempo sin avisar. Corregido: el nodo se reinicia 30 s después de parar el motor, y tras 3 seguidos, cada 10 min (2 min con la casa abierta: Rafael, 22-dic, «1», por medio del PM). Las tres revisiones siguientes dieron OPEN (la última, `3b49cd3`). Unido el 22-dic (`605e289`), sin instalar.
+- **Lista de la tablet (P55, FSD 0.8.41, «4 a»):** rama `agua/a22-causas-tapadas`; cambian el hub y HA, no el firmware.
 - Pendiente que salió de ahí: la tarea de la pinza tampoco está vigilada (en `fsd_pending`).
 - Nada compilado para flashear ni instalado.
