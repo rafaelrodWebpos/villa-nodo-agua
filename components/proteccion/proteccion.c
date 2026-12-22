@@ -195,14 +195,14 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
             p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = false;
             p->fug[i].seguidas = 0;
             p->fuga_dicha[i] = false;
-            continue;                                          /* P53: `retenida` se conserva por si la activan de nuevo */
+            continue;                                          /* `sonda_activa` solo cambia al arrancar (portal) */
         }
         int c = p->ads_ok[i / 4] ? (int)son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) : -1;
         if (c != p->clase[i]) emitir(s, PEV_SON, i + 1, c, 0, 0);
         p->clase[i] = c;
         /* P53: el ADS cae con la sonda mojada, o caído da una lectura mojada → no se abre hasta que vuelva y la lea seca */
         if (c != -1) {
-            if (p->retenida[i] == PRET_ARRANQUE || !clase_falla(c)) p->retenida[i] = PRET_NO;
+            if (p->retenida[i] == PRET_ARRANQUE || c == SON_SECA) p->retenida[i] = PRET_NO;
         } else if (p->mojada[i] || (e->ads_fresca[i / 4] && son_clasificar(es_sonda_fraccion(e->v_sonda[i], p->vref)) == SON_MOJADA))
             p->retenida[i] = PRET_MOJADA;
         p->mojada[i] = c == SON_MOJADA;                         /* P13: con el cable en falla cuenta como no mojada */

@@ -195,17 +195,20 @@ static void lector_caido(void)
             if (caso == 2) { x.pl.sonda[i] = ABIERTA; x.pl.ads_ok[k] = true; abrira = false; }   /* vuelve sin poder leerla */
             if (caso == 3) { x.pl.sonda[i] = SECA; x.pl.fresca[k] = true; abrira = false; } /* lecturas sueltas: el lector no ha vuelto */
             if (caso == 4) { x.pl.ads_ok[1 - k] = false; abrira = false; }
-            if (caso == 5) { x.p.cfg.sonda_activa[i] = false; }                             /* FR-SON-03: la salida si la sonda no tiene arreglo */
+            if (caso == 5) {                                   /* por el portal, que reinicia: con la fuga guardada hacen falta las 4 del lector */
+                prot_persistente_t g = prot_persistente(&x.p);
+                for (int n = 1; n <= 4; n += 3) {
+                    prot_config_t c = x.p.cfg;
+                    for (int j = 0; j < n; j++) c.sonda_activa[k * 4 + (i + j) % 4] = false;
+                    prot_iniciar(&x.p, &c, &g, x.t / 1000); correr(&x, x.t + 5000);
+                    if (n == 1) OK(!abre(&x), "con una sola desactivada, abre");
+                }
+            }
             if (caso == 6) { x.pl.sonda[i] = ABIERTA; x.pl.ads_ok[k] = true; correr(&x, x.t + 10000); OK(!abre(&x), "cable abierto al volver"); x.pl.sonda[i] = SECA; }
-            if (caso == 7) { x.pl.ads_ok[k] = true; correr(&x, x.t + 2000); x.pl.sonda[i] = ABIERTA; }   /* el lector ya volvió: P13 */
+            if (caso == 7) { x.pl.ads_ok[k] = true; correr(&x, x.t + 250); x.pl.sonda[i] = ABIERTA; abrira = false; }   /* volvió y leyó mojada: sigue sin leer seca */
             if (caso == 8) { x.pl.sonda[i] = SECA; x.pl.ads_ok[k] = true; correr(&x, x.t + 1000); x.pl.ads_ok[k] = false; }
             correr(&x, x.t + 2000);
             OK(abre(&x) == abrira, "sonda %d, caso %d: %s", i + 1, caso, val_nombre_estado(x.p.val.estado));
-            if (caso == 5) {                                   /* activada otra vez sin que el lector haya vuelto */
-                correr(&x, x.t + 5000); ordenar(&x, PORD_CERRAR); correr(&x, x.t + 5000);
-                x.p.cfg.sonda_activa[i] = true; correr(&x, x.t + 1000);
-                OK(!abre(&x), "desactivar y activar la sonda borra la última lectura mojada");
-            }
         }
     }
     /* última lectura seca, o mojada en una sonda inactiva: abre como hoy (P13) */
@@ -239,6 +242,14 @@ static void lector_caido(void)
         x.pl.ads_ok[0] = true; correr(&x, x.t + 500);
         OK(abre(&x) == (lee != 1), "tras el reinicio lee %d", lee);
     }
+    /* igual con el bloqueo puesto y otra causa; y una mojada suelta tras el reinicio pide después leerla seca */
+    static const prot_persistente_t OTRA = { true, VCP_ORDEN, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    static sim_t r; sim_iniciar(&r, &OTRA, 0.0);
+    r.p.cfg.casa_cerrada = false;
+    r.pl.ads_ok[0] = false; correr(&r, 5000); OK(!abre(&r), "con el bloqueo puesto y cerrada por orden, abre");
+    r.pl.sonda[1] = MOJADA; r.pl.fresca[0] = true; correr(&r, r.t + 250); r.pl.fresca[0] = false;
+    r.pl.sonda[1] = ABIERTA; r.pl.ads_ok[0] = true; correr(&r, r.t + 2000); OK(!abre(&r), "abre sin haber leído seca");
+    r.pl.sonda[1] = SECA; correr(&r, r.t + 500); OK(abre(&r), "no abre al leer seca");
     /* cerrada por batería y vuelve la luz: tampoco reabre sola (V23) con la última lectura mojada; seca, sí */
     static sim_t b; sim_iniciar(&b, &LIMPIO, 1.0);
     b.p.cfg.casa_cerrada = false;

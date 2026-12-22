@@ -13,7 +13,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 
 | Aviso | Qué significa | Qué hacer | ¿Llamar a mantenimiento? |
 |---|---|---|---|
-| 🔴 **fuga** | Fuga: una sonda se mojó; por seguridad el nodo cierra el agua. | Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. | Llame si ve agua saliendo de una tubería o no sabe de dónde viene. |
+| 🔴 **fuga** | Fuga: una sonda se mojó; por seguridad el nodo cierra el agua. | Entre y mire el piso donde está la sonda; seque. Con la sonda seca, pida abrir el agua desde el panel. Si no abre y también salió «falla del convertidor», el nodo no puede comprobar que la sonda está seca: abra con la palanca solo si está seguro de que no hay fuga. | Llame si ve agua saliendo de una tubería o no sabe de dónde viene. |
 | 🔴 **falla de la válvula** | La válvula del agua no llegó al extremo cuando se le ordenó. | Mire si la válvula quedó abierta o cerrada. No la fuerce; el nodo reintenta una vez solo. | Llame si sigue en falla. |
 | 🔴 **movimiento manual** | La válvula se movió sin orden del nodo. | Pregunte si alguien tocó la palanca. Si nadie, es un contacto con falla. | Llame si nadie la movió. |
 | 🔴 **falla del convertidor** | El nodo no puede leer nivel, presión o sondas. El agua se cierra y la bomba se corta mientras dure. | No toque el gabinete. | Llame: es una falla de cableado o de placa. |
