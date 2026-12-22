@@ -20,7 +20,7 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | F8 | Auditoría de seguridad S2 (nodo y configuración de producción) y revisión reforzada S4 | Sin hacer. S1 dio OPEN sobre un código muy anterior | Aud | laptop | FSD §3.5; `auditoria-seguridad-fase-2.md` |
 | F9 | La OTA queda apagada hasta su auditoría y la puerta S3. Al activarla, decidir si una sonda retenida como mojada la rechaza | Apagada | Aud + R | banco | FSD §3.3, §3.4; `fsd_pending` «revisión del PR 235 (B6)» |
 | F10 | La placa final sale con firma, Secure Boot v2 y cifrado de flash (FR-SEC-A4): una imagen sin firmar no arranca | Sin hacer; no se graba en placas del banco | A, R, Aud | casa | FSD FR-SEC-A4 y §3.4 |
-| F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y la puerta 03 abierta: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
+| F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y las puertas 03 y 04 abiertas: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
 | F12 | Prueba de banco del `ciego` que va y viene (sin tope de re-armado) y decidir si lleva tope | Sin hacer | A, decide R | banco | `fsd_pending` «P07-3» |
 
 ## 2. Antes de instalar los avisos y el hub de frases
