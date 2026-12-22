@@ -169,8 +169,8 @@ class Episodios(unittest.TestCase):
         self.assertEqual(eps, sorted(eps))
         _, prev = fv.evaluar(fv.vacio(), {"id": 3, "episodio": 5_000_000}, 1)
         o, _ = fv.evaluar(estado(CERRADA, sonda(1, "abierta"), sonda(2, "abierta")),
-                          {"id": None, "episodio": 99_999_999_999_999, "candidato": 1, "desde": 0, "t0": 0}, 100)
-        self.assertEqual(o["episodio"], 100_000_000_000_000)             # aunque el reloj vaya atrás: estrictamente creciente
+                          {"id": None, "episodio": 8_999_999_999_999, "candidato": 1, "desde": 0, "t0": 0}, 100)
+        self.assertEqual(o["episodio"], 9_000_000_000_000)             # aunque el reloj vaya atrás: estrictamente creciente
 
     def test_la_hora_del_nodo_no_cuenta(self):
         e = estado(CERRADA, ("fuga/1", {"estado": "abierta", "ts": 5}), ("fuga/2", {"estado": "abierta", "ts": 9}))
@@ -1455,6 +1455,13 @@ class Decisiones22Dic(unittest.TestCase):
         self.assertEqual(suenan, [13, 11])
 
     VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def test_un_episodio_retenido_disparatado_no_se_arrastra(self):
+        for malo, sigue in ((10 ** 30, False), (10 ** 13, False), (9 * 10 ** 12, True)):
+            p = fv.previo_desde_retenido({"id": None, "episodio": malo, "agua_abierta": False})
+            s, _ = self.corre(estado(ABIERTA, sonda(3, "abierta")), p, 100, 130)
+            self.assertEqual(s[-1]["episodio"] > malo, sigue, malo)
+            self.assertEqual(s[-1]["id"], 2)
 
     def test_un_cierre_que_no_ha_sonado_no_se_calla_con_la_13(self):
         p = self.floja()

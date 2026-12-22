@@ -10,7 +10,8 @@ ExecStart=/usr/bin/python3 /opt/villa/nodo-agua/diagnostico/hub_frases.py
 EnvironmentFile=/etc/villa/agua-hub-frases.env
 Restart=always
 RestartSec=5
-WatchdogSec=60
+# 120 s: una tarjeta SD lenta o un reinicio del broker no deben matar al hub (regla 7.1)
+WatchdogSec=120
 DynamicUser=yes
 StateDirectory=agua-hub-frases
 NoNewPrivileges=yes
