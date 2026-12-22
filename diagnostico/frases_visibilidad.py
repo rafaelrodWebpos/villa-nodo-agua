@@ -125,7 +125,7 @@ def _aplicar_visibilidad(est, payload):
 
 def _deshacer_fin(est):
     """Ese «fin» no lo era (palanca o casa abierta que llegaron tarde)."""
-    est.update(est["memo_fin"])
+    est.update({k: est[k] or x for k, x in est["memo_fin"].items()})     # una falla llegada después se queda
     if est["sondas"] and _sin_lectura(est) < 2 and not est["vref"]:
         est["ciego"] = False             # las sondas ya volvieron: el dato atrasado no revive un `ciego` terminado
     est["memo_fin"] = None

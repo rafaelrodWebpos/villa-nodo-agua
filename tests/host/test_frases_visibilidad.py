@@ -1329,6 +1329,13 @@ class MenoresU18(unittest.TestCase):
             self.assertEqual(sale(*self.caida(), valv("abierta", "ninguno"), tarde), 4, tarde)
             self.assertEqual(sale(*self.caida(), valv("abierta", "ninguno"), ("nivel", {"valido": False}), tarde), 4)
 
+    def test_n1_deshacer_el_fin_no_borra_una_falla_mas_nueva(self):
+        base = (CERRADA, valv("cerrada", "remoto"), valv("abierta", "ninguno"), self.VREF)
+        for tarde in (ABIERTA, ("evento", {"tipo": "movimiento_manual"})):
+            e = estado(*base, tarde)
+            self.assertTrue(e["vref"], tarde)
+        self.assertEqual(sale(*base, ABIERTA), 4)
+
     def test_n1_el_fin_de_verdad_sigue_saliendo(self):
         self.assertIsNone(sale(*self.caida(), valv("abierta", "ninguno")))
         self.assertIsNone(sale(*self.caida(), valv("abriendo", "ninguno"), ABIERTA))     # el motor sí lo prueba
