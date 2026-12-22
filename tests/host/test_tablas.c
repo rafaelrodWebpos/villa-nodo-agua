@@ -75,9 +75,9 @@ static const vcaso_t VC[] = {
 /* Filas que la tabla de §5.3 admite para cada (estado × evento); 0 = no listado */
 static bool val_admitida(val_estado_t s, val_evento_t e, int fila)
 {
-    static const int M[VAL_N_ESTADOS][VEV_N_EVENTOS][4] = {
+    static const int M[VAL_N_ESTADOS][VEV_N_EVENTOS][5] = {
         /*              finales        fuga  cerrar abrir         larga          ejercicio tick bat_cierre bat_reap ciego ciclo */
-        [VAL_ARRANQUE]    = {{1,2,3},     {0},  {0},  {0},          {0},           {0},  {0},  {0},  {0},  {0},  {0}},
+        [VAL_ARRANQUE]    = {{1,2,3,31,32},{0},  {0},  {0},          {0},           {0},  {0},  {0},  {0},  {0},  {0}},
         [VAL_DESCONOCIDA] = {{15},        {4},  {5},  {28},         {28},          {0},  {0},  {22}, {0},  {24}, {0}},
         [VAL_ABIERTA]     = {{15},        {4},  {5},  {0},          {0},           {13}, {0},  {22}, {0},  {24}, {0}},
         [VAL_CERRADA]     = {{14,15,27,29},{17},{0},  {8,9,25,26},  {10,11,25,26}, {0},  {0},  {0},  {23}, {0},  {30}},
@@ -85,7 +85,7 @@ static bool val_admitida(val_estado_t s, val_evento_t e, int fila)
         [VAL_ABRIENDO]    = {{12},        {18}, {19}, {19},         {0},           {0},  {7},  {0},  {0},  {0},  {0}},
         [VAL_FALLA]       = {{15},        {20}, {16}, {16},         {16},          {0},  {0},  {22}, {0},  {24}, {0}},
     };
-    for (int i = 0; i < 4; i++) if (M[s][e][i] == fila && fila) return true;
+    for (int i = 0; i < 5; i++) if (M[s][e][i] == fila && fila) return true;
     return false;
 }
 

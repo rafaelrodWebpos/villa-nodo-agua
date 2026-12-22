@@ -339,20 +339,22 @@ static uint32_t ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 static uint32_t seg(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
 
 /* ---- NVS (FR-PER-01/02) ---- */
-typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme; } nvs_blob_t;
+typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme, cierre; } nvs_blob_t;
 #define NVS_BLOB_V1 6   /* tamaño de la versión 1, sin `rearme` */
+#define NVS_BLOB_V2 7   /* sin `cierre` */
 
 static prot_persistente_t nvs_leer(void)
 {
-    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     nvs_handle_t h;
     nvs_blob_t b;
     size_t n = sizeof b;
     if (nvs_open(NVS_ESPACIO, NVS_READONLY, &h) != ESP_OK) return p;
     if (nvs_get_blob(h, NVS_CLAVE, &b, &n) == ESP_OK &&
-        ((n == sizeof b && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
+        ((n == sizeof b && b.ver == 3) || (n == NVS_BLOB_V2 && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
         p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
-                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0 };
+                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver >= 2 && b.rearme != 0,
+                                  b.ver == 3 ? b.cierre : 0 };
     nvs_close(h);
     if (prot_persistente_sanear(&p)) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
     return p;
@@ -360,8 +362,8 @@ static prot_persistente_t nvs_leer(void)
 
 static void nvs_escribir(const prot_persistente_t *p)
 {
-    nvs_blob_t b = { 2, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
-                     (uint8_t)p->n_cortes, p->rearme_reciente };
+    nvs_blob_t b = { 3, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
+                     (uint8_t)p->n_cortes, p->rearme_reciente, p->cierre };
     nvs_handle_t h;
     if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return; }
     if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_commit(h) == ESP_OK)
@@ -599,6 +601,7 @@ static void tarea_proteccion(void *arg)
                 if (s_prot.nivel_valido) ESP_LOGI(TAG, "%s", nl); else ESP_LOGW(TAG, "%s", nl);
             }
         }
+        if (s.persistir_antes) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
         es_hw_salidas(s.in1, s.in2, s.rele, s.led_verde, s.led_rojo, s.zumbador);
         if (s.hay_resp) {
             prot_resp_t r = { s.resp_bomba, s.resp_fila, s.resp_rechazo };
@@ -617,7 +620,7 @@ static void tarea_proteccion(void *arg)
             s_ev_descartados += (uint32_t)s.n_ev_perdidos;
             ESP_LOGW(TAG, "eve: descartados=%d total=%u", s.n_ev_perdidos, (unsigned)s_ev_descartados);
         }
-        if (s.persistir) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
+        if (s.persistir && !s.persistir_antes) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
         for (int i = 0; i < s.n_ev; i++)                       /* FR-LOC-06, tras guardar FR-PER-01 */
             if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }

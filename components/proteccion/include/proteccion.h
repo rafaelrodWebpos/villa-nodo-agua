@@ -57,6 +57,7 @@ typedef struct {
     bom_motivo_t motivo;
     int n_cortes;          /* cortes por seco de las últimas 24 h */
     bool rearme_reciente;  /* rearme de hace 10 min o menos (P20; FR-PER-01, Q-06) */
+    uint8_t cierre;        /* cierre de la válvula a medias (val_t.cierre, V31) */
 } prot_persistente_t;
 
 /* S1-04: deja cada campo leído de NVS dentro de su rango. Un valor fuera de rango (NVS
@@ -130,6 +131,7 @@ typedef struct {
     int n_ev;
     int n_ev_perdidos;       /* eventos de este paso que no cupieron en `ev` (nunca debe pasar de 0) */
     bool persistir;          /* cambió algo de prot_persistente_t: guardarlo ya */
+    bool persistir_antes;   /* V31: guardar antes de mover (un arranque del motor que reinicie no debe repetirse sin contar) */
     /* respuesta a la orden del paso (FR-ORD-01): rechazo con motivo, o fila 0 = ignorada
      * (se responde con el `…/state` actual) o la fila ejecutada (sale su `…/state`) */
     bool hay_resp;
@@ -220,6 +222,9 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s);
 prot_persistente_t prot_persistente(const prot_t *p);
 /* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). Solo para abrir: FR-OTA-A1 habla de `mojada` */
 bool prot_sonda_mojada(const prot_t *p);
+/* FR-OTA-A1: la OTA se rechaza con la válvula en movimiento o con una sonda que cuenta como mojada,
+ * incluida la retenida con su ADS caído (P53; [38], decisión del 22-dic). */
+bool prot_ota_ocupado(const prot_t *p);
 /* g_ciego (§5.2, FR-SON-05): casa_cerrada y (≥ 2 sondas activas en falla o referencia en falla) */
 /* FR-CFG-A1: efecto inmediato de un parámetro de campo (§19, interfaz mqtt) */
 void prot_reconfigurar(prot_t *p, const prot_config_t *c);

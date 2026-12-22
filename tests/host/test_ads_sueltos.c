@@ -42,7 +42,7 @@ static bool medir_antes(es_ads_t m[ES_N_ADS], uint32_t t)
 
 static res_t correr(bool (*pierde)(int, uint32_t), uint32_t seg, uint32_t t0, uint32_t moja_ms, bool casa_cerrada)
 {
-    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     es_ads_t m[ES_N_ADS] = { 0 };
     res_t r = { .primera = -1 };
     bool in1 = false;
@@ -123,7 +123,7 @@ static int caido(prot_t *p, int n, bool fresca, float x)
 }
 static void nucleo_caido(void)                                 /* P52 */
 {
-    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     prot_config_fabrica(&c);
     c.casa_cerrada = false;
     prot_iniciar(&p, &c, &nvs, 0);
@@ -145,7 +145,7 @@ static void nucleo_caido(void)                                 /* P52 */
 static void fuga_nueva_tras_un_corte(void)
 {
     for (n_k = 0; n_k < 2; n_k++) for (int largo = 0; largo < 2; largo++) {
-        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
         prot_config_fabrica(&c);
         c.casa_cerrada = false;
         n_t = largo ? 0xFFFFFFFFu - 30000u : 0;                /* y con el reloj de ms dando la vuelta */
@@ -163,7 +163,7 @@ static void fuga_nueva_tras_un_corte(void)
 static void trabada_casi_muerto(void)
 {
     n_k = 0;
-    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     prot_config_fabrica(&c);
     c.casa_cerrada = false;
     prot_iniciar(&p, &c, &nvs, n_t);
@@ -178,7 +178,7 @@ static void trabada_casi_muerto(void)
 static void alarma_a_ratos(void)
 {
     for (int k = 0; k < 2; k++) {
-        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        prot_t p; prot_config_t c; prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
         prot_config_fabrica(&c);
         c.casa_cerrada = false;
         prot_iniciar(&p, &c, &nvs, n_t);

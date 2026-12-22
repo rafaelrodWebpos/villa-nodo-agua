@@ -190,6 +190,7 @@ add_test(NAME TC-TIME-A8-ejercicio COMMAND test_proteccion eje_saltos)
 add_test(NAME TC-TIME-A11 COMMAND test_proteccion eje_reinicio)
 add_test(NAME TC-VAL-A2 COMMAND test_proteccion lector_caido)
 add_test(NAME TC-IO-A9 COMMAND test_proteccion sin_medidas)
+add_test(NAME TC-VAL-A3 COMMAND test_proteccion cierre_a_medias)
 # A-22: main/publicador_tarea.c de verdad sobre un MQTT falso (tópico `visibilidad`: cuándo sale y en qué orden)
 file(GLOB COMP_INC LIST_DIRECTORIES true ${COMP}/*/include)
 add_executable(test_publicador_tarea test_publicador_tarea.c ${COMP}/publicador/publicador.c ${COMP}/ordenes/ordenes.c
