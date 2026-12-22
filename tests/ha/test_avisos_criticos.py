@@ -84,11 +84,10 @@ class Ha:
                 continue
             datos = {k: self.r(v, ctx) for k, v in (a.get("data") or {}).items()}
             eid = self.r((a.get("target") or {}).get("entity_id"), ctx)
-            if a["action"] == "script.turn_on":
-                assert eid == "script.agua_aviso"
-                v = {k: self.r(x, ctx) for k, x in a["data"]["variables"].items()}
-                self.mensajes.append(v["mensaje"])
-                assert v["hora"] == ("" if "no sé" in v["mensaje"] else re.search(r"\d\d:\d\d", v["mensaje"])[0])
+            if a["action"] == "script.agua_aviso":                # lo pone en la lista y la guarda (test_avisos_pendientes.py)
+                self.mensajes.append(datos["mensaje"])
+                assert datos["hora"] == ("" if "no sé" in datos["mensaje"] else re.search(r"\d\d:\d\d", datos["mensaje"])[0])
+                self.guarda()
             elif a["action"] == "script.agua_aviso_critico":
                 self.corre(PAQ["script"]["agua_aviso_critico"]["sequence"], dict(datos))
             elif a["action"] == "homeassistant.save_persistent_states":
@@ -498,8 +497,8 @@ def test_un_envio_lento_no_da_dos_avisos():
     g = PAQ["script"]["agua_aviso_critico"]
     assert g["mode"] == "queued" and g["max"] >= 100 and "variables" not in g and "variables" in g["sequence"][0]
     texto = str(g["sequence"])
-    assert texto.count("script.agua_aviso'") == 1 and "script.turn_on" in texto and "'action': 'script.agua_aviso'" not in texto
-    assert texto.index("input_text.set_value") < texto.index("input_boolean.turn_on") < texto.index("script.turn_on")
+    assert texto.count("'action': 'script.agua_aviso'") == 1 and "villa_mensaje" not in texto
+    assert texto.index("input_text.set_value") < texto.index("input_boolean.turn_on") < texto.index("script.agua_aviso'")
     for id_ in ("agua_aviso_fuga_y_valvula", "agua_aviso_por_estado", "agua_aviso_fin_del_episodio"):
         (a,) = [a for a in PAQ["automation"] if a["id"] == id_]
         assert a["mode"] == "queued" and a["max"] >= 100 and "variables" not in a and "delay" not in str(a["actions"])
@@ -519,7 +518,7 @@ def test_otros_nodos_y_otros_eventos_no_avisan_aqui():
 
 def test_solo_avisa_sin_hub_y_sin_ordenes():
     acciones = set(re.findall(r"action: ([a-z_.]+)", (RAIZ / "ha/paquetes/avisos_nodo.yaml").read_text(encoding="utf-8")))
-    assert acciones == {"script.agua_aviso", "script.agua_aviso_critico", "script.turn_on", "homeassistant.save_persistent_states",
+    assert acciones == {"script.agua_aviso", "script.agua_aviso_critico", "homeassistant.save_persistent_states",
                         "input_text.set_value", "input_number.set_value", "input_boolean.turn_on", "input_boolean.turn_off"}
     temas = [t.get("topic") for a in (*PAQ["automation"], *PAQ["template"]) for t in a["triggers"] if t["trigger"] == "mqtt"]
     assert set(temas) == {"+/+/+/evento", "+/+/+/valvula/state"}

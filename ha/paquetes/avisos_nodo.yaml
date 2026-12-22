@@ -19,7 +19,7 @@ automation:
   - id: agua_aviso_eventos
     alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido, falla de NVS y flotador pegado
     mode: queued                       # un aviso por evento, aunque lleguen varios juntos
-    max: 20
+    max: 100
     triggers:
       - trigger: mqtt
         topic: "+/+/+/evento"
@@ -219,13 +219,10 @@ script:
                   entity_id: "input_number.agua_aviso_{{ x }}_estado_ts"
                 data:
                   value: "{{ ahora | int(0) }}"
-          - action: script.turn_on                               # sin esperar: script.agua_aviso tiene su cola
-            target:
-              entity_id: script.agua_aviso
+          - action: script.agua_aviso                            # solo lo pone en la lista de pendientes; no espera el envío
             data:
-              variables:
-                mensaje: "{{ mensaje }}"
-                hora: "{{ t | float(0) | timestamp_custom('%H:%M') if origen == 'evento' else '' }}"
+              mensaje: "{{ mensaje }}"
+              hora: "{{ t | float(0) | timestamp_custom('%H:%M') if origen == 'evento' else '' }}"
       - if:                                                      # HA solo guarda cada 15 min; un corte no lo repite ni lo calla
           - condition: template
             value_template: "{{ avisar | bool or vencido | bool }}"
