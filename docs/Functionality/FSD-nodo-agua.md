@@ -1158,10 +1158,10 @@ como en §4.14 y §4.15.
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
 | 7 | El hub se reinicia con la hora del último aviso de sonda (AGU-MF-55) | — | La hora va en `hub/frase`: al volver se sigue callando la sonda floja hasta cumplir la hora | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
-| 12 | Una sonda con el cable flojo, sin fuga (AGU-MF-56) | La frase de una sonda vuelve después de haber terminado | La protección del nodo no cambia | El primer Telegram en el acto; las vueltas de la hora siguiente, solo en la tablet. Una segunda sonda sola que falle en esa hora tampoco suena; dos a la vez sí | Al arreglar el cable | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
+| 12 | Una sonda con el cable flojo, sin fuga (AGU-MF-56) | La frase de una sonda vuelve después de haber terminado | La protección del nodo no cambia | El primer Telegram en el acto; las vueltas de la hora siguiente, solo en la tablet. Otra sonda distinta, o dos a la vez, sí suenan | Al arreglar el cable | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
 | 3 | El hub se reinicia con la 13 puesta y sin ver todavía la válvula (AGU-MF-57) | — | No pasa a «sigo vigilando» sin ver `valvula/state` | Nada nuevo | Sola | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
 | 12 | Cierre real poco después de un aviso de sonda floja (AGU-MF-58) | `valvula/state` cerrada por sondas | El nodo cierra igual | La 13 suena si el aviso de ese cierre no había sonado | — | Sin cambio | FR-VIG-09 (m) / TC-VIG-A8 | — |
-| 13 | `sin_dato` de menos de 1 min con la 11 puesta | `visibilidad`=`sin_dato` | No se cambia la 11 | Ningún aviso repetido | Sola | Sin cambio | FR-VIG-09 (n) / TC-VIG-A8 | — |
+| 12 | `sin_dato` de menos de 1 min con la 11 puesta | `visibilidad`=`sin_dato` | No se cambia la 11 | Ningún aviso repetido | Sola | Sin cambio | FR-VIG-09 (n) / TC-VIG-A8 | — |
 | 20 | Aviso de HA que lleva más de 24 h sin salir | Cola de avisos con edad | Se reintenta 1 vez al día y al arrancar HA; no se descarta | Telegram cuando vuelva el canal | Sola | Sin cambio | FR-VIG-10 | — |
 | 16 | El canal de avisos falla durante días | El envío no termina | El aviso se queda en la lista y no se descarta | Cada 10 min las primeras 24 h y después 1 vez al día (mediodía) y al arrancar HA | Al volver el canal | Sin cambio | FR-VIG-10 / TC-VIG-A12 | — |
 
@@ -2486,7 +2486,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   el orden de prioridad y con el texto de la tabla «Lista de la tablet». Una causa entra en la lista en ≤ 1 min y sale cuando lleva más
   de 15 s sin darse. La lista no manda ningún Telegram ni cambia el `episodio`, y con otra frase, o sin ninguna, está vacía. La 2 no sale si
   está la 1 o la 12, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene. (m) Si la frase 2 vuelve después de haber terminado y pasó menos de 1 h desde su último Telegram, el hub la publica con
-  `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. El hub no pasa de la 13 a la 2 o la 12 sin ver `valvula/state`. (n) Con la 11 puesta, un `sin_dato` de menos
+  `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. Desde las frases de agua cerrada (1, 10, 11 y 13), sin ver `valvula/state` el hub no pasa a la 2 ni a la 12: publica la 13 o la 1. (n) Con la 11 puesta, un `sin_dato` de menos
   de 1 min no la cambia.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
   aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
@@ -2510,7 +2510,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
 
 | # | Causa | Lo que ya publica el nodo | Frase (una sola) |
 |---|---|---|---|
-| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) | evento `ciego` (FR-SON-06); `falla_sonda`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada (V24) | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
+| 1 | Dos o más sondas de fuga sin lectura, con la casa cerrada (`ciego`) o con el agua ya cerrada por las sondas | evento `ciego` (FR-SON-06); `falla_sonda`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada (V24) | «No tengo visibilidad de las sondas de fuga; por seguridad mantengo el agua cerrada hasta que las sondas vuelvan a dar lectura.» |
 | 2 | Una sola sonda de fuga sin lectura | `falla_sonda` | «No tengo visibilidad de una sonda de fuga; sigo vigilando con las demás hasta que se revise su cable.» |
 | 3 | La referencia de medición de las sondas se cayó, casa cerrada | evento `ciego` (FR-SON-06); `visibilidad` con `vref`=`falla`; `falla_vref`; `cerrada_por`=`sondas` si la válvula no estaba ya cerrada | «No tengo visibilidad de si las sondas de fuga leen bien; por seguridad mantengo el agua cerrada hasta que vuelva la referencia de medición.» |
 | 4 | Lo mismo con la casa abierta (FR-SON-05: solo avisa) | `visibilidad` con `vref`=`falla`; `falla_vref` | «No tengo visibilidad de si las sondas de fuga leen bien; por ahora solo aviso y sigo vigilando hasta que vuelva la referencia de medición.» |

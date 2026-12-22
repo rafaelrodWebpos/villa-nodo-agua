@@ -353,16 +353,20 @@ class LaRegla(unittest.TestCase):
         (salida, _), _ = self.caso({"agua_abierta": True, "frase": "otra", "episodio": 9}, ["valvula/state"])
         self.assertEqual(salida["frase"], "otra")
 
-    def test_de_la_13_a_la_2_solo_viendo_la_valvula(self):
-        def caso(vistos):
-            anterior = {"id": 13, "frase": "agua cerrada", "agua_abierta": False, "episodio": 5, "activas": self.ACT, "tapadas": []}
-            viejo = {"id": 13, "abierta": False, "tapadas": [], "activas": self.ACT}
+    def test_de_una_frase_de_agua_cerrada_no_se_pasa_a_sigo_vigilando_sin_ver_la_valvula(self):
+        def caso(antes, nueva, vistos):
+            anterior = {"id": antes, "causa": "x", "frase": "agua cerrada", "agua_abierta": False, "episodio": 5,
+                        "activas": self.ACT, "tapadas": []}
+            viejo = {"id": antes, "abierta": False, "tapadas": [], "activas": self.ACT}
             n = {"previo": viejo, "ultima": anterior, "vistos": set(vistos)}
-            (salida, _) = h._sin_buena_noticia(n, {**anterior, "id": 2, "frase": "sigo", "episodio": 9}, {**viejo, "id": 2})
-            return salida
-        self.assertNotEqual((caso([]) or {"id": 13})["id"], 2)
-        self.assertNotEqual((caso(["config/state"]) or {"id": 13})["id"], 2)
-        self.assertEqual(caso(["valvula/state", "config/state"])["id"], 2)
+            (salida, previo) = h._sin_buena_noticia(n, {**anterior, "id": nueva, "frase": "otra", "episodio": 9},
+                                                    {**viejo, "id": nueva, "episodio": 9})
+            return (salida or anterior)["id"], previo["id"]
+        for antes in (10, 11, 13):
+            self.assertEqual(caso(antes, 2, []), (13, 13), antes)
+            self.assertEqual(caso(antes, 12, ["config/state"]), (1, 1), antes)
+        self.assertEqual(caso(1, 12, []), (1, 1))
+        self.assertEqual(caso(11, 2, ["valvula/state", "config/state"]), (2, 2))
 
     def test_un_cambio_descartado_no_pierde_la_causa_nueva(self):
         nuevas = {**self.ACT, "vref": True}
