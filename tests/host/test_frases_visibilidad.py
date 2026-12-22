@@ -975,10 +975,10 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sin_dato_desde"})
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1401,6 +1401,58 @@ class Decisiones22Dic(unittest.TestCase):
         self.assertEqual((s[-1]["id"], s[-1]["callada"]), (1, False))
         s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "seca")), p, 200, 240)
         self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))     # venía de otra frase, no de un fin
+
+    MALA = (CERRADA, sonda(3, "abierta"), sonda(5, "seca"))
+
+    def floja(self, casa=ABIERTA):
+        """La sonda 3 falla, suena, se arregla; devuelve (previo, hora del último segundo)."""
+        _, p = self.corre(estado(casa, sonda(3, "abierta")), None, 100, 130)
+        _, p = self.corre(estado(casa, sonda(3, "seca")), p, 130, 160)
+        return p
+
+    def test_otra_sonda_o_varias_nunca_se_callan(self):
+        for caida in ((sonda(5, "abierta"),), tuple(sonda(n, "abierta") for n in range(1, 9))):
+            s, _ = self.corre(estado(ABIERTA, *caida), self.floja(), 180, 220)
+            self.assertFalse(s[-1]["callada"], caida)
+
+    def test_callada_que_sigue_al_cumplirse_la_hora_suena(self):
+        mala = estado(ABIERTA, sonda(3, "abierta"))
+        s, p = self.corre(mala, self.floja(), 180, 220)
+        self.assertTrue(s[-1]["callada"])
+        ep = s[-1]["episodio"]
+        s, p = self.corre(mala, p, 220, 3800)
+        self.assertEqual([(x["id"], x["callada"]) for x in s], [(2, False)])
+        self.assertGreater(s[-1]["episodio"], ep)
+        s, p = self.corre(mala, p, 3800, 3900)
+        self.assertEqual(s, [])
+
+    def test_callada_y_despues_caen_las_demas_suena_en_el_acto(self):
+        s, p = self.corre(estado(ABIERTA, sonda(3, "abierta")), self.floja(), 180, 220)
+        self.assertTrue(s[-1]["callada"])
+        todas = estado(ABIERTA, *(sonda(n, "abierta") for n in range(1, 9)))
+        s, p = self.corre(todas, p, 220, 300)
+        self.assertEqual([(x["id"], x["callada"]) for x in s], [(2, False)])
+        self.assertLess(s[-1]["t"], 220 + 60)
+
+    def test_un_cierre_nuevo_despues_de_una_callada_suena(self):
+        s, p = self.corre(estado(ABIERTA, sonda(3, "abierta")), self.floja(), 180, 220)
+        cierre = (ABIERTA, valv("cerrada", "sondas"), ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False}))
+        s, p = self.corre(estado(*cierre, sonda(3, "seca"), sonda(4, "seca")), p, 220, 300)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (11, False))
+
+    def test_si_el_reloj_retrocede_no_se_calla(self):
+        p = self.floja()
+        s, _ = self.corre(estado(ABIERTA, sonda(3, "abierta")), p, 20, 60)
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))
+
+    def test_la_vuelta_11_y_2_con_el_agua_cerrada_no_suena_cada_vez(self):
+        base = (CERRADA, valv("cerrada", "sondas"), ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False}))
+        bien, mala = estado(*base, sonda(3, "seca")), estado(*base, sonda(3, "abierta"))
+        p, suenan = None, []
+        for k in range(8):
+            s, p = self.corre(mala if k % 2 == 0 else bien, p, 100 + k * 30, 130 + k * 30)
+            suenan += [x["id"] for x in s if not x["callada"]]
+        self.assertEqual(suenan, [2, 11])
 
     def test_la_11_aguanta_un_sin_dato_de_menos_de_un_minuto(self):
         def vis(x):
