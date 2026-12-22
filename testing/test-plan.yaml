@@ -1225,7 +1225,7 @@ tests:
     needs: [field-site]
     expect: >
       FSD 0.8.34 (P46): en la puesta en marcha, con el sistema en vivo, provocar uno por uno los casos de la tabla de FR-VIG-09 que se puedan provocar sin riesgo (dos sondas sin lectura con la casa cerrada, una sola sonda, referencia caída, lector sin respuesta; los demás se publican desde otro cliente MQTT):
-      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con la casa abierta, las frases dicen que solo avisan. FSD 0.8.38: además, un aviso de fuga y uno de falla_valvula en el teléfono, con el hub apagado
+      la misma frase llega por Telegram, por la tablet y por troubleshooting en <= 1 min, una vez por episodio, sin códigos y con el agua en galones; con una fuga y otra causa a la vez, la tablet muestra la lista debajo de la frase y no llega otro Telegram (P55); con la casa abierta, las frases dicen que solo avisan. FSD 0.8.38: además, un aviso de fuga y uno de falla_valvula en el teléfono, con el hub apagado
     impl: null
     status: not_run
     xfail: {strict: true, reason: "se hace en la puesta en marcha en la villa (A-34), después de TC-VIG-A6 y del cableado de HA y hub"}

@@ -1134,10 +1134,16 @@ como en §4.14.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
-| 7 | El hub se cae o se reinicia con la lista puesta (AGU-MF-53) | — | La tablet conserva la última frase y su lista, que pueden quedar viejas. Al volver, el hub parte de su retenido: la lista no se vacía ni sale otro Telegram | Hub caído: el vigilante externo (FR-VIG-01) si cayó la Pi | A los 15 s de volver, la lista es la de ese momento | Sin cambio | FR-VIG-09 (l) / TC-VIG-A13 | — |
+| 7 | El hub se cae o se reinicia con la lista puesta (AGU-MF-53) | — | La tablet conserva la última frase y su lista, que pueden quedar viejas. Al volver, el hub parte de su retenido: la lista no se vacía ni sale otro Telegram | Hub caído: el vigilante externo (FR-VIG-01) si cayó la Pi | A los 15 a 20 s de volver, la lista es la de ese momento | Sin cambio | FR-VIG-09 (l) / TC-VIG-A13 | — |
 | 12 | Una sonda con el cable flojo durante una fuga (AGU-MF-54) | `fuga/<n>` cambia cada pocos segundos | Se queda en la lista mientras no pase más de 15 s sin fallar | Solo en la tablet | Sale de la lista a los 15 s de leer bien | Sin cambio | FR-VIG-09 (l) / TC-VIG-A13 | — |
 | 16 | Una falla nueva durante una fuga sin resolver | Las causas de FR-VIG-09 | Antes no se veía en la frase; ahora sale en la lista | En la tablet. Por Telegram no sale una frase nueva hasta que se quite el bloqueo; los avisos propios (`falla_valvula`, nivel y presión no válidos) siguen saliendo | — | Sin cambio | FR-VIG-09 (l) / TC-VIG-A13 | — |
 | 20 | Casa cerrada varios días con una fuga y otra falla | Como la fila 16 | Igual | Nadie ve la tablet: por Telegram solo llegó la fuga. Es lo que decidió el propietario | Visita | Sin cambio | FR-VIG-09 | — |
+
+**Límites conocidos:**
+- Si cae solo el hub y la Pi sigue, nadie avisa: la frase y la lista quedan como estaban (ya era así antes de P55).
+- Si el hub se reinicia una y otra vez cada menos de 15 s, una causa que terminó puede quedarse en la lista.
+- Un cable que falla cada más de 15 s sí entra y sale de la lista; no manda ningún Telegram.
+- La lista no dice desde cuándo está cada causa. Al cambiar un texto entre versiones del hub puede vaciarse un momento.
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -2459,7 +2465,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   (l) (P55) Mientras la frase puesta es la 7, la tablet deberá mostrar debajo una **lista corta** con las otras causas que se dan a la vez, en
   el orden de prioridad y con el texto de la tabla «Lista de la tablet». Una causa entra en la lista en ≤ 1 min y sale cuando lleva más
   de 15 s sin darse. La lista no manda ningún Telegram ni cambia el `episodio`, y con otra frase, o sin ninguna, está vacía. La 2 no sale si
-  está la 1, ni la 9 si está la 5 o la 6, porque ya lo dicen; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene.
+  está la 1, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
   aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
   desde que HA lo recibe, también si llega de la cola con `edad_s` (FR-PUB-04). Es aparte de la frase de FR-VIG-09 y no depende

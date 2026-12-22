@@ -965,7 +965,7 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar"})
+                                     "tapadas", "sembrar", "lector_visto"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1197,6 +1197,28 @@ class ListaDeLaTablet(unittest.TestCase):                                     # 
         h.llega(("visibilidad", {"vref": "falla", "lector": "falla", "ciego": True}), segundos=20)
         self.assertEqual(h.frase["tapadas"], self.textos(1, 5, 8))            # la 5 ya dice lo de la 9
         self.assertEqual(h.ids(), [7])
+
+    def test_la_primera_frase_de_la_fuga_ya_trae_la_lista(self):
+        h = Reinicio()
+        h.llega(CERRADA, sonda(1, "abierta"), self.FUGA, segundos=60)
+        self.assertEqual([(s["id"], s["tapadas"]) for s in h.salidas], [(7, self.textos(2))])
+
+    def test_la_referencia_no_calla_al_lector(self):                          # sin `lector`=falla, `causas` solo da la 3 o la 4
+        for casa, ref, lec in ((CERRADA, 3, 5), (ABIERTA, 4, 6)):
+            for orden in (1, -1):
+                h = Reinicio()
+                h.llega(casa, self.FUGA, *(VREF, ("evento", {"tipo": "falla_adc"}))[::orden], segundos=60)
+                self.assertEqual(h.frase["tapadas"], self.textos(lec))
+                h.reinicia()
+                h.pasa(60)
+                self.assertEqual(h.frase["tapadas"], self.textos(lec))
+                n = len(h.salidas)
+                for _ in range(10):                                           # el nivel va y viene: la lista no parpadea
+                    h.llega(("nivel", {"valido": True}), segundos=5)
+                    h.llega(("evento", {"tipo": "falla_adc"}), segundos=5)
+                self.assertTrue(all(s["tapadas"] == self.textos(lec) for s in h.salidas[n:]))
+                h.llega(("nivel", {"valido": True}), segundos=60)
+                self.assertEqual((h.frase["tapadas"], h.ids()), (self.textos(ref), [7]))
 
     def test_el_nivel_no_se_repite_con_el_lector_caido(self):
         for casa, fila in ((CERRADA, 5), (ABIERTA, 6)):

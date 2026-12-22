@@ -245,17 +245,19 @@ def _abierta(fila, estado, tabla, espera_vencida):
     return True
 
 
-def _tapadas(prev, estado, tabla):
+def _tapadas(prev, estado, tabla, reloj):
     """Textos de las causas que tapa la fuga (P55), de la más grave a la menos; vacía si la frase puesta no es la 7."""
     if prev["id"] != 7:
         return []
     filas = set(prev["vistas"])
+    if prev["lector_visto"] is not None and reloj - prev["lector_visto"] <= VISTA_S:
+        filas |= {5, 6}                                  # `causas` solo da la referencia; la lista no calla el nivel ni la presión
     if estado["casa_cerrada"] is not None or estado["vis_ciego"] is True:      # sin saber la casa no se descarta ninguna
         filas -= {4, 6} if _casa_cerrada(estado) else {1, 3, 5}
     if 1 in filas:
         filas.discard(2)                                 # ya lo dice la 1
     if filas & {5, 6}:
-        filas.discard(9)                                 # ya lo dicen la 5 y la 6
+        filas -= {3, 4, 9}                               # ya lo dicen la 5 y la 6
     textos = [tabla[f]["lista"] for f in sorted(filas, key=_GRAVEDAD.index) if tabla[f].get("lista")]
     return list(dict.fromkeys(textos))                   # la 3 y la 4 (y la 5 y la 6) dicen lo mismo
 
@@ -313,7 +315,7 @@ def previo_desde_retenido(payload):
 
 _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
-                 "tapadas": [], "sembrar": False}
+                 "tapadas": [], "sembrar": False, "lector_visto": None}
 _TABLA = []
 
 
@@ -357,6 +359,8 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["cerrando"] = None
     vencida = prev["cerrando"] is not None and reloj - prev["cerrando"] >= TOPE_S
     prev["vistas"] = {**{f: t for f, t in prev["vistas"].items() if reloj - t <= VISTA_S}, **{f: reloj for f in causas(estado)}}
+    if estado["adc"]:
+        prev["lector_visto"] = reloj
     if prev["sembrar"]:                  # tras reiniciar el hub, la lista no se vacía mientras llegan los retenidos: vale VISTA_S
         prev["vistas"] = {**{f: reloj for f, x in tabla.items() if x.get("lista") in prev["tapadas"]}, **prev["vistas"]}
         prev["sembrar"] = False
@@ -385,10 +389,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
             if (grave, ab) != (prev["id"], prev["abierta"]):
                 sale = grave
     if sale == "-":
-        antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla)
+        antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
         cambio = cambio or prev["tapadas"] != antes
         return (_salida(prev, act, tabla, ahora) if cambio else None), prev
     ep = max(int(ahora * 1000), prev["episodio"] + 1)     # estrictamente creciente: nunca se repite
     prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
-    prev["tapadas"] = _tapadas(prev, estado, tabla)
+    prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
     return _salida(prev, act, tabla, ahora), prev
