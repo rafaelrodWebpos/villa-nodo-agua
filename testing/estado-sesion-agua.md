@@ -612,3 +612,10 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 - **P52 (#232), medido en host:** 5,7 s desde el agua y 3,75 s desde que vuelve; a ratos, 11 s (2 s sí y 2 s no), 22 s (la mitad al azar) y 42 s (1 de cada 5).
 - **ANTES DE INSTALAR el #232:** confirmar en la hoja de datos del motor de la válvula que aguanta unos **55 intentos por hora** (hasta 30 s de motor de cada 66 s, 44 % del tiempo) durante horas. Pasa con la válvula trabada y un convertidor que calla más de 60 s entre rachas de lecturas. Si no lo aguanta, hace falta un tope de reintentos en FALLA, que es otra ronda del FSD.
 - **Hub y HA (P50, FR-VIG-10, N1 a N4):** #233, rama `agua/a22-hub-p50`. La primera revisión (`40a8cbe`, con HA real) dio SHUT: el Telegram salía sin texto, sin internet se perdía, avisos dobles con un envío lento y uno callado tras un corte de HA. Corregido; en segunda revisión. Los avisos no se instalan sin la bandeja de salida del tablero (H1). Preguntas abiertas para Rafael, por el PM: aceptar o rechazar `abrir` con un convertidor caído y su última lectura mojada (en `fsd_pending`), y la tarea de medidas fuera del watchdog (M6).
+
+## Firmware tras el #233 (21-dic-2026, noche)
+
+- **#235**, rama `agua/a22-abrir-lector-caido` (`f03da5d`, FSD 0.8.39, P53): el nodo no abre con el lector de una sonda caído y su última lectura mojada. CI en verde; en revisión independiente.
+- **Rama `agua/a22-medidas-vigiladas`** (FSD 0.8.40, P54, FR-IO-08), encima del #235: 5 s sin medidas nuevas cuentan como los tres convertidores caídos, y la tarea de medidas entra en el watchdog. Se une después del #235 y con su propia revisión.
+- Pendiente que salió de ahí: la tarea de la pinza tampoco está vigilada (en `fsd_pending`).
+- Nada compilado para flashear ni instalado.

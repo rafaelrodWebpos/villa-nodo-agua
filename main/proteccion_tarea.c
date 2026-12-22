@@ -402,6 +402,7 @@ static void tomar_medidas(prot_entrada_t *e, uint32_t *seq)
 static void tarea_medidas(void *arg)
 {
     (void)arg;
+    esp_task_wdt_add(NULL);                                    /* NFR-WDT-A1, P54 */
     es_ads_t ads[ES_N_ADS] = { 0 };
     TickType_t ultimo = xTaskGetTickCount();
     for (;;) {
@@ -409,6 +410,7 @@ static void tarea_medidas(void *arg)
         xSemaphoreTake(s_mux, portMAX_DELAY);
         dejar_medidas(ads, listas);
         xSemaphoreGive(s_mux);
+        esp_task_wdt_reset();
         /* con el bus trabado el ciclo se pasa de 250 ms: no se recuperan de golpe los ciclos atrasados */
         if (!xTaskDelayUntil(&ultimo, ES_TICKS(MEDIDAS_MS))) ultimo = xTaskGetTickCount();
     }
@@ -580,6 +582,12 @@ static void tarea_proteccion(void *arg)
         e.conectado = s_g.conectado && s_g.conectado();
         e.nvs_falla = s_nvs_falla;
         prot_paso(&s_prot, &e, &s);
+        static bool s_sin_med;
+        if (s_prot.sin_medidas != s_sin_med) {                 /* P54: se distingue de tres ADS caídos */
+            s_sin_med = s_prot.sin_medidas;
+            if (s_sin_med) ESP_LOGE(TAG, "medidas: sin lecturas nuevas en %u ms", (unsigned)PROT_SIN_MEDIDAS_MS);
+            else ESP_LOGI(TAG, "medidas: vuelven");
+        }
         if (e.hay_medidas) {                                   /* FR-NIV-02: observable del cambio */
             char nl[48];
             if (s_prot.niv_conocido && diag_niv_cambio(&niv, s_prot.nivel_valido, e.ads_ok[2], es_nivel_ma(e.v_nivel), nl, sizeof nl)) {

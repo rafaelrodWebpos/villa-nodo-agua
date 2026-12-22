@@ -16,6 +16,9 @@
 #define PROT_PERIODO_MS 10u            /* paso de la tarea (FR-VAL-05: ≤ 100 ms con el antirrebote) */
 #define PROT_FALLA_SONDA_MS 5000u      /* FR-SON-02 */
 #define PROT_FUGA_OLVIDO_MS 60000u     /* P52: sin ninguna lectura buena tanto tiempo, lo mojado que venga es otra fuga */
+#define PROT_SIN_MEDIDAS_MS 5000u     /* P54, FR-IO-08: 20 ciclos sin medidas; el peor ciclo calculado no llega a 1 s */
+#define PROT_PASO_TOPE_MS 250u        /* P54: lo más que suma un paso */
+#define PROT_MEDIDAS_VUELVEN 3        /* P54: entregas seguidas para volver a creerlas, como P49 */
 #define PROT_FALLA_VREF_MS 5000u       /* FR-SON-04 (FSD 0.7.1) */
 /* A-22: `ok` de `visibilidad` solo tras 3 × PROT_FALLA_VREF_MS seguidos de lecturas buenas. Solo cambia lo que se
  * publica: g_ciego, la válvula, el LED y los eventos siguen con sus propias reglas. */
@@ -183,6 +186,10 @@ typedef struct {
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
     uint32_t falla_desde_ms[PROT_N_SONDAS];
     bool ads_ok[ES_N_ADS];
+    /* P54: la tarea de medidas dejó de entregar */
+    bool sin_medidas;
+    uint32_t med_previo_ms, med_falta_ms;   /* paso anterior; tiempo sin medidas */
+    int med_vueltas;
     /* medidas */
     bool nivel_valido, presion_valida;
     float nivel_cm, nivel_pct, presion_psi, vbat, i_rms;

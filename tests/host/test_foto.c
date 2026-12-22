@@ -1,12 +1,32 @@
 /* A-22 · TC-PUB-A5 · FR-IO-07: el enlace entre el núcleo y el publicador, `foto()` de main/proteccion_tarea.c de verdad.
  * Solo se corren foto() y proteccion_foto(). El hardware, la NVS y FreeRTOS son falsos que abortan si alguien los llama. */
+#include <setjmp.h>
 #include <stdlib.h>
 #include "../../main/proteccion_tarea.c"
 
 int64_t esp_timer_get_time(void) { return 0; }
 #pragma GCC diagnostic ignored "-Wunused-parameter"     /* solo los falsos de abajo */
 #define NO(firma) firma { abort(); }
-NO(bool es_hw_ads_leer(int k, int canal, int16_t *cuentas))
+/* P54, NFR-WDT-A1: la tarea de medidas de verdad, tres vueltas; se sale en la espera del ciclo */
+int g_wdt_altas, g_wdt_vueltas;
+static jmp_buf s_salir;
+static int s_ciclos = -1, s_altas_al_leer = -1;
+bool es_hw_ads_leer(int k, int canal, int16_t *cuentas)
+{
+    if (s_ciclos < 0) abort();
+    if (s_altas_al_leer < 0) s_altas_al_leer = g_wdt_altas;
+    *cuentas = 0;
+    return true;
+}
+int xTaskDelayUntil(TickType_t *t, TickType_t n)
+{
+    if (s_ciclos < 0) abort();
+    s_ciclos++;
+    if (g_wdt_vueltas != s_ciclos) { printf("FALLO: %d vueltas del watchdog en %d ciclos\n", g_wdt_vueltas, s_ciclos); exit(1); }
+    if (s_ciclos == 3) longjmp(s_salir, 1);
+    return 1;
+}
+TickType_t xTaskGetTickCount(void) { return 0; }
 NO(es_hw_digitales_t es_hw_digitales(void))
 NO(void es_hw_i2c_iniciar(char *ack, int cap))
 NO(bool es_hw_pinza_iniciar(void))
@@ -19,8 +39,6 @@ NO(esp_err_t nvs_commit(nvs_handle_t h))
 NO(void nvs_close(nvs_handle_t h))
 NO(void vTaskDelay(TickType_t t))
 NO(void vTaskDelayUntil(TickType_t *t, TickType_t n))
-NO(int xTaskDelayUntil(TickType_t *t, TickType_t n))
-NO(TickType_t xTaskGetTickCount(void))
 NO(int xTaskCreate(void (*f)(void *), const char *n, int pila, void *arg, int prio, void *h))
 NO(QueueHandle_t xQueueCreate(int n, size_t tam))
 NO(int xQueueSend(QueueHandle_t q, const void *d, TickType_t t))
@@ -31,6 +49,10 @@ static int fallos;
 
 int main(void)
 {
+    s_ciclos = 0;
+    if (!setjmp(s_salir)) tarea_medidas(NULL);
+    OK(g_wdt_altas == 1 && s_altas_al_leer == 1 && s_ciclos == 3, "la tarea de medidas no está en el watchdog desde antes de leer: %d %d", g_wdt_altas, s_altas_al_leer);
+    s_ciclos = -1;
     static prot_t p;
     prot_foto_t f;
     static const prot_vis_estado_t E[] = { PVIS_SIN_DATO, PVIS_OK, PVIS_FALLA };
