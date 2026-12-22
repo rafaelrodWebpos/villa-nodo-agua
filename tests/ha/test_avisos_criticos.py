@@ -329,6 +329,47 @@ def test_un_evento_no_cuenta_para_dos_episodios():                   # D1: se re
         assert ha.mensajes[1:] == [SIN_HORA["fuga"]], antes
 
 
+def pon(ha, cual, si):
+    valvula(ha, "abierta" if not si else "falla" if cual == "falla_valvula" else "cerrada", si and cual == "fuga")
+
+
+@pytest.mark.parametrize("cual", ["fuga", "falla_valvula"])
+def test_el_evento_de_un_episodio_no_calla_el_siguiente(cual):       # B-2 y B-5
+    for dura, sondas in ((38, (1, 3)), (38, (1,)), (10, (1,))):
+        ha = casa()
+        for n in sondas:                                             # el primer evento, un instante antes que el estado
+            ha.llega("evento", {"tipo": cual, "sonda": n, "ts": ha.t})
+            pon(ha, cual, True)
+            ha.pasa(4)
+        ha.pasa(dura - 4 * len(sondas))
+        pon(ha, cual, False)
+        ha.pasa(5)
+        pon(ha, cual, True)                                          # otro, y su evento se pierde
+        ha.pasa(60)
+        assert ha.mensajes[len(sondas):] == [SIN_HORA[cual]], (dura, sondas)
+
+
+def test_un_corte_con_el_evento_justo_antes_que_el_estado():         # B-1
+    ha = casa()
+    fuga(ha)
+    valvula(ha, "cerrada", True)
+    ha.pasa(65)
+    ha.arranca(5, corte=True)
+    valvula(ha, "cerrada", True)
+    ha.pasa(60)
+    assert len(ha.mensajes) == 1
+
+
+def test_ocho_sondas_a_la_vez_y_todo_reenviado():                    # B-3
+    ha = casa()
+    t = ha.t
+    for _ in range(2):
+        for n in range(1, 9):
+            ha.llega("evento", {"tipo": "fuga", "sonda": n, "ts": t})
+        ha.pasa(5)
+    assert len(ha.mensajes) == 8
+
+
 def test_reinicio_de_ha():
     ha = Ha()                                                        # primera vez, con el retenido y sin el evento
     ha.arranca()

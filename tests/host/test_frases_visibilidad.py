@@ -964,7 +964,7 @@ class SoloFrases(unittest.TestCase):
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas"})
-        self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "activas"})
+        self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1121,7 +1121,7 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
     def test_cerrando_otra_vez_empieza_a_contar_de_nuevo(self):
         h = Reinicio()
         h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=10)
-        h.llega(valv("abierta", "ninguno", bloqueo_fuga=False), segundos=60)
+        h.llega(valv("abierta", "ninguno", bloqueo_fuga=False), segundos=20)
         h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
         self.assertEqual(h.ids(), [])
 
@@ -1132,6 +1132,16 @@ class FugaPrimeroYAguaAbierta(unittest.TestCase):                             # 
             h.llega(valv(paso, "fuga", **FUGA), segundos=1)
             h.llega(valv("cerrando", "fuga", **FUGA), segundos=29)
             self.assertEqual(h.ids(), [7], paso)
+
+    def test_una_falla_vieja_no_deja_vencida_la_espera(self):
+        for paso in ("falla", "desconocida"):
+            h = Reinicio()
+            h.llega(valv("cerrando", "orden", bloqueo_fuga=False), segundos=30)
+            h.llega(valv(paso, "ninguno", bloqueo_fuga=False), segundos=600)
+            h.salidas.clear()
+            h.llega(valv("cerrando", "fuga", **FUGA), segundos=30)
+            h.llega(valv("cerrada", "fuga", **FUGA), segundos=30)
+            self.assertEqual([(s["id"], s["agua_abierta"]) for s in h.salidas], [(7, False)], paso)
 
     def test_la_bateria_con_el_motor_cerrando_y_la_luz_de_vuelta(self):
         self.assertEqual(sale(LUZ, valv("cerrando", "bateria")), 8)

@@ -112,6 +112,11 @@ automation:
       - action: input_boolean.turn_off
         target:
           entity_id: "input_boolean.agua_aviso_{{ trigger.id }}_dado"
+      - action: input_number.set_value                          # el evento de este episodio no vale para el próximo
+        target:
+          entity_id: "input_number.agua_aviso_{{ trigger.id }}_ts"
+        data:
+          value: 0
       - action: homeassistant.save_persistent_states             # si HA se corta ahora, la próxima fuga no queda callada
 
 # Lo que dice `valvula/state`. Con disparador MQTT el valor se guarda si cae el broker y HA lo repone al arrancar.
@@ -186,8 +191,14 @@ script:
             target:
               entity_id: "input_text.agua_aviso_{{ x }}_vistos"
             data:
-              value: "{{ (vistos.split(';') | select('search', '/') | list + [clave ~ (ahora | int(0))])[-5:] | join(';') }}"
-      # el evento cuenta para el episodio de ahora o, si el estado todavía no llegó, para el que empiece en 60 s: nunca para dos
+              value: "{{ (vistos.split(';') | select('search', '/') | list + [clave ~ (ahora | int(0))])[-8:] | join(';') }}"
+          - action: input_number.set_value
+            target:
+              entity_id: "input_number.agua_aviso_{{ x }}_ts"
+            data:
+              value: "{{ t | int(0) }}"
+      # el evento cuenta para el episodio de ahora o, si el estado todavía no llegó, para el que empiece en 60 s; el fin
+      # del episodio borra su hora: nunca para dos
       - if:
           - condition: template
             value_template: "{{ vencido | bool if origen == 'estado' else avisar | bool and activo | bool }}"
@@ -195,15 +206,6 @@ script:
           - action: input_boolean.turn_on
             target:
               entity_id: "input_boolean.agua_aviso_{{ x }}_dado"
-      - if:
-          - condition: template
-            value_template: "{{ vencido | bool if origen == 'estado' else avisar | bool and not activo | bool }}"
-        then:
-          - action: input_number.set_value
-            target:
-              entity_id: "input_number.agua_aviso_{{ x }}_ts"
-            data:
-              value: "{{ t | int(0) }}"                          # 0 en el aviso por estado: gastado
       - if:
           - condition: template
             value_template: "{{ avisar | bool }}"
@@ -224,15 +226,19 @@ script:
               variables:
                 mensaje: "{{ mensaje }}"
                 hora: "{{ t | float(0) | timestamp_custom('%H:%M') if origen == 'evento' else '' }}"
-          - action: homeassistant.save_persistent_states         # HA solo guarda cada 15 min; un corte no lo repite ni lo calla
+      - if:                                                      # HA solo guarda cada 15 min; un corte no lo repite ni lo calla
+          - condition: template
+            value_template: "{{ avisar | bool or vencido | bool }}"
+        then:
+          - action: homeassistant.save_persistent_states
 
 # Memoria de los avisos. Sin `initial`: HA repone el último valor al arrancar.
 input_boolean:
   agua_aviso_fuga_dado: {name: Agua aviso de fuga ya dado}
   agua_aviso_falla_dado: {name: Agua aviso de válvula ya dado}
 input_number:
-  agua_aviso_fuga_ts: {name: Agua hora del evento de fuga sin episodio, min: 0, max: 9999999999, step: 1, mode: box}
-  agua_aviso_falla_ts: {name: Agua hora del evento de válvula sin episodio, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_fuga_ts: {name: Agua hora del último evento de fuga del episodio, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_falla_ts: {name: Agua hora del último evento de válvula del episodio, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_fuga_estado_ts: {name: Agua hora del último aviso de fuga por estado, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_estado_ts: {name: Agua hora del último aviso de válvula por estado, min: 0, max: 9999999999, step: 1, mode: box}
 input_text:

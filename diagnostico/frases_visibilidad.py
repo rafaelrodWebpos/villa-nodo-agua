@@ -287,7 +287,7 @@ def previo_desde_retenido(payload):
 
 
 _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", "desde": None, "t0": None, "igual": None,
-                 "vistas": {}, "cerrando": None, "activas": activas(vacio())}
+                 "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio())}
 _TABLA = []
 
 
@@ -323,8 +323,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
     cambio = act != prev["activas"]
     prev["activas"] = act
     if estado["valvula"] == "cerrando":
-        prev["cerrando"] = reloj if prev["cerrando"] is None else prev["cerrando"]
-    elif estado["valvula"] not in ("falla", "desconocida"):   # un reintento del mismo cierre no empieza otra espera
+        if prev["cerrando"] is None or reloj - prev["cerrando_visto"] > TOPE_S:
+            prev["cerrando"] = reloj
+        prev["cerrando_visto"] = reloj
+    elif estado["valvula"] not in ("falla", "desconocida"):   # un reintento del mismo cierre, en 45 s, no empieza otra espera
         prev["cerrando"] = None
     vencida = prev["cerrando"] is not None and reloj - prev["cerrando"] >= TOPE_S
     prev["vistas"] = {**{f: t for f, t in prev["vistas"].items() if reloj - t <= VISTA_S}, **{f: reloj for f in causas(estado)}}
