@@ -2499,7 +2499,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   repita (si la corriente se va en el mismo instante del guardado, puede perderse ese último cambio). Guardar y reintentar un envío que falla es del canal (`script.villa_mensaje`, H1): sin eso no se instala. Todo aviso de HA del
   nodo de agua queda guardado en el disco hasta que el canal lo tomó: si HA se corta con avisos en cola, los manda al arrancar, con su
   hora original (uno puede salir dos veces si el corte cae entre el envío y el borrado). Si falta `script.villa_mensaje` o no carga, el aviso queda como notificación de HA y sigue guardado: HA
-  lo reintenta cada 10 min hasta que el canal vuelva. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
+  lo reintenta cada 10 min hasta que el canal vuelva; uno con más de 24 h sin salir, 1 vez al día (mediodía) y al arrancar HA, sin descartarlo nunca [user, 2026-12-22]. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
   guardar, con un error en el registro de HA. Si además falta el canal, el nuevo queda solo como notificación de HA y no se reintenta. HA no manda ninguna orden por ellos.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
