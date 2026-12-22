@@ -47,7 +47,7 @@ typedef enum { VRECH_NINGUNO, VRECH_FUGA_ACTIVA, VRECH_OCUPADO, VRECH_SONDAS_EN_
 typedef enum { VPUB_NINGUNO, VPUB_FALLA_VALVULA, VPUB_MOVIMIENTO_MANUAL } val_publicar_t;
 
 typedef struct {
-    int fila;              /* 1…30 = V01…V30 (V03b = 3); 0 = par ignorado (`val: ignorado <estado> <evento>`) */
+    int fila;              /* 1…32 = V01…V32 (V03b = 3); 0 = par ignorado (`val: ignorado <estado> <evento>`) */
     val_motor_t motor;
     val_rechazo_t rechazo;
     val_publicar_t evento;
@@ -55,6 +55,8 @@ typedef struct {
     bool publicar_estado;  /* V03 */
     uint32_t t_carrera_ms; /* V06/V12/V14: duración del movimiento que acaba de terminar */
 } val_accion_t;
+
+#define VAL_CIERRE_REINTENTOS 3   /* V31: reinicios seguidos en que se retoma un cierre sin llegar */
 
 typedef struct {
     val_estado_t estado;
@@ -66,6 +68,7 @@ typedef struct {
                                     * desde entonces: V22 y V24 no actúan (FR-VAL-10, P12; U-02). En RAM */
     uint32_t t_manual_ms;          /* cuándo fue el último V15 (para la gracia de un final perdido, 2-1 del 16-dic) */
     bool epi_bat, epi_ciego;       /* V22/V24 ya reintentaron desde FALLA en este episodio (Q-08, S-05) */
+    uint8_t cierre;                /* persistente (§9): 0 = no hay cierre a medias; 1 + veces retomado (V31) */
 } val_t;
 
 /* Estado inicial (ARRANQUE) con las marcas restauradas de NVS */

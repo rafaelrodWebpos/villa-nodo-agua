@@ -22,6 +22,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
     p->cfg = *cfg;
     val_iniciar(&p->val, nvs->bloqueo_fuga, nvs->cerrada_por, cfg->t_carrera_max_s);
     bom_iniciar(&p->bom, cfg->intentos_max, cfg->nivel_critico_pct);
+    p->val.cierre = nvs->cierre;
     p->bom.estado = nvs->bomba;
     p->bom.motivo = nvs->bomba == BOM_CORTADA ? nvs->motivo : BMOT_NINGUNO;
     /* Los instantes de antes del reinicio no se conocen en este reloj: se cuentan como
@@ -54,6 +55,7 @@ bool prot_persistente_sanear(prot_persistente_t *p)
     if ((unsigned)p->cerrada_por > (unsigned)VCP_SONDAS) {
         p->cerrada_por = p->bloqueo_fuga ? VCP_FUGA : VCP_NINGUNO; cambio = true;
     }
+    if (p->cierre > VAL_CIERRE_REINTENTOS + 1) { p->cierre = 1; cambio = true; }   /* corrupto: cerrar es el lado seguro */
     if ((unsigned)p->bomba > (unsigned)BOM_BLOQUEADA) {
         p->bomba = BOM_CORTADA; p->motivo = BMOT_ORDEN; cambio = true;
     }
@@ -85,13 +87,18 @@ prot_persistente_t prot_persistente(const prot_t *p)
 {
     return (prot_persistente_t){ p->val.bloqueo_fuga, p->val.cerrada_por, p->bom.estado,
                                  p->bom.estado == BOM_CORTADA ? p->bom.motivo : BMOT_NINGUNO, p->bom.n_cortes,
-                                 bom_rearme_reciente(&p->bom, p->t_s) };
+                                 bom_rearme_reciente(&p->bom, p->t_s), p->val.cierre };
 }
 
 bool prot_sonda_mojada(const prot_t *p)
 {
     for (int i = 0; i < PROT_N_SONDAS; i++) if (p->cfg.sonda_activa[i] && (p->mojada[i] || p->retenida[i])) return true;
     return false;
+}
+
+bool prot_ota_ocupado(const prot_t *p)
+{
+    return p->val.estado == VAL_CERRANDO || p->val.estado == VAL_ABRIENDO || prot_sonda_mojada(p);
 }
 
 bool prot_g_bateria(const prot_t *p) { return p->bateria_conocida && ene_cierre(p->bateria, p->red_presente); }
@@ -445,6 +452,7 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     s->n_ev = 0;
     s->n_ev_perdidos = 0;
     s->persistir = false;
+    s->persistir_antes = false;
     s->hay_resp = false; s->resp_bomba = false; s->resp_fila = 0; s->resp_rechazo = NULL;
     p->t_s = e->t_s;
     /* Entradas digitales con antirrebote (FR-IO-05) */
@@ -490,5 +498,8 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     prot_persistente_t ahora = prot_persistente(p);             /* FR-PER-01: solo en los cambios */
     const prot_persistente_t *g = &p->guardado;
     if (ahora.bloqueo_fuga != g->bloqueo_fuga || ahora.cerrada_por != g->cerrada_por || ahora.bomba != g->bomba ||
-        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente) { p->guardado = ahora; s->persistir = true; }
+        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre) {
+        s->persistir_antes = ahora.cierre > 0 && ahora.cierre != g->cierre;   /* todo cierre nuevo o retomado */
+        p->guardado = ahora; s->persistir = true;
+    }
 }

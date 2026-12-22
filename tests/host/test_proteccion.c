@@ -120,7 +120,7 @@ static int cuantos(const sim_t *x, prot_ev_tipo_t t, int a)
     return n;
 }
 
-static const prot_persistente_t LIMPIO = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+static const prot_persistente_t LIMPIO = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
 
 /* Arranque en ABIERTA, todo seco: V01 sin mover el motor (FR-VAL-06); relé en bajo */
 static void arranque(void)
@@ -163,6 +163,70 @@ static void fuga(void)
     z = 0; for (int i = 0; i < 200; i++) { paso(&x); z += x.s.zumbador; }
     OK(z == 0 && x.p.val.estado == VAL_CERRADA, "pulsación corta: zumbador %d, válvula %s", z, val_nombre_estado(x.p.val.estado));
     OK(!x.ambos, "IN1 e IN2 a la vez");
+}
+
+/* TC-VAL-A3 (V31/V32, FR-VAL-13, FR-OTA-A1): un reinicio a mitad de un cierre lo termina al arrancar */
+static void cierre_a_medias(void)
+{
+    /* el nodo cierra por una fuga y se reinicia a medio camino: lo guardado dice que hay un cierre */
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    correr(&x, 5000);
+    x.pl.sonda[2] = MOJADA;
+    bool primero = false;
+    while (x.t < 15000 && !(x.p.val.estado == VAL_CERRANDO && x.pl.pos < 0.6)) {
+        paso(&x);
+        if (x.s.persistir_antes) primero = x.s.in1 || x.s.in2;
+    }
+    OK(primero, "el primer cierre no se guardó antes de mover");
+    prot_persistente_t g = x.p.guardado;
+    double pos = x.pl.pos;
+    OK(g.cierre == 1 && g.cerrada_por == VCP_FUGA && pos > 0 && pos < 1, "cierre guardado %d, posición %.2f", g.cierre, pos);
+    OK(prot_ota_ocupado(&x.p), "OTA con la válvula cerrando");
+    /* a medio camino, y también con el final «abierta» todavía puesto (reinicio en el primer instante) */
+    for (int k = 0; k < 2; k++) {
+        static sim_t y; sim_iniciar(&y, &g, k ? 1.0 : pos);
+        bool antes = false;
+        while (y.t < 6000) { paso(&y); if (y.s.persistir_antes) antes = true; }
+        OK(y.p.val.estado == VAL_CERRADA && y.pl.pos <= 0 && !y.s.in1 && !y.s.in2, "el cierre no se terminó (%s, %.2f)",
+           val_nombre_estado(y.p.val.estado), y.pl.pos);
+        OK(antes, "el reintento no se guardó antes de mover");
+        OK(y.p.guardado.cierre == 0 && y.p.val.cerrada_por == VCP_FUGA && y.p.val.bloqueo_fuga, "marcas %d", y.p.guardado.cierre);
+    }
+    /* sin cierre pendiente no se mueve (FR-VAL-06) */
+    static sim_t z; sim_iniciar(&z, &LIMPIO, 0.5);
+    correr(&z, 6000);
+    OK(!z.motor_movido_ms && z.p.val.estado == VAL_DESCONOCIDA, "se movió sin cierre pendiente");
+    /* el motor reinicia el nodo cada vez: tres reintentos y después FALLA, sin mover */
+    prot_persistente_t h = g;
+    int movidas = 0;
+    for (int k = 0; k < 6; k++) {
+        static sim_t y; sim_iniciar(&y, &h, 0.5);
+        while (y.t < 3000 && !y.motor_movido_ms) paso(&y);
+        movidas += y.motor_movido_ms != 0;
+        h = y.p.guardado;
+        if (k == VAL_CIERRE_REINTENTOS)
+            OK(y.p.val.estado == VAL_FALLA && cuantos(&y, PEV_FALLA_VALVULA, 0) == 1, "sin aviso de falla (%s)", val_nombre_estado(y.p.val.estado));
+    }
+    OK(movidas == VAL_CIERRE_REINTENTOS && h.cierre == 0, "el motor se movió %d veces", movidas);
+    /* V32 solo deja de retomar el cierre: una causa activa (aquí una fuga) sigue cerrando, como antes de V31 */
+    prot_persistente_t a = g; a.cierre = VAL_CIERRE_REINTENTOS + 1;
+    static sim_t u; sim_iniciar(&u, &a, 0.5);
+    u.pl.sonda[2] = MOJADA;
+    correr(&u, 8000);
+    OK(u.p.val.estado == VAL_CERRADA && u.pl.pos <= 0, "con fuga activa no cerró (%s)", val_nombre_estado(u.p.val.estado));
+    /* llegó a «cerrada» antes del reinicio: no se mueve y se olvida */
+    static sim_t w; sim_iniciar(&w, &g, 0.0);
+    correr(&w, 3000);
+    OK(!w.motor_movido_ms && w.p.val.estado == VAL_CERRADA && w.p.guardado.cierre == 0, "cerrada: %d", w.p.guardado.cierre);
+    /* un valor corrupto se lee como «hay que cerrar» */
+    prot_persistente_t m = g; m.cierre = 200;
+    OK(prot_persistente_sanear(&m) && m.cierre == 1, "saneado %d", m.cierre);
+    /* FR-OTA-A1 con la sonda retenida y el ADS caído (P53) */
+    static sim_t r; sim_iniciar(&r, &LIMPIO, 1.0);
+    correr(&r, 5000);
+    OK(!prot_ota_ocupado(&r.p), "en reposo se puede");
+    r.p.retenida[0] = PRET_MOJADA;
+    OK(prot_ota_ocupado(&r.p), "OTA con una sonda retenida como mojada");
 }
 
 /* TC-VAL-A2 (P53, FR-VAL-07/09/12): con el lector de una sonda caído y su última lectura mojada, no se abre hasta que vuelva y la lea seca */
@@ -232,7 +296,7 @@ static void lector_caido(void)
         OK(!x.p.val.bloqueo_fuga && !abre(&x), "caso %d: abre con la última lectura mojada", caso);
     }
     /* reinicio con la fuga sin resolver: hasta que el lector conteste no se sabe; al contestar manda lo que lea (P13) */
-    static const prot_persistente_t FUGA = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    static const prot_persistente_t FUGA = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     for (int lee = 0; lee < 4; lee++) {
         static sim_t x; sim_iniciar(&x, lee == 3 ? &LIMPIO : &FUGA, 0.0);
         x.p.cfg.casa_cerrada = false;
@@ -244,7 +308,7 @@ static void lector_caido(void)
         OK(abre(&x) == (lee != 1), "tras el reinicio lee %d", lee);
     }
     /* igual con el bloqueo puesto y otra causa; y una mojada suelta tras el reinicio pide después leerla seca */
-    static const prot_persistente_t OTRA = { true, VCP_ORDEN, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    static const prot_persistente_t OTRA = { true, VCP_ORDEN, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     static sim_t r; sim_iniciar(&r, &OTRA, 0.0);
     r.p.cfg.casa_cerrada = false;
     r.pl.ads_ok[0] = false; correr(&r, 5000); OK(!abre(&r), "con el bloqueo puesto y cerrada por orden, abre");
@@ -351,7 +415,7 @@ static void arranque_mojado(void)
 static void restaurar(void)
 {
     static sim_t x;
-    prot_persistente_t nvs = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_NINGUNO, 3, false };
+    prot_persistente_t nvs = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_NINGUNO, 3, false, 0 };
     sim_iniciar(&x, &nvs, 0.0);
     paso(&x);
     OK(x.s.rele, "relé en bajo en el primer paso");
@@ -367,7 +431,7 @@ static void rearme_reinicio(void)
 {
     prot_config_t cfg; prot_config_fabrica(&cfg);
     prot_t p;
-    prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 1, true };
+    prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 1, true, 0 };
     prot_iniciar(&p, &cfg, &nvs, 0);
     OK(prot_persistente(&p).rearme_reciente, "rearme reciente no restaurado");
     bom_entrada_t s1 = { BEV_SECO, true, true, 50, 180 };
@@ -658,7 +722,7 @@ static void final_perdido(void) { caso_final_perdido(0); caso_final_perdido(1); 
 static void boton(void)
 {
     static sim_t x;
-    prot_persistente_t nvs = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_persistente_t nvs = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     sim_iniciar(&x, &nvs, 0.0);
     correr(&x, 2000);
     x.pl.boton = true; correr(&x, x.t + 2500); x.pl.boton = false; correr(&x, x.t + 1000);
@@ -672,7 +736,7 @@ static void boton(void)
 static void portal(void)
 {
     static sim_t x;
-    prot_persistente_t nvs = { true, VCP_FUGA, BOM_CORTADA, BMOT_SECO, 2, false };
+    prot_persistente_t nvs = { true, VCP_FUGA, BOM_CORTADA, BMOT_SECO, 2, false, 0 };
     sim_iniciar(&x, &nvs, 0.0);
     correr(&x, 2000);
     OK(cuantos(&x, PEV_ESTADO, -1) == 1 && x.log[0].tipo != PEV_PORTAL, "A11 al arrancar: %d", cuantos(&x, PEV_ESTADO, -1));
@@ -730,7 +794,7 @@ static void ordenes(void)
     OK(r.resp_rechazo && !strcmp(r.resp_rechazo, "nivel_bajo"), "rearmar con nivel bajo: %s", r.resp_rechazo ? r.resp_rechazo : "-");
     /* BLOQUEADA → rearmar rechaza con bloqueada */
     static sim_t y;
-    prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_BLOQUEADA, BMOT_NINGUNO, 3, false };
+    prot_persistente_t nvs = { false, VCP_NINGUNO, BOM_BLOQUEADA, BMOT_NINGUNO, 3, false, 0 };
     sim_iniciar(&y, &nvs, 1.0); correr(&y, 2000);
     r = ordenar(&y, PORD_REARMAR);
     OK(r.resp_fila == 14 && r.resp_rechazo && !strcmp(r.resp_rechazo, "bloqueada") && y.p.bom.estado == BOM_BLOQUEADA, "rearmar en BLOQUEADA");
@@ -1093,15 +1157,15 @@ static void vref(void)
 /* S1-04: NVS corrupta → valores conservadores, nunca bloqueo_fuga 0 ni PERMITIDA nuevos */
 static void sanear(void)
 {
-    prot_persistente_t p = { true, (val_cerrada_por_t)77, (bom_estado_t)9, (bom_motivo_t)200, 99, false };
+    prot_persistente_t p = { true, (val_cerrada_por_t)77, (bom_estado_t)9, (bom_motivo_t)200, 99, false, 0 };
     OK(prot_persistente_sanear(&p), "debía sanear");
     OK(p.bloqueo_fuga && p.cerrada_por == VCP_FUGA, "cerrada_por con bloqueo");
     OK(p.bomba == BOM_CORTADA && p.motivo == BMOT_ORDEN, "bomba conservadora");
     OK(p.n_cortes == BOM_MAX_CORTES, "n_cortes acotado");
-    prot_persistente_t q = { false, (val_cerrada_por_t)6, BOM_PERMITIDA, (bom_motivo_t)5, -3, false };
+    prot_persistente_t q = { false, (val_cerrada_por_t)6, BOM_PERMITIDA, (bom_motivo_t)5, -3, false, 0 };
     OK(prot_persistente_sanear(&q), "debía sanear q");
     OK(!q.bloqueo_fuga && q.cerrada_por == VCP_NINGUNO && q.bomba == BOM_PERMITIDA && q.motivo == BMOT_NINGUNO && q.n_cortes == 0, "q");
-    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, true }, r0 = r;
+    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, true, 0 }, r0 = r;
     OK(!prot_persistente_sanear(&r) && !memcmp(&r, &r0, sizeof r), "válido sin cambios");
 }
 
@@ -1153,14 +1217,14 @@ static void desgaste(void)
 /* FR-PER-04: NVS fallida al arrancar → CORTADA y falla_nvs; una escritura fallida avisa una vez */
 static void nvs_falla(void)
 {
-    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     OK(prot_arranque_nvs(&p, PNVS_OK) == NULL && p.bomba == BOM_PERMITIDA, "ok: sin cambio");
     const char *m = prot_arranque_nvs(&p, PNVS_BORRADA);
     OK(m && !strcmp(m, "borrada") && p.bomba == BOM_CORTADA && p.motivo == BMOT_ORDEN, "borrada");
-    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     m = prot_arranque_nvs(&q, PNVS_INIT);
     OK(m && !strcmp(m, "init") && q.bomba == BOM_CORTADA, "init");
-    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, false };
+    prot_persistente_t r = { true, VCP_FUGA, BOM_BLOQUEADA, BMOT_SECO, 3, false, 0 };
     prot_arranque_nvs(&r, PNVS_INIT);
     OK(r.bloqueo_fuga && r.bomba == BOM_CORTADA, "init no quita el bloqueo leído");
     /* con la bomba CORTADA tras la falla, el núcleo arranca con el relé cortado y vigila la fuga */
@@ -1194,7 +1258,7 @@ static void aviso_nvs(void)
     correr(&x, x.t + 8000);
     OK(x.p.prio_anterior == 1, "la fuga sigue por encima (%d)", x.p.prio_anterior);
     /* arranque con la NVS borrada: CORTADA (prioridad 3) pero el aviso de prioridad 2 manda */
-    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+    prot_persistente_t q = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
     OK(prot_arranque_nvs(&q, PNVS_BORRADA) != NULL, "borrada");
     static sim_t y; sim_iniciar(&y, &q, 1.0);
     y.pl.nvs_falla = true;
@@ -1214,7 +1278,7 @@ static void trazas(void)
     /* FR-BOM-09 */
     for (int b = 0; b < 2; b++) {
         static sim_t x;
-        prot_persistente_t nvs = { false, VCP_NINGUNO, b ? BOM_CORTADA : BOM_PERMITIDA, b ? BMOT_SECO : BMOT_NINGUNO, 0, false };
+        prot_persistente_t nvs = { false, VCP_NINGUNO, b ? BOM_CORTADA : BOM_PERMITIDA, b ? BMOT_SECO : BMOT_NINGUNO, 0, false, 0 };
         sim_iniciar(&x, &nvs, 1.0); correr(&x, 2000);
         bom_estado_t antes = x.p.bom.estado; bool rele = x.s.rele;
         ordenar(&x, PORD_CERRAR); correr(&x, x.t + 5000);
@@ -1265,7 +1329,7 @@ static void trazas(void)
     }
     /* FR-VAL-09 */
     {
-        prot_persistente_t nvs = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false };
+        prot_persistente_t nvs = { true, VCP_FUGA, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
         static sim_t x, y;
         sim_iniciar(&x, &nvs, 0.0); x.pl.sonda[0] = MOJADA; correr(&x, 3000);
         sim_iniciar(&y, &nvs, 0.0); y.pl.sonda[0] = MOJADA; correr(&y, 3000);
@@ -1515,6 +1579,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "eje_reinicio")) eje_reinicio();
     else if (!strcmp(c, "lector_caido")) lector_caido();
     else if (!strcmp(c, "sin_medidas")) sin_medidas();
+    else if (!strcmp(c, "cierre_a_medias")) cierre_a_medias();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;

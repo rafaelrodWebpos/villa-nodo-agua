@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.42
+fsd_version: 0.8.43
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -396,6 +396,10 @@ change_history:
     y 13 (una sonda sin lectura con el agua cerrada por `sondas`); la frase de una sonda no suena más de 1 vez por hora mientras vaya y
     venga (regla (m)); la 11 aguanta un `sin_dato` de menos de 1 min (regla (n)); un aviso con más de 24 h sin salir se reintenta 1 vez
     al día (FR-VIG-10). Cambian el hub y HA; el firmware no. Modos de falla en §4.16 (AGU-MF-55 y 56).
+  - >-
+    0.8.43 (2026-12-22) [user, 2026-12-22]: un cierre cortado por un reinicio se termina al arrancar (FR-VAL-13, V31 y V32, marca
+    `cierre` en NVS) y la OTA se rechaza también con una sonda retenida como mojada (FR-OTA-A1). Cambia el firmware. Modos de falla en
+    §4.17 (AGU-MF-59 y 60).
 ```
 
 ## Convenciones de este documento
@@ -1118,7 +1122,7 @@ Plantilla del propietario, recorrida completa para P54. Las filas que no están 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
 | 3 | La tarea de medidas se cuelga y el resto del nodo sigue (AGU-MF-49) | 5 s sin medidas nuevas | Cuenta los tres convertidores como caídos: con la casa cerrada, cierra; con la casa abierta, solo avisa. El flotador y los finales no dependen de esa tarea | `falla_adc` de los tres, `falla_sonda`, `falla_vref`, `visibilidad`; en la consola, `medidas: sin lecturas nuevas` | Sola con 3 entregas seguidas; si no, reinicio 30 s después de que el motor pare | Sin cambio | FR-IO-08, NFR-WDT-A1 / TC-IO-A9 | AGU-SIN-07 |
-| 11 | La tarea se cuelga otra vez en cada arranque (AGU-MF-50) | `reset`=`task_wdt` repetido | En cada arranque, a los 5 s, lo mismo que la fila 3. Tres reinicios rápidos y después uno cada 10 min (cada 2 min con la casa abierta). La válvula no se mueve por reiniciarse (FR-VAL-06) y `bloqueo_fuga` se conserva | Hasta 13 eventos críticos por arranque; esperan en RAM y salen si el nodo conecta antes del reinicio siguiente, cosa que la espera permite. HA puede repetir el aviso en cada arranque | Revisar el nodo | Sin cambio | FR-IO-08, NFR-WDT-A1, FR-PER-02 / TC-IO-A10 | — |
+| 11 | La tarea se cuelga otra vez en cada arranque (AGU-MF-50) | `reset`=`task_wdt` repetido | En cada arranque, a los 5 s, lo mismo que la fila 3. Tres reinicios rápidos y después uno cada 10 min (cada 2 min con la casa abierta). La válvula no se mueve por reiniciarse, salvo para terminar un cierre cortado (FR-VAL-06, FR-VAL-13) y `bloqueo_fuga` se conserva | Hasta 13 eventos críticos por arranque; esperan en RAM y salen si el nodo conecta antes del reinicio siguiente, cosa que la espera permite. HA puede repetir el aviso en cada arranque | Revisar el nodo | Sin cambio | FR-IO-08, NFR-WDT-A1, FR-PER-02 / TC-IO-A10 | — |
 | 12 | La tarea entrega a ratos (AGU-MF-51) | Huecos de 5 s o más | Con menos de 5 s entre entregas, nada. Con más, sigue en falla y no repite eventos; las lecturas sueltas mojadas cuentan para la fuga | Un aviso por episodio | 3 entregas seguidas | Sin cambio | FR-IO-08 / TC-IO-A9 | — |
 | 13 | La tarea colgada en cada arranque y, además, la válvula trabada o los finales perdidos (AGU-MF-52) | `falla_valvula` a los `t_carrera_max_s` del intento | Un cierre y un reintento por arranque; medido en host, el motor trabaja el 11 % del tiempo con `t_carrera_max_s`=30, el 21 % con 60 y el 41 % con 120. Si la tarea aguanta más de 60 s en cada arranque, la cuenta se borra y sube al 38 % (30 s) y al 71 % (120 s) | `falla_valvula` en cada arranque, más los de la fila 3 | Revisar la válvula y el nodo | Sin cambio | FR-VAL-04, NFR-WDT-A1 / TC-IO-A10 | — |
 | 18 | OTA mala o vuelta a una versión anterior | Firmware sin P54 | Con la tarea colgada sigue con el último dato, como antes de la 0.8.40 | — | Actualizar | Sin cambio | — | — |
@@ -1129,7 +1133,7 @@ Plantilla del propietario, recorrida completa para P54. Las filas que no están 
 - Sin medidas no hay presión válida, y sin ella no se declara marcha en seco (igual que con el 0x4A caído): la bomba queda con el flotador y su propia protección.
 - La palanca no se recuerda entre arranques: si alguien abre a mano con la casa cerrada y la tarea sigue colgada, el nodo vuelve a cerrar en cada arranque.
 - La cuenta de consumo (FR-MED-05) sigue durante el cuelgue, pero está en RAM y empieza de nuevo en cada reinicio.
-- Un reinicio por otra causa a mitad de un cierre deja la válvula a medio camino, como antes (FR-VAL-06, en `fsd_pending`).
+- Un reinicio por otra causa a mitad de un cierre lo termina el arranque siguiente (FR-VAL-13, V31).
 - La tarea que mide la corriente de la bomba no está vigilada: si se cuelga, la detección de marcha en seco sigue con el último valor (en `fsd_pending`).
 
 ### 4.15 Modos de falla — ronda 0.8.41 (lo que tapa la frase de la fuga)
@@ -1164,6 +1168,18 @@ como en §4.14 y §4.15.
 | 12 | `sin_dato` de menos de 1 min con la 11 puesta | `visibilidad`=`sin_dato` | No se cambia la 11 | Ningún aviso repetido | Sola | Sin cambio | FR-VIG-09 (n) / TC-VIG-A8 | — |
 | 20 | Aviso de HA que lleva más de 24 h sin salir | Cola de avisos con edad | Se reintenta 1 vez al día y al arrancar HA; no se descarta | Telegram cuando vuelva el canal | Sola | Sin cambio | FR-VIG-10 | — |
 | 16 | El canal de avisos falla durante días | El envío no termina | El aviso se queda en la lista y no se descarta | Cada 10 min las primeras 24 h y después 1 vez al día (mediodía) y al arrancar HA | Al volver el canal | Sin cambio | FR-VIG-10 / TC-VIG-A12 | — |
+
+### 4.17 Modos de falla — ronda 0.8.43 (cierre cortado por un reinicio y OTA)
+
+Las filas de la plantilla que no aparecen quedan como en §4.14.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | Corte de luz o reinicio a mitad de un cierre (AGU-MF-59) | Marca `cierre` en NVS y sin el final «cerrada» | Termina el cierre al arrancar (V31) | Los del cierre | Sola | Guarda la marca | FR-VAL-13 / TC-VAL-A3 | — |
+| 10 | El arranque del motor reinicia el nodo (fuente floja) (AGU-MF-60) | La marca cuenta los reintentos | 3 reintentos y deja de retomarlo (V32); una causa activa sigue cerrando como antes | `falla_valvula` | Revisar la fuente y la válvula | La cuenta va en NVS antes de mover | FR-VAL-13 / TC-VAL-A3 | — |
+| 10 | La NVS falla al escribir o borrar la marca | `falla_nvs` | Cierra igual; una marca sin borrar puede cerrar en el arranque siguiente | `falla_nvs` | Revisar el nodo | — | FR-PER-04 | — |
+| 7 | Marca `cierre` corrupta en NVS | Fuera de rango | Se lee como «hay que cerrar» | Los del cierre | Sola | Se sanea | FR-VAL-13 / TC-VAL-A3 | — |
+| 18 | OTA con una sonda retenida como mojada | `prot_ota_ocupado` | La OTA se rechaza (`ocupado`) | El resultado OTA | Secar y revisar la sonda | Sin cambio | FR-OTA-A1 / TC-VAL-A3 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1245,6 +1261,8 @@ escrito: la casa puede quedarse sin agua hasta esa orden.
 | V28 | DESCONOCIDA | orden `abrir` válida o pulsación larga | — | DESCONOCIDA | rechazar `estado`; con la pulsación, patrón de rechazo (§8) | — |
 | V29 | CERRADA | final «cerrada» confirmado | `cerrada_por`=`ejercicio` y `g_ciego` | CERRADA | `cerrada_por`=`sondas` (como V24) | — |
 | V30 | CERRADA | cada ciclo de medidas (de nivel; también tras un reinicio) | `cerrada_por`=`ejercicio` con el final «cerrada» activo; V14, V27 y V29 tienen prioridad en el flanco | CERRADA o ABRIENDO | con `g_ciego`, `cerrada_por`=`sondas`; si no, con `g_bateria`, `cerrada_por`=`bateria`; si no, con `g_seco`, ABRIENDO como V14; si no, sigue CERRADA | ≤ 1 s desde que se cumple |
+| V31 | ARRANQUE | fin de lectura de finales | marca `cierre` puesta, menos de 3 reintentos, sin el final «cerrada» (ninguno o solo «abierta») | CERRANDO | cerrar; contar el reintento y guardarlo antes de mover | ≤ 1 s |
+| V32 | ARRANQUE | fin de lectura de finales | como V31, con 3 reintentos ya hechos | FALLA | no mover; publicar; evento `falla_valvula` | — |
 
 **Finales.** Los eventos de final son **flancos** del valor filtrado (FR-IO-05). Si al entrar en
 CERRANDO o ABRIENDO el final esperado ya está activo, **no se genera evento** (no hay flanco): el
@@ -1298,7 +1316,15 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
   `t_carrera_max_s`, el nodo deberá cortar el motor y pasar a FALLA (V07).
 - **FR-VAL-05** [Must] [derived]: el motor deberá quedar sin alimentación (IN1 = IN2 = 0)
   en ≤ 100 ms desde que se activa el final esperado.
-- **FR-VAL-06** [Must] [user] D18: el nodo no deberá mover el motor en el arranque (V01–V03).
+- **FR-VAL-06** [Must] [user] D18: el nodo no deberá mover el motor en el arranque (V01–V03), salvo para terminar un cierre
+  cortado (FR-VAL-13).
+- **FR-VAL-13** [Must] [user, 2026-12-22]: si un reinicio corta un cierre, el nodo deberá terminarlo al arrancar (V31), también
+  con el final «abierta» todavía puesto. La marca `cierre` se guarda en NVS al empezar a cerrar y se borra al llegar a «cerrada», al
+  fallar el recorrido (V07), al abrir o al verse la palanca. Tras 3 reintentos que no llegan, el nodo deja de mover el motor y
+  declara `falla_valvula` (V32). El tope es solo del cierre retomado: una causa activa (fuga, batería crítica o `g_ciego`) sigue
+  cerrando por V20, V22 o V24, como antes, sin tope [user, 2026-12-22, por medio del PM]. Todo cierre se guarda antes de mover; si la NVS falla, se mueve igual (cerrar es el lado
+  seguro) y la marca puede perderse o quedar puesta. Límite conocido: tras un rollback el firmware anterior no borra la marca. Riesgo aceptado: si durante el corte alguien abrió a mano,
+  el nodo vuelve a cerrar.
 - **FR-VAL-07** [Must] [user] D5: con la válvula CERRADA, una orden `abrir` con alguna sonda
   activa en `mojada` deberá rechazarse con el motivo `fuga_activa` y la válvula no deberá moverse (V09).
 - **FR-VAL-08** [Must] [user] D5: tras una reapertura (V08/V10), una nueva fuga
@@ -1326,7 +1352,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | FR-FUG-03 | Fuga confirmada con el permiso en PERMITIDA | GPIO14 sigue en bajo | Permiso cortado | bench |
 | FR-VAL-04 | CERRANDO; el banco no activa el final «cerrada» | A P3 ± 1 s: IN1 = IN2 = 0, línea A1 a FALLA y A9 `eve: falla_valvula`; en la Fase 2, además, el evento MQTT | Motor en marcha > P3 + 1 s | bench |
 | FR-VAL-05 | CERRANDO; el banco activa el final «cerrada» | IN1 = 0 en ≤ 100 ms | Motor en marcha tras 100 ms | bench |
-| FR-VAL-06 | 10 arranques con cada combinación de finales (A, C, ninguno, ambos) | IN1 = IN2 = 0 durante todo el arranque | Un pulso del motor | bench |
+| FR-VAL-06 | 10 arranques sin cierre pendiente con cada combinación de finales (A, C, ninguno, ambos) | IN1 = IN2 = 0 durante todo el arranque | Un pulso del motor | bench |
 | FR-VAL-07 | CERRADA, sonda 2 `mojada`; orden `abrir` | Respuesta `rechazado: fuga_activa`; IN2 = 0 | Movimiento | bench |
 | FR-VAL-12, FR-VAL-07, FR-VAL-09 | Lógica pura, casa abierta, con cada una de las 8 sondas: fuga, cae su ADS1115, orden `abrir` y pulsación larga; 4 días después, otra vez; vuelve y lee seca, mojada, abierta, o mojada 250 ms y después abierta, en corto o indeterminada; lecturas secas sueltas con el ADS1115 caído; cae el otro; una y las cuatro sondas del ADS1115 desactivadas, con reinicio; una sola lectura mojada antes de caer; una mojada suelta ya caído; reinicio con `bloqueo_fuga`, también cerrada por orden y con una mojada suelta; cerrada por batería y vuelve la luz; palanca | Rechazo `fuga_activa` y patrón de rechazo, IN2 = 0, hasta que vuelve y lee seca o se desactivan las cuatro; con la última lectura seca o la sonda inactiva, abre | Abrir con la última lectura mojada; quedarse cerrada tras leer seca | host |
 | FR-VAL-08 | Reapertura válida; luego sonda 5 `mojada` | Cierre según FR-FUG-02 | Quedarse abierta | bench |
@@ -1336,7 +1362,8 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | FR-VAL-10 | Lógica pura: CERRADA por batería (V22); palanca a «abierta» y luego a «cerrada»; red presente y 12,9 V durante 5 min | `cerrada_por`=`ninguno` tras V15; sin V23 | Reapertura por V23 | host |
 | FR-VAL-10 | CERRADA con `bloqueo_fuga`; el banco simula la palanca (final «abierta» activo, «cerrada» inactivo) | Línea A1 de V15 (CERRADA -> ABIERTA); IN1 = IN2 = 0 durante 60 s; en la Fase 2, además, el evento `movimiento_manual` | Intento de cierre por el motor | bench |
 | FR-VAL-11 | Lógica pura: todas las filas de §5.3 y combinaciones de eventos simultáneos | Nunca IN1 = IN2 = 1 | Cualquier caso con los dos en alto | host + bench |
-| V01–V30 | Tabla de transiciones como prueba parametrizada | Cada fila produce su estado y su acción | Una transición no listada | host |
+| FR-VAL-13 | Lógica pura: fuga, reinicio a medio camino y con «abierta» todavía puesta; sin marca; motor que reinicia el nodo cada vez; ya cerrada; marca corrupta | Termina el cierre; sin marca no se mueve; 3 reintentos y `falla_valvula` | Un pulso sin marca, o reintentos sin fin | host (TC-VAL-A3) |
+| V01–V32 | Tabla de transiciones como prueba parametrizada | Cada fila produce su estado y su acción | Una transición no listada | host |
 
 ### 5.6 Ejercicio periódico (D12)
 
@@ -1690,7 +1717,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 
 ## 9. Persistencia de bloqueos y arranque (D15)
 
-- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, el estado del permiso
+- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, la marca `cierre` (FR-VAL-13), el estado del permiso
   de la bomba, su motivo, los instantes de los cortes por seco de las últimas 24 h y el
   instante del último rearme (B05, B07, B12; P20) deberán guardarse en NVS en cada cambio y solo en los cambios (si la NVS falla, FR-PER-04).
 - **FR-PER-02** [Must] [user] D15: tras cualquier reinicio (corte de alimentación,
@@ -1711,7 +1738,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-PER-01 | 1 h en ABIERTA y PERMITIDA, sin cambios | 0 escrituras en NVS de esas claves (contador de escrituras en el log) | Escrituras periódicas | bench |
-| FR-PER-02 | `bloqueo_fuga`=1 y BLOQUEADA; reinicio por corte, por `esp_restart`, por pánico forzado (imagen de banco) y tras OTA (Fase 3) | Tras cada uno: `bloqueo_fuga`=1, BLOQUEADA, válvula sin movimiento | Cualquier rearme | bench |
+| FR-PER-02 | `bloqueo_fuga`=1 y BLOQUEADA; reinicio por corte, por `esp_restart`, por pánico forzado (imagen de banco) y tras OTA (Fase 3) | Tras cada uno: `bloqueo_fuga`=1, BLOQUEADA, válvula sin movimiento (sin cierre cortado, FR-VAL-13) | Cualquier rearme | bench |
 | FR-PER-02 | Lógica pura con reloj simulado: rearme por B12, reinicio a los 2 min, seco a los 3 min del arranque | BLOQUEADA (B15) | CORTADA(seco) por B01 | host |
 | FR-PER-03 | Sonda 4 `mojada` antes del arranque; válvula ABIERTA | CERRANDO ≤ 1,5 s después de terminar el arranque | Seguir abierta | bench |
 | FR-PER-04 | Lógica pura: decisión de arranque con la NVS `ok`, `borrada` e `init`, y una escritura fallida | Con `borrada` e `init`, CORTADA (motivo `orden`) y `falla_nvs` con su motivo; con la escritura fallida, un solo `falla_nvs` (`escritura`) | PERMITIDA tras una falla; dos eventos `escritura` en un arranque | host |
@@ -1760,7 +1787,7 @@ anti-downgrade, validación de imagen y rollback. `ota_repo` pasa a ser el de es
 repositorio.
 
 - **FR-OTA-A1** [Must] [derived] (P11): una orden OTA con la válvula en CERRANDO o
-  ABRIENDO, o con una sonda en `mojada`, deberá rechazarse con `rechazado:ocupado`.
+  ABRIENDO, o con una sonda en `mojada` o retenida como mojada (P53) [user, 2026-12-22], deberá rechazarse con `rechazado:ocupado`.
 - **FR-OTA-A2** [Must] [derived] D15: la imagen nueva no deberá marcarse como válida
   si no ha restaurado los bloqueos de FR-PER-02.
 

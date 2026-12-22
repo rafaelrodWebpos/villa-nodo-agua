@@ -10,6 +10,7 @@ void val_iniciar(val_t *v, bool bloqueo_fuga, val_cerrada_por_t cerrada_por, uin
 static val_accion_t mover(val_t *v, const val_entrada_t *e, int fila, val_estado_t hacia)
 {
     v->estado = hacia;
+    v->cierre = hacia == VAL_CERRANDO ? 1 : 0;
     v->t_inicio_ms = e->t_ms;
     v->palanca = false;            /* el nodo mueve el motor: la posición ya no es de la palanca */
     v->epi_bat = v->epi_ciego = false;
@@ -19,6 +20,7 @@ static val_accion_t mover(val_t *v, const val_entrada_t *e, int fila, val_estado
 static val_accion_t llegar(val_t *v, const val_entrada_t *e, int fila, val_estado_t hacia)
 {
     v->estado = hacia;
+    v->cierre = 0;
     return (val_accion_t){ .fila = fila, .motor = VMOT_PARAR, .t_carrera_ms = e->t_ms - v->t_inicio_ms };
 }
 
@@ -43,6 +45,7 @@ static val_accion_t manual(val_t *v, const val_entrada_t *e, uint8_t f)
     v->t_manual_ms = e->t_ms;
     v->estado = segun_finales(f);
     v->palanca = true;
+    v->cierre = 0;
     v->epi_bat = v->epi_ciego = false;
     if (v->estado == VAL_CERRADA) v->cerrada_por = VCP_NINGUNO;
     return (val_accion_t){ .fila = 15,
@@ -87,6 +90,20 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
     switch (v->estado) {
     case VAL_ARRANQUE:
         if (e->evento != VEV_FINALES) return ignorar;
+        /* V31: un reinicio cortó un cierre ([40], decisión del 22-dic): se termina. Con el final
+         * «cerrada» ya llegó; con los dos finales no se sabe dónde está (V03b). */
+        if (v->cierre != 0 && (f == 0 || f == VFIN_ABIERTA)) {
+            const uint8_t n = v->cierre;
+            if (n > VAL_CIERRE_REINTENTOS) {                            /* V32: se deja de insistir */
+                v->cierre = 0;
+                v->estado = VAL_FALLA;
+                return (val_accion_t){ .fila = 32, .publicar_estado = true, .evento = VPUB_FALLA_VALVULA };
+            }
+            val_accion_t a = mover(v, e, 31, VAL_CERRANDO);
+            v->cierre = (uint8_t)(n + 1);
+            return a;
+        }
+        v->cierre = 0;
         if (f == VFIN_ABIERTA) { v->estado = VAL_ABIERTA; return (val_accion_t){ .fila = 1 }; }
         if (f == VFIN_CERRADA) { v->estado = VAL_CERRADA; return (val_accion_t){ .fila = 2 }; }
         if (f == (VFIN_ABIERTA | VFIN_CERRADA)) {                       /* V03b */
@@ -181,6 +198,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
         case VEV_TICK:
             if (e->t_ms - v->t_inicio_ms <= v->t_carrera_max_ms) return ignorar;
             v->estado = VAL_FALLA;
+            v->cierre = 0;
             return (val_accion_t){ .fila = 7, .motor = VMOT_PARAR, .evento = VPUB_FALLA_VALVULA };
         case VEV_FUGA:
             v->bloqueo_fuga = true; v->cerrada_por = VCP_FUGA;

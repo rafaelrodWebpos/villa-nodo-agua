@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.42
+fsd_version: 0.8.43
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -2351,6 +2351,20 @@ tests:
     expect: >
       FSD 0.8.39 (P53), casa abierta, con cada una de las 8 sondas: con su ADS1115 caído y la última lectura mojada, la orden abrir da fuga_activa y la pulsación larga el patrón de rechazo, sin mover el motor, también 4 días después, tras un reinicio con bloqueo_fuga y al volver la luz; abre cuando el ADS1115 vuelve y la lee seca, o al desactivar por el portal las cuatro sondas de ese ADS1115; con la última lectura seca abre como antes; la palanca abre siempre
     impl: "tests/host/test_proteccion.c (ctest TC-VAL-A2)"
+    status: implemented
+  - id: TC-VAL-A3
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VAL-13]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.43: un reinicio a mitad de un cierre lo termina al arrancar, también con «abierta» puesta; sin marca no se mueve; si el
+      motor reinicia el nodo, 3 reintentos y falla_valvula; la OTA se rechaza con la válvula cerrando o una sonda retenida
+    impl: "tests/host/test_proteccion.c (ctest TC-VAL-A3)"
     status: implemented
   - id: TC-EJE-A1
     shape: atomic
