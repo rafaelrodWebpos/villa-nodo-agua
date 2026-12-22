@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.38
+fsd_version: 0.8.39
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -2300,6 +2300,19 @@ tests:
     evidence: CI host-tests (ctest), log del run 46165781699
     observed: >
       FSD 0.8.10: 39 casos de V01–V30 y 118272 combinaciones de completitud (74544 ignoradas sin efecto), con g_bateria, palanca y episodio; propiedades G-07 (nada abre con g_bateria), FR-VAL-10/U-02 (ni V22 ni V24 mueven tras la palanca) y S-01 (V15 a CERRADA deja cerrada_por=ninguno); casos de V26–V30, U-03 (final tardío tras V07), V23 tras la palanca y un reintento por episodio desde FALLA. La fuga siempre gana desde los 6 estados.
+  - id: TC-VAL-A2
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VAL-12, FR-VAL-07, FR-VAL-09]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.39 (P53), casa abierta, con cada una de las 8 sondas: con su ADS1115 caído y la última lectura mojada, la orden abrir da fuga_activa y la pulsación larga el patrón de rechazo, sin mover el motor, también 4 días después, tras un reinicio con bloqueo_fuga y al volver la luz; abre cuando el ADS1115 vuelve y la lee seca, o al desactivar por el portal las cuatro sondas de ese ADS1115; con la última lectura seca abre como antes; la palanca abre siempre
+    impl: "tests/host/test_proteccion.c (ctest TC-VAL-A2)"
+    status: implemented
   - id: TC-EJE-A1
     shape: atomic
     kind: standard
@@ -3704,7 +3717,9 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-21, origen: "2.ª revisión de la 0.8.37 (N8)", nota: "Hub: si sin_dato dura más de 12 s con el agua cerrada por sondas, sale la 10 y después otra vez la 11. En un reinicio normal dura unos 4 s. Decidir si la 11 se mantiene durante sin_dato."}
   - {date: 2026-12-21, origen: "revisión del PR 228 (R1)", nota: "Mientras se comprueba si un ADS1115 volvió (3 lecturas buenas seguidas) el nodo descarta 2 lecturas aunque digan mojada. RESUELTO en la FSD 0.8.38 (P52, decidido por Rafael el 21-dic por medio del PM): esas lecturas cuentan para la fuga; falta el PR de firmware, riesgo alto."}
   - {date: 2026-12-21, origen: "Revisión del #233 (B4)", nota: "Añadir a la CI `check_config` de los paquetes de ha/ con la imagen de Home Assistant: una coma sin comillas dejaba script.agua_ota sin cargar y ninguna prueba lo vio."}
-  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). Decidir si se rechaza. Firmware, riesgo alto. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
+  - {date: 2026-12-21, origen: "FSD 0.8.38 (P50)", nota: "Segunda revisión (B2, seguridad): con el ADS1115 caído, `abrir` se acepta aunque la última lectura buena de una sonda fuera mojada (P13). DECIDIDO (Rafael, 21-dic, por medio del PM): se rechaza; FSD 0.8.39 (P53, FR-VAL-12) y código en host. Otro límite (B5): una fuga nueva con HA apagado y el evento perdido no da aviso de HA; la frase 7 sí. Además: con una fuga sin resolver la frase 7 tapa a las demás: una sonda o la referencia que falle después no tiene frase propia hasta que se quite el bloqueo. Decidir si la tablet muestra también las causas tapadas."}
+  - {date: 2026-12-21, origen: "revisión del PR 235 (B6)", nota: "Al activar la OTA, decidir si una sonda retenida como mojada (P53) también la rechaza. Hoy FR-OTA-A1 habla solo de mojada: con el convertidor dañado, la OTA se acepta."}
+  - {date: 2026-12-22, origen: "2.ª revisión del PR 235 (B6)", nota: "Falta en diagnostico/sintomas.yaml un síntoma propio para un solo convertidor muerto (0x48, 0x49 o 0x4A). AGU-SIN-07 es del bus entero y pide que respondan más direcciones de lo normal; §4.13 lo cita mientras tanto."}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
