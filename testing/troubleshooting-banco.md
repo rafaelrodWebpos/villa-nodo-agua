@@ -25,7 +25,7 @@ Para saber si los tres convertidores contestan (esto **reinicia** la ES32-A, sin
 
 **Única acción física** (un solo intento de 15 min, regla 4.11): con un dedo, reasentar las puntas de las dos resistencias de 10K del divisor (columnas 61, 50 y 53). Sin mover ningún cable USB. Debes ver: las puntas hundidas en su hueco.
 
-**Cómo se sabe si quedó.** Se declara antes de medir: 10 minutos, s1–s8 en «seca» y **cero** líneas `son:` nuevas. Una sola línea nueva es «no pasa». Se repite como mucho **una** vez, y la ronda mala se anota. Si vuelve a fallar, las sondas que cambian se aparcan y lo que dependa de ellas queda NO CONCLUYENTE.
+**Cómo se sabe si quedó.** Se declara antes de medir: 10 minutos, s1–s8 en «seca» y **cero** líneas `son:` nuevas. Una sola línea nueva es «no pasa». Se repite como mucho **una** vez, y la ronda mala se anota. Si vuelve a fallar, las sondas que cambian se aparcan y lo que dependa de ellas queda NO CONCLUYENTE. Se corre con `scripts/bench/sondas_quietas.sh`.
 
 ## Antecedente (23-dic-2026)
 
