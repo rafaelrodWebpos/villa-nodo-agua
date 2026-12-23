@@ -1,6 +1,6 @@
 # Condiciones para instalar el agua
 
-Lista única, al 22-dic-2026 (main `f9d56c1`, FSD 0.8.41; la sección de evidencia del nivel, al main `0aac212`). Reúne lo que estaba repartido; **el detalle y el texto que manda siguen en el
+Lista única, al 22-dic-2026 (main `f9d56c1`, FSD 0.8.41; la sección de evidencia del nivel, al main `8a6ada5`). Reúne lo que estaba repartido; **el detalle y el texto que manda siguen en el
 documento de origen**. No cambia el FSD, el plan ni las puertas. **Nada de lo de abajo está instalado.**
 
 Quién: **R** = Rafael (decisión, hoja de datos o paso físico) · **A** = sesión AGUA · **H** = sesión HARNESS (tablero) · **Aud** = auditor
@@ -69,7 +69,7 @@ simulado por el DAC, no con el sensor real. Archivos en `test-results/diagnostic
 > como pasada por decisión del propietario».
 
 Confirmada por Rafael directo. Cada cota va del Enter del operador a la línea en el log UDP (incluye la mano y la red). En la ronda 1 salió además
-`falla_adc 0x48`. Datos: `test-results/tiempos/20261223T012354Z-falla_adc-0x4a.json`. Medidor: `scripts/bench/medir_falla_adc.sh`. Trazas reales
+`falla_adc 0x48`, que volvió a los 5 s (inferido, sin probar: perturbación del bus I²C al tirar del SDA). Datos: `test-results/tiempos/20261223T012354Z-falla_adc-0x4a.json`. Medidor: `scripts/bench/medir_falla_adc.sh`. Trazas reales
 para pruebas de host: `test-results/trazas/README.md`.
 
 **Sigue abierto:**
@@ -77,8 +77,7 @@ para pruebas de host: `test-results/trazas/README.md`.
 | Punto | Detalle |
 |---|---|
 | NIV-03 (21 mA) | Bloqueada: el nodo no publica la corriente del lazo (`fsd_pending`). Por eso TC-DIAG-B1 sigue en xfail |
-| «≤ 2 s» de `falla_adc` | **Aceptada por Rafael como pasada (ver abajo).** El script dio NO CONCLUYENTE |
-| `falla_vref` al soltar el SDA | Unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas. Visto en el registro UDP (no se versiona); sin causa demostrada |
+| `falla_vref` al soltar el SDA | Unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas. Traza en `test-results/trazas/`; sin causa demostrada |
 | Publicar `nivel` al cambiar de validez | Hoy sale cada 60 s: un corte más corto puede no llegar al diagnóstico. En `fsd_pending`, es firmware para la montaña |
 
 ## Lo que ya está resuelto (para no volver a preguntarlo)
