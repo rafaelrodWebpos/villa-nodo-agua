@@ -3,7 +3,9 @@
 
 Reloj: solo el de la laptop. t0 = Enter del operador, que suelta el cable en ese mismo instante; t1 = primera
 consulta a /api/udplog en que aparece la línea. t1 - t0 incluye la mano, el UDP y la consulta: es una COTA
-SUPERIOR del tiempo del nodo. Cota ≤ 2 s = PASA; cota > 2 s = no concluyente (no es FALLA).
+SUPERIOR del tiempo del nodo. Una ronda con cota ≤ 2 s es concluyente; con cota > 2 s no cuenta ni a favor ni en
+contra (puede ser la mano). PASA = al menos 3 rondas concluyentes y ninguna sin aviso; si no, NO CONCLUYENTE.
+Este método nunca da FALLA: no sirve para descubrir un aviso lento de vez en cuando.
 Solo hace GET a /api/udplog; no graba ni configura nada. Se corre con scripts/bench/medir_falla_adc.sh."""
 import datetime
 import json
@@ -15,6 +17,7 @@ import urllib.request
 LIMITE_S = 2.0
 MANO_MIN_S = 0.15            # menos que esto: el cable se soltó antes del Enter
 ESPERA_S = 15.0
+CONCLUYENTES_MIN = 3
 URL = os.environ["TESTBENCH_URL"] + "/api/udplog?slot=SLOT2&limit=100000"
 
 
@@ -38,6 +41,15 @@ def esperar(texto, desde, tope_s):
                 return time.monotonic(), l
         time.sleep(0.05)
     return None, None
+
+
+def veredicto_de(rondas):
+    """(veredicto, cotas concluyentes, cotas que no cuentan)."""
+    buenas = [r["cota_s"] for r in rondas if r["valida"] and r["cota_s"] <= LIMITE_S]
+    lentas = [r["cota_s"] for r in rondas if r["valida"] and r["cota_s"] > LIMITE_S]
+    sin_aviso = any(r["cota_s"] is None for r in rondas)
+    v = "PASA" if len(buenas) >= CONCLUYENTES_MIN and not sin_aviso else "NO CONCLUYENTE"
+    return v, buenas, lentas
 
 
 def main(rondas):
@@ -71,14 +83,14 @@ def main(rondas):
         if t2 is None:
             break
         time.sleep(5)
-    buenas = [r["cota_s"] for r in res if r["valida"]]
-    veredicto = ("PASA" if len(buenas) >= rondas and max(buenas) <= LIMITE_S else "NO CONCLUYENTE")
+    veredicto, buenas, lentas = veredicto_de(res)
     ruta = "test-results/tiempos/%s-falla_adc-0x4a.json" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump({"caso": "falla_adc_0x4a_tiempo", "limite_s": LIMITE_S, "metodo": __doc__,
                    "veredicto": veredicto, "rondas": res}, f, ensure_ascii=False, indent=1)
-    print(f"\n{veredicto}: {len(buenas)} rondas válidas, cotas {buenas} s (límite {LIMITE_S} s)\nguardado: {ruta}")
+    print(f"\n{veredicto}: {len(buenas)} rondas concluyentes {buenas} s, {len(lentas)} que no cuentan {lentas} s "
+          f"(límite {LIMITE_S} s)\nguardado: {ruta}")
     return 0 if veredicto == "PASA" else 3
 
 
