@@ -848,8 +848,8 @@ tests:
     #  - NIV-01 RESPALDADO (22-dic, d277975): PASA en la repetición (20261222T233337Z). El primer intento (20261222T224231Z) FALLA porque
     #    el primer `nivel` grabado era un inválido retenido de antes y contó como segundo corte.
     #  - NIV-06 RESPALDADO (22-dic, d277975): PASA (20261222T225439Z).
-    #  - NIV-02 SIN RESPALDO: FALLA el 22-dic (20261222T224623Z): `nivel` sale cada 60 s y los cortes duraban 15 s. El caso pasa a
-    #    tramos de 70 s; falta correrlo. Los JSON del 17-dic (4ef8e40) no valen (sin id_corrida).
+    #  - NIV-02 RESPALDADO (22-dic, 7aff6b2): PASA con tramos de 70 s (20261222T235638Z). Con cortes de 15 s FALLA (20261222T224623Z),
+    #    porque `nivel` sale cada 60 s (ver fsd_pending). Los JSON del 17-dic (4ef8e40) no valen (sin id_corrida).
     #  - NIV-03 BLOQUEADO: la única corrida con datos propios (59d8891) da BLOQUEADO; depende de fsd_pending (el nodo no publica la corriente del lazo).
     #  - NIV-04 RESPALDADO (22-dic, d277975): PASA (20261222T232843Z); el «≤ 2 s» de falla_adc no se midió.
   - id: TC-VAL-B2

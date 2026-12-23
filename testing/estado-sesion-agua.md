@@ -640,3 +640,5 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 - El registro UDP quedó solo en la laptop (no se versiona).
 - **Sigue igual:** TC-DIAG-B1 en xfail (NIV-03 bloqueado). El comentario de `test-plan.yaml` que dice NIV-01, 02 y 06 sin respaldo está por actualizar.
 - **Banco:** soltado a HARNESS para H-25 con `dac_cero` PASA; el AP y el broker quedan **encendidos** por orden de Rafael (se apagan después, o con A5–A7 de `runbook-viaje-banco-2026-12-23.md`).
+
+**Cierre de la NIV-02 (22-dic, 7:56–8:08 p. m. RD):** con #250 unido (tramos de 70 s) TB-DIAG-NIV-02 **PASA** (`test-results/diagnostico/20261222T235638Z-TB-DIAG-NIV-02-7aff6b2.json`). Con esto NIV-01, 02, 04, 05 y 06 tienen historial que las respalda; solo falta NIV-03 (bloqueada), así que TC-DIAG-B1 sigue en xfail. Banco soltado; AP y broker encendidos.
