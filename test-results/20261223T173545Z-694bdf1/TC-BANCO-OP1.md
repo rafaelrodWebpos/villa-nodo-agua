@@ -2,7 +2,7 @@
 
 - Precondiciones: P-NVS-ERASE y reset; el DUT debe arrancar en PORTAL
 - El banco se une al AP abierto agua-xxxxxx (intento 1)
-- sta_join intento 1: ip del banco `192.168.4.2` (13:36:09.593-04:00 → 13:36:23.691-04:00)
+- sta_join intento 1: ip del banco: omitida (13:36:09.593-04:00 → 13:36:23.691-04:00)
 - Precondiciones: POST / con los datos de un AP desechable nuevo
 - precondición: DUT configurado contra un AP desechable nuevo (redactado); AP del banco apagado
 
