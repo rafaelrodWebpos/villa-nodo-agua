@@ -12,7 +12,7 @@ El banco **pasa** si salen bien los pasos 1 a 6 y la ventana del paso 7 tiene **
 
 ## Pasos, en orden
 
-| # | Qué | Comando (desde `/home/rafael_rodriguez/villa/villa-nodo-agua`) | Debes ver |
+| # | Qué | Comando (desde `~/villa/villa-nodo-agua`) | Debes ver |
 |---|---|---|---|
 | 1 | Llave del banco | `export SSH_AUTH_SOCK=~/.ssh/agent.sock; ssh-add -t 8h ~/.ssh/id_ed25519_banco` | Pide la frase y dice `Identity added` |
 | 2 | Autodiagnóstico (runbook del viaje, B1–B6) | `bash scripts/bench/autodiagnostico_banco.sh --rapido; echo "código: $?"` | `Banco sano…` y `código: 0` |
