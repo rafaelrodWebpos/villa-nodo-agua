@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# A-30: ventana de 10 min de sondas quietas con un solo comando. Nadie toca el banco mientras corre.
+#   scripts/bench/sondas_quietas.sh
+# Toma el candado del banco, espera 10 min, baja el UDP log (leer_udplog.sh --todo, solo lectura) y decide.
+# Salida: 0 = PASA · 1 = NO PASA · 2 = NO CONCLUYENTE (no se pudo medir).
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+exec 9>"$HOME/villa/banco.lock" || exit 2
+flock -n 9 || { echo "sondas quietas: NO CONCLUYENTE — el candado del banco está tomado"; exit 2; }
+INI="$(date +%s)"
+echo "Empieza: $(TZ=America/Santo_Domingo date '+%I:%M:%S %p') (RD). Dura 10 min; no toques el banco."
+sleep 600
+FIN="$(date +%s)"
+echo "Terminó: $(TZ=America/Santo_Domingo date '+%I:%M:%S %p') (RD). Bajando el registro…"
+SALIDA="$(scripts/bench/leer_udplog.sh --todo)" || { echo "sondas quietas: NO CONCLUYENTE — no se pudo leer el registro"; exit 2; }
+ARCHIVO="$(printf '%s\n' "$SALIDA" | sed -n 's/^Guardado: \(.*\) ([0-9]* líneas)$/\1/p')"
+[ -f "$ARCHIVO" ] || { echo "sondas quietas: NO CONCLUYENTE — no se encontró el registro guardado"; exit 2; }
+echo "Registro: $ARCHIVO"
+python3 -I scripts/bench/sondas_quietas.py "$ARCHIVO" "$INI" "$FIN"

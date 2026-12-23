@@ -20,7 +20,7 @@ El banco **pasa** si salen bien los pasos 1 a 6 y la ventana del paso 7 tiene **
 | 4 | Dejarla operativa (borra la configuración; sin `--grabar`) | `scripts/bench/dejar_operativo.sh` | `1 passed` |
 | 5 | Nivel (≈ 3 min). Antes: el nivel debe llevar 2 min válido | `scripts/bench/protoboard.sh nivel_fijo`, esperar 2 min y `scripts/bench/diagnostico.sh TB-DIAG-NIV-01` | `PASA TB-DIAG-NIV-01: …` |
 | 6 | Salidas (≈ 1 min). Va **después** del paso 5 porque deja el canal A en 0 V | `scripts/bench/protoboard.sh salidas` | `salidas: PASA` |
-| 7 | Sondas quietas, 10 min. Nadie toca el banco. Anota la hora de inicio y la de fin | `scripts/bench/leer_udplog.sh --todo` al final | Ninguna línea `son:` posterior a la hora de inicio; el nodo sí siguió escribiendo |
+| 7 | Sondas quietas, 10 min. Nadie toca el banco. Anota la hora de inicio y la de fin | `scripts/bench/sondas_quietas.sh` | `sondas quietas: PASA`. `NO CONCLUYENTE` es «no se pudo medir» |
 
 ## Qué cuenta como qué
 
