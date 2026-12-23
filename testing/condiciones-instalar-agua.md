@@ -80,6 +80,21 @@ para pruebas de host: `test-results/trazas/README.md`.
 | `falla_vref` al soltar el SDA | Unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas. Traza en `test-results/trazas/`; sin causa demostrada |
 | Publicar `nivel` al cambiar de validez | Hoy sale cada 60 s: un corte más corto puede no llegar al diagnóstico. En `fsd_pending`, es firmware para la montaña |
 
+## Banco después del viaje (23-dic)
+
+**Ninguna fila de arriba cambia de estado.** Se corrió en la ES32-A con su imagen vieja (`0.0.0-c6aa677-bench`), sin grabar: prueba que el banco sobrevivió el viaje, **no** prueba el código actual. Las horas son de RD, del reloj de la laptop. El detalle está en `estado-sesion-agua.md`.
+
+| Qué se midió | Resultado | Evidencia |
+|---|---|---|
+| Sondas s1–s4 al llegar (1:41 p. m.) | Alternaban seca/mojada; s5–s8 secas y quietas. Se reasentó la 10K del divisor; **causa no determinada** | Registro del nodo (sin versionar) |
+| Ronda 1 de estabilidad (4:44:59–4:55:00) | **FALLA**: s1–s4 cambiaron a las 4:45:16; luego 9 min 44 s quietas | Registro del nodo (sin versionar) |
+| Ronda 2, única (5:44:24–5:54:24) | **PASA**: 0 cambios, s1–s8 «seca» | Registro del nodo (sin versionar) |
+| TC-DIAG-B1, NIV-01, intento 1 | **FALLA** (dio AGU-NIV-02; había un «inválido» retenido al empezar) | `test-results/diagnostico/20261223T212931Z-TB-DIAG-NIV-01-694bdf1.json` |
+| TC-DIAG-B1, NIV-01, repetición | **PASA** | `test-results/diagnostico/20261223T213616Z-TB-DIAG-NIV-01-694bdf1.json` |
+| `protoboard.sh salidas` | **PASA** | `test-results/protoboard/20261223T214340Z-salidas-694bdf1.log` |
+
+**NO PROBADO el 23-dic:** NIV-02, NIV-04, NIV-06, NIV-05, TC-VAL-B2, IN1/IN2 en alto, el cable del flotador (las salidas no lo distinguen) y el código actual.
+
 ## Lo que ya está resuelto (para no volver a preguntarlo)
 
 - La frase de la fuga está confirmada («No tengo visibilidad de si la fuga ya se arregló; …», FSD 0.8.35, 19-dic) y su versión con el agua abierta
