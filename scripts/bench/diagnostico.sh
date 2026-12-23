@@ -2,7 +2,7 @@
 # A-34 F1: pruebas de banco del diagnóstico guiado (nivel del nodo-agua) con un solo comando.
 # ESCRITO, TODAVÍA SIN CORRER. Copia tests/bench/protoboard_agua.py y tests/bench/diagnostico_banco.py
 # a la Pi, provoca la falla con el protoboard (MCP4728 → shunt de 150 Ω en A0 del 0x4A; pasos físicos
-# con aviso), trae el historial MQTT y lo pasa por el motor en la laptop
+# con aviso; A-29: antes espera a que el nivel lleve válido, ~1–2 min más por caso), trae el historial MQTT y lo pasa por el motor en la laptop
 # (scripts/diagnostico/verificar_banco.py): pasa si da el código y la primera causa del procedimiento.
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-01      # lazo abierto fijo          (~3 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-02      # intermitente               (~12 min)

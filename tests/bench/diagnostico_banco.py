@@ -29,6 +29,8 @@ from protoboard_agua import DAC, MCP4728_DIR, MQTT, SHUNT_OHM, BusI2C
 
 MA_NORMAL = 12.0           # 1,8 V en el shunt: nivel válido a mitad de rango
 MA_ALTO = 21.0             # 3,15 V: > 20,5 mA (FR-NIV-02)
+VALIDO_S = 55.0            # A-29: el nodo publica `nivel` cada 60 s; dos válidos seguidos (con margen de reloj)
+ESPERA_VALIDO_S = 600.0    # A-29: tope muy por encima de 3 periodos; si no, no se graba (no se pudo medir)
 
 
 def mmss(s):
@@ -79,6 +81,32 @@ class Grabacion:
             self.mqtt.bombear(0.5)
         for _, texto in pend:          # un paso a la hora exacta del final sale al terminar
             self.nota(texto)
+
+    def esperar_valido(self, tope_s=ESPERA_VALIDO_S):
+        """A-29: antes de grabar, espera a que `nivel` lleve VALIDO_S publicando válido (un «inválido» retenido de
+        antes hacía fallar NIV-01: 22 y 23-dic). Los retenidos no cuentan para la espera. Al lograrlo, el historial
+        arranca en el segundo 0 con lo último de cada tópico (sin `evento`: ya pasó). False si se agota el tope."""
+        self.nota(f"esperando nivel válido estable (hasta {mmss(tope_s)})")
+        fin = time.monotonic() + tope_s
+        topico, visto, primero = self.base + "/nivel", 0, None
+        while time.monotonic() < fin:
+            self.mqtt.bombear(0.5)
+            for m in self.mqtt.msgs[visto:]:
+                if m["topic"] != topico or m.get("retain"):
+                    continue
+                try:
+                    valido = json.loads(m["payload"]).get("valido") is True
+                except (ValueError, AttributeError):
+                    valido = False
+                primero = (primero if primero is not None else m["t"]) if valido else None
+                if valido and m["t"] - primero >= VALIDO_S:
+                    ultimos = {x["topic"]: x for x in self.mqtt.msgs if x["topic"] != self.base + "/evento"}
+                    self.t0 = time.monotonic()
+                    self.mqtt.msgs[:] = [dict(x, t=self.t0) for x in ultimos.values()]
+                    self.nota("nivel válido estable: empieza la grabación")
+                    return True
+            visto = len(self.mqtt.msgs)
+        return False
 
     def operador(self, texto):
         """Paso físico: el operador lo hace y pulsa Enter (sesión ssh -t)."""
@@ -172,6 +200,12 @@ def correr(caso, args):
     mqtt.suscribir(f"{args.base}/#")
     g = Grabacion(mqtt, DAC(bus, args.canal_dac, args.dac_addr), args.base)
     g.nota(f"{caso}: empieza")
+    g.lazo(MA_NORMAL)
+    if not g.esperar_valido():
+        print(f"NO SE PUEDE MEDIR: el nivel no quedó válido y estable en {mmss(ESPERA_VALIDO_S)} con {MA_NORMAL} mA")
+        mqtt.cerrar()
+        bus.cerrar()
+        return None
     try:
         CASOS[caso](g)
         g.mqtt.bombear(1.0)
