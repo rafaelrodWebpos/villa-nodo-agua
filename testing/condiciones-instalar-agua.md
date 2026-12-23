@@ -62,12 +62,22 @@ simulado por el DAC, no con el sensor real. Archivos en `test-results/diagnostic
 | NIV-06, deriva a escala | **En banco: PASA** | `20261222T225439Z-TB-DIAG-NIV-06-d277975.json` |
 | NIV-05, nivel fijo con consumo (con aire) | **En banco: PASA** (20-dic, no se repitió el 22) | `20261220T102236Z-TB-DIAG-NIV-05-c940944.json` |
 
+**NIV-04, «≤ 2 s» de `falla_adc 0x4a` (medido el 22-dic, 9:20–9:24 p. m., reloj de la laptop):**
+
+> «≤2 s: tres rondas concluyentes (cotas 0.534, 0.476 y 0.306 s, peor 0.534 s); dos rondas (10.146 y 9.266 s) no concluyentes por tiempo del
+> operador, que no contradicen el requisito pero tampoco lo miden; el script dio NO CONCLUYENTE; aceptada por Rafael el 22-dic (hora laptop)
+> como pasada por decisión del propietario».
+
+Confirmada por Rafael directo. Cada cota va del Enter del operador a la línea en el log UDP (incluye la mano y la red). En la ronda 1 salió además
+`falla_adc 0x48`. Datos: `test-results/tiempos/20261223T012354Z-falla_adc-0x4a.json`. Medidor: `scripts/bench/medir_falla_adc.sh`. Trazas reales
+para pruebas de host: `test-results/trazas/README.md`.
+
 **Sigue abierto:**
 
 | Punto | Detalle |
 |---|---|
 | NIV-03 (21 mA) | Bloqueada: el nodo no publica la corriente del lazo (`fsd_pending`). Por eso TC-DIAG-B1 sigue en xfail |
-| «≤ 2 s» de `falla_adc` | No se midió en NIV-04: no hay hora del momento en que se soltó el cable |
+| «≤ 2 s» de `falla_adc` | **Aceptada por Rafael como pasada (ver abajo).** El script dio NO CONCLUYENTE |
 | `falla_vref` al soltar el SDA | Unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas. Visto en el registro UDP (no se versiona); sin causa demostrada |
 | Publicar `nivel` al cambiar de validez | Hoy sale cada 60 s: un corte más corto puede no llegar al diagnóstico. En `fsd_pending`, es firmware para la montaña |
 
