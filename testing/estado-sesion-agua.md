@@ -646,3 +646,27 @@ El revisor independiente dio **SHUT** al #230 (`7d04e0c`): 6 medios, ningún alt
 **A-24 (22-dic, noche):** la evidencia NIV quedó en `condiciones-instalar-agua.md`. La sesión AGUA queda en pausa (orden del PM): sin banco ni hub no hay más trabajo útil. El AP y el broker del banco siguen encendidos; se apagan cuando Rafael lo diga o con A5–A7 de `runbook-viaje-banco-2026-12-23.md`.
 
 **Tiempo de `falla_adc` (22-dic, 9:20–9:24 p. m.):** 5 rondas; cotas 0.534, 0.476, 0.306, 10.146 y 9.266 s; el script dio NO CONCLUYENTE y Rafael (directo) la aceptó como pasada. Banco soltado a HARNESS (TC-ETH-20), `dac_cero` PASA, AP y broker encendidos. Evidencia y trazas en `main`. Aparte: `leer_udplog.sh` pide `limit=2000` y el API devuelve las líneas MÁS VIEJAS del búfer, así que con más de 2000 líneas no muestra lo último (sin arreglar).
+
+## Cierre del día 22-dic-2026 (noche, hora de RD): lo vigente, reemplaza las notas de arriba de hoy
+
+**Banco (ES32-A sin regrabar, imagen `0.0.0-c6aa677-bench`, lazo simulado):**
+
+| Prueba | Resultado |
+|---|---|
+| NIV-01 | PASA (en la repetición; el primer intento FALLA por un inválido retenido de antes) |
+| NIV-02 | PASA con tramos de 70 s (con cortes de 15 s FALLA: `nivel` sale cada 60 s) |
+| NIV-04 | PASA. «≤ 2 s» de `falla_adc`: 3 rondas concluyentes de 5 (0.534, 0.476 y 0.306 s); 10.146 y 9.266 s no concluyentes por tiempo del operador; el script dio NO CONCLUYENTE; **aceptada por Rafael** (directo) como pasada |
+| NIV-06 | PASA |
+| NIV-03 | Bloqueada (el nodo no publica la corriente del lazo). TC-DIAG-B1 sigue en xfail |
+
+- En la ronda 1 salió además `falla_adc 0x48`, 1 ms antes que la del 0x4A, y volvió a los 5 s. **Inferido, sin probar:** perturbación del bus I²C al tirar del SDA.
+
+**PR de hoy:** #249 (pasos NIV), #250 (NIV-02 a 70 s), #251 (estado y plan), #252 (A-24, condiciones), #253 (tiempo de `falla_adc` y medidor) y #254 (`leer_udplog.sh` muestra las líneas más nuevas; ya arreglado), **unidos**. **#255** (criterio de 3 rondas concluyentes, `8f530c07`) **sin unir**: lo decide Rafael. Con ese criterio el medidor nunca da FALLA.
+
+**Queda en `fsd_pending` (firmware, para la montaña):** publicar `nivel` al cambiar de validez, además de cada 60 s.
+
+**Cola:**
+- **A-22 sigue pendiente.** Según `condiciones-instalar-agua.md`: sin banco, los puntos 25, 27, 28 y 29 del hub (H5, en la laptop); con banco, F5 (`visibilidad` en el nodo real), de la que depende H0 (instalar el hub).
+- **Con banco** (según el PM, marzo): F2 a F7 y F11/F12 del nodo, y NIV-03 después de su firmware. **En la casa:** C1 a C6 y H9.
+
+**Banco al cerrar:** no lo tiene AGUA; MCP4728 en 0 V; AP y broker **encendidos** por orden de Rafael (se apagan cuando él lo diga o con A5–A7 de `runbook-viaje-banco-2026-12-23.md`).
