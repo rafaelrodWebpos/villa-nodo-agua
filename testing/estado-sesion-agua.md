@@ -1,6 +1,6 @@
 # Estado de la sesión AGUA (para retomar)
 
-## 23-dic-2026, 6:35 p. m. (RD) — repaso de la noche (A-28)
+## 23-dic-2026, 6:32 p. m. (RD) — repaso de la noche (A-28)
 
 **Nivel de riesgo:** CONFORT (documentos) · **Regla:** 4.1.
 
