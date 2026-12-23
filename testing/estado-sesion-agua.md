@@ -24,6 +24,12 @@
 
 **Banco:** AP y broker encendidos; candado libre; el canal A del MCP4728 quedó en 0 V (`salidas`).
 
+**Decisiones de Rafael (23-dic, recibidas por el PM):**
+- El AP y el broker del banco siguen encendidos esta noche. AGUA los apaga (`dejar_operativo.sh --apagar`) al terminar el 24-dic si no hay trabajo de banco; antes no, sin avisar al PM.
+- Se mantiene la regla: 192.168.4.x (AP interna) se permite en los repos públicos. El escáner añade las demás IP privadas y las MAC (PR 14 del repo privado, sin unir hasta su «autorizo»).
+
+**Dirección en la evidencia:** `TC-BANCO-OP1.md` del 23-dic traía la dirección 192.168.4.x del banco (no la de la red local). Se omitió en `25b6f6f`; la historia no se reescribe.
+
 ## Cierre de la mañana del 19-dic-2026 (hora de RD) — cadena de PR en espera
 
 **Nivel de riesgo:** CONFORT (solo documento) · **Regla:** 4.1. No hay trabajo hasta que Rafael vuelva, **después de las 4:00 p. m. RD**, para lanzar las auditorías. Sin banco, sin firmware.
