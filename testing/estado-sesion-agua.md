@@ -1,5 +1,15 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 23-dic-2026, 6:35 p. m. (RD) — repaso de la noche (A-28)
+
+**Nivel de riesgo:** CONFORT (documentos) · **Regla:** 4.1.
+
+- **Unidos hoy:** #258, #259 (este repo) y el escáner de fugas (repo privado, PR 14).
+- **Abiertos sin unir:** A-25 (#260, condiciones), A-27 (#261, parpadeo de sondas), A-26 (#262, aceptación tras traslado) y este repaso.
+- **Banco:** AP y broker encendidos; apagarlos al terminar el 24-dic si no hay trabajo de banco (`dejar_operativo.sh --apagar`).
+- **Pendiente de herramientas, sin hacer:** (1) `diagnostico.sh` debería esperar a que el nivel lleve válido antes de grabar (NIV-01 falló así el 22 y el 23-dic); (2) un script para la ventana de 10 min de sondas quietas, que hoy se hace a mano.
+- **`fsd_pending`:** nada nuevo de hoy.
+
 ## 23-dic-2026, 5:55 p. m. (hora de RD, reloj de la laptop) — banco después del viaje: **banco OK** (alcance reducido)
 
 **Nivel de riesgo:** IMPORTANTE · **Regla que lo permite:** 4.1 y 4.11. Imagen vieja de la ES32-A (`0.0.0-c6aa677-bench`), sin grabar y sin regresión corta: prueba que el banco sobrevivió el viaje, **no** prueba el código actual.

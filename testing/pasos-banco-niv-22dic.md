@@ -87,6 +87,7 @@ Cada comando imprime notas con el tiempo (`[   0.0 s] TB-DIAG-NIV-0N: empieza`, 
 
 | Lo que sale | Qué significa | Qué hacer |
 |---|---|---|
+| `FALLA TB-DIAG-NIV-01: … el motor dio ['AGU-NIV-02']` con un nivel inválido en el segundo 0 | Había un «inválido» retenido de antes de empezar (22 y 23-dic) | Esperar a que el nivel lleve 2 min válido y repetir **una** vez; anotar los dos intentos |
 | `NO SE LANZA: el candado del banco está tomado` | Otra sesión tiene el banco | Esperar |
 | `NO SE PUEDE MEDIR: el MCP4728 (0x60) no responde en /dev/i2c-1` | Falla del banco | Autodiagnóstico (A.1, paso 4); regla 4.11 |
 | `NO SE PUDO MEDIR: no se trajo el historial de esta corrida …` o `NO SE PUDO MEDIR (código N)` | No hay medida; no cuenta como PASA ni como FALLA | Revisar llave y red; repetir el caso entero |
