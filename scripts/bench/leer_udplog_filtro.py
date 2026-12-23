@@ -10,6 +10,7 @@ import sys
 import zoneinfo
 
 RD = zoneinfo.ZoneInfo("America/Santo_Domingo")
+ULTIMAS = 2000
 INTERES = re.compile(
     r"bater|vbat|ciego|0x49|falla_adc|autoprueba|v[aá]lvula|valve|cerrada_por|bloqueo_fuga|ads4[89a]|i2c",
     re.IGNORECASE,
@@ -25,7 +26,7 @@ def main(todo=False):
     if not datos.get("ok"):
         print("respuesta del banco con ok=false:", str(datos.get("error", "?"))[:200], file=sys.stderr)
         return 1
-    lineas = datos.get("lines", [])
+    lineas = datos.get("lines", [])[-ULTIMAS:]        # las más nuevas
     fuentes = sorted({str(x.get("source", "?")) for x in lineas})
     # Las IP de la red del banco son del AP de pruebas (192.168.4.x), no de la casa; aun así no se guardan:
     # se dejan como «nodo1», «nodo2»… para que el archivo se pueda citar.
