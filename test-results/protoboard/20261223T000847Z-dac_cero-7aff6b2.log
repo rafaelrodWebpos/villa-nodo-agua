@@ -1,0 +1,9 @@
+id_corrida=1797984528-7aff6b2
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
