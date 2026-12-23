@@ -3,6 +3,7 @@ el archivo «qué quedó corrido». NO prueba la Pi real (ver la descripción de
 import fcntl
 import json
 import os
+import re
 import pathlib
 import shutil
 import subprocess
@@ -114,6 +115,14 @@ class PrepararViaje(unittest.TestCase):
         self.assertEqual(r.returncode, 3, r.stdout)
         self.assertIn("corriendo en la Pi", r.stdout)
         self.assertFalse(self.estados())
+
+    def test_el_patron_no_se_encuentra_a_si_mismo(self):
+        src = (RAIZ / "scripts/bench/preparar_viaje.sh").read_text(encoding="utf-8")
+        orden = re.search(r'"(pgrep -af [^"]*)"', src).group(1)
+        patron = re.search(r"'([^']*)'", orden).group(1)
+        self.assertIsNone(re.search(patron, f"bash -c {orden}"), patron)
+        for proceso in ("diagnostico_banco.py", "autodiagnostico_banco.py", "protoboard_agua.py"):
+            self.assertIsNotNone(re.search(patron, f"python3 /tmp/{proceso} --x"), proceso)
 
     def test_pi_sin_respuesta_no_se_pudo_medir(self):
         r = self.correr(FAKE_SSH_RC="255")
