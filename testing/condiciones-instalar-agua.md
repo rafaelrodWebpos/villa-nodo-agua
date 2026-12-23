@@ -1,6 +1,6 @@
 # Condiciones para instalar el agua
 
-Lista única, al 22-dic-2026 (main `f9d56c1`, FSD 0.8.41). Reúne lo que estaba repartido; **el detalle y el texto que manda siguen en el
+Lista única, al 22-dic-2026 (main `f9d56c1`, FSD 0.8.41; la sección de evidencia del nivel, al main `0aac212`). Reúne lo que estaba repartido; **el detalle y el texto que manda siguen en el
 documento de origen**. No cambia el FSD, el plan ni las puertas. **Nada de lo de abajo está instalado.**
 
 Quién: **R** = Rafael (decisión, hoja de datos o paso físico) · **A** = sesión AGUA · **H** = sesión HARNESS (tablero) · **Aud** = auditor
@@ -48,6 +48,28 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | C4 | Revisar el cableado de las sondas (un cable flojo puede repetir Telegram) | R | condiciones del hub, punto 11 |
 | C5 | Autonomía de la batería: caída por hora sin luz (TC-ENE-A3) | R | plan, TC-ENE-A3 |
 | C6 | El vigilante externo avisa en ≤ 4 min con el switch, la Pi, el internet o el nodo caídos (FR-VIG-01). El latido está en el repo del tablero; falta probarlo en la casa | H + R | FSD FR-VIG-01 |
+
+## Evidencia en banco del diagnóstico del nivel (TC-DIAG-B1, 22-dic)
+
+**No cierra ninguna fila de arriba** (F3 y F11 siguen igual): se corrió en la ES32-A con su imagen vieja (`0.0.0-c6aa677-bench`), con el lazo
+simulado por el DAC, no con el sensor real. Archivos en `test-results/diagnostico/`.
+
+| Caso | Estado | Archivo de evidencia |
+|---|---|---|
+| NIV-01, lazo abierto fijo | **En banco: PASA** (en la repetición; el primer intento, `20261222T224231Z-TB-DIAG-NIV-01-d277975.json`, FALLA porque contó un dato inválido retenido de antes) | `20261222T233337Z-TB-DIAG-NIV-01-d277975.json` |
+| NIV-02, intermitente | **En banco: PASA** con tramos de 70 s. Con cortes de 15 s FALLA (`20261222T224623Z-TB-DIAG-NIV-02-d277975.json`) | `20261222T235638Z-TB-DIAG-NIV-02-7aff6b2.json` |
+| NIV-04, SDA del 0x4A suelto | **En banco: PASA** | `20261222T232843Z-TB-DIAG-NIV-04-d277975.json` |
+| NIV-06, deriva a escala | **En banco: PASA** | `20261222T225439Z-TB-DIAG-NIV-06-d277975.json` |
+| NIV-05, nivel fijo con consumo (con aire) | **En banco: PASA** (20-dic, no se repitió el 22) | `20261220T102236Z-TB-DIAG-NIV-05-c940944.json` |
+
+**Sigue abierto:**
+
+| Punto | Detalle |
+|---|---|
+| NIV-03 (21 mA) | Bloqueada: el nodo no publica la corriente del lazo (`fsd_pending`). Por eso TC-DIAG-B1 sigue en xfail |
+| «≤ 2 s» de `falla_adc` | No se midió en NIV-04: no hay hora del momento en que se soltó el cable |
+| `falla_vref` al soltar el SDA | Unos 20 s de `falla_vref` y sondas 1–8 abiertas, que volvieron solas. Visto en el registro UDP (no se versiona); sin causa demostrada |
+| Publicar `nivel` al cambiar de validez | Hoy sale cada 60 s: un corte más corto puede no llegar al diagnóstico. En `fsd_pending`, es firmware para la montaña |
 
 ## Lo que ya está resuelto (para no volver a preguntarlo)
 
