@@ -29,7 +29,9 @@ flock -n 9 || no_apagar "el candado del banco está tomado: otra prueba o sesió
 [ -z "$(git status --porcelain --untracked-files=no)" ] || no_apagar "hay cambios sin commit en el árbol de trabajo; súbelos o guárdalos antes de apagar"
 
 # Todo lo que sigue es lectura en la Pi
-if ! CORRIENDO="$(ssh "${SSHO[@]}" "$DESTINO" "pgrep -af '[d]iagnostico_banco|[p]rotoboard_agua|[a]utodiagnostico_banco' ; true")"; then
+# El patrón no puede casar con su propio texto (pgrep -f ve el shell remoto). «[d]iagnostico_banco» ya incluye
+# autodiagnostico_banco; añadir «[a]utodiagnostico_banco» hacía que se encontrara a sí mismo (A4, 22-dic).
+if ! CORRIENDO="$(ssh "${SSHO[@]}" "$DESTINO" "pgrep -af '[d]iagnostico_banco|[p]rotoboard_agua' ; true")"; then
   no_medir "la Pi no respondió por ssh (llave sin cargar o sin red): carga la llave con «ssh-add -t 8h» y comprueba la red"
 fi
 [ -z "$CORRIENDO" ] || no_apagar "hay una prueba corriendo en la Pi; espera a que termine"
