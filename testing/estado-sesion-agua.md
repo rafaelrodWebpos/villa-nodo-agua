@@ -1,5 +1,12 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 23-dic-2026, 7:13 p. m. (RD) — cierre del día
+
+**Sin PR abiertos** de AGUA antes de esta nota (#260 a #263 unidos; #261 y #262 con squash; escáner del repo privado, PR 16, unido).
+
+- **Banco:** AP y broker encendidos; candado libre. El 24-dic, al terminar: avisar al PM y luego `dejar_operativo.sh --apagar`.
+- **Pendientes de herramientas, sin empezar (código, riesgo BAJO; el PM decide cuándo):** (1) `diagnostico.sh` espera a que el nivel lleve válido antes de grabar; (2) script para la ventana de 10 min de sondas quietas.
+
 ## 23-dic-2026, 6:32 p. m. (RD) — repaso de la noche (A-28)
 
 **Nivel de riesgo:** CONFORT (documentos) · **Regla:** 4.1.
