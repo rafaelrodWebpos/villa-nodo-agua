@@ -1,0 +1,5 @@
+id_corrida=1797988590-0aac212
+[    0.0 s] === nivel_fijo ===
+[    0.0 s] canal A del MCP4728 → A0 de la Azul-3 (lazo de nivel): 1.080 V = 7.20 mA (el nodo lee nivel 50.0 % de la altura útil); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] nivel_fijo: PASA

@@ -1,0 +1,55 @@
+{
+ "caso": "falla_adc_0x4a_tiempo",
+ "limite_s": 2.0,
+ "metodo": "Mide cuánto tarda el nodo de banco en avisar `eve: falla_adc 0x4a` al soltar el SDA de la Azul-3 (≤ 2 s).\n\nReloj: solo el de la laptop. t0 = Enter del operador, que suelta el cable en ese mismo instante; t1 = primera\nconsulta a /api/udplog en que aparece la línea. t1 - t0 incluye la mano, el UDP y la consulta: es una COTA\nSUPERIOR del tiempo del nodo. Cota ≤ 2 s = PASA; cota > 2 s = no concluyente (no es FALLA).\nSolo hace GET a /api/udplog; no graba ni configura nada. Se corre con scripts/bench/medir_falla_adc.sh.",
+ "veredicto": "NO CONCLUYENTE",
+ "rondas": [
+  {
+   "ronda": 1,
+   "enter": "2026-12-22T21:20:58.984-04:00",
+   "linea": "W (9538083) nodo: eve: falla_adc 0x4a",
+   "cota_s": 0.534,
+   "valida": true,
+   "otros_adc": [
+    "0x48"
+   ],
+   "recupero": true
+  },
+  {
+   "ronda": 2,
+   "enter": "2026-12-22T21:21:54.206-04:00",
+   "linea": "W (9593333) nodo: eve: falla_adc 0x4a",
+   "cota_s": 0.476,
+   "valida": true,
+   "otros_adc": [],
+   "recupero": true
+  },
+  {
+   "ronda": 3,
+   "enter": "2026-12-22T21:22:43.390-04:00",
+   "linea": "W (9642333) nodo: eve: falla_adc 0x4a",
+   "cota_s": 0.306,
+   "valida": true,
+   "otros_adc": [],
+   "recupero": true
+  },
+  {
+   "ronda": 4,
+   "enter": "2026-12-22T21:23:04.269-04:00",
+   "linea": "W (9673083) nodo: eve: falla_adc 0x4a",
+   "cota_s": 10.146,
+   "valida": true,
+   "otros_adc": [],
+   "recupero": true
+  },
+  {
+   "ronda": 5,
+   "enter": "2026-12-22T21:23:29.958-04:00",
+   "linea": "W (9697833) nodo: eve: falla_adc 0x4a",
+   "cota_s": 9.266,
+   "valida": true,
+   "otros_adc": [],
+   "recupero": true
+  }
+ ]
+}

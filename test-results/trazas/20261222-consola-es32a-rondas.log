@@ -1,0 +1,97 @@
+# Consola de la ES32-A (log UDP), hora de RD. Imagen 0.0.0-c6aa677-bench. 5 rondas de tiempo de falla_adc (ver test-results/tiempos/): falla_adc, falla_vref, nivel, recuperación.
+# La marca de la izquierda es la llegada a la Pi; el número entre paréntesis es el reloj del nodo en ms.
+# Filtrado: solo niv, son, eve, ana, bom, val, med, medidas y nvs.
+2026-12-22T21:20:59.497-04:00 W (9538083) nodo: eve: falla_adc 0x48
+2026-12-22T21:20:59.498-04:00 W (9538083) nodo: eve: falla_adc 0x4a
+2026-12-22T21:20:59.498-04:00 W (9538083) nodo: son: vref nominal
+2026-12-22T21:20:59.498-04:00 I (9538083) nodo: son: s1 falla
+2026-12-22T21:20:59.498-04:00 W (9538083) nodo: eve: falla_sonda s1 falla
+2026-12-22T21:20:59.498-04:00 I (9538093) nodo: son: s2 falla
+2026-12-22T21:20:59.498-04:00 W (9538093) nodo: eve: falla_sonda s2 falla
+2026-12-22T21:20:59.498-04:00 I (9538093) nodo: son: s3 falla
+2026-12-22T21:20:59.498-04:00 W (9538093) nodo: eve: falla_sonda s3 falla
+2026-12-22T21:20:59.500-04:00 I (9538103) nodo: son: s4 falla
+2026-12-22T21:20:59.503-04:00 W (9538103) nodo: eve: falla_sonda s4 falla
+2026-12-22T21:20:59.508-04:00 I (9538103) nodo: val: FALLA -> CERRANDO (ciego)
+2026-12-22T21:20:59.971-04:00 W (9538573) nodo: niv: valido -> falla ads
+2026-12-22T21:21:02.026-04:00 I (9540633) nodo: ana: niv=falla p=falla i=1.43 vbat=0.02 red=0
+2026-12-22T21:21:02.031-04:00 I (9540633) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+2026-12-22T21:21:04.544-04:00 W (9543083) nodo: eve: falla_vref
+2026-12-22T21:21:04.544-04:00 I (9543083) nodo: son: s1 seca
+2026-12-22T21:21:04.544-04:00 I (9543083) nodo: son: s2 seca
+2026-12-22T21:21:04.544-04:00 I (9543083) nodo: son: s3 seca
+2026-12-22T21:21:04.544-04:00 I (9543083) nodo: son: s4 seca
+2026-12-22T21:21:29.551-04:00 I (9568093) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-22T21:21:29.551-04:00 W (9568093) nodo: eve: falla_valvula
+2026-12-22T21:21:34.568-04:00 W (9573093) nodo: son: vref medida
+2026-12-22T21:21:34.568-04:00 I (9573093) nodo: son: vref sin falla
+2026-12-22T21:21:35.001-04:00 I (9573603) nodo: niv: falla -> valido i=7.21
+2026-12-22T21:21:54.732-04:00 W (9593333) nodo: eve: falla_adc 0x4a
+2026-12-22T21:21:54.732-04:00 W (9593333) nodo: son: vref nominal
+2026-12-22T21:21:55.230-04:00 W (9593833) nodo: niv: valido -> falla ads
+2026-12-22T21:21:59.732-04:00 W (9598333) nodo: eve: falla_vref
+2026-12-22T21:21:59.732-04:00 I (9598333) nodo: val: FALLA -> CERRANDO (ciego)
+2026-12-22T21:22:02.027-04:00 I (9600633) nodo: ana: niv=falla p=falla i=1.58 vbat=0.01 red=0
+2026-12-22T21:22:02.028-04:00 I (9600633) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+2026-12-22T21:22:24.741-04:00 W (9623343) nodo: son: vref medida
+2026-12-22T21:22:24.742-04:00 I (9623343) nodo: son: vref sin falla
+2026-12-22T21:22:25.251-04:00 I (9623853) nodo: niv: falla -> valido i=7.21
+2026-12-22T21:22:29.742-04:00 I (9628343) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-22T21:22:29.742-04:00 W (9628343) nodo: eve: falla_valvula
+2026-12-22T21:22:43.732-04:00 W (9642333) nodo: eve: falla_adc 0x4a
+2026-12-22T21:22:43.732-04:00 W (9642333) nodo: son: vref nominal
+2026-12-22T21:22:44.231-04:00 W (9642833) nodo: niv: valido -> falla ads
+2026-12-22T21:22:48.732-04:00 W (9647333) nodo: eve: falla_vref
+2026-12-22T21:22:48.732-04:00 I (9647333) nodo: val: FALLA -> CERRANDO (ciego)
+2026-12-22T21:22:51.472-04:00 W (9650073) nodo: eve: falla_adc 0x48
+2026-12-22T21:22:51.472-04:00 W (9650073) nodo: eve: falla_adc 0x49
+2026-12-22T21:22:51.472-04:00 I (9650073) nodo: son: s1 falla
+2026-12-22T21:22:51.474-04:00 W (9650073) nodo: eve: falla_sonda s1 falla
+2026-12-22T21:22:51.479-04:00 I (9650073) nodo: son: s2 falla
+2026-12-22T21:22:51.480-04:00 W (9650083) nodo: eve: falla_sonda s2 falla
+2026-12-22T21:22:51.482-04:00 I (9650083) nodo: son: s3 falla
+2026-12-22T21:22:51.485-04:00 W (9650083) nodo: eve: falla_sonda s3 falla
+2026-12-22T21:22:51.487-04:00 I (9650093) nodo: son: s4 falla
+2026-12-22T21:22:51.490-04:00 W (9650093) nodo: eve: falla_sonda s4 falla
+2026-12-22T21:22:51.493-04:00 I (9650093) nodo: son: s5 falla
+2026-12-22T21:22:51.523-04:00 W (9650093) nodo: eve: falla_sonda s5 falla
+2026-12-22T21:22:51.526-04:00 I (9650103) nodo: son: s6 falla
+2026-12-22T21:22:51.532-04:00 W (9650103) nodo: eve: falla_sonda s6 falla
+2026-12-22T21:22:51.537-04:00 I (9650113) nodo: son: s7 falla
+2026-12-22T21:22:51.544-04:00 W (9650113) nodo: eve: falla_sonda s7 falla
+2026-12-22T21:22:51.551-04:00 I (9650113) nodo: son: s8 falla
+2026-12-22T21:22:51.554-04:00 W (9650113) nodo: eve: falla_sonda s8 falla
+2026-12-22T21:22:56.482-04:00 I (9655083) nodo: son: s1 seca
+2026-12-22T21:22:56.483-04:00 I (9655083) nodo: son: s2 seca
+2026-12-22T21:22:56.483-04:00 I (9655083) nodo: son: s3 seca
+2026-12-22T21:22:56.483-04:00 I (9655083) nodo: son: s4 seca
+2026-12-22T21:22:56.486-04:00 I (9655083) nodo: son: s5 seca
+2026-12-22T21:22:56.488-04:00 I (9655093) nodo: son: s6 seca
+2026-12-22T21:22:56.491-04:00 I (9655093) nodo: son: s7 seca
+2026-12-22T21:22:56.496-04:00 I (9655093) nodo: son: s8 seca
+2026-12-22T21:22:58.742-04:00 W (9657343) nodo: son: vref medida
+2026-12-22T21:22:58.742-04:00 I (9657343) nodo: son: vref sin falla
+2026-12-22T21:22:59.253-04:00 I (9657853) nodo: niv: falla -> valido i=7.21
+2026-12-22T21:23:02.028-04:00 I (9660633) nodo: ana: niv=100 p=31.1 i=1.78 vbat=0.02 red=0
+2026-12-22T21:23:02.028-04:00 I (9660633) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+2026-12-22T21:23:14.482-04:00 W (9673083) nodo: eve: falla_adc 0x4a
+2026-12-22T21:23:14.482-04:00 W (9673083) nodo: son: vref nominal
+2026-12-22T21:23:14.991-04:00 W (9673593) nodo: niv: valido -> falla ads
+2026-12-22T21:23:18.741-04:00 I (9677343) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-22T21:23:18.742-04:00 W (9677343) nodo: eve: falla_valvula
+2026-12-22T21:23:19.482-04:00 W (9678083) nodo: eve: falla_vref
+2026-12-22T21:23:19.482-04:00 I (9678083) nodo: val: FALLA -> CERRANDO (ciego)
+2026-12-22T21:23:24.499-04:00 W (9683093) nodo: son: vref medida
+2026-12-22T21:23:24.499-04:00 I (9683093) nodo: son: vref sin falla
+2026-12-22T21:23:24.991-04:00 I (9683593) nodo: niv: falla -> valido i=7.21
+2026-12-22T21:23:39.232-04:00 W (9697833) nodo: eve: falla_adc 0x4a
+2026-12-22T21:23:39.232-04:00 W (9697833) nodo: son: vref nominal
+2026-12-22T21:23:39.749-04:00 W (9698333) nodo: niv: valido -> falla ads
+2026-12-22T21:23:44.244-04:00 W (9702843) nodo: eve: falla_vref
+2026-12-22T21:23:49.242-04:00 W (9707843) nodo: son: vref medida
+2026-12-22T21:23:49.242-04:00 I (9707843) nodo: son: vref sin falla
+2026-12-22T21:23:49.492-04:00 I (9708093) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-22T21:23:49.493-04:00 W (9708093) nodo: eve: falla_valvula
+2026-12-22T21:23:49.747-04:00 I (9708343) nodo: niv: falla -> valido i=7.21
+2026-12-22T21:24:02.029-04:00 I (9720633) nodo: ana: niv=100 p=29.9 i=1.51 vbat=0.03 red=0
+2026-12-22T21:24:02.035-04:00 I (9720633) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1

@@ -1,0 +1,223 @@
+# Consola de la ES32-A (log UDP), hora de RD. Imagen 0.0.0-c6aa677-bench. NIV-04 (motor): SDA del 0x4A suelto y repuesto; falla_adc, falla_vref, sondas abiertas y recuperación.
+# La marca de la izquierda es la llegada a la Pi; el número entre paréntesis es el reloj del nodo en ms.
+# Filtrado: solo niv, son, eve, ana, bom, val, med, medidas y nvs.
+2026-12-22T19:30:27.694-04:00 W (2906333) nodo: eve: falla_adc 0x4a
+2026-12-22T19:30:27.694-04:00 W (2906333) nodo: son: vref nominal
+2026-12-22T19:30:27.695-04:00 I (2906333) nodo: son: s4 abierta
+2026-12-22T19:30:27.695-04:00 I (2906333) nodo: son: s5 indeterminada
+2026-12-22T19:30:27.695-04:00 I (2906333) nodo: son: s6 indeterminada
+2026-12-22T19:30:27.697-04:00 I (2906333) nodo: son: s7 abierta
+2026-12-22T19:30:27.698-04:00 I (2906343) nodo: son: s8 abierta
+2026-12-22T19:30:27.955-04:00 I (2906583) nodo: son: s1 abierta
+2026-12-22T19:30:27.955-04:00 I (2906583) nodo: son: s2 abierta
+2026-12-22T19:30:27.955-04:00 I (2906583) nodo: son: s3 abierta
+2026-12-22T19:30:27.956-04:00 I (2906583) nodo: son: s5 abierta
+2026-12-22T19:30:27.956-04:00 I (2906593) nodo: son: s6 abierta
+2026-12-22T19:30:28.190-04:00 W (2906833) nodo: niv: valido -> falla ads
+2026-12-22T19:30:28.191-04:00 I (2906833) nodo: bom: flotador sin falla
+2026-12-22T19:30:28.197-04:00 I (2906843) nodo: bom: PERMITIDA -> CORTADA (flotador_sin_agua)
+2026-12-22T19:30:28.208-04:00 I (2906853) nodo: nvs: bloqueos escritos (3)
+2026-12-22T19:30:32.691-04:00 W (2911333) nodo: eve: falla_vref
+2026-12-22T19:30:32.691-04:00 W (2911333) nodo: eve: falla_sonda s4 abierta
+2026-12-22T19:30:32.692-04:00 W (2911333) nodo: eve: falla_sonda s5 abierta
+2026-12-22T19:30:32.694-04:00 W (2911333) nodo: eve: falla_sonda s6 abierta
+2026-12-22T19:30:32.696-04:00 W (2911343) nodo: eve: falla_sonda s7 abierta
+2026-12-22T19:30:32.699-04:00 W (2911343) nodo: eve: falla_sonda s8 abierta
+2026-12-22T19:30:32.702-04:00 I (2911343) nodo: val: FALLA -> CERRANDO (ciego)
+2026-12-22T19:30:32.718-04:00 I (2911363) nodo: nvs: bloqueos escritos (4)
+2026-12-22T19:30:32.972-04:00 W (2911583) nodo: eve: falla_sonda s1 abierta
+2026-12-22T19:30:32.972-04:00 W (2911583) nodo: eve: falla_sonda s2 abierta
+2026-12-22T19:30:32.972-04:00 W (2911593) nodo: eve: falla_sonda s3 abierta
+2026-12-22T19:30:48.692-04:00 I (2927333) nodo: son: s1 seca
+2026-12-22T19:30:48.692-04:00 I (2927333) nodo: son: s2 seca
+2026-12-22T19:30:48.692-04:00 I (2927333) nodo: son: s3 seca
+2026-12-22T19:30:48.693-04:00 I (2927333) nodo: son: s4 seca
+2026-12-22T19:30:48.695-04:00 I (2927333) nodo: son: s5 seca
+2026-12-22T19:30:48.697-04:00 I (2927343) nodo: son: s6 seca
+2026-12-22T19:30:48.701-04:00 I (2927343) nodo: son: s7 seca
+2026-12-22T19:30:48.703-04:00 I (2927343) nodo: son: s8 seca
+2026-12-22T19:30:48.942-04:00 I (2927583) nodo: son: s1 abierta
+2026-12-22T19:30:48.942-04:00 I (2927583) nodo: son: s2 abierta
+2026-12-22T19:30:48.943-04:00 I (2927583) nodo: son: s3 abierta
+2026-12-22T19:30:48.945-04:00 I (2927583) nodo: son: s4 abierta
+2026-12-22T19:30:48.948-04:00 I (2927583) nodo: son: s5 abierta
+2026-12-22T19:30:48.950-04:00 I (2927593) nodo: son: s6 abierta
+2026-12-22T19:30:48.954-04:00 I (2927593) nodo: son: s7 abierta
+2026-12-22T19:30:49.189-04:00 I (2927833) nodo: son: s1 seca
+2026-12-22T19:30:49.190-04:00 I (2927833) nodo: son: s2 seca
+2026-12-22T19:30:49.198-04:00 I (2927833) nodo: son: s3 seca
+2026-12-22T19:30:49.198-04:00 I (2927833) nodo: son: s4 seca
+2026-12-22T19:30:49.198-04:00 I (2927833) nodo: son: s5 seca
+2026-12-22T19:30:49.198-04:00 I (2927843) nodo: son: s6 seca
+2026-12-22T19:30:49.200-04:00 I (2927843) nodo: son: s7 seca
+2026-12-22T19:31:01.947-04:00 I (2940593) nodo: ana: niv=falla p=falla i=1.18 vbat=0.04 red=0
+2026-12-22T19:31:01.947-04:00 I (2940593) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+2026-12-22T19:31:02.700-04:00 I (2941343) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-22T19:31:02.700-04:00 W (2941343) nodo: eve: falla_valvula
+2026-12-22T19:32:01.947-04:00 I (3000593) nodo: ana: niv=falla p=falla i=1.09 vbat=0.04 red=0
+2026-12-22T19:32:01.948-04:00 I (3000593) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
+2026-12-22T19:32:28.440-04:00 I (3027083) nodo: son: s1 abierta
+2026-12-22T19:32:28.689-04:00 I (3027333) nodo: son: s1 seca
+2026-12-22T19:32:31.451-04:00 I (3030083) nodo: son: s2 indeterminada
+2026-12-22T19:32:31.452-04:00 I (3030083) nodo: son: s3 abierta
+2026-12-22T19:32:31.452-04:00 I (3030083) nodo: son: s4 abierta
+2026-12-22T19:32:31.452-04:00 I (3030083) nodo: son: s5 abierta
+2026-12-22T19:32:31.452-04:00 I (3030083) nodo: son: s6 abierta
+2026-12-22T19:32:31.452-04:00 I (3030093) nodo: son: s7 abierta
+2026-12-22T19:32:31.452-04:00 I (3030093) nodo: son: s8 abierta
+2026-12-22T19:32:31.691-04:00 I (3030333) nodo: son: s1 abierta
+2026-12-22T19:32:31.692-04:00 I (3030333) nodo: son: s2 abierta
+2026-12-22T19:32:31.942-04:00 I (3030583) nodo: son: s1 seca
+2026-12-22T19:32:31.943-04:00 I (3030583) nodo: son: s2 seca
+2026-12-22T19:32:31.943-04:00 I (3030583) nodo: son: s3 seca
+2026-12-22T19:32:31.944-04:00 I (3030583) nodo: son: s4 seca
+2026-12-22T19:32:31.946-04:00 I (3030583) nodo: son: s5 seca
+2026-12-22T19:32:31.948-04:00 I (3030583) nodo: son: s6 seca
+2026-12-22T19:32:31.960-04:00 I (3030593) nodo: son: s7 seca
+2026-12-22T19:32:31.960-04:00 I (3030593) nodo: son: s8 seca
+2026-12-22T19:32:32.691-04:00 I (3031333) nodo: son: s1 abierta
+2026-12-22T19:32:32.691-04:00 I (3031333) nodo: son: s2 abierta
+2026-12-22T19:32:32.691-04:00 I (3031333) nodo: son: s3 abierta
+2026-12-22T19:32:32.692-04:00 I (3031333) nodo: son: s4 abierta
+2026-12-22T19:32:32.694-04:00 I (3031333) nodo: son: s5 abierta
+2026-12-22T19:32:32.697-04:00 I (3031343) nodo: son: s6 abierta
+2026-12-22T19:32:32.699-04:00 I (3031343) nodo: son: s7 abierta
+2026-12-22T19:32:32.702-04:00 I (3031343) nodo: son: s8 abierta
+2026-12-22T19:32:32.950-04:00 I (3031583) nodo: son: s1 seca
+2026-12-22T19:32:32.951-04:00 I (3031583) nodo: son: s2 seca
+2026-12-22T19:32:32.953-04:00 I (3031583) nodo: son: s3 seca
+2026-12-22T19:32:32.955-04:00 I (3031593) nodo: son: s4 seca
+2026-12-22T19:32:32.959-04:00 I (3031593) nodo: son: s5 seca
+2026-12-22T19:32:32.960-04:00 I (3031593) nodo: son: s6 seca
+2026-12-22T19:32:32.961-04:00 I (3031593) nodo: son: s7 seca
+2026-12-22T19:32:32.966-04:00 I (3031593) nodo: son: s8 seca
+2026-12-22T19:32:33.189-04:00 I (3031833) nodo: son: s1 abierta
+2026-12-22T19:32:33.192-04:00 I (3031833) nodo: son: s2 abierta
+2026-12-22T19:32:33.194-04:00 I (3031833) nodo: son: s3 abierta
+2026-12-22T19:32:33.196-04:00 I (3031843) nodo: son: s4 abierta
+2026-12-22T19:32:33.198-04:00 I (3031843) nodo: son: s5 abierta
+2026-12-22T19:32:33.201-04:00 I (3031843) nodo: son: s6 abierta
+2026-12-22T19:32:33.203-04:00 I (3031843) nodo: son: s7 abierta
+2026-12-22T19:32:33.206-04:00 I (3031843) nodo: son: s8 abierta
+2026-12-22T19:32:33.439-04:00 I (3032083) nodo: son: s1 seca
+2026-12-22T19:32:33.440-04:00 I (3032083) nodo: son: s2 seca
+2026-12-22T19:32:33.442-04:00 I (3032083) nodo: son: s3 seca
+2026-12-22T19:32:33.444-04:00 I (3032083) nodo: son: s4 seca
+2026-12-22T19:32:33.446-04:00 I (3032083) nodo: son: s5 seca
+2026-12-22T19:32:33.448-04:00 I (3032083) nodo: son: s6 seca
+2026-12-22T19:32:33.453-04:00 I (3032093) nodo: son: s7 seca
+2026-12-22T19:32:33.454-04:00 I (3032093) nodo: son: s8 seca
+2026-12-22T19:32:33.712-04:00 I (3032333) nodo: son: s1 abierta
+2026-12-22T19:32:33.718-04:00 I (3032333) nodo: son: s2 abierta
+2026-12-22T19:32:33.720-04:00 I (3032333) nodo: son: s3 abierta
+2026-12-22T19:32:33.723-04:00 I (3032333) nodo: son: s4 abierta
+2026-12-22T19:32:33.726-04:00 I (3032333) nodo: son: s5 abierta
+2026-12-22T19:32:33.731-04:00 I (3032343) nodo: son: s6 abierta
+2026-12-22T19:32:33.736-04:00 I (3032343) nodo: son: s7 abierta
+2026-12-22T19:32:33.738-04:00 I (3032343) nodo: son: s8 abierta
+2026-12-22T19:32:33.940-04:00 I (3032583) nodo: son: s1 seca
+2026-12-22T19:32:33.951-04:00 I (3032583) nodo: son: s2 seca
+2026-12-22T19:32:33.953-04:00 I (3032583) nodo: son: s3 seca
+2026-12-22T19:32:33.954-04:00 I (3032593) nodo: son: s4 seca
+2026-12-22T19:32:33.956-04:00 I (3032593) nodo: son: s5 seca
+2026-12-22T19:32:33.958-04:00 I (3032593) nodo: son: s6 seca
+2026-12-22T19:32:33.960-04:00 I (3032593) nodo: son: s7 seca
+2026-12-22T19:32:33.961-04:00 I (3032593) nodo: son: s8 seca
+2026-12-22T19:32:34.191-04:00 I (3032833) nodo: son: s1 abierta
+2026-12-22T19:32:34.192-04:00 I (3032833) nodo: son: s2 abierta
+2026-12-22T19:32:34.440-04:00 I (3033083) nodo: son: s1 seca
+2026-12-22T19:32:34.440-04:00 I (3033083) nodo: son: s2 seca
+2026-12-22T19:32:40.444-04:00 I (3039083) nodo: son: s1 abierta
+2026-12-22T19:32:40.444-04:00 I (3039083) nodo: son: s2 abierta
+2026-12-22T19:32:40.446-04:00 I (3039083) nodo: son: s3 abierta
+2026-12-22T19:32:40.446-04:00 I (3039083) nodo: son: s4 abierta
+2026-12-22T19:32:40.446-04:00 I (3039083) nodo: son: s5 abierta
+2026-12-22T19:32:40.447-04:00 I (3039083) nodo: son: s6 abierta
+2026-12-22T19:32:40.462-04:00 I (3039093) nodo: son: s7 abierta
+2026-12-22T19:32:40.462-04:00 I (3039093) nodo: son: s8 abierta
+2026-12-22T19:32:40.690-04:00 I (3039333) nodo: son: s1 seca
+2026-12-22T19:32:40.691-04:00 I (3039333) nodo: son: s2 seca
+2026-12-22T19:32:40.693-04:00 I (3039333) nodo: son: s3 seca
+2026-12-22T19:32:40.695-04:00 I (3039333) nodo: son: s4 seca
+2026-12-22T19:32:40.697-04:00 I (3039333) nodo: son: s5 seca
+2026-12-22T19:32:40.699-04:00 I (3039343) nodo: son: s6 seca
+2026-12-22T19:32:40.702-04:00 I (3039343) nodo: son: s7 seca
+2026-12-22T19:32:40.705-04:00 I (3039343) nodo: son: s8 seca
+2026-12-22T19:32:40.940-04:00 I (3039583) nodo: son: s1 abierta
+2026-12-22T19:32:40.941-04:00 I (3039583) nodo: son: s2 indeterminada
+2026-12-22T19:32:40.947-04:00 I (3039583) nodo: son: s6 indeterminada
+2026-12-22T19:32:40.948-04:00 I (3039583) nodo: son: s8 abierta
+2026-12-22T19:32:41.191-04:00 I (3039833) nodo: son: s6 seca
+2026-12-22T19:32:41.200-04:00 I (3039833) nodo: son: s8 seca
+2026-12-22T19:32:41.439-04:00 I (3040083) nodo: son: s1 seca
+2026-12-22T19:32:41.441-04:00 I (3040083) nodo: son: s2 seca
+2026-12-22T19:32:42.510-04:00 I (3041083) nodo: son: s1 abierta
+2026-12-22T19:32:42.510-04:00 I (3041083) nodo: son: s2 abierta
+2026-12-22T19:32:42.510-04:00 I (3041083) nodo: son: s3 abierta
+2026-12-22T19:32:42.510-04:00 I (3041083) nodo: son: s4 abierta
+2026-12-22T19:32:42.510-04:00 I (3041083) nodo: son: s5 abierta
+2026-12-22T19:32:42.510-04:00 I (3041093) nodo: son: s6 abierta
+2026-12-22T19:32:42.511-04:00 I (3041093) nodo: son: s7 abierta
+2026-12-22T19:32:42.511-04:00 I (3041093) nodo: son: s8 abierta
+2026-12-22T19:32:42.704-04:00 I (3041333) nodo: son: s1 seca
+2026-12-22T19:32:42.704-04:00 I (3041333) nodo: son: s2 seca
+2026-12-22T19:32:42.704-04:00 I (3041333) nodo: son: s3 seca
+2026-12-22T19:32:42.704-04:00 I (3041333) nodo: son: s4 seca
+2026-12-22T19:32:42.710-04:00 I (3041333) nodo: son: s5 seca
+2026-12-22T19:32:42.711-04:00 I (3041333) nodo: son: s6 seca
+2026-12-22T19:32:42.712-04:00 I (3041343) nodo: son: s7 seca
+2026-12-22T19:32:42.719-04:00 I (3041343) nodo: son: s8 seca
+2026-12-22T19:32:43.692-04:00 I (3042333) nodo: son: s1 abierta
+2026-12-22T19:32:43.692-04:00 I (3042333) nodo: son: s2 abierta
+2026-12-22T19:32:43.693-04:00 I (3042333) nodo: son: s3 abierta
+2026-12-22T19:32:43.693-04:00 I (3042333) nodo: son: s4 abierta
+2026-12-22T19:32:43.695-04:00 I (3042333) nodo: son: s5 abierta
+2026-12-22T19:32:43.697-04:00 I (3042343) nodo: son: s6 abierta
+2026-12-22T19:32:43.701-04:00 I (3042343) nodo: son: s7 abierta
+2026-12-22T19:32:43.706-04:00 I (3042343) nodo: son: s8 abierta
+2026-12-22T19:32:43.942-04:00 I (3042583) nodo: son: s1 seca
+2026-12-22T19:32:43.942-04:00 I (3042583) nodo: son: s2 seca
+2026-12-22T19:32:43.943-04:00 I (3042583) nodo: son: s3 seca
+2026-12-22T19:32:43.956-04:00 I (3042583) nodo: son: s4 seca
+2026-12-22T19:32:43.961-04:00 I (3042583) nodo: son: s5 seca
+2026-12-22T19:32:43.966-04:00 I (3042593) nodo: son: s6 seca
+2026-12-22T19:32:43.969-04:00 I (3042593) nodo: son: s7 seca
+2026-12-22T19:32:43.973-04:00 I (3042593) nodo: son: s8 seca
+2026-12-22T19:32:46.692-04:00 I (3045333) nodo: son: s1 abierta
+2026-12-22T19:32:46.692-04:00 I (3045333) nodo: son: s2 abierta
+2026-12-22T19:32:46.692-04:00 I (3045333) nodo: son: s3 abierta
+2026-12-22T19:32:46.692-04:00 I (3045333) nodo: son: s4 abierta
+2026-12-22T19:32:46.694-04:00 I (3045333) nodo: son: s5 abierta
+2026-12-22T19:32:46.698-04:00 I (3045343) nodo: son: s6 abierta
+2026-12-22T19:32:46.704-04:00 I (3045343) nodo: son: s7 abierta
+2026-12-22T19:32:46.704-04:00 I (3045343) nodo: son: s8 abierta
+2026-12-22T19:32:46.940-04:00 I (3045583) nodo: son: s1 seca
+2026-12-22T19:32:46.941-04:00 I (3045583) nodo: son: s2 seca
+2026-12-22T19:32:46.944-04:00 I (3045583) nodo: son: s3 seca
+2026-12-22T19:32:46.946-04:00 I (3045583) nodo: son: s4 seca
+2026-12-22T19:32:46.948-04:00 I (3045583) nodo: son: s5 seca
+2026-12-22T19:32:46.950-04:00 I (3045593) nodo: son: s6 seca
+2026-12-22T19:32:46.953-04:00 I (3045593) nodo: son: s7 seca
+2026-12-22T19:32:46.955-04:00 I (3045593) nodo: son: s8 seca
+2026-12-22T19:32:47.195-04:00 I (3045833) nodo: son: s1 abierta
+2026-12-22T19:32:47.196-04:00 I (3045833) nodo: son: s2 abierta
+2026-12-22T19:32:47.196-04:00 I (3045833) nodo: son: s3 abierta
+2026-12-22T19:32:47.196-04:00 I (3045833) nodo: son: s4 abierta
+2026-12-22T19:32:47.196-04:00 I (3045833) nodo: son: s5 abierta
+2026-12-22T19:32:47.197-04:00 I (3045843) nodo: son: s6 abierta
+2026-12-22T19:32:47.200-04:00 I (3045843) nodo: son: s7 abierta
+2026-12-22T19:32:47.204-04:00 I (3045843) nodo: son: s8 abierta
+2026-12-22T19:32:47.440-04:00 I (3046083) nodo: son: s5 indeterminada
+2026-12-22T19:32:47.441-04:00 I (3046083) nodo: son: s6 seca
+2026-12-22T19:32:47.443-04:00 I (3046083) nodo: son: s7 seca
+2026-12-22T19:32:47.445-04:00 I (3046083) nodo: son: s8 seca
+2026-12-22T19:32:47.691-04:00 I (3046333) nodo: son: s1 seca
+2026-12-22T19:32:47.692-04:00 I (3046333) nodo: son: s2 seca
+2026-12-22T19:32:47.694-04:00 I (3046333) nodo: son: s3 seca
+2026-12-22T19:32:47.696-04:00 I (3046333) nodo: son: s4 seca
+2026-12-22T19:32:47.699-04:00 I (3046333) nodo: son: s5 seca
+2026-12-22T19:32:48.200-04:00 W (3046843) nodo: son: vref medida
+2026-12-22T19:32:48.200-04:00 I (3046843) nodo: son: vref sin falla
+2026-12-22T19:32:48.700-04:00 I (3047343) nodo: niv: falla -> valido i=12.02
+2026-12-22T19:33:01.948-04:00 I (3060593) nodo: ana: niv=251 p=33.7 i=1.11 vbat=0.05 red=0
+2026-12-22T19:33:01.951-04:00 I (3060593) nodo: med: pulsos=0 total_l=0.00 caudal_lh=0 nvs=1
