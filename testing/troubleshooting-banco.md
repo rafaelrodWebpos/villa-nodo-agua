@@ -9,7 +9,7 @@
 **Qué mirar por software, sin tocar nada** (en Ubuntu, no PowerShell):
 
 ```
-cd /home/rafael_rodriguez/villa/villa-nodo-agua && scripts/bench/leer_udplog.sh --todo
+cd ~/villa/villa-nodo-agua && scripts/bench/leer_udplog.sh --todo
 ```
 
 Debes ver: «Guardado:» y la ruta del archivo. En ese archivo, mira **cuáles** sondas cambian:
