@@ -851,7 +851,8 @@ tests:
     #  - NIV-02 RESPALDADO (22-dic, 7aff6b2): PASA con tramos de 70 s (20261222T235638Z). Con cortes de 15 s FALLA (20261222T224623Z),
     #    porque `nivel` sale cada 60 s (ver fsd_pending). Los JSON del 17-dic (4ef8e40) no valen (sin id_corrida).
     #  - NIV-03 BLOQUEADO: la única corrida con datos propios (59d8891) da BLOQUEADO; depende de fsd_pending (el nodo no publica la corriente del lazo).
-    #  - NIV-04 RESPALDADO (22-dic, d277975): PASA (20261222T232843Z); el «≤ 2 s» de falla_adc no se midió.
+    #  - NIV-04 RESPALDADO (22-dic, d277975): PASA (20261222T232843Z). «≤ 2 s» de falla_adc: 3 de 5 rondas concluyentes (peor 0.534 s),
+    #    el script dio NO CONCLUYENTE y Rafael la aceptó como pasada (test-results/tiempos/20261223T012354Z-falla_adc-0x4a.json).
   - id: TC-VAL-B2
     shape: atomic
     kind: standard
