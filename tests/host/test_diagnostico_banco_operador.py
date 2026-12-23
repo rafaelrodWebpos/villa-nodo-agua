@@ -155,5 +155,52 @@ class RelojGuiado(unittest.TestCase):
         self.assertRegex(notas, r"\[ *1[2-3]\.\d s\] PASO B")          # a los 12 s
 
 
+class EsperaValido(unittest.TestCase):
+    """A-29: no se graba hasta que `nivel` lleve válido; reloj simulado."""
+    def correr(self, guion, tope=600.0):
+        reloj = [1000.0]
+        class M:
+            msgs = []
+            def bombear(s, espera=0.0):
+                reloj[0] += 0.5
+                while guion and reloj[0] - 1000.0 >= guion[0][0]:
+                    _, top, payload, ret = guion.pop(0)
+                    s.msgs.append({"t": reloj[0], "topic": top, "payload": payload, "retain": ret})
+        M.msgs = []
+        real, db.time.monotonic = db.time.monotonic, lambda: reloj[0]
+        try:
+            g = db.Grabacion(M(), None, "b")
+            ok = g.esperar_valido(tope)
+            return ok, g.mensajes(), reloj[0] - 1000.0
+        finally:
+            db.time.monotonic = real
+
+    SI, NO = '{"valido": true, "v": 250}', '{"valido": false}'
+
+    def test_el_invalido_retenido_no_queda_en_el_historial(self):
+        ok, msgs, t = self.correr([(0, "b/nivel", self.NO, True), (30, "b/nivel", self.SI, False),
+                                   (90, "b/nivel", self.SI, False)])
+        self.assertTrue(ok)
+        self.assertGreaterEqual(t, 90)
+        self.assertEqual([(m["t"], m["topic"], m["payload"]["valido"]) for m in msgs], [(0, "nivel", True)])
+
+    def test_un_invalido_reinicia_la_cuenta(self):
+        ok, _, t = self.correr([(10, "b/nivel", self.SI, False), (40, "b/nivel", self.NO, False),
+                                (70, "b/nivel", self.SI, False), (130, "b/nivel", self.SI, False)])
+        self.assertTrue(ok)
+        self.assertGreaterEqual(t, 130)
+
+    def test_un_solo_valido_o_solo_retenidos_no_bastan(self):
+        for guion in ([(10, "b/nivel", self.SI, False)], [(0, "b/nivel", self.SI, True), (80, "b/nivel", self.SI, True)],
+                      [(5, "b/nivel", "no es json", False)], []):
+            self.assertFalse(self.correr(list(guion), tope=200)[0])
+
+    def test_los_eventos_viejos_no_entran(self):
+        ok, msgs, _ = self.correr([(1, "b/evento", '{"tipo": "falla_adc"}', False), (2, "b/estado", '{"x": 1}', True),
+                                   (10, "b/nivel", self.SI, False), (70, "b/nivel", self.SI, False)])
+        self.assertTrue(ok)
+        self.assertEqual(sorted(m["topic"] for m in msgs), ["estado", "nivel"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
