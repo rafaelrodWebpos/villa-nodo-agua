@@ -26,6 +26,7 @@ jobs:
         run: python3 tests/host/test_estabilidad.py
       - name: A-21 autodiagnóstico del banco y resultado de ESTA corrida (árbol de fallas del MCP4728)
         run: |
+          python3 tests/host/test_medir_falla_adc.py
           python3 tests/host/test_autodiagnostico_banco.py
           python3 tests/host/test_diagnostico_sh.py
           python3 tests/host/test_preparar_viaje.py
