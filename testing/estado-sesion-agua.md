@@ -1,5 +1,29 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 23-dic-2026, 5:55 p. m. (hora de RD, reloj de la laptop) — banco después del viaje: **banco OK** (alcance reducido)
+
+**Nivel de riesgo:** IMPORTANTE · **Regla que lo permite:** 4.1 y 4.11. Imagen vieja de la ES32-A (`0.0.0-c6aa677-bench`), sin grabar y sin regresión corta: prueba que el banco sobrevivió el viaje, **no** prueba el código actual.
+
+| Comprobación | Resultado |
+|---|---|
+| `dejar_operativo.sh` (1:35 p. m.) | 1 passed en 69.55 s (`test-results/20261223T173545Z-694bdf1/`) |
+| Arranque (1:41 p. m.) | `ack=0x48,0x49,0x4a`, autoprueba `res=ok` |
+| Sondas al llegar | s5–s8 secas y quietas; s1–s4 alternaban seca/mojada y daban «fuga» |
+| Paso físico | 10K del divisor reasentada por el propietario; causa no determinada. Intento de 4.11 gastado |
+| Ventana 1 (4:44:59–4:55:00) | **FALLÓ**: s1–s4 seca→mojada→seca a las 4:45:16; luego 9 min 44 s quietas |
+| TC-DIAG-B1, NIV-01 intento 1 | **FALLA** (dio AGU-NIV-02; había un «inválido» retenido al empezar, como el 22-dic): `20261223T212931Z-…` |
+| TC-DIAG-B1, NIV-01 repetición | **PASA** (AGU-NIV-01 falta/fija, `borne_flojo`): `20261223T213616Z-…` |
+| `protoboard.sh salidas` (5:43 p. m.) | **PASA**: relé alto en 39/39 y 78/78, IN1 e IN2 en 0 |
+| Ventana 2, única (5:44:24–5:54:24) | **LIMPIA**: 0 líneas `son:`, s1–s8 «seca» |
+
+**Veredicto:** s5–s8 OK. s1–s4 OK en la ventana 2, con la ventana 1 fallida anotada.
+
+**NO PROBADO** (decisión del propietario y del PM, precaución): NIV-02 (12 min), NIV-04 (2 min + manos), NIV-06 (31 min) y TC-VAL-B2 (6 min). NIV-05 no se intentó. Las salidas no ejercitan IN1/IN2 en alto ni distinguen el cable del flotador.
+
+**Desviación del runbook:** la comprobación de la placa del SLOT2 se hizo después de `dejar_operativo.sh`, no antes (coincidió).
+
+**Banco:** AP y broker encendidos; candado libre; el canal A del MCP4728 quedó en 0 V (`salidas`).
+
 ## Cierre de la mañana del 19-dic-2026 (hora de RD) — cadena de PR en espera
 
 **Nivel de riesgo:** CONFORT (solo documento) · **Regla:** 4.1. No hay trabajo hasta que Rafael vuelva, **después de las 4:00 p. m. RD**, para lanzar las auditorías. Sin banco, sin firmware.
