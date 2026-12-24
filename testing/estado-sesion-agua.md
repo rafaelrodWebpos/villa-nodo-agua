@@ -1,5 +1,9 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 23-dic-2026, 8:00 p. m. (RD) — banco queda encendido; AGUA en pausa
+
+Decisión de Rafael (transmitida por el PM): **el banco NO se apaga.** AP y broker quedan encendidos sin fecha; solo se apagan si Rafael lo pide. Esto **anula** las líneas de abajo que dicen apagarlos el 24-dic. AGUA en pausa hasta el sáb 26.
+
 ## 23-dic-2026, 7:13 p. m. (RD) — cierre del día
 
 **Sin PR abiertos** de AGUA antes de esta nota (#260 a #263 unidos; #261 y #262 con squash; escáner del repo privado, PR 16, unido).
