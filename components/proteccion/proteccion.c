@@ -307,9 +307,13 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         aplicar_bom(p, e, BEV_REARME_CUMPLIDO, s);             /* B05/B06 */
     if (p->bateria_conocida && ene_cierre(p->bateria, p->red_presente)) aplicar_val(p, e, VEV_BATERIA_CIERRE, s);
     bool ciego = prot_g_ciego(p);
-    if (ciego != p->ciego_activo) {                             /* FR-SON-06: un evento por episodio, haya o no cierre */
-        p->ciego_activo = ciego;
-        emitir(s, PEV_CIEGO, ciego, 0, 0, 0);
+    p->ciego_activo = ciego;
+    if (ciego) {                                                /* FR-SON-06: un evento por episodio, haya o no cierre */
+        p->ciego_visto_ms = e->t_ms;
+        if (!p->ciego_avisado) { p->ciego_avisado = true; emitir(s, PEV_CIEGO, 1, 0, 0, 0); }
+    } else if (p->ciego_avisado && e->t_ms - p->ciego_visto_ms >= PROT_CIEGO_REARME_MS) {
+        p->ciego_avisado = false;                               /* F12: un g_ciego que va y viene es un solo episodio */
+        emitir(s, PEV_CIEGO, 0, 0, 0, 0);
     }
     if (ciego) aplicar_val(p, e, VEV_CIEGO, s);                 /* V24, FR-SON-05: de nivel */
     if (ok && ene_reapertura(&p->reap, e->t_s, p->red_presente, p->vbat)) aplicar_val(p, e, VEV_BATERIA_REAPERTURA, s);

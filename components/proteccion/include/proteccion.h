@@ -25,6 +25,7 @@
 #define PROT_VIS_OK_MS 15000u
 #define PROT_VIS_HUECO_MS 5000u        /* 20 lecturas perdidas: sin lecturas no hay prueba, la cuenta empieza de nuevo */
 #define PROT_CIEGO_MIN_SONDAS 2        /* FR-SON-05: N = 2 (H-93) */
+#define PROT_CIEGO_REARME_MS 60000u    /* FR-SON-06 (F12): tiempo seguido sin g_ciego para volver a avisar `ciego` */
 #define PROT_FLOTADOR_FALLA_S 600u     /* FR-BOM-10: 10 min */
 #define PROT_FLOTADOR_PEGADO_S 600u    /* FR-BOM-11: 10 min (P39) */
 #define PROT_FLOTADOR_MARGEN_PCT 10    /* FR-BOM-11: nivel < nivel_flotador_pct − 10 */
@@ -117,7 +118,7 @@ typedef enum {
     PEV_FALLA_VREF,      /* a = 1 referencia en falla 5 s (evento falla_vref, FR-SON-04), 0 terminada */
     PEV_PORTAL,          /* FR-LOC-06 aceptada: línea A10, borrar Wi-Fi/MQTT/zona/sitio y reiniciar */
     PEV_ESTADO,          /* línea A11: a = cerrada_por, b = bloqueo_fuga, c = intentos (Q-06) */
-    PEV_CIEGO,           /* a = 1 empieza g_ciego (evento `ciego`, FR-SON-06), 0 termina; independiente de la válvula */
+    PEV_CIEGO,           /* a = 1 empieza un episodio (evento `ciego`, FR-SON-06), 0 termina (60 s sin g_ciego); independiente de la válvula */
 } prot_ev_tipo_t;
 
 typedef struct { prot_ev_tipo_t tipo; int a, b, c, d; } prot_evento_t;
@@ -174,7 +175,9 @@ typedef struct {
     float vref;
     bool vref_falla;                    /* FR-SON-04: nominal durante PROT_FALLA_VREF_MS */
     prot_vis_t vis_vref, vis_lector;    /* A-22: tópico `visibilidad` */
-    bool ciego_activo;                  /* g_ciego en el ciclo anterior: el evento `ciego` sale al empezar (FR-SON-06) */
+    bool ciego_activo;                  /* g_ciego en el último ciclo: `visibilidad` lo publica sin retraso (FR-IO-07) */
+    bool ciego_avisado;                 /* FR-SON-06: episodio abierto, el evento `ciego` ya salió */
+    uint32_t ciego_visto_ms;            /* último ciclo con g_ciego */
     bool est_hecho;                     /* A11 ya escrita al menos una vez */
     int est_cp, est_bl, est_n;          /* último A11 escrito */
     uint32_t vref_nominal_desde_ms;
