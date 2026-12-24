@@ -18,10 +18,10 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | F6 | TC-PER-A5 (arranque sin configuración guardada) | Sin correr | A | banco | `auditoria-seguridad-fase-2.md` R-04 |
 | F7 | 24 h (TC-WDT-01) sobre la primera versión completa antes de instalar: la que hay es anterior a P49–P54 y a `visibilidad` | Repetir | A | banco | reglas del propietario §4.2; plan, TC-WDT-01 |
 | F8 | Auditoría de seguridad S2 (nodo y configuración de producción) y revisión reforzada S4 | Sin hacer. S1 dio OPEN sobre un código muy anterior | Aud | laptop | FSD §3.5; `auditoria-seguridad-fase-2.md` |
-| F9 | La OTA queda apagada hasta su auditoría y la puerta S3. Al activarla, decidir si una sonda retenida como mojada la rechaza | Apagada | Aud + R | banco | FSD §3.3, §3.4; `fsd_pending` «revisión del PR 235 (B6)» |
+| F9 | La OTA queda apagada hasta su auditoría y la puerta S3; no se activa sin probar la cadena de firma en una placa de prueba; la primera instalación va por cable (P57). La sonda retenida como mojada ya la rechaza (FR-OTA-A1, 0.8.43) | Decidido 24-dic; OTA apagada | Aud + R | banco | FSD §3.3, §3.4; FR-OTA-A1 |
 | F10 | La placa final sale con firma, Secure Boot v2 y cifrado de flash (FR-SEC-A4): una imagen sin firmar no arranca | Sin hacer; no se graba en placas del banco | A, R, Aud | casa | FSD FR-SEC-A4 y §3.4 |
 | F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y las puertas 03 y 04 abiertas: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
-| F12 | Prueba de banco del `ciego` que va y viene (sin tope de re-armado) y decidir si lleva tope | Sin hacer | A, decide R | banco | `fsd_pending` «P07-3» |
+| F12 | `ciego` que va y viene: 60 s sin `g_ciego` antes de volver a avisar (P56, FSD 0.8.44). Probado en la laptop; falta probarlo en el banco con la imagen nueva | Decidido 24-dic; banco NO PROBADO | A | banco | FR-SON-06; TC-PROT-A1-ciego_rearme |
 
 ## 2. Antes de instalar los avisos y el hub de frases
 
