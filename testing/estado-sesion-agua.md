@@ -1,5 +1,11 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 24-dic-2026, 6:45 a. m. (RD) — repaso de la mañana (A-32)
+
+- **Unidos:** A-29 (#265, `diagnostico.sh` espera nivel válido), A-30 (#266, `sondas_quietas.sh`) y la nota #267. Los «pendientes de herramientas» de abajo ya están hechos.
+- **Sigue:** A-31, correr las dos en el banco. La parte de `diagnostico.sh` necesita la llave ssh del banco cargada.
+- **`fsd_pending`:** nada nuevo. **Banco:** AP y broker encendidos (no se apagan).
+
 ## 23-dic-2026, 8:00 p. m. (RD) — banco queda encendido; AGUA en pausa
 
 Decisión de Rafael (transmitida por el PM): **el banco NO se apaga.** AP y broker quedan encendidos sin fecha; solo se apagan si Rafael lo pide. Esto **anula** las líneas de abajo que dicen apagarlos el 24-dic. AGUA en pausa hasta el sáb 26.
