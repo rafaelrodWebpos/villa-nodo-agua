@@ -5,7 +5,7 @@
 | Prueba | Criterio, declarado antes | Resultado |
 |---|---|---|
 | `sondas_quietas.sh`, 6:43–6:53 a. m. (RD) | `PASA`: cero líneas `son:` y s1–s8 en «seca» | **NO CONCLUYENTE**: cero líneas `son:` y sin huecos, pero el búfer no trae el estado de s5–s8 |
-| `diagnostico.sh TB-DIAG-NIV-01`, 7:06 a. m. (RD), lo corrió Rafael | `PASA TB-DIAG-NIV-01: …` | **PASA**: `AGU-NIV-01 falta/fija, primera causa borne_flojo` |
+| `diagnostico.sh TB-DIAG-NIV-01`, 7:06 a. m. (RD), lo corrió el propietario | `PASA TB-DIAG-NIV-01: …` | **PASA**: `AGU-NIV-01 falta/fija, primera causa borne_flojo` |
 
 Evidencia: `test-results/diagnostico/20261224T110607Z-TB-DIAG-NIV-01-7f79a18.json`.
 
