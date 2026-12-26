@@ -657,7 +657,9 @@ check(_r is None and "no llegó en 60 s" in _f[0], f"batería que no baja: {_r} 
 class _MqttPal(_MqttFP):
     """`cierra`: el nodo (mal) cierra con esa causa. `ve_motor` False: la Pi no ve IN1. `sin_vis`: firmware sin `visibilidad`."""
 
-    def __init__(self, *x, cierra=None, ve_motor=True, sin_vis=False, vuelve_s=700.0, **k):
+    def __init__(self, *x, cierra=None, ve_motor=True, sin_vis=False, vuelve_s=700.0, falla_a_medias=False,
+                 pierde_estado=False, **k):
+        self.falla_a_medias, self.pierde_estado = falla_a_medias, pierde_estado
         self.cierra, self.ve_motor, self.sin_vis, self.vuelve_s, self.in1, self.t_vuelve, self.ciega = cierra, ve_motor, sin_vis, vuelve_s, 0, None, None
         self.t_causa, self.ordenes = None, []
         super().__init__(*x, cierre=1e12, **k)
@@ -665,6 +667,11 @@ class _MqttPal(_MqttFP):
     def bombear(self, espera=0.0):
         super().bombear(espera)
         r = self.reloj.ahora
+        if self.falla_a_medias and self.t_vuelve and self.t_corto and r > self.t_corto + 40:
+            self.cable_d = False                                   # el cable de D se suelta con la medida en marcha
+        if self.pierde_estado and self.t_vuelve and self.bat == "critica":
+            self.pierde_estado = False
+            self._pub("valvula/state", {"estado": "desconocida", "cerrada_por": "ninguno"}, True)
         if self.t_perdida and self.t_vuelve is None and r >= self.t_perdida + self.vuelve_s:
             self.t_vuelve = r
             self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
@@ -718,7 +725,9 @@ for _kw in ({}, {"casa": True}, {"mano_s": 4000.0, "vuelve_s": 5000.0}):
 for _c, _t in (("bateria", "batería"), ("sondas", "sondas")):
     (_r, _f), _, _ = _correr_pal(cierra=_c)
     check(_r is True and any(_t in x and "motor se movió" in x for x in _f), f"palanca: cerrar por {_c} debía fallar: {_r} {_f}")
-for _kw, _t in (({"ve_motor": False}, "no vio el motor"), ({"sin_vis": True}, "visibilidad"), ({"cable_d": False}, "columna 24"),
+(_r, _f), _, _ = _correr_pal(pierde_estado=True)
+check(_r is True and any("debía seguir «abierta»" in x for x in _f), f"palanca: perder «abierta» debía fallar: {_r} {_f}")
+for _kw, _t in (({"falla_a_medias": True}, "no se mantuvo"), ({"ve_motor": False}, "no vio el motor"), ({"sin_vis": True}, "visibilidad"), ({"cable_d": False}, "columna 24"),
                 ({"obedece": False}, "batería crítica"), ({"cable_se_suelta": True}, "visibilidad")):
     (_r, _f), _, _ = _correr_pal(**_kw)
     check(_r is None and _t in _f[0], f"palanca {_kw}: {_r} {_f}")
