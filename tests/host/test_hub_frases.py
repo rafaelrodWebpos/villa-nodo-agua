@@ -395,6 +395,71 @@ class LaRegla(unittest.TestCase):
         self.assertEqual((previo["id"], previo["activas"]), (7, nuevas))
 
 
+class LecturaBuena(unittest.TestCase):
+    """La 11 por Telegram pide 10 min oyendo al nodo, no 10 min de silencio (Rafael, 26-dic)."""
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def falla_y_vuelve(self):
+        b = Banco().arrancado(*SECO, CERRADA_SONDAS, self.VIS, *DOS_SIN)
+        self.vive(b, 60)
+        for n in (1, 2):
+            b.llega(f"fuga/{n}", {"estado": "seca"})
+        return b
+
+    def vive(self, b, segundos):
+        for _ in range(segundos // 60):
+            b.llega("nivel", {"valido": True})
+            b.pasan(60)
+
+    def onces(self, b):
+        return [x for t, x in b.salidas if x["id"] == 11 and not x["callada"]]
+
+    def test_con_el_nodo_hablando_sale_a_los_10_min(self):
+        b = self.falla_y_vuelve()
+        self.vive(b, 540)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 120)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_con_el_nodo_callado_no_sale(self):
+        b = self.falla_y_vuelve()
+        b.pasan(3000)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 660)                                         # vuelve a hablar: cuenta desde ahí
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_un_corte_del_broker_empieza_la_cuenta_de_nuevo(self):
+        b = self.falla_y_vuelve()
+        self.vive(b, 540)
+        b.hub.al_desconectar()
+        b.pasan(5)
+        b.hub.al_suscribir()
+        for m in (CERRADA_SONDAS, *(x for x in SECO if x[0] != "valvula/state"), self.VIS):
+            b.llega(*m)
+        self.vive(b, 540)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 120)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_sin_haberlo_visto_todo_no_sale(self):
+        b = self.falla_y_vuelve()
+        b.hub.al_desconectar()
+        b.hub.al_suscribir()
+        for m in (CERRADA_SONDAS, *(x for x in SECO if x[0] != "valvula/state"), self.VIS):
+            if m[0] != "fuga/8":
+                b.llega(*m)
+        self.vive(b, 1200)
+        self.assertEqual(self.onces(b), [])
+        b.llega("fuga/8", {"estado": "seca"})
+        b.pasan(5)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_ajuste_por_el_entorno(self):
+        for texto, s in (("", 600), ("120", 120), ("60", 60), ("3600", 3600), ("59", 600), ("3601", 600), ("-5", 600), ("diez", 600), ("²", 600)):
+            self.assertEqual(h.espera_buena({"HUB_LECTURA_BUENA_S": texto}), s, texto)
+        self.assertEqual(h.espera_buena({}), 600)
+
+
 class Disco(unittest.TestCase):
     def setUp(self):
         import tempfile
