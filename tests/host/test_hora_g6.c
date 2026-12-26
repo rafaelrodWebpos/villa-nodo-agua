@@ -132,6 +132,35 @@ static void time_a5(void)
     hora_sincronizada(&h, 50000);
     hora_red_lista(&h);
     OK(hora_tick(&h, 60000) == HORA_NADA, "con hora, sin petición extra tras wifi_up");
+
+    /* A-39: una hora anterior al build no cuenta como sincronización (FR-TIME-02) y se sigue pidiendo (FR-TIME-06) */
+    const int64_t B = 1766000000;
+    hora_iniciar(&h);
+    hora_red_lista(&h);
+    hora_tick(&h, 0);
+    OK(!hora_respuesta(&h, 1000, B - 1, B) && !h.sincronizado, "un segundo antes del build no vale");
+    OK(hora_tick(&h, 10000) == HORA_PEDIR && !hora_al_respaldo(&h), "sigue el mismo intento, sin esperar 1 h");
+    OK(!hora_respuesta(&h, 11000, 0, B), "1970 no vale");
+    OK(hora_tick(&h, 20000) == HORA_PEDIR, "pide otra vez");
+    OK(hora_tick(&h, 30000) == (HORA_FALLO | HORA_PEDIR) && hora_al_respaldo(&h), "un principal con hora mala da paso al respaldo");
+    OK(hora_respuesta(&h, 31000, B, B) && h.sincronizado && !h.intento, "la hora del build vale");
+    OK(hora_tick(&h, 40000) == HORA_NADA, "con hora buena, sin más peticiones");
+    /* Un servidor que siempre da una hora vieja: el hueco entre peticiones nunca pasa de 15 s */
+    hora_iniciar(&h);
+    hora_red_lista(&h);
+    int mudos = 0;
+    for (int64_t t = 0; t <= 300000; t += HORA_TICK_MS) {
+        if (!(hora_tick(&h, t) & HORA_PEDIR)) mudos++;
+        hora_respuesta(&h, t + 100, B - 86400, B);
+    }
+    OK(mudos == 0 && !h.sincronizado, "ticks sin petición con hora vieja: %d", mudos);
+    /* La resincronización trae una hora vieja: deja de valer y se vuelve a pedir ya */
+    hora_sincronizada(&h, 310000);
+    OK(hora_tick(&h, 310000 + HORA_RESYNC_MS) == HORA_PEDIR, "toca resincronizar");
+    OK(!hora_respuesta(&h, 310100 + HORA_RESYNC_MS, B - 5, B) && !h.sincronizado, "la hora vieja quita la validez");
+    OK(hora_tick(&h, 320000 + HORA_RESYNC_MS) == HORA_PEDIR, "pide en el siguiente tick");
+    /* Fecha de build que no se entiende: nunca hay hora válida (igual que hora_es_valida) */
+    OK(!hora_respuesta(&h, 0, B, -1) && !h.sincronizado, "build desconocido");
     printf("TC-TIME-A5: %s\n", fallos ? "FALLO" : "ok");
 }
 

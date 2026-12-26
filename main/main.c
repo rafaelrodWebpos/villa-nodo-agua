@@ -452,8 +452,12 @@ static bool hora_pub(uint32_t *ts)
 static void al_sincronizar(struct timeval *tv)
 {
     taskENTER_CRITICAL(&s_mux_hora);
-    hora_sincronizada(&s_hora, ahora_ms());
+    bool vale = hora_respuesta(&s_hora, ahora_ms(), (int64_t)tv->tv_sec, s_build_epoch);
     taskEXIT_CRITICAL(&s_mux_hora);
+    if (!vale) {                            /* A-39: hora anterior al build; se sigue pidiendo (FR-TIME-06) */
+        ESP_LOGW(TAG, "sntp: respuesta anterior al build ts=%lld", (long long)tv->tv_sec);
+        return;
+    }
     ESP_LOGI(TAG, "sntp: sincronizado ts=%lld", (long long)tv->tv_sec);      /* E6 */
 }
 
