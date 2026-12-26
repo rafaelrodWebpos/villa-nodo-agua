@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.43
+fsd_version: 0.8.44
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-21
+last_updated: 2026-12-24
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -400,6 +400,10 @@ change_history:
     0.8.43 (2026-12-22) [user, 2026-12-22]: un cierre cortado por un reinicio se termina al arrancar (FR-VAL-13, V31 y V32, marca
     `cierre` en NVS) y la OTA se rechaza también con una sonda retenida como mojada (FR-OTA-A1). Cambia el firmware. Modos de falla en
     §4.17 (AGU-MF-59 y 60).
+  - >-
+    0.8.44 (2026-12-24) [user, 2026-12-24, condiciones F12 y F9 de instalación]: P56, el evento `ciego` no vuelve a salir hasta que
+    pasen 60 s seguidos sin `g_ciego` (FR-SON-06; la válvula y `visibilidad` siguen sin retraso). P57, condiciones para activar la OTA
+    (§3.4); el rechazo con una sonda retenida ya estaba desde la 0.8.43. Cambia el firmware. Modos de falla en §4.18 (AGU-MF-61 y 62).
 ```
 
 ## Convenciones de este documento
@@ -665,6 +669,9 @@ la activación de Secure Boot y del cifrado ocurre solo en la placa final, al in
 
 **Salida:** contratos de §11 en verde; puerta **S3**.
 
+**Antes de activarla (P57) [user, 2026-12-24]:** auditoría de agua y puerta **S3**; la cadena de firma probada en una placa de
+prueba; la primera instalación en la villa va por cable.
+
 ### 3.5 Antes de instalar — S2 y S4
 
 Auditoría completa del nodo y de su configuración de producción (S2), más la revisión
@@ -811,6 +818,8 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P53 | **Con el lector dañado y la última lectura mojada, el nodo no abre.** Si el convertidor de una sonda (0x48 o 0x49) cae y la última lectura buena de esa sonda fue `mojada`, la sonda sigue contando como mojada para abrir: orden, botón, ejercicio y reapertura por batería. También cuenta una lectura mojada suelta con el convertidor caído. Deja de contar cuando el convertidor vuelve (P49) y la lee `seca`: si vuelve y la lee `mojada` o con el cable en falla, sigue contando. Si el nodo se reinicia con `bloqueo_fuga` y un convertidor no contesta, todas sus sondas activas cuentan como mojadas hasta que vuelva. Si el convertidor no tiene arreglo pronto, la salida es desactivar por el portal **las cuatro sondas de ese convertidor** (el nodo se reinicia) y pedir `abrir`. Cambia P13 solo en esto: si el convertidor no ha caído con la sonda mojada, una sonda con el cable en falla sigue contando como no mojada. Costo aceptado: la casa puede quedarse sin agua hasta arreglar el lector; la palanca abre siempre | aceptado [user] 2026-12-21, por medio del PM; tras un reinicio con el convertidor aún dañado no se exige leerla seca: vale P13, salvo que después del reinicio llegue una lectura suelta mojada (§4.13, fila 11) [user, 2026-12-22, «1 a», por medio del PM] | FR-VAL-12 |
 | P54 | **Si las medidas dejan de llegar, el nodo no sigue con el dato viejo.** (1) Con 5 s sin medidas nuevas, la protección trata los tres convertidores como caídos: `falla_adc`, `falla_sonda`, nivel y presión no válidos y `visibilidad` en `falla`; con la casa cerrada, `g_ciego` cierra el agua (V24). El ciclo es de 250 ms y el peor calculado, con el bus lento y fallos en cada convertidor, es de unos 1,3 s: 5 s dan más de 3 veces ese margen (regla 7.1). (2) Hacen falta **3 entregas seguidas** para volver a creerlas, como en P49; lo que llegue mientras tanto cuenta para la fuga (P52) y para P53. (3) Si no vuelve, el nodo se reinicia con el watchdog de 30 s (D16), pero **solo cuando el motor lleva esos 30 s parado**, para no dejar la válvula a medio camino. Tras 3 reinicios seguidos por esta causa, el siguiente espera 10 min con la casa cerrada y 2 min con la abierta, donde el agua sigue abierta [user, 2026-12-22, «1», por medio del PM]: el nodo se queda en línea avisando y el motor trabaja menos (cifras en §4.14). Un minuto de medidas normales borra la cuenta. (4) Si se para el nodo entero, el hueco no cuenta como falla de las medidas: de eso se encarga el watchdog | aceptado [user] 2026-12-21, por medio del PM; plazos [derived] | FR-IO-08, NFR-WDT-A1 |
 | P55 | **La tablet también dice lo que tapa la fuga.** Mientras sale la frase 7, la tablet muestra debajo una lista corta con las otras causas que hay a la vez (sondas, referencia, lector, batería, nivel). Telegram sigue con una sola frase. La arma el hub con los textos de una tabla y HA solo la enseña. Una causa se queda en la lista hasta 15 s después de verse por última vez, para que un cable flojo no la haga parpadear [derived] | aceptado [user] 2026-12-21, «4 a», por medio del PM | FR-VIG-09 |
+| P56 | **Un `ciego` que va y viene es un solo episodio.** El evento `ciego` sale al empezar el episodio y el episodio termina cuando pasan 60 s seguidos sin `g_ciego`; antes de eso no se vuelve a avisar. La válvula (V24) y `visibilidad` siguen a `g_ciego` sin retraso. Se descartó un mínimo de 10 min entre dos `ciego`. Dato: el 24-dic a las 6:03 a. m., en el banco, las sondas s1–s4 parpadearon dos veces en 6 s; sin red, un `ciego` repetido llena la cola de 32 eventos | aceptado [user] 2026-12-24 | FR-SON-06 |
+| P57 | **La OTA no se activa todavía.** Queda apagada hasta la auditoría de agua y la puerta S3; no se activa antes de probar la cadena de firma en una placa de prueba; la primera instalación en la villa va por cable. Se rechaza con una sonda `mojada` o retenida como mojada (FR-OTA-A1) | aceptado [user] 2026-12-24 | §3.4, FR-OTA-A1 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1180,6 +1189,16 @@ Las filas de la plantilla que no aparecen quedan como en §4.14.
 | 10 | La NVS falla al escribir o borrar la marca | `falla_nvs` | Cierra igual; una marca sin borrar puede cerrar en el arranque siguiente | `falla_nvs` | Revisar el nodo | — | FR-PER-04 | — |
 | 7 | Marca `cierre` corrupta en NVS | Fuera de rango | Se lee como «hay que cerrar» | Los del cierre | Sola | Se sanea | FR-VAL-13 / TC-VAL-A3 | — |
 | 18 | OTA con una sonda retenida como mojada | `prot_ota_ocupado` | La OTA se rechaza (`ocupado`) | El resultado OTA | Secar y revisar la sonda | Sin cambio | FR-OTA-A1 / TC-VAL-A3 | — |
+
+### 4.18 Modos de falla — ronda 0.8.44 (`ciego` que va y viene)
+
+Las filas de la plantilla que no aparecen quedan como en §4.17.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 12 | Sonda o cable flojo: `g_ciego` va y viene (AGU-MF-61) | `g_ciego` cambia varias veces en menos de 60 s | Cierra el agua cada vez que está ciego (V24); `visibilidad` dice lo que ve en el momento | Un solo `ciego` por episodio | Sola, a los 60 s seguidos de ver | Sin cambio | FR-SON-06 / TC-PROT-A1 | — |
+| 16 | La cola de eventos se llena sin red | — | El `ciego` repetido ya no entra. `falla_sonda` sí puede repetirse (queda pendiente) | — | Al volver la red | Sin cambio | FR-PUB-04 | — |
+| 11 | Reinicio en medio de un episodio (AGU-MF-62) | La memoria del episodio no se guarda | Si sigue ciego, cierra y avisa `ciego` otra vez: es el lado de avisar de más | Un `ciego` nuevo | Sola | Sin cambio | FR-SON-06 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1819,7 +1838,8 @@ repositorio.
 - **FR-SON-06** [Must] [user, 2026-12-19] (P47, FR-VIG-09): cuando `g_ciego` (§5.2) pase de falso a verdadero, el
   nodo deberá publicar el evento `ciego` (sin campos extra) **una sola vez por episodio**, haya o no cierre de la válvula
   (con la válvula ya CERRADA por una orden, o por la bomba, también sale). El evento deberá salir en el mismo ciclo en que
-  empieza `g_ciego`, no deberá repetirse mientras dure, y deberá guardarse en la cola de FR-PUB-04 si no hay red. El fin del
+  empieza `g_ciego`. El episodio termina cuando pasan **60 s seguidos sin `g_ciego`** (P56) [user, 2026-12-24]; mientras no
+  termine, el evento no deberá repetirse aunque `g_ciego` se quite y vuelva. Ni la válvula (V24) ni `visibilidad` esperan esos 60 s, y deberá guardarse en la cola de FR-PUB-04 si no hay red. El fin del
   episodio no tiene evento: se ve en `visibilidad` (`ciego`=false, FR-IO-07). Con `casa_cerrada`=false no hay `g_ciego` y no hay evento. El evento no
   cambia ningún estado de la válvula ni de la bomba.
 - **FR-SON-03** [Must] [derived]: una sonda con `sonda_activa`=false no deberá
@@ -1853,6 +1873,7 @@ repositorio.
 | FR-SON-03 | Sonda 8 inactiva y en corto | Estado `inactiva`; sin eventos | Evento o cierre | bench |
 | FR-SON-04 | `casa_cerrada`=false; el banco baja A3 a 2,5 V durante 6 s; luego la devuelve a 3,3 V (con `casa_cerrada`=true, lo mismo y además el cierre de FR-SON-05) | Un `falla_vref` a 5 s ± 1 s; `son: vref nominal`; LED rojo 1 Hz; sin `falla_vref` repetidos; al volver, LED según el resto de condiciones | Ningún evento; eventos repetidos sin cambio; reinicio | bench |
 | FR-SON-06 | Lógica pura: dos sondas en falla con la válvula abierta; lo mismo con la válvula ya CERRADA por una orden; con `casa_cerrada`=false; la referencia en falla; el fin del episodio y uno nuevo | Un `ciego` a los 5 s de la segunda falla (con la válvula abierta, cerrada por orden o con la referencia caída), ninguno repetido dentro del episodio, uno nuevo en el episodio siguiente; `cerrada_por` sin cambio si ya estaba CERRADA por orden | Ningún evento con la válvula ya cerrada; evento con `casa_cerrada`=false; evento repetido en el mismo episodio; cualquier movimiento de la válvula por el evento | host |
+| FR-SON-06 (P56) | Lógica pura: `g_ciego` 2 min yendo y viniendo (6 s en falla, 5 s bien); reabrir por orden entre dos; 55 s sin `g_ciego` y otra vez; luego 61 s y otra vez | Un solo `ciego` hasta pasar los 60 s; la válvula cierra en cada `g_ciego`; `visibilidad` sigue a `g_ciego` sin retraso; tras 61 s, un `ciego` nuevo | Un segundo `ciego` antes de 60 s; la válvula sin cerrar; `visibilidad` retrasada | host |
 | FR-SON-05 | Lógica pura: `casa_cerrada` × número de sondas activas en falla (0–8) × referencia (ok/falla) × estado de la válvula | Cierre solo con `casa_cerrada`=true y (≥ 2 en falla o referencia en falla); `bloqueo_fuga` sin cambio; V25 rechaza la reapertura | Cierre con 1 sonda en falla; cierre con `casa_cerrada`=false; reapertura con `g_ciego` | host |
 | FR-SON-05 | ABIERTA, **broker apagado y Wi-Fi caído**; `casa_cerrada`=true; el banco abre los lazos 2 y 7 durante 6 s. Repetir con la referencia en falla. Repetir con `casa_cerrada`=false | Con true: IN1 en alto a 5 s + 500 ms del segundo lazo (o de la referencia); `cerrada_por`=`sondas`. Con false: solo `falla_sonda`/`falla_vref`, sin movimiento | Cierre con false; esperar a la red; `bloqueo_fuga`=1 | bench |
 | FR-IO-04 | Manual: una corriente de 60 Hz conocida pasa por la pinza con N vueltas (transformador de 9 V CA y carga conocida; I medida con el multímetro), con N·I entre 5 y 25 A | Corriente publicada = N·I ± 1,5 A | Error mayor | manual |
