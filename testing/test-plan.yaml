@@ -3632,7 +3632,8 @@ tests:
     needs: [hosted-ci]
     expect: >
       FSD 0.8.20: planificador SNTP: principal sin respuesta y respaldo con ella → principal, respaldo, sincroniza; los dos
-      sin respuesta 5 min → alterna cada 30 s y pide cada ≤ 15 s; la resincronización empieza por el principal
+      sin respuesta 5 min → alterna cada 30 s y pide cada ≤ 15 s; la resincronización empieza por el principal. A-39 (26-dic): una
+      respuesta con hora anterior al build no cuenta como sincronización, se sigue pidiendo cada ≤ 15 s y se cambia de servidor
     impl: tests/host/test_hora_g6.c a5 (components/hora/hora.c)
     status: successful
     commit: 813643a
