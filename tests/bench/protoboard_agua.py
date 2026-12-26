@@ -515,6 +515,17 @@ class Banco:
         return True
 
 
+def anotar_firmware(b):
+    """Deja en el registro la versión que la ES32-A dice tener (campo `fw` de su `status` retenido)."""
+    if not b.mqtt:
+        b.nota("firmware de la ES32-A: NO LEÍDO (sin broker)")
+        return
+    b.mqtt.bombear(1.0)
+    st = _json((_ultimo_estado(b, "status") or (0, ""))[1])
+    fw = st.get("fw") if isinstance(st, dict) else None
+    b.nota(f"firmware de la ES32-A: {fw or 'NO LEÍDO (sin status retenido)'} (status: {st.get('estado', '?') if fw else '-'})")
+
+
 def preparar(b):
     for p in (PIN_IN1, PIN_IN2, PIN_RELE):
         b.pines.entrada(p, "pd")
@@ -768,13 +779,14 @@ PASOS_FP_IDA = """
   1. ES32-A: poner el cable puente de G a GPIO 6 (6.º pin de la columna derecha, USB hacia abajo, contando desde
      los dos 3V3: 3V3, 3V3, RST, IO4, IO5, IO6). Debe verse: valvula/state «abierta» en este registro.
   2. Cuando este registro diga «PASO: quita el puente», quitarlo de GPIO 6 (final perdido).
-  3. Cuando diga «PASO: corta el VDD de la Azul-2», desconectar el cable de VDD de la Azul-2 (la del centro,
-     columnas ~40–49; VDD es el primer pin de la placa, rotulado a la izquierda). Debe verse: «falla_adc 0x49».
+  3. Cuando diga «PASO: corta el VDD de la Azul-2»: sacar la punta del cable de VDD que está en la FUENTE de 3,3 V
+     (la otra punta se queda en la columna 40; NO se saca de la 40: el 18-dic cayó con corriente y reinició la Pi).
+     Dejarla en el aire sin tocar metal. Debe verse: «falla_adc 0x49».
   4. No tocar nada más hasta ver «=== resultado ===» (unos 4,5 min).
 """
 PASOS_FP_VUELTA = """
 === al terminar: devolver el banco a como estaba ===
-  - Azul-2: volver a conectar el cable de VDD. Debe verse: el escaneo I²C del nodo vuelve a ver 0x49.
+  - Fuente de 3,3 V: volver a meter la punta del cable de VDD de la Azul-2. Debe verse: el escaneo I²C del nodo vuelve a ver 0x49.
   - ES32-A: GPIO 6 sin puente. La válvula queda en FALLA: reiniciarla desde la laptop (no se toca ningún USB).
 """
 
@@ -1012,7 +1024,7 @@ def prueba_final_perdido(b):
                           "cierra por batería (V22), no por sondas; la causa (a) no queda aislada. Hay que dar tensión "
                           "(≥ 12,2 V) a A2 de la Azul-3 o presencia de red antes de correr esto (decisión del PM)"]
         # 3 · pérdida del final
-        if _confirmar(b, "PASO 2 de 2: mano en el cable de VDD de la Azul-2 (columna 40). Al pulsar Enter te pido quitar el "
+        if _confirmar(b, "PASO 2 de 2: mano en la punta del VDD de la Azul-2 que está en la FUENTE de 3,3 V (no en la columna 40). Al pulsar Enter te pido quitar el "
                          "puente G→GPIO 6 y, desde que lo quites, tienes 60 s para cortar VDD (parte de la medición)") is None:
             return None, [_SIN_TERMINAL]
         b.nota("PASO: quita el puente (final perdido)")
@@ -1025,7 +1037,7 @@ def prueba_final_perdido(b):
         t_perdida = _ev_t(*mm)
         b.nota(f"final perdido a t={t_perdida - b.t0:.1f} s (movimiento_manual)")
         # 4 · la causa
-        b.nota("PASO: corta el VDD de la Azul-2 (tope 60 s desde la pérdida)")
+        b.nota("PASO: saca el VDD de la Azul-2 por el lado de la FUENTE (tope 60 s desde la pérdida)")
         cc = _esperar(b, max(1.0, t_perdida + CAUSA_MAX_S - time.monotonic()),
                       lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
                                     if m["topic"] == f"{b.base}/evento" and m["t"] >= t_perdida
@@ -1316,6 +1328,7 @@ def main(argv=None):
             print(f"sin broker en {a.broker}: {e} — se sigue sin MQTT")
             mqtt = None
     b = Banco(a, pines, bus, mqtt)
+    anotar_firmware(b)
     if a.prueba == "fase2":
         print(PASOS_FASE2_IDA, flush=True)
         if not a.cables_listos and sys.stdin.isatty():

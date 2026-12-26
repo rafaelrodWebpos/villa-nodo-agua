@@ -38,6 +38,7 @@ def dejar_operativo(tb, slot, nodo, c, tmp_dir, aprovisionar, esperar_lineas, su
     except BaseException:
         apagar_banco(tb, ap_on, broker_on)
         raise
+    c.note(f"- firmware de la ES32-A (status retenido): {json.loads(ret[-1]['payload']).get('fw') or 'NO LEÍDO'}", "")
     c.note("- ES32-A en OPERATIVO; AP y broker del banco ENCENDIDOS (se apagan con `--apagar`)", "")
     return nodo
 
