@@ -72,6 +72,9 @@ Cuando el sistema deja de ver algo y toma una medida de seguridad, o vuelve a ve
 | Las sondas vuelven a leer bien y el agua sigue cerrada | «Ya puedo leer las sondas de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
 | Dos o más sondas de fuga sin lectura, con la casa abierta | «No tengo visibilidad de dos o más sondas de fuga; por ahora solo aviso y sigo vigilando con las que queden hasta que se revisen sus cables.» |
 | Una sola sonda de fuga sin lectura, con el agua cerrada por las sondas | «No tengo visibilidad de una sonda de fuga; por seguridad mantengo el agua cerrada hasta que alguien revise y pida abrirla.» |
+| La falla de las sondas terminó, con la casa abierta o con el agua cerrada por una orden (solo al teléfono) | «Las sondas de agua ya se leen bien.» |
+
+Las dos buenas noticias («Ya puedo leer…» y «ya se leen bien») llegan al teléfono cuando las sondas llevan 10 minutos seguidos sin falla, y como mucho una vez por hora. Si el agua se cerró por una falla muy corta de las sondas, «Ya puedo leer…» llega enseguida.
 
 ## Si no llega ningún aviso
 - Si el panel de Home Assistant no muestra el estado del agua o el nodo figura «sin conexión», es probable que haya caído la red, el servidor o la corriente. **El nodo sigue protegiendo solo** y cuando vuelva la conexión manda lo que pasó (con la hora en que ocurrió).

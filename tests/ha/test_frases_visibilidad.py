@@ -315,3 +315,19 @@ def test_la_tablet_pone_la_lista_debajo_de_la_frase():
     assert _tablet(F, T0 + 60, fila=7, tapadas=["Una.", "Dos."]) == base + "\n\nAdemás:\n\n- Una.\n- Dos."
     assert _tablet(F, T0 + 60, fila=7, tapadas=[]) == base and "Además" not in base
     assert _tablet("", T0 + 60, fila=0, tapadas=["Una."]) == ""
+
+
+def test_la_buena_noticia_va_al_telefono_una_vez_y_la_tablet_queda_vacia():
+    ha, texto = Ha(), fv.buena_noticia()
+    fin = {"id": None, "causa": None, "frase": "", "episodio": 5, "t": 1, "callada": False, "aviso": ""}
+    ha.llega(fin)
+    assert ha.mensajes == []
+    for _ in range(2):                                   # el broker reentrega el retenido
+        ha.llega({**fin, "episodio": 6, "aviso": texto})
+    assert len(ha.mensajes) == 1 and texto in str(ha.mensajes[0])
+    assert ha.estado["sensor.agua_frase_visibilidad"] == ""
+    for malo in (None, 7, ["x"], ""):
+        ha.llega({**fin, "episodio": 7, "aviso": malo})
+    ha.llega({k: v for k, v in fin.items() if k != "aviso"} | {"episodio": 8})      # un hub anterior
+    ha.llega({**fin, "episodio": 9, "aviso": texto, "callada": True})
+    assert len(ha.mensajes) == 1

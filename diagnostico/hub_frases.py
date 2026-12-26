@@ -244,8 +244,8 @@ class Hub:
 
 
 def _sospechar(n):
-    """Tras arrancar o perder el broker: con una causa puesta, lo visto y lo retenido dejan de ser prueba."""
-    if n["previo"] and n["previo"]["id"] is not None:
+    """Tras arrancar o perder el broker: con una causa puesta o una buena noticia pendiente, lo visto y lo retenido dejan de ser prueba."""
+    if n["previo"] and (n["previo"]["id"] is not None or n["previo"].get("falla_sonada")):
         n.update(por_probar=True, rancio=True, vivo=None, vistos=set())
 
 
@@ -271,14 +271,14 @@ def _sin_buena_noticia(n, salida, previo):
         if sal == anterior["id"]:
             salida = {**anterior, "activas": salida["activas"], "tapadas": salida["tapadas"]}
             previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"],
-                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde", "avisadas") if k in viejo}}
+                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde", "avisadas", "falla_sonada", "aviso") if k in viejo}}
             return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
         x = fv.frases()[sal]
         salida = {**salida, "id": sal, "causa": x["causa"], "frase": x["frase"], "agua_abierta": False, "callada": False}
         k = "1" if sal == 1 else f"13:{salida['sonda']}" if salida.get("sonda") else None      # la que sonó es esta, no la 2 ni la 12
         avisadas = fv.anotar(viejo.get("avisadas", {}), k, salida["episodio"]) if k else viejo.get("avisadas", {})
-        salida["avisadas"] = avisadas
-        previo = {**previo, "id": sal, "abierta": False, "callada": False, "avisadas": avisadas}
+        salida["avisadas"], salida["falla_sonada"] = avisadas, True
+        previo = {**previo, "id": sal, "abierta": False, "callada": False, "avisadas": avisadas, "falla_sonada": True}
     nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
@@ -290,7 +290,8 @@ def _sin_buena_noticia(n, salida, previo):
     anterior = n["ultima"]
     tapadas = list(dict.fromkeys([*viejo["tapadas"], *salida["tapadas"]]))
     cambia_agua = salida["agua_abierta"] != viejo["abierta"] and "valvula/state" not in n["vistos"]
-    buena = salida["id"] == 11 and not salida["callada"]          # «ya puedo leer» por Telegram: solo con todo visto
+    # una buena noticia nueva por Telegram (la 11 o `aviso`): solo con todo visto
+    buena = (salida["id"] == 11 or salida.get("aviso")) and not salida["callada"] and salida["episodio"] != viejo["episodio"]
     if salida["id"] == viejo["id"] and not cambia_agua and not buena:
         salida, previo = {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
         return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo      # `t` cambia cada segundo

@@ -975,10 +975,10 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "avisadas"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "otra_desde", "cierre_sonado",
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
                                      "avisadas"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
@@ -1738,6 +1738,101 @@ class LecturaBuena(unittest.TestCase):
             o, p = fv.evaluar(self.BIEN, p, t + s, espera_buena=120)
             suena += [s] if o and o["id"] == 11 and not o["callada"] else []
         self.assertEqual(suena, [120])
+
+
+class SondasLeenBien(unittest.TestCase):
+    """«Las sondas de agua ya se leen bien.»: la falla sonó en el teléfono y termina sin que aplique la 11 (Rafael, 26-dic)."""
+    ABIERTA = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+    ORDEN = (CERRADA, valv("cerrada", "orden"), ParpadeoLento.VIS)
+    DOS, BIEN = ParpadeoLento.DOS, ParpadeoLento.BIEN
+    FUGA = (CERRADA, valv("cerrada", "fuga", bloqueo_fuga=True), ParpadeoLento.VIS)
+
+    def oye(self, *tramos, previo=None, t=100, **k):
+        """Lo que oye el teléfono, como lo reenvía HA: [(id o "bien", segundo)]."""
+        p, oido, ult = previo, [], None
+        for est, dura in tramos:
+            for _ in range(dura):
+                o, p = fv.evaluar(est, p, t, **k)
+                if o and (o["frase"] or o["aviso"]) and not o["callada"] and o["episodio"] != ult:
+                    ult = o["episodio"]
+                    self.assertFalse(o["frase"] and o["aviso"])
+                    oido.append((o["id"] or "bien", t))
+                t += 1
+        self.p, self.t = p, t
+        return oido
+
+    def test_casa_abierta_y_agua_cerrada_por_una_orden(self):
+        for casa, falla in ((self.ABIERTA, 12), (self.ORDEN, 1)):
+            oido = self.oye((estado(*casa, *self.DOS), 30), (estado(*casa, *self.BIEN), 9000))
+            self.assertEqual([i for i, _ in oido], [falla, "bien"])
+            self.assertEqual(oido[1][1], 100 + 30 + 600)
+
+    def test_en_la_tablet_el_episodio_termina_como_siempre(self):
+        self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN), 599))
+        o, _ = fv.evaluar(estado(*self.ABIERTA, *self.BIEN), self.p, self.t + 1)
+        self.assertEqual((o["id"], o["frase"], o["aviso"], o["callada"]), (None, "", "Las sondas de agua ya se leen bien.", False))
+
+    def test_una_falla_que_nunca_sono_no_da_buena_noticia(self):
+        self.assertEqual(self.oye((estado(*self.ABIERTA, *self.DOS), 8), (estado(*self.ABIERTA, *self.BIEN), 5000)), [])
+        self.assertEqual(self.oye((estado(*self.ABIERTA, *self.BIEN), 5000)), [])
+
+    def test_solo_el_nivel_de_la_cisterna_no_habla_de_las_sondas(self):
+        oido = self.oye((estado(*self.ABIERTA, *self.BIEN, ("nivel_invalido", {"v": True})), 30), (estado(*self.ABIERTA, *self.BIEN), 5000))
+        self.assertEqual([i for i, _ in oido], [9])
+
+    def test_una_fuga_durante_la_espera(self):
+        bien = estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (bien, 300), (estado(*self.FUGA, *self.BIEN), 5000), (bien, 700))
+        self.assertEqual([i for i, _ in oido], [12, 7, "bien"])
+        self.assertEqual(oido[2][1], 100 + 30 + 300 + 5000 + 600)
+
+    def test_nunca_con_bateria_critica_u_otra_falla_activa(self):
+        otras = ((("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"})), (("nivel_invalido", {"v": True}),),
+                 (sonda(5, "corto"),), (("visibilidad", {"vref": "falla", "lector": "ok", "ciego": False}),),
+                 (("visibilidad", {"vref": "ok", "lector": "falla", "ciego": False}),),
+                 (("visibilidad", {"vref": "sin_dato", "lector": "sin_dato", "ciego": False}),))
+        for otra in otras:
+            with self.subTest(otra=otra):
+                oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN, *otra), 5000))
+                self.assertNotIn("bien", [i for i, _ in oido])
+
+    def test_de_casa_abierta_a_cerrada_por_las_sondas_durante_la_espera(self):
+        cierre = estado(*ParpadeoLento.CIERRE, *self.BIEN)
+        for falla in (0, 30):
+            oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN), 300),
+                            *([(estado(*ParpadeoLento.CIERRE, *self.DOS), falla)] if falla else []), (cierre, 9000))
+            self.assertEqual([i for i, _ in oido], [12, 1, 11] if falla else [12, 11])
+
+    def test_de_cerrada_por_las_sondas_a_abierta_durante_la_espera(self):
+        mal, cierre = estado(*ParpadeoLento.CIERRE, *self.DOS), estado(*ParpadeoLento.CIERRE, *self.BIEN)
+        for antes, espera in ((300, ["bien"]), (700, [11])):
+            oido = self.oye((mal, 30), (cierre, antes), (estado(*self.ABIERTA, *self.BIEN), 9000))
+            self.assertEqual([i for i, _ in oido], [1, *espera])
+
+    def test_30_s_y_30_s_y_el_peor_ritmo_con_la_casa_abierta_durante_3_h(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        self.assertEqual([i for i, _ in self.oye(*[(mal, 30), (bien, 30)] * 180)], [12] * 3)
+        for m, b in ((13, 601), (30, 610)):
+            ts = [t for _, t in self.oye(*[(mal, m), (bien, b)] * (10800 // (m + b)))]
+            self.assertLessEqual(max(sum(a <= x < a + 3600 for x in ts) for a in ts), 4)
+
+    def test_tras_la_buena_noticia_la_falla_vuelve_a_sonar(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((mal, 30), (bien, 610), (mal, 1200))
+        self.assertEqual([i for i, _ in oido], [12, "bien", 12])
+        self.assertLess(oido[2][1] - (100 + 30 + 610), 60)
+
+    def test_un_reinicio_del_hub_no_la_pierde_ni_la_repite(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        self.oye((mal, 30), (bien, 300))
+        for espera in (["bien"], []):                             # a mitad de la espera; y cuando ya salió
+            ret = json.loads(json.dumps(fv._salida(self.p, self.p["activas"], TABLA, self.t)))
+            self.assertEqual([i for i, _ in self.oye((bien, 5000), previo=fv.previo_desde_retenido(ret), t=self.t)], espera)
+
+    def test_el_texto_no_dice_como_esta_el_agua(self):
+        t = fv.buena_noticia()
+        self.assertNotRegex(t, r"(?i)abiert|cerrad|cierr|abr|\d|_|\{")
+        self.assertTrue(t.endswith(".") and t.count(".") == 1 and len(t) <= 260)
 
 
 if __name__ == "__main__":

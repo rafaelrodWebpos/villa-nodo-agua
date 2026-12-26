@@ -459,6 +459,24 @@ class LecturaBuena(unittest.TestCase):
             self.assertEqual(h.espera_buena({"HUB_LECTURA_BUENA_S": texto}), s, texto)
         self.assertEqual(h.espera_buena({}), 600)
 
+    def test_sondas_leen_bien_espera_a_verlo_todo_y_sale_una_vez(self):
+        b = Banco().arrancado(*SECO, ("config/state", {"casa_cerrada": False}), self.VIS, *DOS_SIN)
+        self.vive(b, 60)
+        for n in (1, 2):
+            b.llega(f"fuga/{n}", {"estado": "seca"})
+        self.vive(b, 300)
+        b.hub.al_desconectar()
+        b.hub.al_suscribir()
+        faltan = [m for m in (*SECO, ("config/state", {"casa_cerrada": False}), self.VIS) if m[0] != "fuga/8"]
+        for m in faltan:
+            b.llega(*m)
+        self.vive(b, 1200)
+        avisos = lambda: {x["episodio"] for _, x in b.salidas if x.get("aviso") and not x["callada"]}
+        self.assertEqual(avisos(), set())
+        b.llega("fuga/8", {"estado": "seca"})
+        self.vive(b, 1200)
+        self.assertEqual(len(avisos()), 1)
+
 
 class Disco(unittest.TestCase):
     def setUp(self):
