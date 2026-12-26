@@ -1150,7 +1150,9 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-serial-monitor, nodo-io-montaje, dut-board]
     expect: >
       FSD 0.8.38 (P51): en OPERATIVO el banco congela el broker 8 s y en ese rato cambian dos veces visibilidad y una sonda; al soltarlo, cada retenido es el estado vigente en <= 5 s, sin reinicio
-    impl: null   # se escribe con el PR de firmware unido; se corre en el banco de la montaña
+    impl: "scripts/bench/candados.py abrir TC-PUB-A7 (tests/bench/protoboard_agua.py::prueba_pub_a7; host: tests/host/test_protoboard_agua.py)"
+    # 26-dic-2026: el freno es un puente TCP dentro del programa (decisión 1A del propietario): vive solo mientras mide, no instala
+    # nada, no toca el cortafuegos ni el broker. Se frena unos 16 s en vez de 8: la falla de sonda tarda 5 s (FR-SON-02).
     status: not_run
   - id: TC-FUG-A9
     shape: workflow
