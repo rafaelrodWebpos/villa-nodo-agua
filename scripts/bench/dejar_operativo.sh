@@ -9,7 +9,7 @@
 # Mismas precondiciones que tc_diag_a2.sh (candado libre, nadie en el panel, AP y broker apagados, SLOT2 idle).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/dejar_operativo.sh)" || exit 2   # A-41: banco restaurado y sin pasos viejos
 FW="${FW:-.fw-run}"
 IMAGEN="nodo-clima-piloto-dev:latest"
 SALIDA="${SALIDA:-${TMPDIR:-/tmp}/dejar_operativo.log}"
@@ -53,7 +53,7 @@ PRUEBAS=(tests/bench/test_operativo.py::test_dejar_operativo)
 [ "$MODO" = "--apagar" ] && PRUEBAS=(tests/bench/test_operativo.py::test_apagar)
 echo "corriendo $(date '+%F %T %z'); salida en $SALIDA"
 set +e
-flock -n "$LOCK" timeout 900 docker run --rm --network host -v "$PWD":/p -w /p \
+python3 scripts/bench/candados.py envolver scripts/bench/dejar_operativo.sh -- flock -n "$LOCK" timeout 900 docker run --rm --network host -v "$PWD":/p -w /p \
     -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
     /opt/bench-venv/bin/python -m pytest "${PRUEBAS[@]}" --firmware-dir "$FW" -p no:cacheprovider -q -rA --tb=short > "$SALIDA" 2>&1
 RC=$?

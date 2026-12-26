@@ -8,7 +8,7 @@
 # Ojo: JRN-01.0 borra la NVS (la ES32-A (SLOT2) queda en PORTAL, sin la configuración del banco).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/tc_diag_a2.sh)" || exit 2   # A-41: banco restaurado y sin pasos viejos
 FW=".fw-run"
 IMAGEN="nodo-clima-piloto-dev:latest"
 SALIDA="${SALIDA:-${TMPDIR:-/tmp}/tc_diag_a2.log}"
@@ -51,7 +51,7 @@ echo "precondiciones: OK"
 # 4 · correr (primer plano); las horas de la evidencia salen en hora de RD (§1.6)
 echo "corriendo $(date '+%F %T %z'); salida en $SALIDA"
 set +e
-flock -n "$LOCK" timeout 1200 docker run --rm --network host -v "$PWD":/p -w /p \
+python3 scripts/bench/candados.py envolver scripts/bench/tc_diag_a2.sh -- flock -n "$LOCK" timeout 1200 docker run --rm --network host -v "$PWD":/p -w /p \
     -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
     /opt/bench-venv/bin/python -m pytest tests/bench/test_medidor_reposo.py tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image \
     tests/bench/test_diag.py --firmware-dir "$FW" -p no:cacheprovider -q -rA --tb=short > "$SALIDA" 2>&1

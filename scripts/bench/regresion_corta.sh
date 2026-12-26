@@ -8,7 +8,7 @@
 #   FW=.fw-run/m-<commit> FW_VIEJO=.fw-run scripts/bench/regresion_corta.sh --check  # solo comprueba
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/regresion_corta.sh)" || exit 2   # A-41: banco restaurado y sin pasos viejos
 FW="${FW:-.fw-run}"
 FW_VIEJO="${FW_VIEJO:-}"
 IMAGEN="nodo-clima-piloto-dev:latest"
@@ -55,7 +55,7 @@ echo "precondiciones: OK"
 # 4 · correr (primer plano); las horas de la evidencia salen en hora de RD (§1.6)
 echo "corriendo $(date '+%F %T %z'); salida en $SALIDA"
 set +e
-flock -n "$LOCK" timeout 3600 docker run --rm --network host -v "$PWD":/p -w /p \
+python3 scripts/bench/candados.py envolver scripts/bench/regresion_corta.sh -- flock -n "$LOCK" timeout 3600 docker run --rm --network host -v "$PWD":/p -w /p \
     -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN -e FW_VIEJO "$IMAGEN" \
     /opt/bench-venv/bin/python -m pytest \
     tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image tests/bench/test_jrn01.py::test_jrn_01_1_portal_without_config \

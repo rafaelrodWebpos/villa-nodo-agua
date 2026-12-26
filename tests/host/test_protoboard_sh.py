@@ -38,6 +38,9 @@ class ProtoboardSh(unittest.TestCase):
         (self.tmp / "tests/bench").mkdir(parents=True)
         shutil.copy(RAIZ / "scripts/bench/protoboard.sh", self.tmp / "scripts/bench/")
         shutil.copy(RAIZ / "scripts/bench/verificar_corrida.py", self.tmp / "scripts/bench/")
+        shutil.copy(RAIZ / "scripts/bench/candados.py", self.tmp / "scripts/bench/")     # A-41, con una configuración vacía
+        (self.tmp / "testing/pruebas-fisicas").mkdir(parents=True)
+        (self.tmp / "testing/pruebas-fisicas/config.json").write_text('{"viejos": [], "piezas": {}, "firmware": {}, "restaurar": [], "comprobar": []}')
         (self.tmp / "scripts/ci/ids_nodo.py").write_text("")
         (self.tmp / "tests/bench/protoboard_agua.py").write_text("")
         (self.tmp / ".env").write_text("TESTBENCH_URL=http://banco.invalido:8080\n")

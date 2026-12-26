@@ -1,0 +1,218 @@
+{
+ "plan": "testing/test-plan.yaml",
+ "piezas": {
+  "ES32-A": {
+   "donde": "SLOT2, nodo-agua",
+   "desde": null
+  },
+  "ES32-1": {
+   "donde": "SLOT1, piloto, con el sensor SHT41",
+   "desde": null
+  },
+  "ES32-V": {
+   "donde": "SLOT3, seguridad",
+   "desde": null
+  },
+  "ET": {
+   "donde": "SLOT4, tablero, con conector de red",
+   "desde": null
+  },
+  "Azul-1": {
+   "donde": "ADS1115 0x48, sondas 1 a 4",
+   "desde": null
+  },
+  "Azul-2": {
+   "donde": "ADS1115 0x49, sondas 5 a 8",
+   "desde": null
+  },
+  "Azul-3": {
+   "donde": "ADS1115 0x4A, nivel, presión, batería y referencia",
+   "desde": null
+  },
+  "MCP4728": {
+   "donde": "placa roja del DAC, en el bus de la Pi",
+   "desde": null
+  },
+  "Fuente de 3,3 V": {
+   "donde": "alimenta las placas azules",
+   "desde": null
+  },
+  "Fuente de 12 V": {
+   "donde": "válvula, relé y optoacopladores",
+   "desde": null
+  },
+  "Medidor DAE": {
+   "donde": "AS200U-75P",
+   "desde": null
+  },
+  "Protoboard": {
+   "donde": "cables y puentes sin placa propia",
+   "desde": null
+  }
+ },
+ "firmware": {
+  "programa": [
+   "scripts/bench/protoboard.sh",
+   "leer_dac"
+  ],
+  "patron": "firmware de la ES32-A: (\\d\\S*)",
+  "commit": "-([0-9a-f]{7,40})(?:-|$)"
+ },
+ "restaurar": [
+  {
+   "programa": [
+    "scripts/bench/dejar_operativo.sh",
+    "--apagar"
+   ],
+   "puede_fallar": true
+  },
+  {
+   "programa": [
+    "scripts/bench/protoboard.sh",
+    "dac_cero"
+   ],
+   "espera": "dac_cero: PASA"
+  }
+ ],
+ "comprobar": [
+  {
+   "programa": [
+    "python3",
+    "scripts/bench/comprobar_reposo.py"
+   ],
+   "espera": "banco en reposo"
+  }
+ ],
+ "solo_en_corrida": {
+  "scripts/bench/protoboard.sh": [
+   "vbat_fija",
+   "vref_fija",
+   "nivel_fijo"
+  ],
+  "scripts/bench/diagnostico.sh": [
+   "TB-DIAG-NIV-01",
+   "TB-DIAG-NIV-02",
+   "TB-DIAG-NIV-03",
+   "TB-DIAG-NIV-06"
+  ]
+ },
+ "lanzadores_exentos": {
+  "scripts/bench/autodiagnostico_banco.sh": "solo lee; sirve justamente cuando el banco no está bien",
+  "scripts/bench/preparar_viaje.sh": "solo lee la Pi antes de apagar",
+  "scripts/bench/leer_udplog.sh": "solo lee el registro"
+ },
+ "viejos": [
+  {
+   "archivo": "tests/bench/protoboard_agua.py",
+   "lanzador": "scripts/bench/protoboard.sh",
+   "casos": [
+    "final_perdido",
+    "fase2",
+    "dae"
+   ],
+   "pruebas": [
+    "main",
+    "prueba_final_perdido"
+   ],
+   "falta": "final_perdido pide dos cosas con una mano en el cable y pone 60 s; fase2 junta varias acciones en un solo Enter; dae pide abrir la llave dentro de un tiempo"
+  },
+  {
+   "archivo": "tests/bench/diagnostico_banco.py",
+   "lanzador": "scripts/bench/diagnostico.sh",
+   "casos": [
+    "TB-DIAG-NIV-04",
+    "TB-DIAG-NIV-05",
+    "todo"
+   ],
+   "pruebas": [
+    "caso_04",
+    "caso_05",
+    "correr",
+    "main"
+   ],
+   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; NIV-05 corre contra un tiempo"
+  },
+  {
+   "archivo": "scripts/bench/medir_falla_adc.py",
+   "lanzador": "scripts/bench/medir_falla_adc.sh",
+   "casos": [
+    "*"
+   ],
+   "pruebas": [
+    "main"
+   ],
+   "falta": "pide agarrar el cable y sacarlo cuando salga un aviso: mantener contacto mientras se hace otra cosa"
+  },
+  {
+   "archivo": "tests/bench/test_jrn01_es.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "test_jrn_01_7_seco_y_rearme"
+   ],
+   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; dos acciones en un paso y tope de tiempo"
+  },
+  {
+   "archivo": "tests/bench/test_med_pulsos.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "test_tc_med_a4_conteo_y_persistencia"
+   ],
+   "falta": "pide desenchufar el USB-C, que no se pide nunca (el reinicio va por software)"
+  },
+  {
+   "archivo": "tests/bench/test_piezas_reales.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "_flotador_por_actos",
+    "_operador",
+    "test_tc_bom_b3_flotador_pegado",
+    "test_tc_flo_b1_flotador_real",
+    "test_tc_flo_b2_flotador_opto_cable_real",
+    "test_tc_niv_b1_lazo_4_20"
+   ],
+   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; varios juntan acciones y todos tienen un tope de 10 min"
+  },
+  {
+   "archivo": "tests/bench/test_pinza.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "_operador",
+    "test_tc_cic_a2_ciclado_valvula_cerrada",
+    "test_tc_io_a7_corriente_pinza"
+   ],
+   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; pasar el cable y encender la carga en el mismo paso, con tope"
+  },
+  {
+   "archivo": "tests/bench/test_senales_reales.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "_cm",
+    "_operador",
+    "_pregunta",
+    "_sesion",
+    "paso",
+    "test_tc_bom_b4_rele_real",
+    "test_tc_med_b2_medidor_real",
+    "test_tc_niv_b2_nivel_real_cable_10m",
+    "test_tc_pre_b1_presion_real_cable_8m",
+    "test_tc_son_b1_sonda_real_cable_20m",
+    "test_tc_val_b1_valvula_real_cable_10m"
+   ],
+   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; varios juntan acciones y todos tienen un tope de 10 min"
+  },
+  {
+   "archivo": "tests/bench/test_son_vref.py",
+   "lanzador": null,
+   "casos": [],
+   "pruebas": [
+    "test_tc_io_a6_ads_desconectado"
+   ],
+   "falta": "no dice qué cable ni dónde está, y tiene un tope de 5 min"
+  }
+ ]
+}

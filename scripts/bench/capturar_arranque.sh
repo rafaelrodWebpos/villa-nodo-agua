@@ -14,7 +14,7 @@ ENV_FILE="${ENV_FILE:-./.env}"
 set -a; . "$ENV_FILE"; set +a
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 [ -n "${TESTBENCH_TOKEN:-}" ] || fallo ".env sin TESTBENCH_TOKEN"
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/capturar_arranque.sh)" || exit 2   # A-41: banco restaurado y sin pasos viejos
 exec 9>"$LOCK"
 flock -n 9 || fallo "el candado del banco está tomado"
-exec python3 -I scripts/bench/capturar_arranque.py "$@"
+exec python3 scripts/bench/candados.py envolver scripts/bench/capturar_arranque.sh -- python3 -I scripts/bench/capturar_arranque.py "$@"

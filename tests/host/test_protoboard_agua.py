@@ -609,6 +609,14 @@ def _enters_en(*tiempos, eof_a=None):
     return hacer
 
 
+_notas = []
+pa.anotar_firmware(types.SimpleNamespace(mqtt=None, nota=_notas.append))
+check("NO LEÍDO" in _notas[-1], f"sin broker la versión debía quedar como no leída: {_notas}")
+_mq = _MqttFP(Reloj())
+_mq._pub("status", {"estado": "online", "fw": "1.2.3"}, True)
+pa.anotar_firmware(types.SimpleNamespace(mqtt=_mq, base=_mq.base, nota=_notas.append))
+check("1.2.3" in _notas[-1], f"no anotó la versión del status: {_notas}")
+
 (_r, _f), _m, _ = _correr_fp()
 check(_r is True and _f == [], f"corrida de final perdido buena: {_r} {_f}")
 check(_m.config["casa_cerrada"] is False, "no devolvió casa_cerrada a 0 al terminar")

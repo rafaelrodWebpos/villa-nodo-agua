@@ -25,7 +25,7 @@ import select
 import sys
 import time
 
-from protoboard_agua import DAC, MCP4728_DIR, MQTT, SHUNT_OHM, BusI2C
+from protoboard_agua import DAC, MCP4728_DIR, MQTT, SHUNT_OHM, BusI2C, una_sola_en_la_pi
 
 MA_NORMAL = 12.0           # 1,8 V en el shunt: nivel válido a mitad de rango
 MA_ALTO = 21.0             # 3,15 V: > 20,5 mA (FR-NIV-02)
@@ -232,6 +232,9 @@ def main(argv=None):
     p.add_argument("--id-corrida", required=True,
                    help="A-21 §6.1: id de esta corrida (hora de inicio + commit); viaja DENTRO del JSON para que la laptop rechace un archivo viejo")
     a = p.parse_args(argv)
+    if not una_sola_en_la_pi():
+        print("NO SE PUEDE MEDIR: otra prueba sigue corriendo en la Pi")
+        return 2
     casos = sorted(CASOS) if a.caso == "todo" else [a.caso]
     out = []
     for c in casos:

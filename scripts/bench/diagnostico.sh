@@ -36,7 +36,7 @@ fi
 
 [ -n "$BASE" ] || fallo "sin BASE ni DUT_MAC en .env: el diagnóstico necesita el broker"
 
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/diagnostico.sh "$CASO")" || exit 2   # A-41: banco restaurado y sin pasos viejos
 exec 9>"$LOCK"
 flock -n 9 || fallo "el candado del banco está tomado"
 
@@ -53,7 +53,8 @@ REMOTO="/tmp/diagnostico_banco-$ID.json"
 scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py tests/bench/diagnostico_banco.py "$DESTINO:/tmp/"
 ARGS=("$CASO" --base "$BASE" --id-corrida "$ID" --salida "$REMOTO" "$@")
 set +e
-ssh -t "${SSHO[@]}" "$DESTINO" "cd /tmp && python3 /tmp/diagnostico_banco.py $(printf "%q " "${ARGS[@]}")"
+python3 scripts/bench/candados.py envolver scripts/bench/diagnostico.sh "$CASO" -- \
+  ssh -t "${SSHO[@]}" "$DESTINO" "cd /tmp && python3 /tmp/diagnostico_banco.py $(printf "%q " "${ARGS[@]}")"
 RC=$?
 set -e
 if ! scp -q "${SSHO[@]}" "$DESTINO:$REMOTO" "$LOCAL"; then
