@@ -94,3 +94,13 @@ void hora_sincronizada(hora_sntp_t *h, int64_t ahora_ms)
     h->respaldo = false;
     h->ref_ms = ahora_ms;
 }
+
+bool hora_respuesta(hora_sntp_t *h, int64_t ahora_ms, int64_t reloj, int64_t build)
+{
+    if (!hora_es_valida(true, reloj, build)) {
+        h->sincronizado = false;            /* el reloj ya quedó con la hora mala: no esperar 1 h */
+        return false;
+    }
+    hora_sincronizada(h, ahora_ms);
+    return true;
+}

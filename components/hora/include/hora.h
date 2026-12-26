@@ -42,5 +42,10 @@ unsigned hora_tick(hora_sntp_t *h, int64_t ahora_ms);
 void hora_red_lista(hora_sntp_t *h);
 /* ¿Al respaldo (HORA_RESPALDO) la petición de este intento? (FR-TIME-A2) */
 bool hora_al_respaldo(const hora_sntp_t *h);
-/* El servidor respondió y el reloj quedó puesto. */
+/* El servidor respondió con una hora buena y el reloj quedó puesto. */
 void hora_sincronizada(hora_sntp_t *h, int64_t ahora_ms);
+/* Llegó una respuesta SNTP y el reloj quedó en `reloj` (A-39). Solo cuenta como sincronización si no es anterior
+ * a la fecha de build (FR-TIME-02); si lo es, o si la fecha de build no se entiende, el nodo queda sin hora y el
+ * intento sigue: se pide en cada tick y, a los 30 s, se cambia de servidor (FR-TIME-06, FR-TIME-A2).
+ * Devuelve true si la hora vale. */
+bool hora_respuesta(hora_sntp_t *h, int64_t ahora_ms, int64_t reloj, int64_t build);
