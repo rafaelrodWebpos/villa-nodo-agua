@@ -465,6 +465,18 @@ class Fondo(Base):
             self.assertEqual(c.terminar(pr, 0.2), (False, None, ""))
         self.assertIsNotNone(pr.poll())
 
+    def test_mira_que_no_coincide_para_sin_mover_nada(self):
+        mira = {k: v for k, v in paso(id="mira", verbo="mira").items() if k != "deshacer"}
+        self.guardar(ficha(secuencia=[{"firmware": True}, {"paso": mira}, {"paso": paso()}, prog("mide")]))
+        for entrada, resultado, rc in (("\nN\n", "NO SE PUDO MEDIR", 2), ("\n", "CORTADA", 2)):   # escribe N, o cierra la ventana
+            r = self.cli("correr", "TC-X-1", entrada=entrada)
+            self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+            self.assertEqual(self.historial()[-1]["resultado"], resultado)
+            self.assertTrue(self.historial()[-1]["banco_restaurado"])
+            self.assertNotIn("PASO 2", r.stdout)
+            self.assertNotIn("DEJAR COMO ESTABA", r.stdout)
+        self.assertIn("escribe N", r.stdout)
+
     def test_reglas_de_la_ficha(self):
         def malos(*sec):
             return "\n".join(C.revisar_ficha(C.Repo(self.r), ficha(secuencia=[{"firmware": True}, *sec]), "TC-X-1"))

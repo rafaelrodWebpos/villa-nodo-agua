@@ -8,7 +8,8 @@ ultima_pasada:
   fuente: test-results/diagnostico/20261222T232843Z-TB-DIAG-NIV-04-d277975.json
 descripcion:
   - "Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1."
-  - Es 1 paso y al final 1 para dejarlo como estaba. No tiene tiempo máximo.
+  - "Son 2 pasos (el primero solo de mirar) y al final 1 para dejarlo como estaba. Ninguno tiene tiempo máximo."
+  - Si en el paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
   - El programa graba un minuto normal antes de pedirte el paso, ve solo que la placa dejó de responder y graba un minuto más.
 codigo: [components/es, components/proteccion, components/diagnostico, components/publicador, main/proteccion_tarea.c, main/publicador_tarea.c]
 piezas: [ES32-A, Azul-3, MCP4728, Protoboard]
@@ -17,6 +18,13 @@ secuencia:
     espera: "vbat_fija: PASA"
   - programa: [scripts/bench/dejar_operativo.sh]
   - firmware: true
+  - paso:
+      id: mira-sda
+      verbo: mira
+      que: el pin impreso «SDA» de la Azul-3, sin tocar
+      pieza: Azul-3
+      posicion: "columna 55 de la protoboard, el 4.º pin contando desde VDD (columna 52)"
+      debes_ver: hay un cable largo y un puente corto que va a la columna 56, debajo del pin impreso «ADDR»
   - fondo:
       programa: [scripts/bench/diagnostico.sh, TB-DIAG-NIV-04]
       espera: "PASA TB-DIAG-NIV-04"

@@ -36,6 +36,8 @@ secuencia:
 El paso no admite tope de tiempo. Los programas corren sin teclado: no pueden pedir nada. Lo que tenga que pasar a la vez se monta
 antes o se hace por software.
 
+Un paso con `verbo: mira` no mueve nada. Si lo que se ve no coincide, se escribe N y Enter: la prueba para y no se pide ningún paso más.
+
 Si hay que medir mientras se hace el paso, el programa va de fondo. El paso sale cuando el programa imprime `LISTO-PARA-LAS-MANOS`, y es
 el programa el que detecta lo que hizo la mano. `tope_min` cuenta solo cuando ya no hay más pasos:
 

@@ -53,6 +53,10 @@ class Cortado(Exception):
     pass
 
 
+class NoCoincide(Exception):
+    """En un paso «mira» no se vio lo que la ficha dice: se para antes de mover nada más."""
+
+
 class Error(Exception):
     pass
 
@@ -466,9 +470,11 @@ class Corrida:
         if sys.stdin.isatty():
             import termios
             termios.tcflush(sys.stdin, termios.TCIFLUSH)      # un Enter de más no adelanta el paso siguiente
-        if not sys.stdin.readline():
+        linea = sys.stdin.readline()
+        if not linea:
             raise Cortado("se cerró la ventana")
-        self.log.write(f"  Enter a las {ahora()}\n")
+        self.log.write(f"  {linea.strip()[:20]} Enter a las {ahora()}\n")
+        return linea.strip().lower()
 
     def lanzar(self, p):
         self.log.write(f"$ {' '.join(p['programa'])}\n")
@@ -530,7 +536,10 @@ class Corrida:
         self.decir(f"  Debes ver: {p['debes_ver']}")
         if coletilla:
             self.decir(f"  {coletilla}")
-        self.enter("Suelta y pulsa Enter (sin límite de tiempo): ")
+        if p["verbo"] != "mira":
+            self.enter("Suelta y pulsa Enter (sin límite de tiempo): ")
+        elif self.enter("Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: "):
+            raise NoCoincide(p["que"])
 
     def restaurar(self):
         """Lo automático, lo que hay que deshacer a mano y la comprobación. True si el banco quedó restaurado."""
@@ -661,6 +670,8 @@ def correr(repo, id_, pedida):
                     break
         except Cortado as e:
             resultado, porque = "CORTADA", str(e)
+        except NoCoincide as e:
+            resultado, porque = "NO SE PUDO MEDIR", f"lo que se ve no coincide con el paso «mira»: {e}"
         except Exception as e:      # noqa: BLE001 — pase lo que pase, se restaura y se anota
             resultado, porque = "NO SE PUDO MEDIR", f"{type(e).__name__}: {e}"
         c.interrumpible = False

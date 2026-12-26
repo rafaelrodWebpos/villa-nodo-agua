@@ -493,23 +493,33 @@ class _PinesFP:
 
 
 class _MqttFP:
-    """Nodo falso detrás del broker: la batería sale de lo que la Pi puso en A2; `mano_s` = cuándo saca el operador el cable de IO6;
-    `ref_s` = cuándo se ve la falla de la referencia, contado desde la pérdida (None = nunca salió el cable de A3)."""
+    """Nodo falso detrás del broker: la batería y las sondas salen de lo que la Pi puso en los canales B y D del DAC.
+    `mano_s` = cuándo saca el operador el cable de IO6, contado desde LISTO. `cable_d` False = el cable de D no hace contacto;
+    `pegadas` = las sondas no vuelven a «seca»; `falla_s` = cuánto tarda la falla (FR-SON-02: 5 s)."""
 
-    def __init__(self, reloj, base="b/z/n", cierre=90.0, causa="bateria", mano_s=20.0, ref_s=-5.0, obedece=True, casa=False, bus=None,
-                 ref_antes=False, cp=None):
+    def __init__(self, reloj, base="b/z/n", cierre=90.0, causa="bateria", mano_s=20.0, obedece=True, casa=False, bus=None,
+                 cp=None, cable_d=True, pegadas=False, falla_s=5.0, cable_se_suelta=False):
         self.reloj, self.base, self.cierre, self.causa, self.bus = reloj, base, cierre, causa, bus
-        self.mano, self.ref_s, self.obedece, self.cp = reloj.ahora + mano_s, ref_s, obedece, cp or causa
-        self.msgs, self.t_perdida, self.hechos, self.bat, self.t_config = [], None, set(), None, []
+        self.mano_s, self.mano, self.obedece, self.cp = mano_s, None, obedece, cp or causa
+        self.cable_d, self.pegadas, self.falla_s, self.suelta = cable_d, pegadas, falla_s, cable_se_suelta
+        self.msgs, self.t_perdida, self.hechos, self.bat, self.t_config, self.t_corto = [], None, set(), None, [], None
+        self.fallas = []
         self.config = {"casa_cerrada": casa}
         self._pub("config/state", dict(self.config), True)
         self.msgs[0]["t"] = 0.0
-        self._pub("visibilidad", {"vref": "falla" if ref_antes else "ok"}, True)
         self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
+        self._sondas("seca")
+
+    def _sondas(self, estado):
+        for n in range(1, 9):
+            self._pub(f"fuga/{n}", {"estado": estado}, True)
 
     def _pub(self, sub, obj, retain=False):
         self.msgs.append({"t": self.reloj.ahora, "topic": f"{self.base}/{sub}",
                           "payload": json.dumps(obj) if not isinstance(obj, str) else obj, "retain": retain})
+
+    def listo(self):
+        self.mano = self.reloj.ahora + self.mano_s
 
     def bombear(self, espera=0.0):
         self.reloj.sleep(espera)
@@ -520,13 +530,21 @@ class _MqttFP:
             self.bat = bat
             self._pub("bateria", {"v": vb, "estado": bat}, True)
             self._pub("red", "ausente", True)
-        if self.t_perdida is None and r >= self.mano:
+        corto = bool(self.bus and self.bus.v_d == 0.0 and self.cable_d and not (self.suelta and self.mano))
+        if corto and self.t_corto is None:
+            self.t_corto = r
+            self._sondas("corto")
+        if not corto and self.t_corto is not None and not self.pegadas:
+            self.t_corto = None
+            self._sondas("seca")
+        if corto and r - self.t_corto >= self.falla_s and self.t_corto not in self.fallas:
+            self.fallas.append(self.t_corto)
+            for n in range(1, 9):
+                self._pub("evento", {"tipo": "falla_sonda", "sonda": n, "clase": "corto", "edad_s": 0})
+        if self.t_perdida is None and self.mano is not None and r >= self.mano:
             self.t_perdida = r
             self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
             self._pub("valvula/state", {"estado": "desconocida", "cerrada_por": "ninguno"}, True)
-        if "ref" not in self.hechos and self.causa == "sondas" and self.ref_s is not None and r >= self.mano + self.ref_s:
-            self.hechos.add("ref")
-            self._pub("visibilidad", {"vref": "falla"}, True)
         if self.t_perdida:
             for clave, dt, sub, obj in (("cierra", self.cierre, "valvula/state", {"estado": "cerrando", "cerrada_por": self.cp}),
                                         ("fv1", self.cierre + 30, "evento", {"tipo": "falla_valvula", "edad_s": 0}),
@@ -538,7 +556,7 @@ class _MqttFP:
 
     def publicar(self, topic, payload):
         d = json.loads(payload)
-        if topic.endswith("config/set") and (self.obedece or not d["v"]):
+        if topic.endswith("config/set"):
             self.config[d["param"]] = bool(d["v"])
             self.t_config.append((self.reloj.ahora, d["v"]))
             self._pub("config/state", dict(self.config), True)
@@ -552,7 +570,7 @@ class _BusFP:
     """MCP4728 falso: guarda la tensión del canal B (Multi-Write, ganancia ×1 o ×2)."""
 
     def __init__(self):
-        self.v_b = 0.0
+        self.v_b, self.v_d, self.d, self.reloj = 0.0, None, [], None    # v_d None = canal D apagado
         self.escrituras, self.voltios = [], []
 
     def responde(self, addr):
@@ -564,6 +582,9 @@ class _BusFP:
         if d[0] & 0xFE == 0x42:
             self.v_b = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
             self.voltios.append(self.v_b)
+        if d[0] & 0xFE == 0x46:
+            self.v_d = None if d[1] & 0x60 else float((d[1] & 0x0F) << 8 | d[2])
+            self.d.append((self.reloj.ahora if self.reloj else 0, self.v_d))
 
 
 def _correr_fp(causa="bateria", con_bus=True, **kw):
@@ -573,12 +594,18 @@ def _correr_fp(causa="bateria", con_bus=True, **kw):
     pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
     try:
         bus = _BusFP() if con_bus else None
+        if bus:
+            bus.reloj = rel
         mq = _MqttFP(rel, bus=bus, causa=causa, **kw)
         pines = _PinesFP(rel, mq)
         b = pa.Banco(types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B", vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
                                            i2c="/dev/i2c-1", causa=causa), pines, bus, mq)
         dicho = []
-        pa.print = lambda *x, **k: dicho.append(" ".join(map(str, x)))
+        def _imprime(*x, **k):
+            dicho.append(" ".join(map(str, x)))
+            if x == ("LISTO-PARA-LAS-MANOS",):
+                mq.listo()
+        pa.print = _imprime
         return pa.prueba_final_perdido(b), mq, bus, dicho
     finally:
         pa.print = lambda *a, **k: None
@@ -604,21 +631,31 @@ for _c in ("bateria", "sondas"):
     check(_r is True and any("subió a los" in x for x in _f), f"{_c}: cierre a 60 s no falló: {_f}")
     (_r, _f), _, _, _ = _correr_fp(_c, cp="fuga")
     check(_r is True and any("cerrada_por" in x for x in _f), f"{_c}: cerrar por otra causa no falló: {_f}")
-    (_r, _f), _, _, _ = _correr_fp(_c, obedece=False)
-    check(_r is None and "no llegó en 60 s" in _f[0], f"{_c}: sin causa a tiempo debía ser «no se pudo medir»: {_f}")
 check(any(abs(d - 11.5 / 6) < 0.002 for d in _correr_fp()[2].voltios), "la batería crítica no se puso en el canal B")
-# sondas: la casa se cierra por software a los 10 s de la pérdida, nunca antes de verse la falla de la referencia
-(_r, _f), _m, _, _ = _correr_fp("sondas")
-_t1 = [t for t, v in _m.t_config if v == 1]
-check(len(_t1) == 1 and 10 <= _t1[0] - _m.t_perdida <= 11, f"casa_cerrada=1 a destiempo: {_m.t_config}")
-(_r, _f), _m, _, _ = _correr_fp("sondas", ref_s=20.0)             # la mano fue rápida: la falla se ve después de la pérdida
-check(_r is True and _f == [] and [t for t, v in _m.t_config if v == 1][0] - _m.t_perdida >= 20, f"referencia tardía: {_r} {_f}")
-(_r, _f), _, _, _ = _correr_fp("sondas", ref_s=None)
-check(_r is None and "cable de A3" in _f[0], f"sin sacar el cable de A3 debía ser «no se pudo medir»: {_f}")
-(_r, _f), _, _, _ = _correr_fp("sondas", ref_antes=True)
-check(_r is None and "antes de empezar" in _f[0], f"referencia mala desde antes: {_f}")
+# sondas: el canal D las pone en corto a los 10 s de la pérdida; antes se comprueba el cable con la casa abierta
+(_r, _f), _m, _bus, _out = _correr_fp("sondas")
+_t0d = [t for t, v in _bus.d if v == 0.0]
+check(len(_t0d) == 2 and 10 <= _t0d[1] - _m.t_perdida <= 11, f"canal D a destiempo: {_t0d} pérdida {_m.t_perdida}")
+check(_bus.d[-1][1] is None, "el canal D no quedó apagado al terminar")
+_casa = dict((v, t) for t, v in reversed(_m.t_config))
+check([v for _, v in _m.t_config][:2] == [0, 1] and _casa[0] < _t0d[0] < _casa[1] < _m.t_perdida, f"la casa debía estar abierta al probar el cable: {_m.t_config}")
+(_r, _f), _m, _bus, _out = _correr_fp("sondas", cable_d=False)
+check(_r is None and "columna 24" in _f[0] and _m.mano is None and _bus.d[-1][1] is None, f"sin el cable de D no se piden manos: {_r} {_f}")
+(_r, _f), _m, _, _ = _correr_fp("sondas", pegadas=True)
+check(_r is None and "no volvieron" in _f[0] and _m.mano is None, f"sondas que no vuelven: {_f}")
+(_r, _f), _, _, _ = _correr_fp("sondas", falla_s=12.0)             # más lento que lo normal: todavía mide
+check(_r is True and _f == [], f"falla de sonda lenta: {_r} {_f}")
 (_r, _f), _m, _, _ = _correr_fp("sondas", casa=True)
-check(_r is True and _m.t_config[0][1] == 0 and _m.config["casa_cerrada"] is True, f"casa cerrada de antes: no se abrió o no se devolvió: {_m.t_config}")
+check(_r is True and _m.config["casa_cerrada"] is True, f"casa cerrada de antes: no se devolvió: {_m.t_config}")
+(_r, _f), _, _, _ = _correr_fp("sondas", cable_se_suelta=True)
+check(_r is None and "no llegó en 60 s" in _f[0], f"cable de D suelto después: {_r} {_f}")
+(_r, _f), _, _, _ = _correr_fp("bateria", obedece=False)
+check(_r is None and "no llegó en 60 s" in _f[0], f"batería que no baja: {_r} {_f}")
+_b = types.SimpleNamespace(bus=_BusFP(), nota=lambda t: None, a=types.SimpleNamespace(dac_addr=pa.MCP4728_DIR, i2c="x"))
+_b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0xE0, 0, 0x30, 0, 0])
+check(pa.prueba_d_apagado(_b) == (True, []) and _b.bus.escrituras == [bytes([0x46, 0xE0, 0])], f"d_apagado: {_b.bus.escrituras}")
+_b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0x80, 0, 0x30, 0, 0])
+check(pa.prueba_d_apagado(_b)[0] is None, "d_apagado con el canal todavía encendido debía ser «no se pudo medir»")
 (_r, _f), _, _, _ = _correr_fp(con_bus=False)
 check(_r is None and "MCP4728" in _f[0], f"sin DAC debía ser «no se pudo medir»: {_f}")
 check(abs(pa.vbat_a_volts_a2(12.2) - 2.0333) < 1e-3 and 12.4 / 6 < pa.vbat_a_volts_a2(pa.VBAT_PRUEBA_V) < 3.2,

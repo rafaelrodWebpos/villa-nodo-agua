@@ -857,7 +857,8 @@ tests:
     #  - NIV-04: CAMBIÓ su código (lectura de los ADS1115, protección y publicador). Una pasada con el firmware candidato, por su ficha:
     #    scripts/bench/candados.py abrir TC-DIAG-B1.NIV-04
     #  - NIV-05: CAMBIÓ su código (medidor en galones, P-07). NO vale como pasada con el firmware nuevo y no tiene ficha: pide soplar
-    #    dentro de un tiempo. Propuesta sin manos en marcha: pulsos por software en el GPIO 18 (testing/procedimiento-tc-diag-b1-dae.md §0.2).
+    #    dentro de un tiempo. Decidido por el propietario el 26-dic (1A): se cubre en la puesta en marcha con agua real (DAE-1, C8 de
+    #    testing/condiciones-instalar-agua.md); sin simulador de pulsos.
   - id: TC-VAL-B2
     shape: atomic
     kind: standard
@@ -881,7 +882,8 @@ tests:
     # Corregido el 26-dic-2026 (A-42): decía «successful» y solo se había corrido una de las tres partes en el banco.
     #  - (a) sondas: PASA el 18-dic (corrida 4, abajo). Se repite una vez con el firmware candidato: cambió el código de válvula y protección.
     #  - (a) batería: NUNCA corrida en el banco (solo en host).
-    #  - (b) palanca real: NUNCA corrida en el banco (solo en host); sin ficha.
+    #  - (b) palanca real: NUNCA corrida en el banco (solo en host); sin ficha. La lógica se puede correr con las piezas de hoy (el mismo
+    #    cable de G a IO6 vuelto a poner hace de «la palanca llegó a abierta»); la palanca de verdad espera la válvula de la villa.
     # Corrida 4, sondas:
     # evidence: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log   # corrida 4, 18-dic-2026 9:43 p. m. RD, herramienta 4f05b4e (nombre del log en UTC): «final_perdido: PASA»; valvula/state desconocida a −5 ms, falla_adc 0x49 a 3,2 s, primer cerrando (IN1=1) a 90,18 s con cerrada_por=sondas, falla_valvula a 120,2 s y 150,5 s con un solo reintento, estado final falla con el motor parado. Cubre (a) con V24 (sondas); falta en banco el control (b) con la palanca real (solo en host: TC-PROT-A1-final_perdido)
     # commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log. Anotado el 20-dic-2026 (A-20): el firmware hoy en la ES32-A (SLOT2) es 0.0.0-c6aa677-bench, imagen VIEJA que reporta la unidad anterior (total_l), no la de main con galones; NO se sabe si es la misma imagen de la corrida del 18-dic. Regrabarla con la de main lo deciden Rafael y HARNESS (no se regrabó)
