@@ -74,6 +74,30 @@ check(e is None, f"caso bueno falló: {e!r}")
 check(tb.llamadas == ["aprovisionar:" + o.BROKER_BANCO, "mqtt_start", "reset:SLOT2", "ap_start:1"],
       f"orden de llamadas: {tb.llamadas}")
 
+# 1b · TC-PUB-A7: apuntando al puente no se espera OPERATIVO (el puente lo abre después la prueba), solo la red
+import os  # noqa: E402
+os.environ["BANCO_MQTT_PORT"] = "18830"
+pedidas = []
+
+
+def con_puente(texto):
+    def f(tb, slot, t0, pats, timeout):
+        pedidas.append(pats)
+        return [{"text": texto, "ts": 1}]
+    tb = Banco()
+    try:
+        o.dejar_operativo(tb, "SLOT2", "agua-x", Caso(), tempfile.gettempdir(), aprov_ok, f, None)
+        return tb, None
+    except AssertionError as e:
+        return tb, e
+
+
+tb, e = con_puente(o.LINEA_T08)
+check(e is None and pedidas == [[o.LINEA_T08]] and "ap_stop" not in tb.llamadas, f"con puente: {e!r} {pedidas} {tb.llamadas}")
+tb, e = con_puente("otra")
+check(e is not None and tb.llamadas[-2:] == ["ap_stop", "mqtt_stop"], f"con puente y sin red debía fallar y apagar: {e!r}")
+del os.environ["BANCO_MQTT_PORT"]
+
 # 2 · sin OPERATIVO: apaga AP y broker y propaga
 tb, e = corre(ok=False)
 check(isinstance(e, AssertionError), f"sin T11 debía fallar con AssertionError: {e!r}")
