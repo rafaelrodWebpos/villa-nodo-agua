@@ -48,6 +48,7 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | C4 | Revisar el cableado de las sondas (un cable flojo puede repetir Telegram) | R | condiciones del hub, punto 11 |
 | C5 | Autonomía de la batería: caída por hora sin luz (TC-ENE-A3) | R | plan, TC-ENE-A3 |
 | C6 | El vigilante externo avisa en ≤ 4 min con el switch, la Pi, el internet o el nodo caídos (FR-VIG-01). El latido está en el repo del tablero; falta probarlo en la casa | H + R | FSD FR-VIG-01 |
+| C7 | Medir los galones por cm de la cisterna (`cisterna_gal_por_cm`): llenar o sacar un volumen conocido y leer cuánto cambia el nivel. Mientras valga 0, el corte por consumo solo avisa | R + A | FSD FR-MED-12, P58 f |
 
 ## Evidencia en banco del diagnóstico del nivel (TC-DIAG-B1, 22-dic)
 
