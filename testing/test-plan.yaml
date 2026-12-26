@@ -2568,8 +2568,8 @@ tests:
       FSD 0.8.34 (P47): el evento ciego sale una vez por episodio de g_ciego. (a) válvula abierta, dos sondas en falla: un ciego a los 5 s (5 a 5,5 s), ninguno repetido en 30 s más, un fin de episodio en el log
       y un segundo ciego en el episodio siguiente; (b) válvula ya CERRADA por una orden: el ciego sale igual y cerrada_por sigue en orden; (c) con casa_cerrada=false, ninguno; (d) con la referencia
       en falla y la casa cerrada, uno. La cola de eventos lo trata como crítico (TC-EVT, test_cola_eventos.c). Con el evento quitado del núcleo la prueba falla en 6 comprobaciones. FSD 0.8.44 (P56): caso ciego_rearme (ctest TC-PROT-A1-ciego_rearme y TC-TIME-A8-ciego_rearme): 2 min de ciego que va y viene dan un solo evento, la válvula cierra en cada uno y no se re-arma antes de 60 s; con el plazo en 1 ms el caso falla. El fin de episodio en (a) llega ahora a los 60 s.
-      FSD 0.8.46 (P59, A-40): caso falla_sonda_rearme, 60 min sin red con dos sondas flojas dejan en la cola un ciego y dos falla_sonda; ciego_rearme cubre además los mutantes de U32-2 (referencia y FALLA dentro del episodio, casa abierta, 60 s justos y desborde).
-    impl: "tests/host/test_proteccion.c (casos ciego_evento, ciego_rearme y falla_sonda_rearme, ctest TC-PROT-A1-<caso> y TC-TIME-A8-<caso>), tests/host/test_cola_eventos.c"
+      FSD 0.8.46 (P59, A-40): caso aviso_rearme, 60 min sin red con dos sondas flojas dejan en la cola un ciego y dos falla_sonda; ciego_rearme cubre además los mutantes de U32-2 (referencia y FALLA dentro del episodio, casa abierta, 60 s justos y desborde).
+    impl: "tests/host/test_proteccion.c (casos ciego_evento, ciego_rearme y aviso_rearme, ctest TC-PROT-A1-<caso> y TC-TIME-A8-<caso>), tests/host/test_cola_eventos.c"
     status: implemented
   - id: TC-OTA-01
     shape: atomic

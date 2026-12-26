@@ -26,7 +26,7 @@
 #define PROT_VIS_HUECO_MS 5000u        /* 20 lecturas perdidas: sin lecturas no hay prueba, la cuenta empieza de nuevo */
 #define PROT_CIEGO_MIN_SONDAS 2        /* FR-SON-05: N = 2 (H-93) */
 #define PROT_CIEGO_REARME_MS 60000u    /* FR-SON-06 (F12): tiempo seguido sin g_ciego para volver a avisar `ciego` */
-#define PROT_SONDA_REARME_MS 60000u    /* FR-SON-02 (P59): lo mismo, por sonda, para volver a avisar `falla_sonda` */
+#define PROT_AVISO_REARME_MS 60000u    /* P59: lo mismo, por falla, para volver a avisar `falla_sonda`, `falla_vref` y `falla_adc` */
 #define PROT_FLOTADOR_FALLA_S 600u     /* FR-BOM-10: 10 min */
 #define PROT_FLOTADOR_PEGADO_S 600u    /* FR-BOM-11: 10 min (P39) */
 #define PROT_FLOTADOR_MARGEN_PCT 10    /* FR-BOM-11: nivel < nivel_flotador_pct − 10 */
@@ -150,6 +150,12 @@ typedef struct {
     bool contando;                      /* hay lecturas buenas seguidas desde `desde_ms` */
     uint32_t desde_ms, ultima_ms;
 } prot_vis_t;
+/* P59: cuándo vuelve a salir el evento de una falla */
+typedef struct {
+    bool dicha;                /* ya se avisó y no han pasado 60 s seguidos sin ella */
+    bool activa, callada;      /* está ahora; y esta vez no se avisó */
+    uint32_t desde_ms, vista_ms;
+} prot_aviso_t;
 
 /* P53: por qué una sonda sin lectura cuenta como mojada para abrir */
 typedef enum { PRET_NO, PRET_ARRANQUE, PRET_MOJADA } prot_ret_t;
@@ -191,8 +197,7 @@ typedef struct {
     uint32_t buena_ms[2];               /* última lectura buena del 0x48 y del 0x49 */
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
     uint32_t falla_desde_ms[PROT_N_SONDAS];
-    bool falla_dicha[PROT_N_SONDAS];         /* P59: ya salió `falla_sonda` y no ha pasado 60 s sin falla */
-    uint32_t falla_vista_ms[PROT_N_SONDAS];  /* último ciclo con la falla declarada */
+    prot_aviso_t av_sonda[PROT_N_SONDAS], av_vref, av_adc[ES_N_ADS];
     bool ads_ok[ES_N_ADS];
     /* P54: la tarea de medidas dejó de entregar */
     bool sin_medidas;
