@@ -651,6 +651,77 @@ check(_r is True and _m.config["casa_cerrada"] is True, f"casa cerrada de antes:
 check(_r is None and "no llegó en 60 s" in _f[0], f"cable de D suelto después: {_r} {_f}")
 (_r, _f), _, _, _ = _correr_fp("bateria", obedece=False)
 check(_r is None and "no llegó en 60 s" in _f[0], f"batería que no baja: {_r} {_f}")
+
+
+# TC-VAL-B2 (b): el cable de IO6 sale y vuelve; con la válvula puesta a mano ninguna causa mueve el motor
+class _MqttPal(_MqttFP):
+    """`cierra`: el nodo (mal) cierra con esa causa. `ve_motor` False: la Pi no ve IN1. `sin_vis`: firmware sin `visibilidad`."""
+
+    def __init__(self, *x, cierra=None, ve_motor=True, sin_vis=False, vuelve_s=700.0, **k):
+        self.cierra, self.ve_motor, self.sin_vis, self.vuelve_s, self.in1, self.t_vuelve, self.ciega = cierra, ve_motor, sin_vis, vuelve_s, 0, None, None
+        self.t_causa, self.ordenes = None, []
+        super().__init__(*x, cierre=1e12, **k)
+
+    def bombear(self, espera=0.0):
+        super().bombear(espera)
+        r = self.reloj.ahora
+        if self.t_perdida and self.t_vuelve is None and r >= self.t_perdida + self.vuelve_s:
+            self.t_vuelve = r
+            self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
+            self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
+        ciega = self.t_corto in self.fallas and self.t_corto is not None and self.config["casa_cerrada"]
+        if ciega != self.ciega and not self.sin_vis:
+            self.ciega = ciega
+            self._pub("visibilidad", {"ciego": ciega}, True)
+        activa = "bateria" if self.bat == "critica" else "sondas" if ciega else None
+        if self.t_vuelve and activa and activa == self.cierra and not self.in1:
+            self.in1 = 1
+            self._pub("valvula/state", {"estado": "cerrando", "cerrada_por": activa}, True)
+
+    def publicar(self, topic, payload):
+        if topic.endswith("valvula/set"):
+            self.ordenes.append((self.reloj.ahora, payload))
+            self.in1 = 1
+            return
+        super().publicar(topic, payload)
+
+
+def _correr_pal(**kw):
+    rel = Reloj()
+    rel.ahora = 1000.0
+    viejo = pa.time
+    pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
+    try:
+        bus = _BusFP()
+        bus.reloj = rel
+        mq = _MqttPal(rel, bus=bus, **kw)
+        pines = _PinesFP(rel, mq)
+        leer = pines.leer
+        pines.leer = lambda p: {**leer(p), pa.PIN_IN1: mq.in1 if mq.ve_motor else 0}
+        b = pa.Banco(types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B", vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
+                                           i2c="/dev/i2c-1"), pines, bus, mq)
+        pa.print = lambda *x, **k: mq.listo() if x == ("LISTO-PARA-LAS-MANOS",) else None
+        r = pa.prueba_palanca(b)
+        check(bus.d[-1][1] is None and mq.config["casa_cerrada"] is bool(kw.get("casa")), f"palanca {kw}: canal D o casa sin devolver")
+        return r, mq, bus
+    finally:
+        pa.print = lambda *a, **k: None
+        pa.time = viejo
+
+
+for _kw in ({}, {"casa": True}, {"mano_s": 4000.0, "vuelve_s": 5000.0}):
+    (_r, _f), _m, _bus = _correr_pal(**_kw)
+    check(_r is True and _f == [], f"palanca {_kw}: {_r} {_f}")
+    _d0 = [t for t, v in _bus.d if v == 0.0]
+    check(len(_d0) == 2 and _d0[1] > _m.t_vuelve + 100 and _m.ordenes and json.loads(_m.ordenes[0][1])["accion"] == "cerrar"
+          and _m.ordenes[0][0] - _d0[1] >= 105, f"palanca {_kw}: causas a destiempo {_d0} {_m.t_vuelve} {_m.ordenes}")
+for _c, _t in (("bateria", "batería"), ("sondas", "sondas")):
+    (_r, _f), _, _ = _correr_pal(cierra=_c)
+    check(_r is True and any(_t in x and "motor se movió" in x for x in _f), f"palanca: cerrar por {_c} debía fallar: {_r} {_f}")
+for _kw, _t in (({"ve_motor": False}, "no vio el motor"), ({"sin_vis": True}, "visibilidad"), ({"cable_d": False}, "columna 24"),
+                ({"obedece": False}, "batería crítica"), ({"cable_se_suelta": True}, "visibilidad")):
+    (_r, _f), _, _ = _correr_pal(**_kw)
+    check(_r is None and _t in _f[0], f"palanca {_kw}: {_r} {_f}")
 _b = types.SimpleNamespace(bus=_BusFP(), nota=lambda t: None, a=types.SimpleNamespace(dac_addr=pa.MCP4728_DIR, i2c="x"))
 _b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0xE0, 0, 0x30, 0, 0])
 check(pa.prueba_d_apagado(_b) == (True, []) and _b.bus.escrituras == [bytes([0x46, 0xE0, 0])], f"d_apagado: {_b.bus.escrituras}")

@@ -877,13 +877,14 @@ tests:
       IN1 e IN2 a la vez; a P3 (30 s) falla_valvula (V07), un solo reintento y queda en FALLA sin bucle. (b) Control: con
       un final activo (el operador mueve la palanca de verdad hasta un extremo), V22 y V24 no cierran, por mucho que
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
-    impl: "scripts/bench/candados.py abrir TC-VAL-B2.bateria y TC-VAL-B2.sondas (tests/bench/protoboard_agua.py::prueba_final_perdido; host: tests/host/test_protoboard_agua.py y test_proteccion final_perdido)"   # variante B (puente G→GPIO 6 de la ES32-A)
+    impl: "scripts/bench/candados.py abrir TC-VAL-B2.bateria, TC-VAL-B2.sondas y TC-VAL-B2.palanca (tests/bench/protoboard_agua.py::prueba_final_perdido y ::prueba_palanca; host: tests/host/test_protoboard_agua.py y test_proteccion final_perdido)"   # variante B (puente G→GPIO 6 de la ES32-A)
     status: not_run
     # Corregido el 26-dic-2026 (A-42): decía «successful» y solo se había corrido una de las tres partes en el banco.
     #  - (a) sondas: PASA el 18-dic (corrida 4, abajo). Se repite una vez con el firmware candidato: cambió el código de válvula y protección.
     #  - (a) batería: NUNCA corrida en el banco (solo en host).
-    #  - (b) palanca real: NUNCA corrida en el banco (solo en host); sin ficha. La lógica se puede correr con las piezas de hoy (el mismo
-    #    cable de G a IO6 vuelto a poner hace de «la palanca llegó a abierta»); la palanca de verdad espera la válvula de la villa.
+    #  - (b) palanca, la lógica: NUNCA corrida en el banco (solo en host). Ficha TC-VAL-B2.palanca: el cable de G a IO6, sacado y vuelto a
+    #    poner, hace de «la palanca llegó a abierta».
+    #  - (b) palanca DE VERDAD: SIN PROBAR hasta tener la válvula de la villa. La ficha de arriba no la cubre.
     # Corrida 4, sondas:
     # evidence: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log   # corrida 4, 18-dic-2026 9:43 p. m. RD, herramienta 4f05b4e (nombre del log en UTC): «final_perdido: PASA»; valvula/state desconocida a −5 ms, falla_adc 0x49 a 3,2 s, primer cerrando (IN1=1) a 90,18 s con cerrada_por=sondas, falla_valvula a 120,2 s y 150,5 s con un solo reintento, estado final falla con el motor parado. Cubre (a) con V24 (sondas); falta en banco el control (b) con la palanca real (solo en host: TC-PROT-A1-final_perdido)
     # commit: 4f05b4e   # herramienta (scripts/bench/protoboard.sh); firmware: la imagen de banco grabada ese día con dejar_operativo.sh --grabar, cuyo hash no quedó anotado en el log. Anotado el 20-dic-2026 (A-20): el firmware hoy en la ES32-A (SLOT2) es 0.0.0-c6aa677-bench, imagen VIEJA que reporta la unidad anterior (total_l), no la de main con galones; NO se sabe si es la misma imagen de la corrida del 18-dic. Regrabarla con la de main lo deciden Rafael y HARNESS (no se regrabó)

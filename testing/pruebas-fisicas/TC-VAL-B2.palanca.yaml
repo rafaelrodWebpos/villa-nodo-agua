@@ -1,0 +1,105 @@
+id: TC-VAL-B2.palanca
+prueba: TC-VAL-B2
+titulo: Si alguien abre la válvula a mano, el nodo no la cierra por batería ni por sondas
+regla: "4.1"
+descripcion:
+  - "Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1."
+  - Un cable entre G e IO6 de la ES32-A hace de aviso de «válvula abierta». Sacarlo y volver a meterlo es lo que vería el nodo si alguien mueve la palanca.
+  - "Prueba solo la lógica del nodo. La palanca de verdad sigue sin probar hasta tener la válvula de la villa."
+  - Otro cable, de la placa roja a la Azul-1, le deja al programa poner las sondas en falla.
+  - "Son 8 pasos (los 2 primeros solo de mirar) y al final 3 para dejar todo como estaba. Ningún paso tiene tiempo máximo."
+  - Si en un paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
+  - Después de los pasos, el programa pone la batería crítica y luego las sondas en falla. El motor debe seguir quieto las dos veces.
+  - Al final manda cerrar y el motor sí se mueve. Es para comprobar que el programa lo ve. Dura unos 8 minutos sin tocar nada.
+  - "Necesita el firmware candidato: el de antes (c6aa677) no publica «visibilidad»."
+codigo: [components/valvula, components/proteccion, components/es, components/energia, components/fugas, main/proteccion_tarea.c]
+piezas: [ES32-A, Azul-1, MCP4728, Protoboard]
+secuencia:
+  - programa: [scripts/bench/protoboard.sh, vbat_fija, --vbat-dac, B]      # la ES32-A arranca con la batería bien
+    espera: "vbat_fija: PASA"
+  - programa: [scripts/bench/dejar_operativo.sh]
+  - firmware: true
+  - programa: [scripts/bench/protoboard.sh, d_apagado, --vbat-dac, B]     # al conectar el cable no cambia nada
+    espera: "d_apagado: PASA"
+  - paso:
+      id: mira-d
+      verbo: mira
+      que: el pin impreso «D» de la placa roja, sin tocar
+      pieza: MCP4728
+      posicion: "columna 24 de la protoboard, entre el pin C (columna 23) y el pin VCC (columna 25)"
+      debes_ver: en la columna 24 no hay ningún cable puesto y queda un agujero libre
+  - paso:
+      id: mira-a0
+      verbo: mira
+      que: el pin impreso «A0» de la Azul-1, sin tocar
+      pieza: Azul-1
+      posicion: "columna 34 de la protoboard, el 7.º pin contando desde VDD (columna 28)"
+      debes_ver: en la columna 34 hay un cable puesto y queda un agujero libre
+  - paso:
+      id: cable-d
+      verbo: mete
+      que: una punta de otro cable suelto
+      pieza: MCP4728
+      posicion: "columna 24 de la protoboard, en el agujero libre debajo del pin impreso «D»"
+      debes_ver: la punta queda firme en la columna 24 y la otra punta sigue libre
+      deshacer:
+        verbo: saca
+        que: la punta del cable de prueba que está en la placa roja
+        pieza: MCP4728
+        posicion: "columna 24 de la protoboard, debajo del pin impreso «D»"
+        debes_ver: la columna 24 queda sin ningún cable
+  - paso:
+      id: cable-a0
+      verbo: mete
+      que: la punta libre de ese cable
+      pieza: Azul-1
+      posicion: "columna 34 de la protoboard, en el agujero libre debajo del pin impreso «A0»"
+      debes_ver: el cable une las columnas 24 y 34, y el que ya estaba en la 34 sigue puesto
+      deshacer:
+        verbo: saca
+        que: la punta del cable de prueba, el que viene de la placa roja
+        pieza: Azul-1
+        posicion: "columna 34 de la protoboard, debajo del pin impreso «A0»"
+        debes_ver: en la columna 34 queda solo el cable que ya estaba
+  - paso:
+      id: puente-g
+      verbo: mete
+      que: una punta de un cable suelto
+      pieza: ES32-A
+      posicion: "pin impreso «G», el 1.º contando desde el extremo del USB, en el borde que dice «5V · G»"
+      debes_ver: la punta queda firme en G y la otra punta sigue libre
+      deshacer:
+        verbo: saca
+        que: la punta del cable de prueba
+        pieza: ES32-A
+        posicion: "pin impreso «G», el 1.º contando desde el extremo del USB"
+        debes_ver: el pin G queda sin el cable de prueba
+  - paso:
+      id: puente-6
+      verbo: mete
+      que: la punta libre del mismo cable
+      pieza: ES32-A
+      posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)"
+      debes_ver: el cable une G con IO6
+      deshacer: &saca6
+        verbo: saca
+        que: la punta del cable que está en IO6
+        pieza: ES32-A
+        posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3"
+        debes_ver: el pin IO6 queda libre
+  - fondo:
+      programa: [scripts/bench/protoboard.sh, palanca, --vbat-dac, B]
+      espera: "palanca: PASA"
+  - paso:
+      id: saca-final
+      <<: *saca6
+      deshace: puente-6
+  - paso:
+      id: repone-final
+      verbo: mete
+      que: la punta que acabas de sacar
+      pieza: ES32-A
+      posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)"
+      debes_ver: el cable une otra vez G con IO6
+      deshacer: *saca6
+  - fin_fondo: {tope_min: 20}
