@@ -378,6 +378,16 @@ class LaRegla(unittest.TestCase):
                                          {**viejo, "id": 2, "callada": False, "sonda_avisada": 9000})
         self.assertEqual({k: previo[k] for k in marcas}, marcas)
 
+    def test_la_sustitucion_anota_la_frase_que_sono_y_no_la_descartada(self):          # H-113
+        anterior = {"id": 11, "causa": "x", "frase": "ya leo", "agua_abierta": False, "episodio": 5, "activas": self.ACT,
+                    "tapadas": [], "callada": False, "sonda": None, "avisadas": {"11": [5]}}
+        viejo = {"id": 11, "abierta": False, "tapadas": [], "activas": self.ACT, "avisadas": {"11": [5]}}
+        for fila, sale, clave in ((2, 13, "13:3"), (12, 1, "1")):
+            nueva = {"id": fila, "episodio": 9, "sonda": "3" if fila == 2 else None, "avisadas": {"11": [5], "otra": [9]}}
+            salida, previo = h._sin_buena_noticia({"previo": viejo, "ultima": anterior, "vistos": set()}, {**anterior, **nueva},
+                                                  {**viejo, **nueva})
+            self.assertEqual((salida["id"], salida["avisadas"], previo["avisadas"]), (sale, {"11": [5], clave: [9]}, salida["avisadas"]))
+
     def test_un_cambio_descartado_no_pierde_la_causa_nueva(self):
         nuevas = {**self.ACT, "vref": True}
         (salida, previo), anterior = self.caso({"id": 3, "frase": "otra", "episodio": 9, "activas": nuevas})

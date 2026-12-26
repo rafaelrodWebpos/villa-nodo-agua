@@ -36,6 +36,11 @@ Reglas (FR-VIG-09):
     y la 11 que la sigue, igual si ya sonó una 11 en ese mismo cierre. Si sigue callada al cumplirse la hora, o quedan sin
     lectura otras sondas además de esa, sale otra vez y suena. Una causa más grave no se calla.
     `sonda_avisada` (ms) y `sonda` van en `hub/frase` para los reinicios.
+  - Parpadeo lento (H-113, propuesta en fsd_pending): cualquier frase de lectura (`_CON_LIMITE`) que ya sonó hace menos de SONDA_S
+    y vuelve, sale con `callada`=true. Suena igual: una vez más en la hora si después sonó una más grave; si es de un cierre
+    de las sondas que todavía no ha sonado; la de agua abierta, si después sonó una que la da por cerrada; y, si sigue puesta,
+    al cumplirse la hora desde la última vez. Cada sonda suelta lleva su propia cuenta.
+    La 7 y la 8 nunca se callan. La hora de cada una va en `avisadas` de `hub/frase`, para los reinicios.
   - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
   - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
     lector y `ok` la termina; mientras diga `falla`, ninguna inferencia de arriba la termina. `sin_dato` (nodo recién
@@ -67,6 +72,7 @@ Qué mensajes lee `aplicar` (tema relativo al nodo, payload ya convertido de JSO
   nivel_invalido  lo calcula HA (FR-VIG-07), llega como bool; lo manda quien llama con `aplicar(..., "nivel_invalido", {"v": bool})`
 """
 import os
+import re
 
 import yaml
 
@@ -84,6 +90,8 @@ _CON_LECTURA = ("seca", "mojada")
 _GRAVEDAD = (7, 1, 12, 2, 13, 5, 6, 3, 4, 8, 9, 10, 11, None)       # quién gana: la fuga primero (P50) y el lector a la referencia (P48)
 _EPISODIO_MAX = 9_999_999_000_000   # `input_number.agua_frase_episodio` llega a 9999999999999 (hoy ~1,8e12 ms)
 _UNA_SONDA = (2, 13)                                         # la regla de 1 vez por hora (sonda floja)
+_DICEN_CERRADA = ("1", "3", "5", "10", "11", "13")           # sin la «a» de agua abierta
+_CON_LIMITE = (1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13)          # todas menos la fuga y la batería: H-113
 _ESPERAN_CERRANDO = (1, 3, 7)                                # dicen «mantengo el agua cerrada»: en `cerrando` todavía no es cierto
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
@@ -348,6 +356,12 @@ def estado_desde_retenido(estado, payload):
     return est
 
 
+def _avisadas_del_retenido(payload):
+    a = payload.get("avisadas")
+    return {k: v for k, v in a.items() if _CLAVE.fullmatch(k) and isinstance(v, list) and 1 <= len(v) <= 2
+            and all(type(t) is int for t in v)} if isinstance(a, dict) else {}
+
+
 def previo_desde_retenido(payload):
     """`previo` sembrado con el `hub/frase` retenido al arrancar el hub (no repite la frase vigente ni deja una vieja)."""
     if isinstance(payload, dict) and type(payload.get("episodio")) is int:
@@ -355,7 +369,7 @@ def previo_desde_retenido(payload):
                 "episodio": payload["episodio"],
                 "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True,
                 "declarada": payload.get("declarada") is True, "callada": payload.get("callada") is True,
-                "cierre_sonado": payload.get("cierre_sonado") is True,
+                "cierre_sonado": payload.get("cierre_sonado") is True, "avisadas": _avisadas_del_retenido(payload),
                 "sonda_avisada": payload["sonda_avisada"] if type(payload.get("sonda_avisada")) is int else 0,
                 "sonda": payload["sonda"] if isinstance(payload.get("sonda"), str) else None}
     return None
@@ -365,7 +379,9 @@ _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", 
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
                  "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False,
                  "callada": False, "sonda_avisada": 0, "sonda": None,
-                 "sin_dato_desde": None, "once_sono": False, "otra_desde": None, "cierre_sonado": False}
+                 "sin_dato_desde": None, "once_sono": False, "otra_desde": None, "cierre_sonado": False,
+                 "avisadas": {}}            # clave de la frase → `episodio` (ms) de las dos últimas veces que sonó
+_CLAVE = re.compile(r"([1-9]|1[0-3])a?(:[0-9]+)?")
 _TABLA = []
 
 
@@ -375,7 +391,46 @@ def _salida(prev, act, tabla, ahora):
             "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
             "tapadas": prev["tapadas"], "declarada": prev["declarada"],
             "callada": prev["callada"], "sonda_avisada": prev["sonda_avisada"], "sonda": prev["sonda"],
-            "cierre_sonado": prev["cierre_sonado"]}
+            "cierre_sonado": prev["cierre_sonado"], "avisadas": prev["avisadas"]}
+
+
+def clave(fila, abierta, sin):
+    """Con qué nombre se recuerda que una frase sonó: «1», «1a» (la de agua abierta) o «2:3» (la sonda 3). None: sin límite."""
+    if fila not in _CON_LIMITE:
+        return None
+    if fila in _UNA_SONDA:
+        return f"{fila}:{next(iter(sin))}" if len(sin) == 1 else None
+    return f"{fila}{'a' if abierta else ''}"
+
+
+def _peso(k):
+    """Orden de gravedad de una clave: menor es más grave; la de agua abierta, antes que todas."""
+    return "a" not in k, _GRAVEDAD.index(int(re.match("[0-9]+", k)[0]))
+
+
+def _de_la_hora(avisadas, k, ms):
+    return [t for t in avisadas.get(k, []) if 0 <= ms - t < SONDA_S * 1000]
+
+
+def anotar(avisadas, k, ms):
+    """`avisadas` con la frase `k` sonando ahora: las dos últimas veces de cada una, sin las de hace más de una hora."""
+    quedan = {x: _de_la_hora(avisadas, x, ms) for x in avisadas}
+    return {**{x: v for x, v in quedan.items() if v}, k: [*quedan.get(k, []), ms][-2:]}
+
+
+def _repetida(prev, k, ms, estado):
+    """¿La frase `k` ya sonó en la última hora y no dice nada nuevo?"""
+    sono = _de_la_hora(prev["avisadas"], k, ms)
+    if not sono:
+        return False
+    despues = [x for x, v in prev["avisadas"].items() if v[-1] > sono[-1]]
+    if "a" in k:                                 # noticia solo si lo último que oyó el dueño es que el agua está cerrada
+        return not any("a" not in x and x.split(":")[0] in _DICEN_CERRADA for x in despues)
+    if _cerrada_por_sondas(estado) and not prev["cierre_sonado"]:
+        return False                             # el aviso de ESTE cierre todavía no ha sonado
+    if k == "10" and estado["cerrada_por"] != "sondas":
+        return False                             # un cierre sin causa conocida puede ser otro
+    return len(sono) >= 2 or not any(_peso(x) < _peso(k) for x in despues)
 
 
 def _la_mas_grave_vista(vistas, estado):
@@ -460,8 +515,16 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
         prev["otra_desde"] = reloj if prev["otra_desde"] is None else prev["otra_desde"]
     else:
         prev["otra_desde"] = None
+    k = clave(prev["id"], prev["abierta"], sin)
+    if k in prev["avisadas"]:                    # la hora de la frase puesta manda sobre la de la sonda
+        en_plazo = bool(_de_la_hora(prev["avisadas"], k, ms))
+    else:
+        en_plazo = en_la_hora
     otra = prev["otra_desde"] is not None and reloj - prev["otra_desde"] >= ESTABILIZACION_S
-    if sale == "-" and prev["callada"] and (otra or not en_la_hora) and (fila, ab) == (prev["id"], prev["abierta"]):
+    if otra and k is not None and _repetida(prev, k, ms, estado):     # ahora es otra sonda, pero también se avisó ya
+        otra, prev["otra_desde"] = False, None
+        prev["sonda_avisada"], prev["sonda"] = prev["avisadas"][k][-1], next(iter(sin))
+    if sale == "-" and prev["callada"] and (otra or not en_plazo) and (fila, ab) == (prev["id"], prev["abierta"]):
         sale = fila                      # sigue ahí al cumplirse la hora, o ya son otras sondas: ahora sí suena
     if sale == "-":
         antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
@@ -478,15 +541,20 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None):
     if sale == 13 and not prev["cierre_sonado"]:
         vuelve = False                   # el aviso de ESTE cierre todavía no ha sonado
     sigue = sale == 11 and prev["id"] in _UNA_SONDA and prev["callada"] and prev["once_sono"]
-    prev["callada"] = en_la_hora and (vuelve or sigue)
+    k = clave(sale, ab, sin)
+    prev["callada"] = (en_la_hora and (vuelve or sigue)) or (k is not None and _repetida(prev, k, ms, estado))
+    if sale is not None and not prev["callada"]:
+        prev["avisadas"] = anotar(prev["avisadas"], k, ep) if k else {}      # tras la fuga o la batería, todo vuelve a ser noticia
     if sale in _UNA_SONDA and not prev["callada"]:
         prev["sonda_avisada"], prev["sonda"] = ep, una
     if sale == 11 and not prev["callada"]:
         prev["once_sono"] = True
-    if sale in (1, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas":
+    if sale in (1, 3, 5, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas":
         prev["cierre_sonado"] = True
     prev["otra_desde"] = None
-    prev.update({"id": sale, "abierta": ab, "episodio": ep, "candidato": "-", "t0": None, "igual": None})
+    if (sale, ab) != (prev["id"], prev["abierta"]):      # si solo vuelve a sonar la que estaba, la ventana sigue su cuenta
+        prev.update({"candidato": "-", "t0": None, "igual": None})
+    prev.update({"id": sale, "abierta": ab, "episodio": ep})
     prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
     prev["declarada"] = declarada(estado, sale)
     return _salida(prev, act, tabla, ahora), prev

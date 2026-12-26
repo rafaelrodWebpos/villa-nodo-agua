@@ -6,7 +6,7 @@
 # mismo `episodio` y no sale otro mensaje (U18-4).
 # `tapadas` son los textos cortos de las causas que tapa la frase de la fuga (P55). Van solo a la tablet: si cambian, el
 # `episodio` es el mismo y Telegram no repite nada.
-# `callada`=true (sonda floja que vuelve antes de 1 h): la tablet la muestra y Telegram no la repite.
+# `callada`=true (una frase que ya sonó y vuelve antes de 1 h; `avisadas` es la memoria del hub para eso y HA no la usa): la tablet la muestra y Telegram no la repite.
 # Al terminar el episodio publica {"id":null,"frase":"",…}. HA NO decide nada: solo reenvía esa misma frase.
 #   - Telegram: script.agua_aviso (script.villa_mensaje o, si falta, notificación de HA), una vez por `episodio`
 #     (el ayudante `agua_frase_episodio` evita repetirla cuando HA se reinicia y el broker reentrega el retenido).

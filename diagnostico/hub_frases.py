@@ -261,11 +261,14 @@ def _sin_buena_noticia(n, salida, previo):
         if sal == anterior["id"]:
             salida = {**anterior, "activas": salida["activas"], "tapadas": salida["tapadas"]}
             previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"],
-                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde") if k in viejo}}
+                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde", "avisadas") if k in viejo}}
             return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
         x = fv.frases()[sal]
         salida = {**salida, "id": sal, "causa": x["causa"], "frase": x["frase"], "agua_abierta": False, "callada": False}
-        previo = {**previo, "id": sal, "abierta": False, "callada": False}
+        k = "1" if sal == 1 else f"13:{salida['sonda']}" if salida.get("sonda") else None      # la que sonó es esta, no la 2 ni la 12
+        avisadas = fv.anotar(viejo.get("avisadas", {}), k, salida["episodio"]) if k else viejo.get("avisadas", {})
+        salida["avisadas"] = avisadas
+        previo = {**previo, "id": sal, "abierta": False, "callada": False, "avisadas": avisadas}
     nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
