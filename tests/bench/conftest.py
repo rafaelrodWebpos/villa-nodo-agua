@@ -74,6 +74,21 @@ def pytest_runtest_setup(item):
             ok, motivo = _capacidad(cap)
             if not ok:
                 pytest.xfail(f"{cap} no disponible: {motivo}")
+    falta = _paso_viejo(item)
+    if falta:
+        pytest.skip(f"not done: pasos físicos viejos, bloqueados hasta pasarlos a una ficha (A-41): {falta}")
+
+
+def _paso_viejo(item):
+    """Motivo si esta prueba pide manos con pasos viejos (testing/pruebas-fisicas/config.json); None si no."""
+    cfg = json.loads((REPO / "testing/pruebas-fisicas/config.json").read_text(encoding="utf-8"))
+    archivo = pathlib.Path(str(item.fspath)).relative_to(REPO).as_posix()
+    nombre = getattr(item, "originalname", None) or item.name
+    return next((v["falta"] for v in cfg["viejos"] if v["archivo"] == archivo and nombre in v["pruebas"]), None)
+
+
+def _sin_manos(*_a, **_k):
+    raise RuntimeError("los pasos físicos salen solo de una ficha con scripts/bench/candados.py (A-41)")
 
 
 def _plan_scalar(section: str, key: str) -> str:
@@ -102,6 +117,7 @@ def testbench():
     if not url:
         pytest.skip("not done: TESTBENCH_URL no definido (precondición)")
     tb = TestbenchDriver(url)
+    tb.human_interaction = _sin_manos   # A-41: por si una prueba nueva los pide aquí
     grabado.envolver(tb)   # bytes exactos en /api/flash y «Wrote N bytes» revisado (2026-11-15)
     try:
         tb.info()

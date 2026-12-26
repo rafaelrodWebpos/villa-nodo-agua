@@ -64,6 +64,10 @@ jobs:
           python3 tests/host/test_fsd_pending.py
       - name: Nivel de riesgo de cada prueba del plan (reglas 4.1 y 4.12; lo que usa el banco no es CONFORT)
         run: python3 tests/host/test_nivel.py
+      - name: A-41 candados de las pruebas físicas — pasos claros, no repetir y banco restaurado
+        run: |
+          python3 scripts/bench/candados.py comprobar
+          python3 tests/host/test_candados.py
       - name: Archivo de la casa (D25) — ejemplo genérico y validador de nodo_agua
         run: |
           python3 tests/host/test_casa_agua.py

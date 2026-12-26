@@ -37,6 +37,9 @@ class DiagnosticoSh(unittest.TestCase):
         for f in ("diagnostico.sh", "verificar_corrida.py"):
             shutil.copy(RAIZ / "scripts/bench" / f, self.tmp / "scripts/bench/")
         (self.tmp / "scripts/ci/ids_nodo.py").write_text("")
+        shutil.copy(RAIZ / "scripts/bench/candados.py", self.tmp / "scripts/bench/")     # A-41, con una configuración vacía
+        (self.tmp / "testing/pruebas-fisicas").mkdir(parents=True)
+        (self.tmp / "testing/pruebas-fisicas/config.json").write_text('{"viejos": [], "piezas": {}, "firmware": {}, "restaurar": [], "comprobar": []}')
         (self.tmp / "scripts/diagnostico/verificar_banco.py").write_text("print('PASA TB-DIAG-NIV-05 (verificador falso)')\n")
         (self.tmp / "tests/bench/protoboard_agua.py").write_text("")
         (self.tmp / "tests/bench/diagnostico_banco.py").write_text("")

@@ -37,7 +37,7 @@ if [ -z "$BASE" ] && [ -n "${DUT_MAC:-}" ]; then
 fi
 
 # El candado del banco: nadie más con el banco mientras corre (piloto, 24 h…)
-LOCK="$HOME/villa/banco.lock"
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/protoboard.sh "$PRUEBA")" || exit 2   # A-41: banco restaurado y sin pasos viejos
 exec 9>"$LOCK"
 flock -n 9 || fallo "el candado del banco está tomado"
 
@@ -60,8 +60,10 @@ REMOTO="/tmp/protoboard_agua-$ID.log"
 ARGS=("$PRUEBA" --id-corrida "$ID" --salida "$REMOTO" "$@")
 [ -n "$BASE" ] && ARGS+=(--base "$BASE")
 [ "$PRUEBA" = dae ] && ARGS+=(--salida-traza "/tmp/protoboard_dae-$ID.txt")
+ENVOLVER=(python3 scripts/bench/candados.py envolver --limpio 0,1 scripts/bench/protoboard.sh "$PRUEBA" --)
+[ "$PRUEBA" = leer_dac ] && ENVOLVER=()          # solo lectura: no cambia el banco
 set +e
-ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")" 2>&1 | tee -a "$VIVO"
+"${ENVOLVER[@]}" ssh -t "${SSHO[@]}" "$DESTINO" "python3 /tmp/protoboard_agua.py $(printf "%q " "${ARGS[@]}")" 2>&1 | tee -a "$VIVO"
 RC=${PIPESTATUS[0]}
 set -e
 sed -i 's/\r$//' "$VIVO"

@@ -5,7 +5,8 @@
 # Salida: 0 = PASA · 1 = NO PASA · 2 = NO CONCLUYENTE (no se pudo medir).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
-exec 9>"$HOME/villa/banco.lock" || exit 2
+LOCK="$(python3 scripts/bench/candados.py candado scripts/bench/sondas_quietas.sh)" || exit 2   # A-41: banco restaurado y sin pasos viejos
+exec 9>"$LOCK" || exit 2
 flock -n 9 || { echo "sondas quietas: NO CONCLUYENTE — el candado del banco está tomado"; exit 2; }
 INI="$(date +%s)"
 echo "Empieza: $(TZ=America/Santo_Domingo date '+%I:%M:%S %p') (RD). Dura 10 min; no toques el banco."

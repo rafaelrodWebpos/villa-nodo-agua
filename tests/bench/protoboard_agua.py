@@ -41,6 +41,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 
 # --------------------------------------------------------------------------- pines
@@ -513,6 +514,30 @@ class Banco:
         self.nota(f"orden {sub} {payload}")
         time.sleep(1)
         return True
+
+
+_CANDADO_PI = None
+CANDADO_PI_ESPERA_S = 10
+
+
+def una_sola_en_la_pi(ruta=None, espera_s=CANDADO_PI_ESPERA_S):
+    """A-41: False si otra prueba sigue viva en la Pi (la laptop se cortó y ella siguió moviendo el DAC o los pines).
+    El candado lo suelta el sistema al morir el proceso."""
+    global _CANDADO_PI
+    if _CANDADO_PI:
+        return True
+    f = open(ruta or os.path.join(tempfile.gettempdir(), "protoboard_agua.lock"), "a")
+    fin = time.monotonic() + espera_s
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _CANDADO_PI = f
+            return True
+        except OSError:
+            if time.monotonic() >= fin:
+                f.close()
+                return False
+            time.sleep(0.5)
 
 
 def anotar_firmware(b):
@@ -1313,6 +1338,9 @@ def dejar_reposo(pines, bus, a):
 
 def main(argv=None):
     a = args_parser().parse_args(argv)
+    if not una_sola_en_la_pi():
+        print("NO SE PUEDE MEDIR: otra prueba sigue corriendo en la Pi")
+        return 2
     pines = Pines()
     try:
         bus = BusI2C(a.i2c)
