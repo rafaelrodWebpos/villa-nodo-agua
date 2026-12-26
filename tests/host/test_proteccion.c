@@ -754,7 +754,39 @@ static void caso_final_perdido(int causa)    /* 0 = batería crítica, 1 = sonda
        "causa %d: tras el reintento queda en FALLA, sin bucle (%d avisos, %s)", causa, cuantos(&x, PEV_FALLA_VALVULA, -1),
        val_nombre_estado(x.p.val.estado));
 }
-static void final_perdido(void) { caso_final_perdido(0); caso_final_perdido(1); }
+
+/* Las dos fichas de banco (testing/pruebas-fisicas/TC-VAL-B2.*.yaml) seguidas y sin reiniciar: el puente hace de final «abierta»
+ * (pos = 1); primero batería y luego sondas: la referencia cae con la casa abierta y a los 10 s de perder el final se cierra la casa por software. */
+static void final_perdido_seguidas(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    x.p.cfg.t_carrera_max_s = 30; x.p.cfg.casa_cerrada = false;
+    x.pl.red = false; x.pl.sin_finales = true;
+    correr(&x, 60000);
+    OK(!x.motor_movido_ms && x.p.val.estado == VAL_DESCONOCIDA, "sin puente y con batería ok: quieta (%s)", val_nombre_estado(x.p.val.estado));
+    x.pl.pos = 1.0; x.pl.sin_finales = false; correr(&x, x.t + 5000);
+    OK(x.p.val.estado == VAL_ABIERTA, "con el puente: %s", val_nombre_estado(x.p.val.estado));
+    x.pl.sin_finales = true; uint32_t t0 = x.t;
+    correr(&x, t0 + 10000); x.pl.vbat = 11.5f;
+    correr(&x, t0 + 260000);
+    OK(x.motor_movido_ms >= t0 + 90000 && x.motor_movido_ms <= t0 + 90500 && x.p.val.cerrada_por == VCP_BATERIA
+       && x.p.val.estado == VAL_FALLA && cuantos(&x, PEV_FALLA_VALVULA, -1) == 2, "batería: motor a %u ms, %s, %d avisos",
+       x.motor_movido_ms - t0, val_nombre_estado(x.p.val.estado), cuantos(&x, PEV_FALLA_VALVULA, -1));
+    x.pl.vbat = 0.0f; correr(&x, x.t + 60000);                  /* entre las dos mediciones los canales quedan en 0 V */
+    x.pl.pos = 1.0; x.pl.sin_finales = false; correr(&x, x.t + 5000);
+    OK(x.p.val.estado == VAL_ABIERTA, "el puente otra vez, desde FALLA: %s", val_nombre_estado(x.p.val.estado));
+    x.pl.vbat = 12.8f; correr(&x, x.t + 60000);
+    x.pl.v_a3 = 0.0f; x.pl.vref_real = 0.0f;                    /* sale el cable de A3: sin referencia y sin divisor */
+    correr(&x, x.t + 60000);
+    OK(x.p.val.estado == VAL_ABIERTA && !cuantos(&x, PEV_FUGA, -1), "con la casa abierta no cierra ni ve fuga (%s)", val_nombre_estado(x.p.val.estado));
+    x.motor_movido_ms = 0; x.pl.sin_finales = true; t0 = x.t;
+    correr(&x, t0 + 10000); x.p.cfg.casa_cerrada = true;
+    correr(&x, t0 + 260000);
+    OK(x.motor_movido_ms >= t0 + 90000 && x.motor_movido_ms <= t0 + 90500 && x.p.val.cerrada_por == VCP_SONDAS
+       && x.p.val.estado == VAL_FALLA && cuantos(&x, PEV_FALLA_VALVULA, -1) == 4, "sondas: motor a %u ms, %s, %d avisos",
+       x.motor_movido_ms - t0, val_nombre_estado(x.p.val.estado), cuantos(&x, PEV_FALLA_VALVULA, -1));
+}
+static void final_perdido(void) { caso_final_perdido(0); caso_final_perdido(1); final_perdido_seguidas(); }
 
 /* FR-LOC-03 + V10: válvula cerrada por fuga ya seca; pulsación larga de 3,5 s abre, una de 2,5 s no */
 static void boton(void)

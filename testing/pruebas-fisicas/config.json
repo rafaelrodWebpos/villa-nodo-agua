@@ -3,51 +3,63 @@
  "piezas": {
   "ES32-A": {
    "donde": "SLOT2, nodo-agua",
-   "desde": null
+   "desde": null,
+   "consta": "ya en uso el 12-dic-2026 (test-results/20261213T001158Z-2daa51a/JRN-01.0-boot.log); no consta el día en que se puso ni un cambio"
   },
   "ES32-1": {
    "donde": "SLOT1, piloto, con el sensor SHT41",
-   "desde": null
+   "desde": null,
+   "consta": "nada en los registros de este repo"
   },
   "ES32-V": {
    "donde": "SLOT3, seguridad",
-   "desde": null
+   "desde": null,
+   "consta": "nada en los registros de este repo"
   },
   "ET": {
    "donde": "SLOT4, tablero, con conector de red",
-   "desde": null
+   "desde": null,
+   "consta": "nada en los registros de este repo"
   },
   "Azul-1": {
    "donde": "ADS1115 0x48, sondas 1 a 4",
-   "desde": null
+   "desde": null,
+   "consta": "ya en uso el 12-dic-2026 (test-results/20261213T001158Z-2daa51a/JRN-01.0-boot.log); no consta el día en que se puso ni un cambio"
   },
   "Azul-2": {
    "donde": "ADS1115 0x49, sondas 5 a 8",
-   "desde": null
+   "desde": null,
+   "consta": "ya en uso el 12-dic-2026 (test-results/20261213T001158Z-2daa51a/JRN-01.0-boot.log); no consta el día en que se puso ni un cambio"
   },
   "Azul-3": {
    "donde": "ADS1115 0x4A, nivel, presión, batería y referencia",
-   "desde": null
+   "desde": null,
+   "consta": "ya en uso el 12-dic-2026 (test-results/20261213T001158Z-2daa51a/JRN-01.0-boot.log); no consta el día en que se puso ni un cambio"
   },
   "MCP4728": {
    "donde": "placa roja del DAC, en el bus de la Pi",
-   "desde": null
+   "desde": null,
+   "consta": "ya en uso el 12-dic-2026 (test-results/protoboard/20261212T225330Z-rearme-340634b.log); no consta el día en que se puso ni un cambio"
   },
   "Fuente de 3,3 V": {
    "donde": "alimenta las placas azules",
-   "desde": null
+   "desde": null,
+   "consta": "nada en los registros de este repo"
   },
   "Fuente de 12 V": {
    "donde": "válvula, relé y optoacopladores",
-   "desde": null
+   "desde": null,
+   "consta": "nada en los registros de este repo"
   },
   "Medidor DAE": {
    "donde": "AS200U-75P",
-   "desde": null
+   "desde": null,
+   "consta": "usado con aire el 18 y el 20-dic-2026 (testing/test-plan.yaml, TC-DIAG-B1); su línea se desmontó el 19-dic (testing/procedimiento-tc-diag-b1-dae.md §0.1) y no consta si hoy está puesta"
   },
   "Protoboard": {
    "donde": "cables y puentes sin placa propia",
-   "desde": null
+   "desde": null,
+   "consta": "el 23-dic-2026 se reasentó la 10K del divisor, sin cambiarla (testing/estado-sesion-agua.md); no consta el día de cada cable"
   }
  },
  "firmware": {
@@ -87,12 +99,14 @@
   "scripts/bench/protoboard.sh": [
    "vbat_fija",
    "vref_fija",
-   "nivel_fijo"
+   "nivel_fijo",
+   "final_perdido"
   ],
   "scripts/bench/diagnostico.sh": [
    "TB-DIAG-NIV-01",
    "TB-DIAG-NIV-02",
    "TB-DIAG-NIV-03",
+   "TB-DIAG-NIV-04",
    "TB-DIAG-NIV-06"
   ]
  },
@@ -106,31 +120,27 @@
    "archivo": "tests/bench/protoboard_agua.py",
    "lanzador": "scripts/bench/protoboard.sh",
    "casos": [
-    "final_perdido",
     "fase2",
     "dae"
    ],
    "pruebas": [
-    "main",
-    "prueba_final_perdido"
+    "main"
    ],
-   "falta": "final_perdido pide dos cosas con una mano en el cable y pone 60 s; fase2 junta varias acciones en un solo Enter; dae pide abrir la llave dentro de un tiempo"
+   "falta": "fase2 junta varias acciones en un solo Enter; dae pide abrir la llave dentro de un tiempo"
   },
   {
    "archivo": "tests/bench/diagnostico_banco.py",
    "lanzador": "scripts/bench/diagnostico.sh",
    "casos": [
-    "TB-DIAG-NIV-04",
     "TB-DIAG-NIV-05",
     "todo"
    ],
    "pruebas": [
-    "caso_04",
     "caso_05",
     "correr",
     "main"
    ],
-   "falta": "pasos con texto libre, sin «Debes ver» en cada uno; NIV-05 corre contra un tiempo"
+   "falta": "NIV-05 pide soplar contra un tiempo; todo la incluye"
   },
   {
    "archivo": "scripts/bench/medir_falla_adc.py",

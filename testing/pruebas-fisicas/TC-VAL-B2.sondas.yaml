@@ -1,0 +1,70 @@
+id: TC-VAL-B2.sondas
+prueba: TC-VAL-B2
+titulo: El agua se cierra sola si se pierde el aviso de «válvula abierta» y las sondas no se pueden leer
+regla: "4.1"
+ultima_pasada:
+  commit: 4f05b4e      # el de la herramienta; el del firmware no quedó anotado y no puede ser más nuevo que este
+  fecha: "2026-12-18"
+  fuente: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log
+descripcion:
+  - "Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1."
+  - Un cable entre G e IO6 de la ES32-A hace de aviso de «válvula abierta». Sacarlo es perder ese aviso.
+  - "Son 4 pasos y al final 2 para dejar todo como estaba. Ningún paso tiene tiempo máximo."
+  - "Necesita el firmware candidato: el de antes (c6aa677) no publica «visibilidad» y daría «no se pudo medir»."
+  - Primero se quita la alimentación de las sondas, con la casa «abierta» para que todavía no cierre. El programa ve solo cuándo sale el cable de IO6, espera 10 segundos y pone la casa «cerrada» por software.
+  - "Cuidado en el paso 3: la punta que sale lleva 3,3 V. Se deja al aire, sin que toque ningún metal."
+  - El motor debe seguir quieto hasta los 90 segundos y entonces cerrar. Dura unos 5 minutos después de sacar el cable, sin tocar nada.
+codigo: [components/valvula, components/proteccion, components/es, components/energia, components/fugas, main/proteccion_tarea.c]
+piezas: [ES32-A, Azul-3, MCP4728, Protoboard]
+secuencia:
+  - programa: [scripts/bench/protoboard.sh, vbat_fija, --vbat-dac, B]      # la ES32-A arranca con la batería bien
+    espera: "vbat_fija: PASA"
+  - programa: [scripts/bench/dejar_operativo.sh]
+  - firmware: true
+  - paso:
+      id: puente-g
+      verbo: mete
+      que: una punta de un cable suelto
+      pieza: ES32-A
+      posicion: "pin impreso «G», el 1.º contando desde el extremo del USB, en el borde que dice «5V · G»"
+      debes_ver: la punta queda firme en G y la otra punta sigue libre
+      deshacer:
+        verbo: saca
+        que: la punta del cable de prueba
+        pieza: ES32-A
+        posicion: "pin impreso «G», el 1.º contando desde el extremo del USB"
+        debes_ver: el pin G queda sin el cable de prueba
+  - paso:
+      id: puente-6
+      verbo: mete
+      que: la punta libre del mismo cable
+      pieza: ES32-A
+      posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)"
+      debes_ver: el cable une G con IO6
+      deshacer: &saca6
+        verbo: saca
+        que: la punta del cable que está en IO6
+        pieza: ES32-A
+        posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3"
+        debes_ver: el pin IO6 queda libre
+  - fondo:
+      programa: [scripts/bench/protoboard.sh, final_perdido, --vbat-dac, B, --causa, sondas]
+      espera: "final_perdido: PASA"
+  - paso:
+      id: sin-referencia
+      verbo: saca
+      que: la punta del cable (no la pata de la resistencia)
+      pieza: Azul-3
+      posicion: "columna 61 de la protoboard, debajo del pin A3, el último de la derecha de esa placa"
+      debes_ver: la punta queda al aire sin tocar metal y la resistencia sigue puesta en la columna 61
+      deshacer:
+        verbo: mete
+        que: la punta del cable que quedó al aire
+        pieza: Azul-3
+        posicion: "columna 61 de la protoboard, debajo del pin A3, el último de la derecha de esa placa"
+        debes_ver: el cable une otra vez las columnas 52 y 61
+  - paso:
+      id: pierde-final
+      <<: *saca6
+      deshace: puente-6
+  - fin_fondo: {tope_min: 10}

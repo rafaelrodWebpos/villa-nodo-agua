@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -404,6 +405,110 @@ class Correr(Base):
         self.assertEqual(self.cli("restaurar").returncode, 0)
 
 
+class Fondo(Base):
+    """Un programa que mide mientras se hacen los pasos (A-42)."""
+    def con_fondo(self, guion, pasos=None, tope=1):
+        f = self.r / "scripts/bench/fondo.sh"
+        f.write_text("#!/bin/bash\n# candados.py\n" + guion)
+        f.chmod(0o755)
+        self.guardar(ficha(secuencia=[{"firmware": True}, {"fondo": {"programa": ["scripts/bench/fondo.sh"], "espera": "MIDIÓ"}},
+                                      *(pasos or [{"paso": paso()}]), {"fin_fondo": {"tope_min": tope}}]))
+        return self.cli("correr", "TC-X-1")
+
+    def test_pasa_y_el_paso_espera_a_que_este_listo(self):
+        r = self.con_fondo("sleep 1; date +%s%N > $HOME/listo; echo LISTO-PARA-LAS-MANOS; sleep 1; echo MIDIÓ")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.historial()[-1]["resultado"], "PASA")
+        self.assertTrue((self.casa / "listo").exists())
+
+    def test_nunca_listo_no_pide_manos(self):
+        r = self.con_fondo("echo no pude; exit 2")
+        self.assertEqual(self.historial()[-1]["resultado"], "NO SE PUDO MEDIR")
+        self.assertNotIn("PASO 1", r.stdout)
+
+    def test_falla_del_programa(self):
+        self.con_fondo("echo LISTO-PARA-LAS-MANOS; sleep 1; exit 1")
+        self.assertEqual(self.historial()[-1]["resultado"], "FALLA")
+
+    def con_ventana(self, guion, *entradas):
+        """Como con_fondo, con dos pasos, pero la ventana recibe cada entrada (con su espera antes) y luego se cierra."""
+        f = self.r / "scripts/bench/fondo.sh"
+        f.write_text("#!/bin/bash\n# candados.py\n" + guion)
+        f.chmod(0o755)
+        self.guardar(ficha(secuencia=[{"firmware": True}, {"fondo": {"programa": ["scripts/bench/fondo.sh"]}}, {"paso": paso()},
+                                      {"paso": paso(id="otro")}, {"fin_fondo": {"tope_min": 1}}]))
+        p = subprocess.Popen([sys.executable, str(GUION), "--raiz", str(self.r), "correr", "TC-X-1"], env=self.env, text=True,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        for espera, texto in entradas:
+            time.sleep(espera)
+            p.stdin.write(texto)
+            p.stdin.flush()
+        return p.communicate(timeout=30)[0]
+
+    def test_termina_antes_del_paso_siguiente(self):
+        out = self.con_ventana("echo LISTO-PARA-LAS-MANOS; sleep 2", (0, "\n"), (4, "\n" * 10))
+        self.assertEqual(self.historial()[-1]["resultado"], "NO SE PUDO MEDIR")
+        self.assertIn("terminó antes del paso «otro»", out)
+
+    def test_ventana_cerrada_no_deja_vivo_el_programa(self):
+        self.con_ventana("echo $$ > $HOME/pid; echo LISTO-PARA-LAS-MANOS; exec sleep 60", (0, "\n"))
+        self.assertEqual(self.historial()[-1]["resultado"], "CORTADA")
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int((self.casa / "pid").read_text()), 0)
+
+    def test_no_termina_a_tiempo(self):
+        c = object.__new__(C.Corrida)
+        pr = subprocess.Popen(["sleep", "30"], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        pr.p, pr.trozos, pr.lector = prog("mide"), [], threading.Thread(target=lambda: None)
+        pr.lector.start()
+        with open(os.devnull, "w") as c.log:
+            self.assertEqual(c.terminar(pr, 0.2), (False, None, ""))
+        self.assertIsNotNone(pr.poll())
+
+    def test_reglas_de_la_ficha(self):
+        def malos(*sec):
+            return "\n".join(C.revisar_ficha(C.Repo(self.r), ficha(secuencia=[{"firmware": True}, *sec]), "TC-X-1"))
+        F, FIN = {"fondo": prog("mide")}, {"fin_fondo": {"tope_min": 5}}
+        self.assertEqual(malos(F, {"paso": paso()}, FIN), "")
+        self.assertIn("falta «fin_fondo»", malos(F, {"paso": paso()}))
+        self.assertIn("sin un «fondo»", malos(FIN))
+        self.assertIn("solo van pasos", malos(F, prog("otro"), FIN))
+        self.assertIn("tope_min", malos(F, {"fin_fondo": {"tope_min": 0}}))
+        self.assertIn("tope_min", malos(F, {"fin_fondo": {}}))
+        self.assertIn("no hay «comprobar»", malos(F, {"paso": paso(comprobar=prog("ve"))}, FIN))
+
+    def test_un_paso_que_devuelve_otro_no_se_pide_dos_veces(self):
+        vuelta = paso(id="vuelta", verbo="saca", deshacer=None, deshace="puente")
+        self.guardar(ficha(secuencia=[{"firmware": True}, {"paso": paso()}, {"paso": vuelta}, prog("mide")]))
+        r = self.cli("correr", "TC-X-1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("DEJAR COMO ESTABA", r.stdout)
+        malo = ficha(secuencia=[{"firmware": True}, {"paso": dict(vuelta, deshace="nadie")}])
+        self.assertIn("paso anterior", "\n".join(C.revisar_ficha(C.Repo(self.r), malo, "TC-X-1")))
+
+
+class Partes(Base):
+    """Una prueba del plan con varias fichas: cada parte tiene su propia última pasada."""
+    def parte(self, **k):
+        f = ficha(id="TC-X-1.a", prueba="TC-X-1", **k)
+        (self.r / "testing/pruebas-fisicas/TC-X-1.a.yaml").write_text(yaml.safe_dump(f, allow_unicode=True))
+        return self.cli("repetir", "TC-X-1.a")
+
+    def test_partes(self):
+        self.plan["tests"][0].update(status="successful", commit=self.sha()[:7], date="2026-06-01")
+        self.guardar()
+        self.assertIn("no consta que esta parte", self.parte().stdout)      # el «successful» del plan no la da por pasada
+        u = {"commit": self.sha()[:7], "fecha": "2026-06-01", "fuente": "main/nodo.c"}
+        r = self.parte(ultima_pasada=u)
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        (self.r / "main/nodo.c").write_text("v2\n")
+        self.confirmar()
+        self.assertEqual(self.parte(ultima_pasada=u).returncode, 0)
+        self.assertIn("no cumple", self.parte(ultima_pasada=dict(u, fuente="no/existe.log")).stderr)
+        f = ficha(id="OTRA", prueba="TC-X-1")
+        self.assertIn("<ID del plan>.<parte>", "\n".join(C.revisar_ficha(C.Repo(self.r), f, "OTRA")))
+
+
 class Lanzadores(Base):
     def test_envolver(self):
         L = "scripts/bench/falso.sh"
@@ -433,6 +538,25 @@ class Lanzadores(Base):
         self.cli("correr", "TC-X-1", "--pedida-por-propietario", "otra vez, por favor")
         self.assertEqual(len(self.historial()), 2)
         self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no"), "")
+
+    def test_envolver_con_el_candado_tomado_por_uno_que_no_pasa_por_aqui(self):
+        """medir_falla_adc, sondas_quietas y leer_dac toman el candado sin escribir el estado: el banco no se tocó y no queda «sin restaurar»."""
+        (self.casa / "villa").mkdir()
+        L = str(self.casa / "villa/banco.lock")
+        orden = ("envolver", "scripts/bench/falso.sh", "--", "flock", "-n", L, "touch", str(self.casa / "corrio"))
+        p = subprocess.Popen(["flock", L, "sleep", "30"], start_new_session=True)
+        try:
+            time.sleep(0.3)
+            r = self.cli(*orden)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("candado del banco está tomado", r.stderr)
+            self.assertEqual(self.cli("estado").returncode, 0)
+            self.assertFalse((self.casa / "corrio").exists())
+        finally:
+            os.killpg(p.pid, signal.SIGTERM)
+            p.wait()
+        self.assertEqual(self.cli(*orden).returncode, 0)            # libre: corre, y el candado llega al hijo
+        self.assertTrue((self.casa / "corrio").exists())
 
     def test_dentro_de_una_corrida_usa_otro_candado(self):
         """Los lanzadores que llama una ficha no chocan con el candado que ya tiene la corrida."""

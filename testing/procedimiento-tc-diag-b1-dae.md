@@ -28,6 +28,19 @@ Rafael desmontó la línea del medidor DAE para evitar ruido durante las etapas 
 
 Comprobación antes de lanzar (solo software, la hago yo): `med: pulsos=0` sin eventos nuevos y, al soplar aire hasta 5 galones, `med: pulsos=5 total_gal=5.00` en la siguiente línea (sale cada 60 s). Un hilo de negativo desconectado da `pulsos=0` aunque la esfera avance (pasó el 18-dic). Si una resistencia se suelta, las 8 sondas pasan a «abierta» (ciego); se asienta con el dedo y se espera a que vuelvan a «seca» antes de seguir.
 
+## 0.2 Propuesta (26-dic-2026, A-42, sin decidir): NIV-05 sin soplar y sin tiempo
+
+El código que comprueba cambió desde el firmware con que pasó (`git diff c6aa677 6f044b8 -- components/medidor main/proteccion_tarea.c`:
+el total y el caudal pasaron a galones), así que NIV-05 no se da por pasada con el firmware nuevo. La señal real del medidor ya pasó el 18 y
+el 20-dic, y su parte eléctrica no cambió: falta ver que el nodo nuevo cuente galones y que el diagnóstico los reconozca.
+
+- **Cómo:** la Pi hace de contacto del medidor en el GPIO 18 de la ES32-A (tira a masa o suelta, nunca pone 3,3 V). El programa deja el nivel quieto
+  con el DAC, manda 5 pulsos en 10 minutos y graba. Nadie sopla ni mira un reloj.
+- **Manos:** un cable y la resistencia de 10 kΩ del GPIO 18 (C-HW-32), puestos antes de empezar y quitados al final.
+- **No consta:** en qué agujero está BCM 6 en el banco ni si quedan huecos en la columna 8. Irían como pasos «mira» antes de mover nada.
+- **Regla 4.10:** los simuladores nuevos están pausados. Hace falta que el propietario diga si este cable cuenta como uno. Si no se hace, NIV-05
+  se cubre en la puesta en marcha de la villa con agua real (DAE-1).
+
 ## 1. Qué prueba
 Nivel de cisterna **fijo** (el lazo 4–20 mA se deja en 12 mA con el MCP4728 de la Pi) mientras el medidor **real** cuenta consumo. El motor de diagnóstico, pasado por el historial grabado en MQTT, debe dar **AGU-NIV-05** («nivel atascado con consumo») y su **primera causa**: `venteo_tapado`.
 Es a escala del banco: la ventana de 24 h pasa a 0,15 h (9 min) y los 50 gal a 4 gal (`ajustes` de `prueba_banco`, `consumo_min_gal`). Los 5 gal dejan un margen de 1 gal (25 %) sobre el umbral; 4 pulsos quedan justos.

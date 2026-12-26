@@ -29,13 +29,16 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 VERBOS = ("saca", "mete", "pulsa", "gira", "abre", "cierra", "enciende", "apaga", "mira")
-CAMPOS_PASO = {"id", "verbo", "que", "pieza", "posicion", "debes_ver", "comprobar", "deshacer", "sin_deshacer"}
+CAMPOS_PASO = {"id", "verbo", "que", "pieza", "posicion", "debes_ver", "comprobar", "deshacer", "sin_deshacer", "deshace"}
 CAMPOS_DESHACER = {"verbo", "que", "pieza", "posicion", "debes_ver"}
 CAMPOS_PROGRAMA = {"programa", "espera", "puede_fallar"}
-CAMPOS_FICHA = {"id", "titulo", "regla", "descripcion", "codigo", "piezas", "secuencia", "restaurar", "comprobar"}
-OBLIGATORIOS = CAMPOS_FICHA - {"restaurar", "comprobar"}
+CAMPOS_FICHA = {"id", "titulo", "regla", "descripcion", "codigo", "piezas", "secuencia", "restaurar", "comprobar", "prueba", "ultima_pasada"}
+OBLIGATORIOS = CAMPOS_FICHA - {"restaurar", "comprobar", "prueba", "ultima_pasada"}
+LISTO = "LISTO-PARA-LAS-MANOS"          # lo imprime un programa de fondo cuando ya se puede hacer el paso siguiente
+LISTO_TOPE_S = 900
 # La estructura ya obliga a una acción por paso; esto caza lo que se cuele en el texto
 DOS_COSAS = re.compile(r"\bmientras\b|sin soltar|\bmant[eé]n|\bsujeta|\bsost[eé]n|a la vez|al mismo tiempo|\bluego\b|\bdespu[eé]s\b|;|"
                        r"\b[ye],? (sin |se )?(saca|mete|pulsa|gira|abre|cierra|enciende|apaga|mira|quita|pon|conecta|"
@@ -130,8 +133,9 @@ def revisar_paso(repo, p, donde, deshacer=False):
         return malos
     if not _texto(p.get("id"), 1):
         malos.append(f"{donde}: falta «id»")
-    if p.get("verbo") != "mira" and ("deshacer" in p) == ("sin_deshacer" in p):
-        malos.append(f"{donde}: pon «deshacer» (el paso contrario) o «sin_deshacer» (por qué no hace falta), uno de los dos")
+    if p.get("verbo") != "mira" and len({"deshacer", "sin_deshacer", "deshace"} & set(p)) != 1:
+        malos.append(f"{donde}: pon «deshacer» (el paso contrario), «deshace» (el id del paso anterior que este devuelve) o "
+                     "«sin_deshacer» (por qué no hace falta), uno solo")
     if "deshacer" in p:
         malos += revisar_paso(repo, p["deshacer"], f"{donde}, deshacer", True)
     if "sin_deshacer" in p and not _texto(p["sin_deshacer"], 10):
@@ -167,11 +171,17 @@ def revisar_ficha(repo, f, nombre):
         return malos
     if f["id"] != nombre:
         malos.append(f"el id «{f['id']}» no es el nombre del archivo")
-    t = repo.prueba_del_plan(f["id"])
+    t = repo.prueba_del_plan(f.get("prueba", f["id"]))
     if not t:
-        malos.append(f"{f['id']} no está en el plan de pruebas")
+        malos.append(f"{f.get('prueba', f['id'])} no está en el plan de pruebas")
     elif t.get("nivel") not in ("critico", "importante"):
         malos.append("una prueba CONFORT no usa el banco (regla 4.12)")
+    if "prueba" in f and not str(f["id"]).startswith(f"{f['prueba']}."):
+        malos.append("el id de una parte de una prueba es «<ID del plan>.<parte>»")
+    u = f.get("ultima_pasada")
+    if u is not None and not (isinstance(u, dict) and set(u) == {"commit", "fecha", "fuente"} and all(_texto(v, 7) for v in u.values())
+                              and (repo.raiz / u["fuente"]).is_file()):
+        malos.append("«ultima_pasada» lleva commit (el del firmware), fecha y fuente (un archivo de evidencia que exista), entre comillas")
     if str(f["regla"]) not in ("4.1", "4.11"):
         malos.append("«regla» debe ser 4.1 o 4.11")
     if not isinstance(f["descripcion"], list) or not f["descripcion"] or not all(_texto(x, 10) for x in f["descripcion"]):
@@ -187,7 +197,7 @@ def revisar_ficha(repo, f, nombre):
     sec = f["secuencia"]
     if not isinstance(sec, list) or not sec:
         return malos + ["«secuencia» está vacía"]
-    ids, firmware = [], 0
+    ids, firmware, fondo = [], 0, False
     for i, x in enumerate(sec, 1):
         donde = f"secuencia {i}"
         if not isinstance(x, dict):
@@ -198,13 +208,32 @@ def revisar_ficha(repo, f, nombre):
             if not firmware:
                 malos.append(f"{donde}: la versión del firmware se lee antes del primer paso ({{firmware: true}})")
             malos += revisar_paso(repo, x["paso"], donde)
-            ids.append(x["paso"].get("id") if isinstance(x["paso"], dict) else None)
+            p = x["paso"] if isinstance(x["paso"], dict) else {}
+            if "deshace" in p and p["deshace"] not in ids:
+                malos.append(f"{donde}: «deshace» debe ser el id de un paso anterior")
+            if fondo and "comprobar" in p:
+                malos.append(f"{donde}: con un programa de fondo no hay «comprobar»: el paso lo detecta ese programa")
+            ids.append(p.get("id"))
+        elif "fin_fondo" in x:
+            tope = x["fin_fondo"].get("tope_min") if isinstance(x["fin_fondo"], dict) and set(x) == {"fin_fondo"} else None
+            if not fondo:
+                malos.append(f"{donde}: «fin_fondo» sin un «fondo» antes")
+            if isinstance(tope, bool) or not isinstance(tope, int) or not 1 <= tope <= 120:
+                malos.append(f"{donde}: «fin_fondo» lleva «tope_min» (minutos que se espera al programa, ya sin manos)")
+            fondo = False
+        elif fondo:
+            malos.append(f"{donde}: con un programa de fondo solo van pasos hasta «fin_fondo»")
+        elif "fondo" in x:
+            malos += revisar_programa(repo, x["fondo"], donde) if set(x) == {"fondo"} else [f"{donde}: «fondo» va solo"]
+            fondo = True
         elif x == {"firmware": True}:
             firmware += 1
         elif "programa" in x:
             malos += revisar_programa(repo, x, donde)
         else:
-            malos.append(f"{donde}: debe ser «paso», «programa» o «firmware: true»")
+            malos.append(f"{donde}: debe ser «paso», «programa», «fondo», «fin_fondo» o «firmware: true»")
+    if fondo:
+        malos.append("falta «fin_fondo»")
     if firmware != 1:
         malos.append("la secuencia debe leer el firmware del nodo una vez: {firmware: true}")
     if len(ids) != len(set(ids)):
@@ -312,10 +341,15 @@ def decidir(repo, ficha, firmware=None):
             return "abrir", "la última vez falló"
         commit, fecha, fuente = u.get("commit_firmware") or u.get("commit"), str(u.get("hora", ""))[:10], "historial"
     else:
-        t = repo.prueba_del_plan(id_)
-        if t.get("status") != "successful":
+        t, u = repo.prueba_del_plan(ficha.get("prueba", id_)), ficha.get("ultima_pasada")
+        if u:
+            commit, fecha, fuente = u["commit"], u["fecha"], u["fuente"]
+        elif "prueba" in ficha:                 # el estado del plan es el de la prueba entera, no el de esta parte
+            return "abrir", "no consta que esta parte haya pasado"
+        elif t.get("status") != "successful":
             return "abrir", f"el plan dice «{t.get('status')}»"
-        commit, fecha, fuente = t.get("commit"), str(t.get("date") or ""), "plan"
+        else:
+            commit, fecha, fuente = t.get("commit"), str(t.get("date") or ""), "plan"
     pasada = f"ya pasó el {fecha or '¿fecha?'} con el commit {str(commit)[:7]} ({fuente})"
     c = cambio_codigo(repo, commit, ficha["codigo"], firmware)
     if c:
@@ -410,7 +444,7 @@ def _matar(p):
 class Corrida:
     def __init__(self, repo, estado, datos, log):
         self.repo, self.estado, self.d, self.log = repo, estado, datos, log
-        self.interrumpible, self.tapada = True, False
+        self.interrumpible, self.fondo = True, None
         for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             if signal.getsignal(s) != signal.SIG_IGN:
                 signal.signal(s, self._senal)
@@ -436,26 +470,58 @@ class Corrida:
             raise Cortado("se cerró la ventana")
         self.log.write(f"  Enter a las {ahora()}\n")
 
-    def programa(self, p):
-        """(bien, código, salida). Corre sin teclado: un programa nunca puede pedir nada por su cuenta."""
+    def lanzar(self, p):
         self.log.write(f"$ {' '.join(p['programa'])}\n")
         env = dict(os.environ, CANDADO_CORRIDA=self.d["corrida"])
         pr = subprocess.Popen(p["programa"], cwd=self.repo.raiz, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
-        trozos = []
-        lector = threading.Thread(target=lambda: trozos.extend(pr.stdout), daemon=True)
-        lector.start()
+        pr.p, pr.trozos, pr.listo = p, [], threading.Event()
+
+        def leer():
+            for linea in pr.stdout:
+                pr.trozos.append(linea)
+                if LISTO in linea:
+                    pr.listo.set()
+        pr.lector = threading.Thread(target=leer, daemon=True)
+        pr.lector.start()
+        return pr
+
+    def terminar(self, pr, tope_s=None):
+        """(bien, código, salida). Con tope vencido el código es None."""
         try:
-            rc = pr.wait()
+            rc = pr.wait(tope_s)
+        except subprocess.TimeoutExpired:
+            _matar(pr)
+            rc = None
         except BaseException:
             _matar(pr)
             raise
         finally:
-            lector.join(5)
-            out = "".join(list(trozos))
+            pr.lector.join(5)
+            out = "".join(list(pr.trozos))
             self.log.write(out)
-        bien = (rc == 0 or p.get("puede_fallar") is True) and (not p.get("espera") or re.search(p["espera"], out) is not None)
+        bien = (rc == 0 or pr.p.get("puede_fallar") is True) and (not pr.p.get("espera") or re.search(pr.p["espera"], out) is not None)
         return bien, rc, out
+
+    def programa(self, p):
+        """(bien, código, salida). Corre sin teclado: un programa nunca puede pedir nada por su cuenta."""
+        return self.terminar(self.lanzar(p))
+
+    def empezar_fondo(self, p):
+        """True si el programa de fondo quedó midiendo y ya se puede hacer el paso siguiente."""
+        self.fondo = self.lanzar(p)
+        fin = time.monotonic() + LISTO_TOPE_S
+        while time.monotonic() < fin and self.fondo.poll() is None:
+            if self.fondo.listo.wait(0.2):
+                return True
+        return False
+
+    def cerrar_fondo(self):
+        """Corta el programa de fondo que siga vivo y guarda lo que dijo."""
+        if self.fondo:
+            pr, self.fondo = self.fondo, None
+            _matar(pr)
+            self.terminar(pr)
 
     def mostrar(self, titulo, p, coletilla=""):
         self.decir(f"\n{titulo} · {p['pieza']}")
@@ -552,13 +618,22 @@ def correr(repo, id_, pedida):
             estado.escribir(datos)                          # desde aquí un corte deja el banco «sin restaurar»
             tocado, resultado, hechos = True, "PASA", 0
             for x in ficha["secuencia"]:
+                sec_fin = x
                 if "paso" in x:
+                    if c.fondo and c.fondo.poll() is not None:
+                        resultado, porque = "NO SE PUDO MEDIR", f"«{' '.join(c.fondo.p['programa'])}» terminó antes del paso «{x['paso']['id']}»"
+                        break
                     hechos += 1
                     if not _paso(c, x["paso"], hechos, len(pasos)):
                         resultado, porque = "NO SE PUDO MEDIR", f"no se detectó el paso «{x['paso']['id']}» (regla 4.11: no se pide otra vez)"
                         break
                     continue
                 c.decir("\nTrabajando sola. No toques nada.")
+                if "fondo" in x:
+                    if not c.empezar_fondo(x["fondo"]):
+                        resultado, porque = "NO SE PUDO MEDIR", f"«{' '.join(x['fondo']['programa'])}» no llegó a estar listo"
+                        break
+                    continue
                 if "firmware" in x:
                     out = c.programa(repo.config["firmware"])[2]
                     m = re.search(repo.config["firmware"]["patron"], out)
@@ -573,15 +648,24 @@ def correr(repo, id_, pedida):
                         resultado, porque = "NO HACE FALTA", f"el nodo trae el mismo código que ya pasó: {m2}"
                         break
                     continue
-                bien, rc, _ = c.programa(x)
+                if "fin_fondo" in x:
+                    pr, c.fondo = c.fondo, None
+                    x = pr.p
+                    bien, rc, _ = c.terminar(pr, sec_fin["fin_fondo"]["tope_min"] * 60)
+                else:
+                    bien, rc, _ = c.programa(x)
                 if not bien:
                     resultado = "FALLA" if rc in (0, 1) else "NO SE PUDO MEDIR"
-                    porque = f"«{' '.join(x['programa'])}» terminó con código {rc}" + (" sin lo que se esperaba" if rc == 0 else "")
+                    porque = f"«{' '.join(x['programa'])}» " + ("no terminó a tiempo" if rc is None else f"terminó con código {rc}") \
+                        + (" sin lo que se esperaba" if rc == 0 else "")
                     break
         except Cortado as e:
             resultado, porque = "CORTADA", str(e)
         except Exception as e:      # noqa: BLE001 — pase lo que pase, se restaura y se anota
             resultado, porque = "NO SE PUDO MEDIR", f"{type(e).__name__}: {e}"
+        c.interrumpible = False
+        c.cerrar_fondo()
+        c.interrumpible = True
         restaurado = c.restaurar() if tocado else True
         if tocado:
             reg = {"id": id_, "hora": ahora(), "resultado": resultado, "motivo": porque or None, "firmware": firmware,
@@ -598,10 +682,13 @@ def correr(repo, id_, pedida):
 
 def _paso(c, p, n, total):
     if "deshacer" in p:                     # se anota antes de pedirlo: si se corta, no se sabe si llegó a hacerlo
-        c.d["deshacer"].insert(0, p["deshacer"])
+        c.d["deshacer"].insert(0, dict(p["deshacer"], de=p["id"]))
         c.estado.escribir(c.d)
     for intento in range(INTENTOS_PASO):
         c.mostrar(f"PASO {n} de {total}", p)
+        if "deshace" in p:                  # ya quedó como antes de aquel paso: no se pide otra vez al final
+            c.d["deshacer"] = [d for d in c.d["deshacer"] if d.get("de") != p["deshace"]]
+            c.estado.escribir(c.d)
         if "comprobar" not in p:
             return True
         c.decir("Comprobando. No toques nada.")
@@ -659,6 +746,8 @@ def envolver(repo, lanzador, caso, orden, limpio):
         return subprocess.run(orden).returncode         # la corrida que lo llamó ya lleva el estado
     if estado.impedimento():
         raise Error(estado.impedimento())
+    if orden[0] == "flock":                     # ese lanzador toma el candado aquí: si está ocupado, no se tocó nada
+        estado.tomar().close()
     d = {"estado": "en_curso", "prueba": f"{pathlib.Path(lanzador).name} {caso}".strip(), "raiz": str(repo.raiz), "pid": os.getpid(),
          "corrida": f"{datetime.datetime.now():%Y%m%dT%H%M%S}-{os.getpid()}", "deshacer": [],
          "restaurar": repo.config["restaurar"], "comprobar": repo.config["comprobar"]}

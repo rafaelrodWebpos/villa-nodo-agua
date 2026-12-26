@@ -1,0 +1,36 @@
+id: TC-DIAG-B1.NIV-04
+prueba: TC-DIAG-B1
+titulo: El diagnóstico reconoce un cable de datos suelto en la placa del nivel
+regla: "4.1"
+ultima_pasada:
+  commit: c6aa677
+  fecha: "2026-12-22"
+  fuente: test-results/diagnostico/20261222T232843Z-TB-DIAG-NIV-04-d277975.json
+descripcion:
+  - "Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1."
+  - Es 1 paso y al final 1 para dejarlo como estaba. No tiene tiempo máximo.
+  - El programa graba un minuto normal antes de pedirte el paso, ve solo que la placa dejó de responder y graba un minuto más.
+codigo: [components/es, components/proteccion, components/diagnostico, components/publicador, main/proteccion_tarea.c, main/publicador_tarea.c]
+piezas: [ES32-A, Azul-3, MCP4728, Protoboard]
+secuencia:
+  - programa: [scripts/bench/protoboard.sh, vbat_fija, --vbat-dac, B]
+    espera: "vbat_fija: PASA"
+  - programa: [scripts/bench/dejar_operativo.sh]
+  - firmware: true
+  - fondo:
+      programa: [scripts/bench/diagnostico.sh, TB-DIAG-NIV-04]
+      espera: "PASA TB-DIAG-NIV-04"
+  - paso:
+      id: suelta-sda
+      verbo: saca
+      que: la punta del cable largo de datos (no el puente corto que va a la columna 56)
+      pieza: Azul-3
+      posicion: "columna 55 de la protoboard, debajo del pin impreso «SDA», el 4.º contando desde VDD"
+      debes_ver: la punta queda al aire y las demás de esa placa siguen puestas
+      deshacer:
+        verbo: mete
+        que: la punta del cable largo que quedó al aire
+        pieza: Azul-3
+        posicion: "columna 55 de la protoboard, debajo del pin impreso «SDA», el 4.º contando desde VDD"
+        debes_ver: la punta queda firme en la columna 55
+  - fin_fondo: {tope_min: 5}
