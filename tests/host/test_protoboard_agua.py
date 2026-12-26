@@ -428,7 +428,7 @@ finally:
     pa.time = _viejo_t
 
 
-# ------------------------------------------- TC-VAL-B2 (final perdido, causa a): veredicto y corrida con un nodo falso
+# ------------------------------------------- TC-VAL-B2 (final perdido, causas batería y sondas): veredicto y corrida con un nodo falso
 def _escenario(t_cierre=90.0, cp="sondas", extra_fv=False, motor_antes=None, ambos=False):
     """Muestras/eventos/estados de un nodo que pierde el final en t=100 s (reloj de la Pi)."""
     P = 100.0
@@ -493,47 +493,64 @@ class _PinesFP:
 
 
 class _MqttFP:
-    """Nodo falso detrás del broker: publica según el reloj; las órdenes config/set se confirman."""
+    """Nodo falso detrás del broker: la batería y las sondas salen de lo que la Pi puso en los canales B y D del DAC.
+    `mano_s` = cuándo saca el operador el cable de IO6, contado desde LISTO. `cable_d` False = el cable de D no hace contacto;
+    `pegadas` = las sondas no vuelven a «seca»; `falla_s` = cuánto tarda la falla (FR-SON-02: 5 s)."""
 
-    def __init__(self, reloj, base="b/z/n", cierre=90.0, bateria="ok", con_causa=True, con_perdida=True, bus=None):
-        self.reloj, self.base, self.cierre, self.bateria, self.bus = reloj, base, cierre, bateria, bus
-        self.msgs, self.t_perdida, self.hechos = [], None, set()
-        self.con_causa, self.con_perdida = con_causa, con_perdida
-        self.min_per = 0.0                                   # la pérdida no ocurre antes (la provoca el «quita el puente»)
-        self.config = {"casa_cerrada": False}
+    def __init__(self, reloj, base="b/z/n", cierre=90.0, causa="bateria", mano_s=20.0, obedece=True, casa=False, bus=None,
+                 cp=None, cable_d=True, pegadas=False, falla_s=5.0, cable_se_suelta=False):
+        self.reloj, self.base, self.cierre, self.causa, self.bus = reloj, base, cierre, causa, bus
+        self.mano_s, self.mano, self.obedece, self.cp = mano_s, None, obedece, cp or causa
+        self.cable_d, self.pegadas, self.falla_s, self.suelta = cable_d, pegadas, falla_s, cable_se_suelta
+        self.msgs, self.t_perdida, self.hechos, self.bat, self.t_config, self.t_corto = [], None, set(), None, [], None
+        self.fallas = []
+        self.config = {"casa_cerrada": casa}
         self._pub("config/state", dict(self.config), True)
         self.msgs[0]["t"] = 0.0
+        self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
+        self._sondas("seca")
+
+    def _sondas(self, estado):
+        for n in range(1, 9):
+            self._pub(f"fuga/{n}", {"estado": estado}, True)
 
     def _pub(self, sub, obj, retain=False):
         self.msgs.append({"t": self.reloj.ahora, "topic": f"{self.base}/{sub}",
                           "payload": json.dumps(obj) if not isinstance(obj, str) else obj, "retain": retain})
 
+    def listo(self):
+        self.mano = self.reloj.ahora + self.mano_s
+
     def bombear(self, espera=0.0):
         self.reloj.sleep(espera)
         r = self.reloj.ahora
-        if "ini" not in self.hechos and r >= 1002:
-            self.hechos.add("ini")
-            self._pub("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}, True)
-            if self.bus is not None:                      # la batería sale de lo que la Pi puso en A2
-                vb = self.bus.v_b * 6
-                self.bateria = "ok" if vb >= 12.4 else "critica"
-            self._pub("bateria", {"v": 12.6, "estado": self.bateria} if self.bateria == "ok" else {"v": 6.1, "estado": self.bateria}, True)
-            self._pub("red", "ausente" if self.bateria == "critica" else "presente", True)
-        if self.con_perdida and "per" not in self.hechos and r >= max(1020, self.min_per):
-            self.hechos.add("per")
+        vb = self.bus.v_b * 6 if self.bus else 0
+        bat = "ok" if vb >= 12.4 else "critica" if vb < 12.0 else "baja"
+        if bat != self.bat and (self.obedece or self.bat is None):
+            self.bat = bat
+            self._pub("bateria", {"v": vb, "estado": bat}, True)
+            self._pub("red", "ausente", True)
+        corto = bool(self.bus and self.bus.v_d == 0.0 and self.cable_d and not (self.suelta and self.mano))
+        if corto and self.t_corto is None:
+            self.t_corto = r
+            self._sondas("corto")
+        if not corto and self.t_corto is not None and not self.pegadas:
+            self.t_corto = None
+            self._sondas("seca")
+        if corto and r - self.t_corto >= self.falla_s and self.t_corto not in self.fallas:
+            self.fallas.append(self.t_corto)
+            for n in range(1, 9):
+                self._pub("evento", {"tipo": "falla_sonda", "sonda": n, "clase": "corto", "edad_s": 0})
+        if self.t_perdida is None and self.mano is not None and r >= self.mano:
             self.t_perdida = r
             self._pub("evento", {"tipo": "movimiento_manual", "edad_s": 0})
             self._pub("valvula/state", {"estado": "desconocida", "cerrada_por": "ninguno"}, True)
         if self.t_perdida:
-            rel = r - self.t_perdida
-            for clave, dt, sub, obj in (("causa", 12, "evento", {"tipo": "falla_adc", "ads": "0x49", "edad_s": 0}),
-                                        ("cierra", self.cierre, "valvula/state", {"estado": "cerrando", "cerrada_por": "sondas"}),
+            for clave, dt, sub, obj in (("cierra", self.cierre, "valvula/state", {"estado": "cerrando", "cerrada_por": self.cp}),
                                         ("fv1", self.cierre + 30, "evento", {"tipo": "falla_valvula", "edad_s": 0}),
-                                        ("fv1e", self.cierre + 30.1, "valvula/state", {"estado": "falla", "cerrada_por": "sondas"}),
+                                        ("fv1e", self.cierre + 30.1, "valvula/state", {"estado": "falla", "cerrada_por": self.cp}),
                                         ("fv2", self.cierre + 61, "evento", {"tipo": "falla_valvula", "edad_s": 0})):
-                if clave == "causa" and not self.con_causa:
-                    continue
-                if clave not in self.hechos and rel >= dt:
+                if clave not in self.hechos and r - self.t_perdida >= dt:
                     self.hechos.add(clave)
                     self._pub(sub, obj, sub != "evento")
 
@@ -541,6 +558,7 @@ class _MqttFP:
         d = json.loads(payload)
         if topic.endswith("config/set"):
             self.config[d["param"]] = bool(d["v"])
+            self.t_config.append((self.reloj.ahora, d["v"]))
             self._pub("config/state", dict(self.config), True)
 
     def ultimo(self, topic, desde=0.0):
@@ -552,8 +570,8 @@ class _BusFP:
     """MCP4728 falso: guarda la tensión del canal B (Multi-Write, ganancia ×1 o ×2)."""
 
     def __init__(self):
-        self.v_b = 0.0
-        self.escrituras = []
+        self.v_b, self.v_d, self.d, self.reloj = 0.0, None, [], None    # v_d None = canal D apagado
+        self.escrituras, self.voltios = [], []
 
     def responde(self, addr):
         return addr == pa.MCP4728_DIR
@@ -563,50 +581,35 @@ class _BusFP:
         self.escrituras.append(d)
         if d[0] & 0xFE == 0x42:
             self.v_b = (((d[1] & 0x0F) << 8) | d[2]) * pa.MCP4728_FS_V * (2 if d[1] & 0x10 else 1) / 4096
+            self.voltios.append(self.v_b)
+        if d[0] & 0xFE == 0x46:
+            self.v_d = None if d[1] & 0x60 else float((d[1] & 0x0F) << 8 | d[2])
+            self.d.append((self.reloj.ahora if self.reloj else 0, self.v_d))
 
 
-def _correr_fp(con_bus=False, confirmar=False, enters=None, **kw):
+def _correr_fp(causa="bateria", con_bus=True, **kw):
     rel = Reloj()
     rel.ahora = 1000.0
     viejo = pa.time
     pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
     try:
         bus = _BusFP() if con_bus else None
-        mq = _MqttFP(rel, bus=bus, **kw)
+        if bus:
+            bus.reloj = rel
+        mq = _MqttFP(rel, bus=bus, causa=causa, **kw)
         pines = _PinesFP(rel, mq)
-        mq_args = types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B" if con_bus else None,
-                                        vbat_v=12.8, dac_addr=pa.MCP4728_DIR, i2c="/dev/i2c-1", confirmar=confirmar)
-        if enters is not None:
-            pa._enter_listo = enters(rel, mq)
-        b = pa.Banco(mq_args, pines, bus, mq)
-        mq.cierre = kw.get("cierre", 90.0)
-        pines.fp = mq
-        return pa.prueba_final_perdido(b), mq, bus
+        b = pa.Banco(types.SimpleNamespace(base=mq.base, pin_contacto=16, vbat_dac="B", vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
+                                           i2c="/dev/i2c-1", causa=causa), pines, bus, mq)
+        dicho = []
+        def _imprime(*x, **k):
+            dicho.append(" ".join(map(str, x)))
+            if x == ("LISTO-PARA-LAS-MANOS",):
+                mq.listo()
+        pa.print = _imprime
+        return pa.prueba_final_perdido(b), mq, bus, dicho
     finally:
+        pa.print = lambda *a, **k: None
         pa.time = viejo
-        pa._enter_listo = _enter_real
-
-
-_enter_real = pa._enter_listo
-
-
-def _enters_en(*tiempos, eof_a=None):
-    """Enter falso: Rafael pulsa en esos instantes del reloj; el 2.º Enter (el de «quita el puente») desbloquea
-    la pérdida unos segundos después, como pasa en la banca; eof_a = instante en que stdin se cierra."""
-    def hacer(rel, mq):
-        pend = list(tiempos)
-        mq.min_per = 1e18                  # la pérdida solo ocurre cuando Rafael quita el puente (2.º Enter)
-        def listo():
-            if eof_a is not None and rel.ahora >= eof_a:
-                return None
-            if pend and rel.ahora >= pend[0]:
-                pend.pop(0)
-                if len(pend) == len(tiempos) - 2:
-                    mq.min_per = rel.ahora + 5
-                return True
-            return False
-        return listo
-    return hacer
 
 
 _notas = []
@@ -617,36 +620,46 @@ _mq._pub("status", {"estado": "online", "fw": "1.2.3"}, True)
 pa.anotar_firmware(types.SimpleNamespace(mqtt=_mq, base=_mq.base, nota=_notas.append))
 check("1.2.3" in _notas[-1], f"no anotó la versión del status: {_notas}")
 
-(_r, _f), _m, _ = _correr_fp()
-check(_r is True and _f == [], f"corrida de final perdido buena: {_r} {_f}")
-check(_m.config["casa_cerrada"] is False, "no devolvió casa_cerrada a 0 al terminar")
-(_r, _f), _, _ = _correr_fp(cierre=60.0)
-check(_r is True and any("subió a los" in x for x in _f), f"corrida con cierre a 60 s no falló: {_f}")
-(_r, _f), _, _ = _correr_fp(bateria="critica")
-check(_r is None and "no queda aislada" in _f[0], f"batería crítica sin red debía ser «no se pudo medir»: {_f}")
-(_r, _f), _, _ = _correr_fp(con_causa=False)
-check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"sin la causa a tiempo debía ser «no se pudo medir»: {_f}")
-# batería simulada por el canal B del MCP4728 (A2 de la Azul-3): 12,8 V / 6 = 2,133 V, ganancia ×2
-(_r, _f), _, _bus = _correr_fp(con_bus=True, bateria="critica")        # sin el DAC estaría crítica; con él queda «ok»
-check(_r is True and _f == [], f"corrida con la batería por el canal B: {_r} {_f}")
-check(abs(_bus.v_b - 12.8 / 6) < 0.002 and any(d[1] & 0x10 for d in _bus.escrituras), f"canal B mal puesto: {_bus.v_b} V")
+for _c in ("bateria", "sondas"):
+    (_r, _f), _m, _bus, _out = _correr_fp(_c)
+    check(_r is True and _f == [], f"final perdido, causa {_c}: {_r} {_f}")
+    check(_m.config["casa_cerrada"] is False, f"{_c}: no devolvió casa_cerrada a 0 al terminar")
+    check("LISTO-PARA-LAS-MANOS" in _out, f"{_c}: no avisó que ya se podía hacer el paso")
+    (_r, _f), _m, _, _ = _correr_fp(_c, mano_s=5000.0)           # la mano tarda más de una hora: no hay tope
+    check(_r is True and _f == [], f"{_c}: con la mano muy tardía: {_r} {_f}")
+    (_r, _f), _, _, _ = _correr_fp(_c, cierre=60.0)
+    check(_r is True and any("subió a los" in x for x in _f), f"{_c}: cierre a 60 s no falló: {_f}")
+    (_r, _f), _, _, _ = _correr_fp(_c, cp="fuga")
+    check(_r is True and any("cerrada_por" in x for x in _f), f"{_c}: cerrar por otra causa no falló: {_f}")
+check(any(abs(d - 11.5 / 6) < 0.002 for d in _correr_fp()[2].voltios), "la batería crítica no se puso en el canal B")
+# sondas: el canal D las pone en corto a los 10 s de la pérdida; antes se comprueba el cable con la casa abierta
+(_r, _f), _m, _bus, _out = _correr_fp("sondas")
+_t0d = [t for t, v in _bus.d if v == 0.0]
+check(len(_t0d) == 2 and 10 <= _t0d[1] - _m.t_perdida <= 11, f"canal D a destiempo: {_t0d} pérdida {_m.t_perdida}")
+check(_bus.d[-1][1] is None, "el canal D no quedó apagado al terminar")
+_casa = dict((v, t) for t, v in reversed(_m.t_config))
+check([v for _, v in _m.t_config][:2] == [0, 1] and _casa[0] < _t0d[0] < _casa[1] < _m.t_perdida, f"la casa debía estar abierta al probar el cable: {_m.t_config}")
+(_r, _f), _m, _bus, _out = _correr_fp("sondas", cable_d=False)
+check(_r is None and "columna 24" in _f[0] and _m.mano is None and _bus.d[-1][1] is None, f"sin el cable de D no se piden manos: {_r} {_f}")
+(_r, _f), _m, _, _ = _correr_fp("sondas", pegadas=True)
+check(_r is None and "no volvieron" in _f[0] and _m.mano is None, f"sondas que no vuelven: {_f}")
+(_r, _f), _, _, _ = _correr_fp("sondas", falla_s=12.0)             # más lento que lo normal: todavía mide
+check(_r is True and _f == [], f"falla de sonda lenta: {_r} {_f}")
+(_r, _f), _m, _, _ = _correr_fp("sondas", casa=True)
+check(_r is True and _m.config["casa_cerrada"] is True, f"casa cerrada de antes: no se devolvió: {_m.t_config}")
+(_r, _f), _, _, _ = _correr_fp("sondas", cable_se_suelta=True)
+check(_r is None and "no llegó en 60 s" in _f[0], f"cable de D suelto después: {_r} {_f}")
+(_r, _f), _, _, _ = _correr_fp("bateria", obedece=False)
+check(_r is None and "no llegó en 60 s" in _f[0], f"batería que no baja: {_r} {_f}")
+_b = types.SimpleNamespace(bus=_BusFP(), nota=lambda t: None, a=types.SimpleNamespace(dac_addr=pa.MCP4728_DIR, i2c="x"))
+_b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0xE0, 0, 0x30, 0, 0])
+check(pa.prueba_d_apagado(_b) == (True, []) and _b.bus.escrituras == [bytes([0x46, 0xE0, 0])], f"d_apagado: {_b.bus.escrituras}")
+_b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0x80, 0, 0x30, 0, 0])
+check(pa.prueba_d_apagado(_b)[0] is None, "d_apagado con el canal todavía encendido debía ser «no se pudo medir»")
+(_r, _f), _, _, _ = _correr_fp(con_bus=False)
+check(_r is None and "MCP4728" in _f[0], f"sin DAC debía ser «no se pudo medir»: {_f}")
 check(abs(pa.vbat_a_volts_a2(12.2) - 2.0333) < 1e-3 and 12.4 / 6 < pa.vbat_a_volts_a2(pa.VBAT_PRUEBA_V) < 3.2,
       "la tensión en A2 para la batería de prueba")
-
-# --confirmar: espera SIN tope el Enter de cada paso físico (aquí 1.º a las 1400 s y 2.º a las 5000 s, mucho más
-# de los 300 s de antes) y solo después sigue; el MQTT no se cae mientras espera (bombear) y la medición es la misma
-(_r, _f), _m, _ = _correr_fp(confirmar=True, enters=_enters_en(1400.0, 5000.0))
-check(_r is True and _f == [], f"corrida con --confirmar y Enter muy tardíos: {_r} {_f}")
-check(_m.t_perdida is not None and _m.t_perdida >= 5005, f"la pérdida debía venir tras el 2.º Enter: {_m.t_perdida}")
-# sin --confirmar el tope de 300 s sigue: sin puente a tiempo → no se pudo medir
-(_r, _f), _, _ = _correr_fp(confirmar=False, enters=_enters_en(), con_perdida=False)
-check(_r is None and "movimiento_manual" in _f[0], f"sin --confirmar y sin pérdida debía vencer el tope: {_f}")
-# sin terminal (stdin cerrado, p. ej. lanzado con «!»): no se pudo medir, con el motivo claro, y no se cuelga
-(_r, _f), _, _ = _correr_fp(confirmar=True, enters=_enters_en(eof_a=1000.0))
-check(_r is None and "necesita una terminal" in _f[0], f"sin terminal debía ser «no se pudo medir»: {_f}")
-# el corte de VDD sigue con su tope de 60 s aunque el Enter sea tardío: sin causa a tiempo → no se pudo medir
-(_r, _f), _, _ = _correr_fp(confirmar=True, enters=_enters_en(1400.0, 5000.0), con_causa=False)
-check(_r is None and "falla_adc 0x49 no llegó" in _f[0], f"el tope de 60 s de VDD debía seguir: {_f}")
 
 # MQTT real sobre un socket: bombear(0) sin datos pendientes no debe lanzar BlockingIOError (TC-VAL-B2, 18-dic:
 # el script murió en el bucle de observación); con datos pendientes los lee

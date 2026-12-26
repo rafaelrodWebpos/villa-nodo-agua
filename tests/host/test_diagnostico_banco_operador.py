@@ -202,5 +202,30 @@ class EsperaValido(unittest.TestCase):
         self.assertEqual(sorted(m["topic"] for m in msgs), ["estado", "nivel"])
 
 
+class HastaEvento(unittest.TestCase):
+    """NIV-04: el programa ve solo que el cable salió; la mano no tiene tope y un evento viejo o de otra placa no cuenta."""
+    def test_espera_el_evento_de_esa_placa(self):
+        reloj = [1000.0]
+        pend = [(3000, '{"tipo": "falla_adc", "ads": "0x49"}'), (5000, "no es json"), (9000, '{"tipo": "falla_adc", "ads": "0x4a"}')]
+
+        class M:
+            msgs = [{"t": 0, "topic": "b/evento", "payload": '{"tipo": "falla_adc", "ads": "0x4a"}', "retain": False}]
+
+            def bombear(s, espera=0.0):
+                reloj[0] += espera
+                while pend and reloj[0] - 1000 >= pend[0][0]:
+                    s.msgs.append({"t": reloj[0], "topic": "b/evento", "payload": pend.pop(0)[1], "retain": False})
+        real, db.time.monotonic = db.time.monotonic, lambda: reloj[0]
+        dicho = []
+        db.print = lambda *a, **k: dicho.append(" ".join(map(str, a)))
+        try:
+            db.Grabacion(M(), None, "b").hasta_evento("falla_adc", ads="0x4a")
+        finally:
+            db.time.monotonic = real
+            db.print = lambda *a, **k: None
+        self.assertGreaterEqual(reloj[0], 10000)
+        self.assertIn("LISTO-PARA-LAS-MANOS", dicho)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -36,13 +36,29 @@ secuencia:
 El paso no admite tope de tiempo. Los programas corren sin teclado: no pueden pedir nada. Lo que tenga que pasar a la vez se monta
 antes o se hace por software.
 
+Un paso con `verbo: mira` no mueve nada. Si lo que se ve no coincide, se escribe N y Enter: la prueba para y no se pide ningún paso más.
+
+Si hay que medir mientras se hace el paso, el programa va de fondo. El paso sale cuando el programa imprime `LISTO-PARA-LAS-MANOS`, y es
+el programa el que detecta lo que hizo la mano. `tope_min` cuenta solo cuando ya no hay más pasos:
+
+```yaml
+  - fondo: {programa: [scripts/bench/protoboard.sh, final_perdido, ...], espera: "final_perdido: PASA"}
+  - paso: {id: quita, verbo: saca, ..., deshace: puente}     # «deshace»: devuelve lo del paso «puente», que ya no se pide al final
+  - fin_fondo: {tope_min: 10}
+```
+
+Una prueba del plan que tenga partes independientes lleva una ficha por parte: `id: <ID del plan>.<parte>` y `prueba: <ID del plan>`. El
+`successful` del plan no vale para una parte. Si la parte pasó antes de tener ficha, se dice con
+`ultima_pasada: {commit: <el del firmware>, fecha: "AAAA-MM-DD", fuente: <archivo de evidencia>}`.
+
 ## Qué hace cada candado
 
 - **Pasos claros.** La CI (`candados.py comprobar`) rechaza una ficha incompleta, cualquier código del banco que pida manos fuera de una
   ficha y todo lanzador que no pase por aquí. Los pasos de antes de A-41 están en `config.json`, `viejos`, y no arrancan hasta
   pasarlos a una ficha (`candados.py viejos` los lista). El texto se revisa con una lista de palabras: ayuda, pero no sustituye leer la ficha.
 - **No repetir.** Mira `test-results/fisicas/` (un archivo por corrida) y, si no hay nada, el plan. Compara el código de `codigo` con el commit del
-  firmware que pasó, y las piezas por su fecha `desde` en `config.json` (el día en que se puso o se cambió; `null` = no consta). Si no
+  firmware que pasó, y las piezas por su fecha `desde` en `config.json` (el día en que se puso o se cambió; `null` = no consta, y `consta` dice
+  qué hay en los registros y dónde). Si no
   puede saberlo, avisa, no la da por pasada y la abre. La repetición que pide el propietario va con
   `--pedida-por-propietario "motivo"` y queda en el historial.
 - **Banco restaurado.** Al terminar, fallar o cortarse, corre `restaurar`, pide deshacer lo que se tocó y corre `comprobar`. El estado

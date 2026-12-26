@@ -6,9 +6,8 @@
 #   scripts/bench/protoboard.sh rearme             # rearme del permiso con el MCP4728 (~6 min con broker)
 #   scripts/bench/protoboard.sh todo               # salidas + rearme
 #   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (12 V); dice qué cable mover
-#   scripts/bench/protoboard.sh final_perdido      # TC-VAL-B2 variante B, causa (a): puente G→GPIO 6 y VDD de la Azul-2 (~6 min; pasos para Rafael)
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
-#   scripts/bench/protoboard.sh final_perdido --vbat-dac B --confirmar   # espera tu Enter antes de cada paso físico, sin tope (correr desde una ventana, no con «!»)
+#   final_perdido va solo desde su ficha: scripts/bench/candados.py abrir TC-VAL-B2
 #   scripts/bench/protoboard.sh vbat_fija --vbat-dac B   # solo pone el canal B en la batería de prueba (2,133 V en A2) y LO DEJA puesto (~10 s)
 #   scripts/bench/protoboard.sh vref_fija   # solo pone el canal C (seguidor MCP6002 → A3 del 0x4A, referencia de los lazos) en 3,2 V y LO DEJA puesto (~10 s); --vref-v 3,0–3,2. Orden si se usan varias: vbat_fija, vref_fija, nivel_fijo ÚLTIMO
 #   scripts/bench/protoboard.sh nivel_fijo   # solo pone el canal A (lazo de nivel, A0 de la Azul-3) en un nivel válido (50 %, 7,2 mA, 1,08 V) y LO DEJA puesto (~10 s); --nivel-pct 5–95. Va ÚLTIMO si también se usa vbat_fija
@@ -22,8 +21,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
-[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | todo"
-case "$1" in salidas|rearme|fase2|dae|final_perdido|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|todo) ;; *) fallo "prueba desconocida: $1";; esac
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | d_apagado | todo"
+case "$1" in salidas|rearme|fase2|dae|final_perdido|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|d_apagado|todo) ;; *) fallo "prueba desconocida: $1";; esac
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a

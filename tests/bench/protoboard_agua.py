@@ -218,6 +218,11 @@ class DAC:
         return mcp4728_codigo(volts) * MCP4728_FS_V * mcp4728_ganancia(volts) / 4096
 
 
+    def apagar(self):
+        """Canal apagado (PD=11): la salida queda suelta, con 500 kΩ a masa; el divisor de las sondas no lo nota."""
+        self.bus.escribir(self.addr, bytes([0x40 | (MCP_CANALES.index(self.canal) << 1), 0xE0, 0]))
+
+
 ADS_FS_V = 4.096
 
 
@@ -715,13 +720,16 @@ REBOTE_MS = 10             # tramos más cortos que esto se cuentan como rebote
 
 
 # ------------------------------------------------------------------ TC-VAL-B2, variante B, causa (a)
-# Final «abierta» perdido (se quita el puente G→GPIO 6 de la ES32-A) y, con la casa cerrada, las sondas ciegas por
-# cortar el VDD de la Azul-2 (0x49): V24 no puede cerrar antes de 3 × P3 (90 s) de la pérdida; a los 90 s IN1 = 1.
+# Final «abierta» perdido (se quita el puente G→GPIO 6 de la ES32-A) y, con la casa cerrada, las sondas ciegas (en corto
+# por el canal D del MCP4728): V24 no puede cerrar antes de 3 × P3 (90 s) de la pérdida; a los 90 s IN1 = 1.
 P3_S = 30                                 # t_carrera_max_s de fábrica
 HOLD_S = 3 * P3_S                         # 90 s (FR-VAL-10)
 TOL_CIERRE_S = 0.5 + 0.5                  # ±0,5 s del plan + 0,5 s de margen (MQTT, muestreo y antirrebote de 50 ms)
 V15_ANTES_S = 1.0                         # un «desconocida» que llega hasta 1 s antes que movimiento_manual cuenta (se publican en el mismo instante)
-CAUSA_MAX_S = 60                          # la causa debe llegar antes: si no, el 90 s no sería lo que cierra
+CAUSA_A_S = 10                            # la causa se pone a los 10 s de la pérdida (test-plan)
+SONDAS_FALLA_S = 20                       # FR-SON-02: 5 s seguidos en corto; con margen ×4
+CAUSA_MAX_S = 60                          # y debe verse antes de esto: si no, el 90 s no sería lo que cierra
+VBAT_CRITICA_V = 11.5                     # crítica es < 12,0 V: medio voltio de margen
 OBSERVAR_S = 260                          # 3 × P3 + P3 + reintento (el caso de host mira a 250 s)
 PERIODO_FP_S = 0.1
 DIV_VBAT = 6.0                            # es_vbat_v(): el nodo multiplica por 6 lo que lee en A2 (divisor 1:6 de SU placa)
@@ -739,7 +747,7 @@ def _ev_t(t_llegada, edad_s):
     return t_llegada - (edad_s or 0)
 
 
-def veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa):
+def veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa, causa="sondas"):
     """Fallos de TC-VAL-B2 (a). muestras [{t, in1, in2}]; eventos [(t, tipo)]; estados [(t, estado, cerrada_por)];
     t_perdida y t_causa en el reloj de la Pi. Lista vacía = PASA."""
     f = []
@@ -756,14 +764,14 @@ def veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa):
         f.append("valvula/state no dijo «desconocida» en los 5 s siguientes a la pérdida (V15)")
     cierre = next((m for m in muestras if m["t"] >= t_perdida and m["in1"] and not m["in2"]), None)
     if cierre is None:
-        f.append(f"IN1 no subió en {OBSERVAR_S} s: la válvula no cerró a los {HOLD_S} s (A1: V24 desde DESCONOCIDA)")
+        f.append(f"IN1 no subió en {OBSERVAR_S} s: la válvula no cerró a los {HOLD_S} s (A1: V22 o V24 desde DESCONOCIDA)")
     else:
         dt = cierre["t"] - t_perdida
         if abs(dt - HOLD_S) > TOL_CIERRE_S:
             f.append(f"IN1 subió a los {dt:.1f} s de la pérdida (se esperaba {HOLD_S} s ± {TOL_CIERRE_S} s)")
         cp = [c for t, e, c in estados if t >= cierre["t"] - 1.0 and c not in (None, "ninguno")]
-        if "sondas" not in cp:
-            f.append(f"cerrada_por no dijo «sondas» tras el cierre: {sorted(set(cp)) or 'nada'}")
+        if causa not in cp:
+            f.append(f"cerrada_por no dijo «{causa}» tras el cierre: {sorted(set(cp)) or 'nada'}")
     fv = sorted(t for t, tipo in eventos if tipo == "falla_valvula" and t >= t_perdida)
     en_125 = [t for t in fv if t <= t_perdida + 125]
     if len(en_125) != 1:
@@ -799,23 +807,6 @@ def lineas_evidencia_fp(t0, t_perdida, muestras, eventos_llegada, estados_llegad
     return out
 
 
-PASOS_FP_IDA = """
-=== TC-VAL-B2 (final perdido, causa a: sondas ciegas) — pasos para Rafael ===
-  1. ES32-A: poner el cable puente de G a GPIO 6 (6.º pin de la columna derecha, USB hacia abajo, contando desde
-     los dos 3V3: 3V3, 3V3, RST, IO4, IO5, IO6). Debe verse: valvula/state «abierta» en este registro.
-  2. Cuando este registro diga «PASO: quita el puente», quitarlo de GPIO 6 (final perdido).
-  3. Cuando diga «PASO: corta el VDD de la Azul-2»: sacar la punta del cable de VDD que está en la FUENTE de 3,3 V
-     (la otra punta se queda en la columna 40; NO se saca de la 40: el 18-dic cayó con corriente y reinició la Pi).
-     Dejarla en el aire sin tocar metal. Debe verse: «falla_adc 0x49».
-  4. No tocar nada más hasta ver «=== resultado ===» (unos 4,5 min).
-"""
-PASOS_FP_VUELTA = """
-=== al terminar: devolver el banco a como estaba ===
-  - Fuente de 3,3 V: volver a meter la punta del cable de VDD de la Azul-2. Debe verse: el escaneo I²C del nodo vuelve a ver 0x49.
-  - ES32-A: GPIO 6 sin puente. La válvula queda en FALLA: reiniciarla desde la laptop (no se toca ningún USB).
-"""
-
-
 def _ultimo_estado(b, sub, desde=0.0):
     ms = [(m["t"], m["payload"]) for m in b.mqtt.msgs if m["topic"] == f"{b.base}/{sub}" and m["t"] >= desde]
     return ms[-1] if ms else None
@@ -838,33 +829,14 @@ def _esperar(b, plazo_s, cond):
     return None
 
 
-def _enter_listo():
-    """True si Rafael pulsó Enter; False si aún no; None si no hay terminal (stdin cerrado)."""
-    r, _, _ = select.select([sys.stdin], [], [], 0)
-    if not r:
-        return False
-    return None if sys.stdin.readline() == "" else True
-
-
-def _confirmar(b, texto):
-    """Con --confirmar: dice el paso físico y espera, SIN tope, el Enter de Rafael (el MQTT sigue vivo mientras
-    tanto). Sin --confirmar no hace nada. None si no hay terminal para leer el Enter."""
-    if not getattr(b.a, "confirmar", False):
-        return True
-    while _enter_listo():           # un Enter suelto de antes no confirma este paso
-        pass
-    b.nota(f"CONFIRMA: {texto}. Pulsa Enter cuando estés listo (sin tope de tiempo)")
+def _hasta(b, cond):
+    """Espera SIN tope algo que hace la mano (lo pide la ficha, no este programa). El latido hace que el programa muera
+    si se corta la conexión con la laptop, en vez de quedarse vivo en la Pi."""
     while True:
-        b.mqtt.bombear(0.2)
-        r = _enter_listo()
-        if r is None:
-            return None
-        if r:
-            b.nota("Enter recibido")
-            return True
-
-
-_SIN_TERMINAL = "--confirmar necesita una terminal para leer el Enter (corre el script desde una ventana, no con «!»)"
+        r = _esperar(b, 5, cond)
+        if r is not None:
+            return r
+        print(".", flush=True)
 
 
 def prueba_vbat_fija(b):
@@ -1002,84 +974,127 @@ def prueba_dac_cero(b):
     return True, fallos
 
 
+def prueba_d_apagado(b):
+    """Apaga el canal D del MCP4728 y lo lee de vuelta. Se corre ANTES de poner el cable del pin D al punto común de las sondas:
+    así, al conectarlo, no cambia nada. (None, [motivo]) si no se pudo."""
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    DAC(b.bus, "D", b.a.dac_addr).apagar()
+    time.sleep(0.05)
+    try:
+        d = mcp4728_decodificar(bytes(b.bus.leer(b.a.dac_addr, 24)))[3]["reg"]
+    except ValueError as e:
+        return None, [str(e)]
+    if d["pd"] != 3:
+        return None, [f"el canal D no quedó apagado (PD={d['pd']})"]
+    b.nota("canal D del MCP4728 apagado (salida suelta, 500 kΩ a masa)")
+    return True, []
+
+
+def _sondas_en_falla(b, desde):
+    """Las sondas que avisaron `falla_sonda` desde esa hora."""
+    ev = [_json(m["payload"]) for m in b.mqtt.msgs if m["topic"] == f"{b.base}/evento" and m["t"] >= desde]
+    return {x.get("sonda") for x in ev if isinstance(x, dict) and x.get("tipo") == "falla_sonda"}
+
+
+def _todas_secas(b):
+    return all(_json((_ultimo_estado(b, f"fuga/{n}") or (0, ""))[1]).get("estado") == "seca" for n in range(1, 9))
+
+
+def comprobar_canal_d(b, dac_d):
+    """El canal D manda sobre las sondas: en 0 V fallan dos o más y, apagado, vuelven a «seca». None si va bien; si no, el motivo.
+    Con la casa cerrada esto cierra el agua: quien llama decide."""
+    if not _esperar(b, 60, lambda: _todas_secas(b) or None):
+        return "las 8 sondas no están «seca» antes de empezar"
+    t = time.monotonic()
+    dac_d.poner(0.0)
+    try:
+        vistas = _esperar(b, SONDAS_FALLA_S, lambda: _sondas_en_falla(b, t) if len(_sondas_en_falla(b, t)) >= 2 else None)
+    finally:
+        dac_d.apagar()
+    if not vistas:
+        return "las sondas no responden al canal D: revisar el cable de la columna 24 (MCP4728) a la 34 (Azul-1)"
+    if not _esperar(b, SONDAS_FALLA_S, lambda: _todas_secas(b) or None):
+        return "con el canal D apagado las sondas no volvieron a «seca»"
+    b.nota(f"el canal D manda sobre las sondas: fallaron {sorted(vistas)} y volvieron a «seca»")
+    return None
+
+
+def _poner_casa(b, v):
+    """config/set casa_cerrada; hora (reloj de la Pi) en que config/state la confirma, o None."""
+    tp = time.monotonic()
+    b.orden("config/set", json.dumps({"param": "casa_cerrada", "v": v}))
+    return _esperar(b, 5, lambda: time.monotonic() if (b.mqtt.ultimo(f"{b.base}/config/state", tp) or {}).get("casa_cerrada") in (v, bool(v)) else None)
+
+
 def prueba_final_perdido(b):
-    """(None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
+    """TC-VAL-B2 (a) con --causa bateria (V22) o sondas (V24). No pide nada: los pasos los da la ficha
+    testing/pruebas-fisicas/TC-VAL-B2.*.yaml y aquí se detectan. La causa la pone el programa a los 10 s de la pérdida: batería
+    crítica por --vbat-dac, o las sondas en corto por el canal D (cable de la columna 24 a la 34, el punto común de las sondas).
+    (None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
     preparar(b)
+    a, causa = b.a, b.a.causa
     if not b.mqtt:
         return None, ["TC-VAL-B2 necesita el broker del banco (--base y mosquitto encendido)"]
-    print(PASOS_FP_IDA, flush=True)
-    desde0 = time.monotonic()
-    if b.a.vbat_dac:
-        if not b.bus or not b.bus.responde(b.a.dac_addr):
-            return None, [f"--vbat-dac {b.a.vbat_dac}: el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
-        v = vbat_a_volts_a2(b.a.vbat_v)
-        vr = DAC(b.bus, b.a.vbat_dac, b.a.dac_addr).poner(v)
-        b.nota(f"canal {b.a.vbat_dac} del MCP4728 → A2 de la Azul-3: {vr:.3f} V (el nodo lee {vr * DIV_VBAT:.2f} V de batería)")
-        t_bat = time.monotonic()
-        ok_bat = _esperar(b, BAT_OK_ESPERA_S, lambda: True if _json((_ultimo_estado(b, "bateria", t_bat) or (0, ""))[1]).get("estado") == "ok" else None)
-        if not ok_bat:
-            return None, [f"bateria no llegó a «ok» en {BAT_OK_ESPERA_S} s con {vr:.3f} V en A2: ¿cable del canal {b.a.vbat_dac} a A2 de la Azul-3?"]
+    if causa not in ("bateria", "sondas") or not a.vbat_dac:
+        return None, ["faltan --causa bateria|sondas y --vbat-dac"]
+    if not b.bus or not b.bus.responde(a.dac_addr):
+        return None, [f"el MCP4728 (0x{a.dac_addr:02x}) no responde en {a.i2c}"]
+    if a.vbat_dac == "D" and causa == "sondas":
+        return None, ["el canal D es el de las sondas: la batería va en otro canal"]
+    dac, dac_d = DAC(b.bus, a.vbat_dac, a.dac_addr), DAC(b.bus, "D", a.dac_addr)
+    bateria = lambda: _json((_ultimo_estado(b, "bateria") or (0, ""))[1]).get("estado")
+    valvula = lambda: _json((_ultimo_estado(b, "valvula/state") or (0, ""))[1]).get("estado")
+    vr = dac.poner(vbat_a_volts_a2(a.vbat_v))
+    b.nota(f"canal {a.vbat_dac} del MCP4728 → A2 de la Azul-3: {vr:.3f} V (batería de {vr * DIV_VBAT:.2f} V)")
+    if not _esperar(b, BAT_OK_ESPERA_S, lambda: True if bateria() == "ok" else None):
+        return None, [f"bateria no llegó a «ok» en {BAT_OK_ESPERA_S} s"]
     cfg = leer_config(b, 0.0)
     previo = cfg.get("casa_cerrada") if cfg else None
     if previo is None:
-        return None, ["sin config/state retenido con casa_cerrada: no sé qué valor devolver al terminar (nodo operativo?)"]
+        return None, ["sin config/state retenido con casa_cerrada: no sé qué valor devolver al terminar"]
+    t_orden = -1e9
     try:
-        if previo is not True and previo != 1:
-            tp = time.monotonic()
-            b.orden("config/set", json.dumps({"param": "casa_cerrada", "v": 1}))
-            cfg = leer_config(b, tp)
-            if not cfg or cfg.get("casa_cerrada") not in (True, 1):
-                return None, [f"config/set casa_cerrada=1 sin confirmar en config/state: {cfg}"]
-        b.nota(f"casa_cerrada = 1 (antes {previo})")
-        # 1 · válvula ABIERTA con el puente puesto (hasta 5 min: Rafael tiene que poner el cable;
-        #     con --confirmar espera su Enter y después SIN tope: ningún paso suyo corre contra un reloj)
-        conf = bool(getattr(b.a, "confirmar", False))
-        plazo = float("inf") if conf else 300
-        if _confirmar(b, "PASO 1 de 2 (ES32-A): poner el puente de G a GPIO 6") is None:
-            return None, [_SIN_TERMINAL]
-        b.nota(f"PASO: pon el puente G→GPIO 6 (ES32-A); espero valvula/state «abierta» (tope {'ninguno' if conf else '300 s'})")
-        ok = _esperar(b, plazo, lambda: True if _json((_ultimo_estado(b, "valvula/state", desde0) or (0, ""))[1]).get("estado") == "abierta" else None)
-        if not ok:
-            return None, ["valvula/state no llegó a «abierta» en 300 s: ¿puente en GPIO 6?, ¿ES32-A operativa?"]
-        # 2 · la batería no puede estar ya crítica sin red: mezclaría la causa (A2 de la Azul-3 sin fuente)
-        bat = _json((_ultimo_estado(b, "bateria") or (0, ""))[1])
-        red = str((_ultimo_estado(b, "red") or (0, ""))[1])
-        if bat.get("estado") == "critica" and "ausente" in red:
-            return None, [f"batería crítica sin red ya activa (v={bat.get('v')}): A2 de la Azul-3 no tiene fuente y el nodo "
-                          "cierra por batería (V22), no por sondas; la causa (a) no queda aislada. Hay que dar tensión "
-                          "(≥ 12,2 V) a A2 de la Azul-3 o presencia de red antes de correr esto (decisión del PM)"]
-        # 3 · pérdida del final
-        if _confirmar(b, "PASO 2 de 2: mano en la punta del VDD de la Azul-2 que está en la FUENTE de 3,3 V (no en la columna 40). Al pulsar Enter te pido quitar el "
-                         "puente G→GPIO 6 y, desde que lo quites, tienes 60 s para cortar VDD (parte de la medición)") is None:
-            return None, [_SIN_TERMINAL]
-        b.nota("PASO: quita el puente (final perdido)")
-        t_ref = time.monotonic()
-        mm = _esperar(b, plazo, lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
-                                            if m["topic"] == f"{b.base}/evento" and m["t"] >= t_ref
-                                            and _json(m["payload"]).get("tipo") == "movimiento_manual"), None))
-        if not mm:
-            return None, ["no llegó movimiento_manual en 300 s tras pedir quitar el puente"]
-        t_perdida = _ev_t(*mm)
-        b.nota(f"final perdido a t={t_perdida - b.t0:.1f} s (movimiento_manual)")
-        # 4 · la causa
-        b.nota("PASO: saca el VDD de la Azul-2 por el lado de la FUENTE (tope 60 s desde la pérdida)")
-        cc = _esperar(b, max(1.0, t_perdida + CAUSA_MAX_S - time.monotonic()),
-                      lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
-                                    if m["topic"] == f"{b.base}/evento" and m["t"] >= t_perdida
-                                    and _json(m["payload"]).get("tipo") == "falla_adc"
-                                    and _json(m["payload"]).get("ads") == "0x49"), None))
-        if not cc:
-            return None, [f"falla_adc 0x49 no llegó en {CAUSA_MAX_S} s de la pérdida: sin la causa a tiempo no se mide el cierre de los 90 s"]
-        t_causa = _ev_t(*cc)
-        b.nota(f"causa a {t_causa - t_perdida:.1f} s de la pérdida (falla_adc 0x49)")
-        # 5 · observar hasta la pérdida + 260 s
-        fin = t_perdida + OBSERVAR_S
-        muestras = []
-        while time.monotonic() < fin:
+        if causa == "sondas":                 # con la casa abierta se prueba el canal D sin que cierre el agua
+            for v in (0, 1):
+                time.sleep(max(0.0, t_orden + ORDEN_ESPACIO_S - time.monotonic()))
+                t_orden = time.monotonic()
+                if not _poner_casa(b, v):
+                    return None, [f"config/set casa_cerrada={v} sin confirmar"]
+                mal = comprobar_canal_d(b, dac_d) if v == 0 else None
+                if mal:
+                    return None, [mal]
+            b.nota(f"casa_cerrada = 1 (antes {previo})")
+        if not _esperar(b, 60, lambda: True if valvula() == "abierta" else None):
+            return None, ["valvula/state no dice «abierta»: ¿puente entre G y IO6 de la ES32-A?"]
+        t_listo = time.monotonic()
+        print("LISTO-PARA-LAS-MANOS", flush=True)
+        # 1 · pérdida del final: la mano tarda lo que quiera
+        t_perdida = _ev_t(*_hasta(b, lambda: next(((m["t"], _json(m["payload"]).get("edad_s")) for m in b.mqtt.msgs
+                                                   if m["topic"] == f"{b.base}/evento" and m["t"] >= t_listo
+                                                   and _json(m["payload"]).get("tipo") == "movimiento_manual"), None)))
+        b.nota(f"final perdido a t={t_perdida - b.t0:.1f} s (movimiento_manual); desde aquí no hay manos")
+        # 2 · la causa, por software
+        muestras, t_causa, t_puesta = [], None, None
+        while time.monotonic() < t_perdida + OBSERVAR_S:
             m = b.muestra()
             m["t"] = time.monotonic()
             muestras.append(m)
-            time.sleep(PERIODO_FP_S)
+            if t_puesta is None and m["t"] >= t_perdida + CAUSA_A_S:
+                t_puesta = m["t"]
+                if causa == "bateria":
+                    dac.poner(vbat_a_volts_a2(VBAT_CRITICA_V))
+                else:
+                    dac_d.poner(0.0)
+            if t_causa is None and m["t"] > t_perdida + CAUSA_MAX_S:
+                return None, [f"la causa ({causa}) no llegó en {CAUSA_MAX_S} s de la pérdida: así no se mide el cierre de los 90 s"]
+            if t_causa is None and t_puesta is not None:
+                red = str((_ultimo_estado(b, "red") or (0, ""))[1])
+                if (bateria() == "critica" and "ausente" in red) if causa == "bateria" else \
+                        len(_sondas_en_falla(b, t_puesta)) >= 2:
+                    t_causa = m["t"]
+                    b.nota(f"causa ({causa}) a {t_causa - t_perdida:.1f} s de la pérdida")
+            b.mqtt.bombear(PERIODO_FP_S)
         b.mqtt.bombear(0.5)
         eventos = [(_ev_t(x["t"], _json(x["payload"]).get("edad_s")), _json(x["payload"]).get("tipo"))
                    for x in b.mqtt.msgs if x["topic"] == f"{b.base}/evento" and x["t"] >= t_perdida - 1]
@@ -1092,17 +1107,15 @@ def prueba_final_perdido(b):
                 [(x["t"], _json(x["payload"]).get("estado"), _json(x["payload"]).get("cerrada_por")) for x in b.mqtt.msgs
                  if x["topic"] == f"{b.base}/valvula/state" and x["t"] >= t_perdida - 5]):
             b.log.append(x)
-        f = veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa)
+        f = veredicto_final_perdido(muestras, eventos, estados, t_perdida, t_causa, causa)
         b.nota(f"{len(muestras)} muestras; eventos {[t for _, t in eventos]}; estados {[e for _, e, _ in estados]}")
         return True, f
     finally:
-        if b.mqtt and previo is False:
-            time.sleep(ORDEN_ESPACIO_S)
-            tp = time.monotonic()
-            b.orden("config/set", json.dumps({"param": "casa_cerrada", "v": 0}))
-            cfg = leer_config(b, tp)
-            b.nota(f"casa_cerrada devuelta a {cfg.get('casa_cerrada') if cfg else '¿?'} (era {previo})")
-        print(PASOS_FP_VUELTA, flush=True)
+        if causa == "sondas":
+            dac_d.apagar()
+        time.sleep(max(0.0, t_orden + ORDEN_ESPACIO_S - time.monotonic()))
+        v = 1 if previo in (True, 1) else 0
+        b.nota(f"casa_cerrada devuelta a {v}" if _poner_casa(b, v) else f"AVISO: no se confirmó casa_cerrada = {v}, el valor de antes")
 
 
 class MedPulso:
@@ -1282,7 +1295,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1303,9 +1316,7 @@ def args_parser():
     p.add_argument("--pin-contacto", type=int, default=PIN_CONTACTO)
     p.add_argument("--contacto-invertido", action="store_true",
                    help="el módulo SRD dispara con IN bajo (puente en L)")
-    p.add_argument("--confirmar", action="store_true",
-                   help="final_perdido: antes de cada paso físico espera el Enter de Rafael y después espera SIN tope "
-                        "(solo queda el de 60 s del corte de VDD, que es parte de la medición)")
+    p.add_argument("--causa", choices=["bateria", "sondas"], help="final_perdido: qué pide cerrar tras la pérdida")
     p.add_argument("--cables-listos", action="store_true",
                    help="fase2: no esperar Enter tras los pasos de cableado (Azul-1 ya en la Pi)")
     p.add_argument("--v12", type=float, default=12.0, help="tensión de la fuente de 12 V medida")
@@ -1324,8 +1335,8 @@ def dejar_reposo(pines, bus, a):
     el nivel y la referencia (y la batería si se dio --vbat-dac). Orden para dejar los tres: vbat_fija, vref_fija y
     nivel_fijo ÚLTIMO (vbat_fija apaga nivel y referencia; vref_fija apaga el nivel; nivel_fijo no apaga nada).
     leer_dac no escribe nada."""
-    if a.prueba in ("leer_dac", "dac_cero"):
-        return   # leer_dac: solo lectura; dac_cero: ya puso los 4 canales en 0 V y no toca los pines
+    if a.prueba in ("leer_dac", "dac_cero", "d_apagado"):
+        return   # leer_dac: solo lectura; dac_cero y d_apagado: ya hicieron lo suyo en el DAC y no tocan los pines
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
         if a.prueba != "nivel_fijo":
@@ -1395,6 +1406,12 @@ def main(argv=None):
                     continue
             elif pr == "dac_cero":
                 t, f = prueba_dac_cero(b)
+                if t is None:
+                    resultados[pr] = ("NO SE PUDO MEDIR", f)
+                    codigo = max(codigo, 2)
+                    continue
+            elif pr == "d_apagado":
+                t, f = prueba_d_apagado(b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
