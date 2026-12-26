@@ -116,6 +116,16 @@ eventos:
     texto: "Consumo permitido con la casa cerrada hasta las {hasta} ({hora})."
     que_hacer: "Nada; pasada la hora, vuelve la vigilancia estricta."
     mantenimiento: "No hace falta."
+  consumo_anormal:
+    urgencia: hoy
+    texto: "Consumo de agua anormal: {gal} gal en {ventana_min} min, resultado {motivo} ({hora})."
+    que_hacer: "Si el resultado es «corte», el nodo mandó cerrar el agua y parar la bomba: mire en el panel si la válvula llegó a cerrar. Revise llaves, inodoros, riego y piscina."
+    mantenimiento: "Llame si no encuentra la causa o si se repite."
+  corte_config:
+    urgencia: info
+    texto: "Cambió un ajuste del corte de agua por consumo: {motivo} ({hora})."
+    que_hacer: "Si no fue usted, revise quién lo cambió."
+    mantenimiento: "No hace falta."
 
 # Avisos de lectura (FSD §13.1, A-03): no son eventos del nodo; los calcula HA (nivel_invalido, presion_invalida)
 # o el hub (nivel_atascado, nivel_deriva). Mismos campos que los eventos. Los dos primeros dicen que se mire

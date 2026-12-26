@@ -26,7 +26,7 @@ NOMBRES = {
     "flotador_falla": "falla del flotador", "flotador_pegado": "flotador pegado", "medidor_falla": "medidor sin pulsos",
     "falla_nvs": "falla de la memoria (NVS)", "casa_cerrada": "casa cerrada activada o desactivada",
     "consumo_casa_cerrada": "consumo con la casa cerrada", "sondas_config": "sondas de fuga inactivas",
-    "consumo_permitido": "consumo permitido",
+    "consumo_permitido": "consumo permitido", "consumo_anormal": "consumo de agua anormal", "corte_config": "ajuste del corte por consumo",
     "nivel_invalido": "nivel inválido", "presion_invalida": "presión inválida", "nivel_atascado": "nivel atascado",
     "nivel_deriva": "nivel con deriva",
 }

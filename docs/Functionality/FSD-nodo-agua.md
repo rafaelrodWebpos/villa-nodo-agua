@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.44
+fsd_version: 0.8.45
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -12,7 +12,7 @@ approval_status: D1–D18 y P1–P21 aceptadas por el propietario (2026-11-14; P
   H-93 (2026-11-20) y H-95 (2026-11-21, P22–P25) aceptados; H-96 (2026-11-21) aprobado,
   y P28–P34 aceptados (2026-11-21); P26/P27 aceptados para la próxima ronda (H-93)
 created: 2026-11-14
-last_updated: 2026-12-24
+last_updated: 2026-12-26
 herencia: villa-nodo-clima-piloto, docs/Functionality/FSD-nodo-clima.md, versión 0.9.9 (commit ddf8016)
 change_history:
   - >-
@@ -404,6 +404,10 @@ change_history:
     0.8.44 (2026-12-24) [user, 2026-12-24, condiciones F12 y F9 de instalación]: P56, el evento `ciego` no vuelve a salir hasta que
     pasen 60 s seguidos sin `g_ciego` (FR-SON-06; la válvula y `visibilidad` siguen sin retraso). P57, condiciones para activar la OTA
     (§3.4); el rechazo con una sonda retenida ya estaba desde la 0.8.43. Cambia el firmware. Modos de falla en §4.18 (AGU-MF-61 y 62).
+    0.8.45 (2026-12-26) [user, 2026-12-26, A-38, por medio del PM]: PROPUESTA hasta que el PR se una. Con la casa cerrada, un consumo
+    anormal corta la bomba y cierra la válvula en el nodo, sin Pi ni internet (§6.8, FR-MED-11…20; cambia FR-MED-07; filas V33–V36 y B17–B19); con la casa
+    abierta solo avisa. Avisos del hub `nivel_baja_sin_causa` y `consumo_nocturno` (FR-VIG-11/12). Avisos de HA en FR-VIG-13/14. P58 decidida entera por el
+    propietario [user, 2026-12-26]. Modos de falla en §4.19 (AGU-MF-63…78). El firmware no está escrito.
 ```
 
 ## Convenciones de este documento
@@ -820,6 +824,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P55 | **La tablet también dice lo que tapa la fuga.** Mientras sale la frase 7, la tablet muestra debajo una lista corta con las otras causas que hay a la vez (sondas, referencia, lector, batería, nivel). Telegram sigue con una sola frase. La arma el hub con los textos de una tabla y HA solo la enseña. Una causa se queda en la lista hasta 15 s después de verse por última vez, para que un cable flojo no la haga parpadear [derived] | aceptado [user] 2026-12-21, «4 a», por medio del PM | FR-VIG-09 |
 | P56 | **Un `ciego` que va y viene es un solo episodio.** El evento `ciego` sale al empezar el episodio y el episodio termina cuando pasan 60 s seguidos sin `g_ciego`; antes de eso no se vuelve a avisar. La válvula (V24) y `visibilidad` siguen a `g_ciego` sin retraso. Se descartó un mínimo de 10 min entre dos `ciego`. Dato: el 24-dic a las 6:03 a. m., en el banco, las sondas s1–s4 parpadearon dos veces en 6 s; sin red, un `ciego` repetido llena la cola de 32 eventos | aceptado [user] 2026-12-24 | FR-SON-06 |
 | P57 | **La OTA no se activa todavía.** Queda apagada hasta la auditoría de agua y la puerta S3; no se activa antes de probar la cadena de firma en una placa de prueba; la primera instalación en la villa va por cable. Se rechaza con una sonda `mojada` o retenida como mojada (FR-OTA-A1) | aceptado [user] 2026-12-24 | §3.4, FR-OTA-A1 |
+| P58 | **Cierre por consumo anormal (A-38).** Decidido [user, 2026-12-26]: casa cerrada, fuera de riego y relleno, más de 50 gal en 2 h (ajustable), o por bajada de nivel → corta, cierra y avisa sin Pi; casa abierta, solo aviso. **Decidido también [user, 2026-12-26, por medio del PM]**, solo para este corte: (a) **rearme** a distancia con confirmación, una sola vez cada 24 h; si vuelve a cortar dentro de esas 24 h, solo en la casa; no cambia el rearme por fuga, sondas ni batería; con un reinicio o sin hora válida, el lado seguro; (b) **falla del sensor de nivel:** sigue el medidor y se avisa de la falla; no corta por precaución; (c) **riego sin declarar o Pi caída:** corta igual y avisa cuando pueda. Decisión técnica [derived]: (d) tras un reinicio la ventana sigue desde NVS; (e) el nivel cuenta por balance con `cisterna_gal_por_cm`, no con un umbral propio en cm. **Segunda tanda [user, 2026-12-26, por medio del PM]**, también solo para este corte: (f) **relleno de la cisterna** (1A): el medidor cuenta lo que entra a la cisterna, no lo que gasta la casa; el nodo resta el relleno con el nivel y el factor `cisterna_gal_por_cm`, y mientras ese factor no esté medido solo avisa. Con el factor medido y el sensor de nivel caído vale (b): sigue el medidor solo y corta. (g) **riesgo por la red** (3A): se acepta, como en P22, que quien tenga las credenciales del broker pueda dejar el corte en solo aviso, siempre con aviso al propietario. (h) **rearme en persona con el modo todavía en «cerrada»** (2A): solo avisa durante 24 h, porque hay alguien en la casa; después el corte vuelve a quedar activo, con la cuenta en cero | (a)–(c) y (f)–(h) aceptado [user] 2026-12-26; (d) y (e) [derived] | FR-MED-11…20 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1200,6 +1205,33 @@ Las filas de la plantilla que no aparecen quedan como en §4.17.
 | 16 | La cola de eventos se llena sin red | — | El `ciego` repetido ya no entra. `falla_sonda` sí puede repetirse (queda pendiente) | — | Al volver la red | Sin cambio | FR-PUB-04 | — |
 | 11 | Reinicio en medio de un episodio (AGU-MF-62) | La memoria del episodio no se guarda | Si sigue ciego, cierra y avisa `ciego` otra vez: es el lado de avisar de más | Un `ciego` nuevo | Sola | Sin cambio | FR-SON-06 | — |
 
+### 4.19 Modos de falla — ronda 0.8.45 (cierre por consumo anormal)
+
+Las filas de la plantilla que no aparecen quedan como en §4.14.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 2 | Reinicio a mitad de la ventana o del cierre (AGU-MF-63) | Suma y marca en NVS | La suma sigue; el cierre se termina | El del cierre | Sola | Suma y marca | FR-MED-14/16 | — |
+| 7 | Pi caída con riego sin declarar (AGU-MF-64) | No llega el periodo | Cuenta y puede cortar el riego y la casa cerrada | `consumo_anormal` desde la cola | Rearme (FR-MED-15) | El evento | FR-MED-11 | — |
+| 12 | Nivel no válido con el factor medido (AGU-MF-65) | Validez del nivel | Sigue el medidor solo y corta, sin restar rellenos (P58 b) | `nivel_invalido` (FR-VIG-07) | Revisar el transductor | — | FR-MED-12 | AGU-NIV-01…06 |
+| 7 | Factor de la cisterna sin medir (AGU-MF-77) | `corte_consumo`=`sin_factor` | Solo avisa por consumo (P58 f); fuga, seco y batería protegen igual | FR-VIG-14 | Medir el factor en la puesta en marcha | — | FR-MED-12, FR-VIG-14 | — |
+| 7 | Alguien rearmó en la casa, se fue y nadie volvió a cerrar el modo (AGU-MF-78) | `corte_consumo`=`rearme_en_persona` | Solo avisa hasta 24 h; después corta (P58 h) | `consumo_anormal` con `motivo`=`solo_aviso` | Sola, a las 24 h o al cerrar la casa | Lo que falta | FR-MED-15 | — |
+| 12 | Cable del medidor cortado y sin agua de la calle (AGU-MF-66) | `medidor_falla`; balance | Cierra por nivel si es válido | `medidor_falla` | Revisar el cable | El evento | FR-MED-12 | — |
+| 13 | La válvula o el relé no responden (AGU-MF-67) | `falla_valvula`; corriente de la bomba | Reintentos como en V16; el otro corte sigue | `falla_valvula` | En persona | El evento | FR-MED-11 | — |
+| 12 | Relleno de la cisterna con la casa cerrada: parece consumo (AGU-MF-71) | El nivel sube más de 2 cm | Resta el relleno; sin factor, solo avisa (P58 f) | `consumo_anormal` con `motivo`=`solo_aviso` | Sola | El evento | FR-MED-12 | — |
+| 7 | Modo guardado viejo: dice «cerrada» y hay gente (AGU-MF-72) | HA compara `config/state` con el modo de la casa; sin Pi, el nodo no puede saberlo | Puede cortar el agua con gente | `consumo_anormal`; LED | Pulsación larga: 24 h de solo aviso (P58 h) | El evento | FR-MED-18 | — |
+| 7 | Modo guardado viejo: dice «abierta» y no hay nadie (AGU-MF-73) | Igual | Solo avisa; fuga y batería protegen igual | «el nodo no tiene el modo de la casa» | HA reenvía el modo | El evento | FR-MED-18, FR-VIG-14 | — |
+| 15 | Una orden de red debilita el corte: periodo permitido repetido, modo abierta, límite alto, factor falso (AGU-MF-74) | Evento en cada cambio | Queda en solo aviso; fuga, seco, flotador y cierre local no cambian | `consumo_permitido`, `casa_cerrada`, `corte_config` | El propietario corrige | El evento | FR-MED-19/20, FR-SEC-A1, P58 g | — |
+| 12 | Lectura del nivel suelta mala o hueco corto (AGU-MF-75) | Hueco ≤ 5 min | El balance sigue con los extremos buenos | — | Sola | — | FR-MED-12 | — |
+| 2 | Vuelta a un firmware anterior con `consumo` guardado (AGU-MF-76) | Valor fuera de su lista | No abre ni permite solo: el firmware con el corte deberá guardar la marca en una clave aparte y no cambiar las de FR-PER-01 a un valor que el anterior lea como «abierta» o PERMITIDA | — | En persona | — | FR-PER-01 / caso con el firmware | — |
+| 10 | NVS nueva o borrada: el nodo no sabe el modo de la casa (AGU-MF-70) | Sin `modo_casa_recibido` | No corta por consumo; lo demás protege igual | «el corte por consumo no está activo» | HA manda `casa_cerrada` | La marca | FR-MED-17 | — |
+| 15 | `rearmar_consumo` viejo o repetido (AGU-MF-68) | Sin marca puesta, o un corte a menos de 24 h del último rearme a distancia | Se rechaza | `orden_rechazada` | En persona | — | FR-MED-15 | — |
+| 20 | Casa cerrada varios días tras un cierre falso (AGU-MF-69) | — | Sigue sin agua | Aviso al momento y recordatorio diario | Rearme a distancia | El evento | FR-MED-15 | — |
+
+**Límites:** un consumo por debajo del límite no cierra; el medidor no cuenta bien por debajo de 0,25 GPM; un periodo permitido tapa
+un consumo anormal mientras dura (las sondas de fuga siguen cerrando). Si la boya no cierra y la cisterna rebosa, el corte no detiene el
+agua que entra de la calle: solo avisa del consumo. El riego y la piscina están antes de la válvula: a ellos los para el corte de la bomba.
+
 ## 5. Protección de fugas y válvula general (A-11)
 
 ### 5.1 Propósito
@@ -1219,13 +1251,16 @@ los finales de carrera.
 | FALLA | Movimiento sin confirmar a tiempo, o los dos finales activos a la vez [user, 2026-11-15] | No (se reevalúa al arrancar) |
 
 **Marcas persistentes** (NVS, §9): `bloqueo_fuga` (cierre por sonda cableada) y
-`cerrada_por` ∈ {`ninguno`, `fuga`, `orden`, `bateria`, `ejercicio`, `sondas`}.
+`cerrada_por` ∈ {`ninguno`, `fuga`, `orden`, `bateria`, `ejercicio`, `sondas`, `consumo`}; `bloqueo_consumo` (§6.8).
 
 **Guarda `g_seco`:** ninguna sonda **activa** está en estado `mojada` (P13: una sonda
 con el cable en falla cuenta como no mojada) ni retenida como mojada desde que cayó su convertidor (P53, FR-VAL-12).
 
 **Guarda `g_ciego`** (H-93): `casa_cerrada`=true **y** (≥ 2 sondas activas en falla según
 FR-SON-02 **o** la referencia en falla según FR-SON-04).
+
+**Guarda `g_consumo`** (P58): `bloqueo_consumo`=1. Con ella no se cumple ninguna fila que abra o que empiece un ejercicio:
+V08, V10, V13, V14, V16 (al abrir), V23 y V30 (rama de abrir). No cambia ninguna fila que cierre (V04, V05, V17, V18, V20–V22, V24, V31).
 
 **Guarda `g_bateria`** [user, 2026-11-28]: batería `critica` (FR-ENE-02) **y** red `ausente`
 (FR-ENE-01), la misma condición de FR-ENE-04.
@@ -1282,6 +1317,10 @@ escrito: la casa puede quedarse sin agua hasta esa orden.
 | V30 | CERRADA | cada ciclo de medidas (de nivel; también tras un reinicio) | `cerrada_por`=`ejercicio` con el final «cerrada» activo; V14, V27 y V29 tienen prioridad en el flanco | CERRADA o ABRIENDO | con `g_ciego`, `cerrada_por`=`sondas`; si no, con `g_bateria`, `cerrada_por`=`bateria`; si no, con `g_seco`, ABRIENDO como V14; si no, sigue CERRADA | ≤ 1 s desde que se cumple |
 | V31 | ARRANQUE | fin de lectura de finales | marca `cierre` puesta, menos de 3 reintentos, sin el final «cerrada» (ninguno o solo «abierta») | CERRANDO | cerrar; contar el reintento y guardarlo antes de mover | ≤ 1 s |
 | V32 | ARRANQUE | fin de lectura de finales | como V31, con 3 reintentos ya hechos | FALLA | no mover; publicar; evento `falla_valvula` | — |
+| V33 | ABIERTA, DESCONOCIDA, ABRIENDO | corte por consumo (FR-MED-11) | — | CERRANDO | `bloqueo_consumo`=1, `cerrada_por`=`consumo` | ≤ 500 ms |
+| V34 | CERRANDO, CERRADA | corte por consumo | — | sin cambio | `bloqueo_consumo`=1; `cerrada_por`=`consumo`, salvo si es `fuga` | — |
+| V35 | FALLA | corte por consumo | — | CERRANDO | como V33, salvo que `cerrada_por` sea `fuga`, que se conserva; un solo reintento | P3 |
+| V36 | CERRADA, FALLA | orden `abrir` válida | `g_consumo`, y no aplica antes V09, V25 ni V26 | sin cambio | rechazar `consumo` | — |
 
 **Finales.** Los eventos de final son **flancos** del valor filtrado (FR-IO-05). Si al entrar en
 CERRANDO o ABRIENDO el final esperado ya está activo, **no se genera evento** (no hay flanco): el
@@ -1293,6 +1332,10 @@ cerrado por sondas, como V24, y si se cumplen `g_ciego` y `g_bateria` a la vez g
 `g_bateria` = batería `critica` y red `ausente` (FR-ENE-04), la condición de V22. Filas V26
 y V27 [user, 2026-11-28] (G-07): con `g_bateria` no se reabre, porque V22 volvería a cerrar y
 el bucle gastaría la batería y el motor; V23 reabre cuando la batería se recupera.
+
+Filas V33–V36 (P58): el corte es un evento único, al ponerse la marca; mientras siga puesta no se repite. Así, si alguien abre
+con la palanca después del corte, el nodo no vuelve a cerrar por consumo (P12), aunque la bomba sigue cortada. Una fuga posterior cierra
+y pone `cerrada_por`=`fuga` como siempre, y `bloqueo_consumo` se conserva.
 
 Filas V20–V23 [user, 2026-11-15]. Filas V24 y V25 [user] H-93; V24 es de nivel, como V22.
 V25 tiene prioridad sobre V08 y V10: mientras se cumple `g_ciego` no se reabre, porque V24
@@ -1415,7 +1458,7 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | Estado | Relé (GPIO14) | Persistente |
 |---|---|---|
 | PERMITIDA | sin energía (contacto NC cerrado) | Sí |
-| CORTADA(`seco` \| `nivel` \| `flotador` \| `orden`) | energizado | Sí, con el motivo |
+| CORTADA(`seco` \| `nivel` \| `flotador` \| `orden` \| `consumo`, §6.8) | energizado | Sí, con el motivo |
 | BLOQUEADA | energizado | Sí, con los intentos |
 
 ### 6.2 Tabla de transiciones (normativa)
@@ -1438,6 +1481,13 @@ envía en cada ciclo mientras se cumple su condición. V14 deja `cerrada_por`=`n
 | B14 | BLOQUEADA | orden `rearmar` | flotador con agua | sin cambio | rechazar `bloqueada` | — |
 | B16 | CORTADA(any), BLOQUEADA | orden `rearmar` o pulsación larga | flotador con agua, transductor válido y nivel < crítico | sin cambio | rechazar `nivel_bajo`; con la pulsación, patrón de rechazo (§8) | — |
 | B15 | PERMITIDA | trabajo en seco (FR-BOM-03) | 10 min o menos desde el último rearme (B05, B07, B12) (P20) | BLOQUEADA | intentos_24h += 1; evento `bomba_bloqueada` | `t_seco_s` ± 1 s |
+| B17 | PERMITIDA | corte por consumo (FR-MED-11) | — | CORTADA(consumo) | intentos_24h sin cambio | ≤ 1 s |
+| B18 | CORTADA(any), BLOQUEADA | corte por consumo | — | sin cambio (conserva el motivo y los intentos) | — | — |
+| B19 | CORTADA(any), BLOQUEADA | orden `permitir` o `rearmar`, condición de rearme cumplida, o pulsación larga que no borró la marca (FR-MED-15) | `bloqueo_consumo`=1 | sin cambio | con una orden, rechazar `consumo`; con la pulsación, patrón de rechazo | — |
+
+Filas B17–B19 (P58): B19 tiene prioridad sobre B05–B14 y B16. B18 conserva
+el motivo para que un corte por consumo no sirva para saltarse el bloqueo por seco. Borrada la marca, CORTADA(consumo) sale solo por B07
+o B12.
 
 **Completitud.** Cualquier par (estado × evento) no listado se **ignora**: el permiso y el
 relé no cambian, y se registra en el log con `bom: ignorado <estado> <evento>`; si el evento
@@ -1609,7 +1659,8 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
   minutos desde ahora hasta el fin del periodo, incluido `consumo_margen_min`. Como FR-CFG-A5, solo
   ocurre en OPERATIVO y no pasa por la cola de FR-PUB-04.
 - **FR-MED-07** [Must] [derived] H-96: el medidor no deberá mover la válvula ni cambiar el
-  permiso de la bomba (como FR-CIC-03).
+  permiso de la bomba (como FR-CIC-03), **salvo el cierre por consumo anormal de §6.8**
+  (FR-MED-11…20). Los avisos de 5 y 13 gal (FR-MED-05/09) siguen sin mover nada.
 - **FR-MED-09** [Must] [user] H-96 (P34): con `casa_cerrada`=true, si los galones contados
   fuera de un periodo permitido en las últimas 24 h superan `consumo_diario_gal`, el nodo
   deberá publicar el evento `consumo_casa_cerrada` con `motivo`=`diario` y los galones (`gal`), como
@@ -1637,8 +1688,128 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 | FR-MED-06 | Lógica pura: periodo hasta t+90; orden de 10 min en t+20; reinicio dentro del periodo | El periodo sigue hasta t+90 (no se acorta); tras el reinicio, sin periodo | Periodo acortado; periodo que sobrevive al reinicio | host |
 | FR-MED-10 | Suscriptor a `#`; `permitir_consumo` 30 min; a los 5 min, 60 min; a los 6 min, 10 min | Un evento `consumo_permitido` por cada una de las dos primeras órdenes en ≤ 1 s, con `hasta_min` = 30 + `consumo_margen_min` y 60 + `consumo_margen_min` (± 1); ninguno con la tercera (no mueve el fin) | Sin evento; evento con la orden que no mueve el fin | bench |
 | FR-MED-06 | `permitir_consumo` 30 min; 7 gal a los 10 min; `min`=0, `min`=721, `{"accion":5}` | Sin evento; las tres órdenes inválidas se rechazan con `orden_rechazada` | Evento dentro del periodo; orden inválida aceptada | bench |
-| FR-MED-07 | Válvula ABIERTA, permiso PERMITIDA; provocar `consumo_casa_cerrada` | Válvula y permiso sin cambios | Movimiento o corte | bench |
+| FR-MED-07 | Válvula ABIERTA, permiso PERMITIDA; provocar `consumo_casa_cerrada` sin llegar a `consumo_corte_gal` | Válvula y permiso sin cambios | Movimiento o corte | bench |
 | FR-MED-08 | Lógica pura: nivel de 100 → 112 cm sin pulsos; con 1 pulso; nivel en falla | Un `medidor_falla` en el primer caso; ninguno en los otros | Evento con pulsos o con el nivel en falla | host |
+
+### 6.8 Cierre por consumo anormal (A-38) — propuesta
+
+Lo decidido [user, 2026-12-26]: con `casa_cerrada`=true y fuera de un periodo permitido, un consumo mayor que un límite ajustable
+(de fábrica **más de 50 gal en 2 h**) corta la bomba, cierra la válvula y avisa, sin internet ni Pi; también por bajada del nivel de
+la cisterna, para cuando no entra agua de la calle. Con la casa abierta, solo aviso. P58 recoge las decisiones del propietario. Nada de
+esta sección cambia el corte por fuga, sondas o batería.
+
+El corte está **activo** solo si se cumplen todas; si falta una, la misma condición solo avisa (`motivo`=`solo_aviso`):
+
+| Condición | Si falta, `corte_consumo` en `config/state` | FR |
+|---|---|---|
+| El nodo recibió el modo de la casa al menos una vez | `sin_modo` | FR-MED-17 |
+| `casa_cerrada`=true | `casa_abierta` | FR-MED-13 |
+| `cisterna_gal_por_cm` > 0 (factor medido) | `sin_factor` | FR-MED-12 |
+| No está en las 24 h que siguen a un rearme en persona | `rearme_en_persona` | FR-MED-15 |
+
+Con todas, `corte_consumo` es `activo`. Si faltan varias, vale la primera de la tabla. `config/state` deberá publicarse también en ≤ 1 s
+cuando `corte_consumo` cambie sin un `config/set` (por ejemplo, al acabar las 24 h). Las pruebas de abajo parten del corte activo y con
+factor 5 gal/cm, salvo que digan otra cosa.
+
+- **FR-MED-11** [Must] [user]: con el corte activo (tabla de arriba) y `bloqueo_consumo`=0, si el consumo
+  (FR-MED-12) fuera de un periodo permitido en los últimos `consumo_corte_ventana_min` supera `consumo_corte_gal`, el nodo deberá, en
+  ≤ 2 s: poner `bloqueo_consumo`, cerrar la válvula (V33–V35), cortar la bomba (B17/B18) y publicar el evento crítico
+  `consumo_anormal` (FR-PUB-04) con `motivo`=`corte`, `gal`, `ventana_min` y `fuente` (`medidor` o `nivel`). La marca se guarda en
+  NVS antes de mover; si la NVS falla, se cierra y corta igual. La cuenta empieza de cero con cada paso de `casa_cerrada` de false a
+  true (repetir el mismo valor no la toca), al terminar un periodo permitido (con su margen, FR-MED-06), al rearmar y al acabar las
+  24 h de FR-MED-15, y al pasar `cisterna_gal_por_cm` de 0 a otro valor.
+- **FR-MED-12** [Must] [user, 2026-12-26] (P58 b, f; el cálculo [derived], P58 e): el medidor cuenta lo que entra a la cisterna, no lo
+  que gasta la casa. El consumo de la ventana es:
+
+  | `cisterna_gal_por_cm` | Nivel | Consumo que se compara | Qué hace |
+  |---|---|---|---|
+  | > 0 | Válido y cambió más de 2 cm | Galones del medidor − (nivel al final − nivel al principio) × factor; el límite sube en 2 cm × factor, que es el error de medir | Corta |
+  | > 0 | Válido y cambió 2 cm o menos | Galones del medidor | Corta |
+  | > 0 | No sirve (sensor caído) | Galones del medidor, sin restar relleno | Corta, y avisa de la falla (`nivel_invalido`, FR-VIG-07); no corta solo por la falla |
+  | 0 (sin medir) | Cualquiera, también con el sensor caído | Galones del medidor | Solo avisa |
+
+  Cada extremo es la mediana de 60 s de medidas válidas. Los huecos sin nivel válido de hasta 5 min seguidos no anulan la ventana; con
+  uno mayor el nivel no sirve. Consecuencia: con el factor medido y el sensor caído, un relleno de más de 50 gal también corta.
+- **FR-MED-13** [Must] [user]: con `casa_cerrada`=false, la misma condición solo publica `consumo_anormal` con `motivo`=`solo_aviso`;
+  no mueve la válvula ni la bomba. Todo `solo_aviso` de §6.8 sale una vez por episodio (termina cuando la suma baja del límite) y
+  como mucho una vez cada 24 h.
+- **FR-MED-14** [Must] [derived]: con `bloqueo_consumo`, una orden `abrir`, `permitir` o `rearmar` deberá rechazarse con `consumo` (V36,
+  B19); no hay reapertura ni rearme automáticos (ni por batería, nivel, flotador, ejercicio o cambio de `casa_cerrada`). La marca se
+  conserva tras cualquier reinicio. Una fuga, las sondas en falla y la batería actúan como siempre, y ninguna acción de §6.8 borra
+  `bloqueo_fuga`, da por seca una sonda ni saca la bomba de BLOQUEADA a distancia.
+- **FR-MED-15** [Must] [user, 2026-12-26] (P58 a): rearme, solo de este corte.
+  - **En persona:** la pulsación larga borra `bloqueo_consumo` solo si se cumplen `g_seco`, no `g_ciego` y no `g_bateria`, y en la misma
+    pulsación actúan V10/V16 y B07/B08; si no se cumplen, la marca sigue y sale el patrón de rechazo. Vale siempre, sin límite de 24 h.
+  - **24 h de solo aviso tras el rearme en persona** (P58 h): si la pulsación borró `bloqueo_consumo` con `casa_cerrada`=true, el corte
+    solo avisa durante 24 h; después vuelve a quedar activo, con la cuenta en cero. Esas 24 h acaban antes si `casa_cerrada` pasa de
+    false a true [derived: alguien cerró la casa de nuevo]; repetir true no las toca y otra pulsación no las alarga. Lo que falta se
+    cuenta con el reloj monótono y se guarda en NVS con la frecuencia de FR-MED-16: tras un reinicio sigue por donde iba, sin
+    contar el tiempo apagado; si el dato falta o está dañado, se dan por acabadas y el corte queda activo. Un rearme a distancia no
+    las da.
+  - **A distancia:** `medidor/set {"accion":"rearmar_consumo"}`, que HA solo manda tras confirmar el propietario en el celular, borra la marca
+    y no mueve nada: después valen `abrir` (V08) y `rearmar` (B12) con sus guardas. Sin la marca puesta se rechaza con `estado`.
+  - **Una vez cada 24 h:** un corte a menos de 24 h del último rearme a distancia aceptado queda marcado `solo_en_persona` (NVS), y con esa
+    marca todo rearme a distancia se rechaza con `consumo`, también pasadas las 24 h: solo se sale con la pulsación larga, que borra
+    las dos marcas.
+  - **Lado seguro:** las 24 h se cuentan con el reloj monótono, así que no dependen de la hora. Tras un reinicio, el último rearme a
+    distancia cuenta como hecho al arrancar: el plazo puede alargarse, nunca acortarse. Si ese dato falta o está dañado con
+    `bloqueo_consumo` puesto, vale `solo_en_persona`. El rearme a distancia se guarda en NVS antes de borrar la marca; si no se puede
+    guardar, se rechaza con `ocupado`.
+- **FR-MED-16** [Must] [derived] (P58 d): la suma de la ventana, por tramos con su edad y con su nivel, deberá guardarse en NVS
+  con la misma frecuencia que el total (FR-MED-03) y restaurarse tras un reinicio. El tiempo apagado no cuenta como tiempo de la
+  ventana, y se pierde como mucho lo de los últimos 60 s. Un reinicio borra el periodo permitido (FR-MED-06): HA deberá mandarlo de
+  nuevo, con los minutos que falten, cuando vea un arranque del nodo con riego o relleno en curso.
+- **FR-MED-17** [Must] [derived]: el corte por consumo deberá quedar **inactivo hasta que el nodo reciba al menos una vez
+  `casa_cerrada` por `config/set`** (cualquier valor, también el que ya tenía). El nodo deberá guardar esa marca
+  (`modo_casa_recibido`) en NVS, conservarla en la vuelta al portal (FR-LOC-06), perderla solo si se pierde la NVS y publicarla en
+  `config/state`. Sin la marca, la condición de FR-MED-11 solo avisa (`motivo`=`solo_aviso`). Un nodo que se actualiza a este
+  firmware arranca sin la marca, aunque ya tuviera `casa_cerrada` guardado.
+- **FR-MED-18** [Must] [derived]: el modo guardado puede ser viejo, porque un `config/set` mandado con el nodo desconectado se pierde. HA
+  deberá comparar `casa_cerrada` y `modo_casa_recibido` de `config/state` con el modo de la casa al conectar el nodo, al arrancar HA y
+  en cada cambio, y reenviar `casa_cerrada` si no coinciden durante 1 min. Sin Pi, el nodo sigue con el último modo guardado.
+- **FR-MED-19** [Must] [user, 2026-12-26] (P58 g; el evento [derived]): cada `config/set` aceptado que cambie `consumo_corte_gal`, `consumo_corte_ventana_min`,
+  `cisterna_gal_por_cm` o `galones_por_pulso` deberá publicar en ≤ 1 s el evento `corte_config` con `motivo` (el parámetro), `v` (el valor
+  nuevo) y `antes`. `consumo_corte_gal` no admite 0. Lo que sí lo deja en solo
+  aviso por la red (`casa_cerrada`=false, un periodo permitido, límites altos o el factor en 0) está aceptado, y siempre avisa al
+  propietario (FR-VIG-13, FR-VIG-14).
+- **FR-MED-20** [Must] [derived]: ningún mensaje de red de §6.8 (`rearmar_consumo`, `permitir_consumo`, `casa_cerrada`, límites) deberá
+  impedir ni retrasar el cierre por fuga (V04, V17, V18, V20, V21), el corte por seco, nivel o flotador (B01–B03), ni la acción del botón.
+
+Efecto de FR-MED-17: un nodo nuevo, o con la NVS borrada, no deja sin agua una casa ocupada por el valor de fábrica; a cambio, no
+corta por consumo hasta que alguien le diga el modo una vez (si la Pi nunca llega, nunca corta; el evento `solo_aviso` queda en la cola
+y no sale hasta que haya red). Las demás protecciones no cambian: fuga, sondas en falla (que siguen usando `casa_cerrada` de fábrica en
+true) y batería actúan desde el primer arranque.
+
+**Riego y relleno sin declarar, o Pi caída** [user, 2026-12-26, P58 c]: el nodo cuenta ese agua y corta igual; el aviso sale cuando
+haya red (FR-PUB-04). HA deberá mandar `permitir_consumo` **antes** de empezar el riego o el relleno de la piscina y
+no empezarlo hasta ver el evento `consumo_permitido`.
+
+Relación con los otros avisos: 5 gal en 60 min (FR-MED-05) y 13 gal en 24 h (FR-MED-09) siguen como aviso temprano; el corte es el
+tercer escalón. `consumo_corte_gal` deberá ser mayor que `consumo_alerta_gal`: un `config/set` de cualquiera de los dos que lo incumpla
+se rechaza.
+
+| ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
+|---|---|---|---|---|
+| FR-MED-11 | Lógica pura, casa cerrada, nivel quieto: 49, 50 y 51 gal en 119 y 121 min | Cierra y corta solo con 51 gal dentro de la ventana; un evento | Cerrar con 50 o repartido en más de la ventana; segundo evento con la marca puesta | host |
+| FR-MED-11 | 60 gal con un periodo permitido; en el margen; 40 gal antes del periodo y 20 después; 60 gal antes de pasar a `casa_cerrada`=true y 10 después; 30 gal, `casa_cerrada`=true repetido y 21 gal | Solo corta en el último caso | Corte en los demás; cuenta a cero por un valor repetido | host |
+| FR-MED-11 | Corte en cada estado de §5.2 y §6.1; en mitad de un ejercicio; con `cerrada_por`=`bateria` y vuelve la luz; con la escritura de NVS fallando; palanca a «abierta» después del corte | V33–V35 y B17/B18; la válvula termina CERRADA y no reabre; con la palanca no vuelve a cerrar y la bomba sigue cortada | V14, V23 o V30 reabren; BLOQUEADA pasa a CORTADA; no cerrar por la NVS | host |
+| FR-MED-12 | Factor 5 gal/cm. Sin pulsos, nivel −13 cm (65 gal) y −11 cm (55 gal); 40 gal del medidor y −6 cm (30 gal); 60 gal del medidor con el nivel quieto | Cierra en el primero (65 > 60), el tercero (70 > 60) y el cuarto (60 > 50); no en el segundo (55 ≤ 60) | Cierre sin sumar el error de medir a un balance | host |
+| FR-MED-12 | Relleno: 200 gal del medidor y nivel +38 cm (190 gal) con factor 5; 200 gal y +20 cm (100 gal) con factor 5 | Nada; corte (100 > 60) | Corte por un relleno normal | host |
+| FR-MED-12 | 51 gal del medidor con: factor 5 y nivel no válido; factor 0 y nivel no válido; factor 0 y nivel quieto; factor 0 y nivel +38 cm; factor de 0 a 5 y 1 gal más | Corta solo en el primero, con `nivel_invalido`; los tres siguientes, `solo_aviso`; en el último, nada (la cuenta empezó en cero) | Corte sin el factor medido; con el factor medido, quedarse sin corte por el sensor caído | host |
+| FR-MED-12 | Bajada de 65 gal con factor 5: con lecturas malas sueltas, un hueco de 4 min y uno de 6 min; ruido de ± 1 cm; pico de 10 s | Cierra con las sueltas y con 4 min; con 6 min no cierra por nivel y sigue contando el medidor; ni el ruido ni el pico cierran | Una lectura suelta que apaga el corte | host |
+| FR-MED-13 | Casa abierta, 200 gal al día durante 3 días | `solo_aviso`, como mucho uno cada 24 h; válvula y permiso sin cambio | Movimiento o corte; un aviso por cada ventana | host |
+| FR-MED-14 | Tras el corte: `abrir`, `permitir`, `rearmar`, batería, nivel y flotador recuperados, ejercicio, `casa_cerrada`=false, reinicio | Todo rechazado con `consumo` o ignorado; sigue cerrado y cortado | Reapertura o rearme | host |
+| FR-MED-15 | Pulsación larga con todo seco, con una sonda mojada, con `g_ciego` y con `g_bateria`; `rearmar_consumo` con y sin marca; tras rearmar, 1 gal más | Con todo seco abre y permite; en los otros, la marca sigue; a distancia borra la marca sin mover nada; la cuenta empieza en cero | Abrir con sonda mojada; un corte nuevo por la suma de antes del rearme | host |
+| FR-MED-15 | Rearme a distancia y corte a las 23 h y a las 25 h, y otro intento a las 30 h; lo mismo con un reinicio a las 10 h, sin hora válida, con saltos de la hora de ± 1 día, con el dato dañado y con la NVS que no escribe; en todos, pulsación larga | Corte a las 23 h: rechazo remoto también a las 30 h; a las 25 h: acepta uno; con el reinicio a las 10 h, el de las 25 h también se rechaza; dato dañado o sin escribir: rechazo; la pulsación larga siempre rearma | Dos rearmes a distancia en 24 h por reiniciar o por la hora; quedarse sin salida en persona | host |
+| FR-MED-15 | Corte con casa cerrada y pulsación larga; 51 gal a las 1 h y a las 23 h 59 min; 49 gal antes de las 24 h y 2 después; 51 gal pasadas las 24 h; con un reinicio a las 10 h; con el dato dañado; `casa_cerrada`=true repetido; paso a false y a true a las 2 h y 51 gal; rearme a distancia en vez de la pulsación | Dentro de las 24 h, `solo_aviso`; 49 + 2 no corta; pasadas, corta; tras el reinicio sigue lo que faltaba; con el dato dañado, con el paso a true y con el rearme a distancia, corta | Corte con gente dentro de las 24 h; 24 h que no acaban por reiniciar o por pulsar otra vez; cuenta que no empieza en cero | host |
+| FR-MED-15 | Dentro de esas 24 h: sonda mojada, `g_ciego`, batería crítica sin red y marcha en seco | Cierra o corta igual que siempre | Una protección distinta del consumo en solo aviso | host |
+| FR-MED-16 | 40 gal, reinicio, 11 gal; reinicio cada 5 min con 10 gal entre uno y otro; 5 gal cada 90 min con un reinicio cada vez durante 24 h; reinicio a mitad del cierre | Cierra al pasar de 50 en los dos primeros; en el tercero no; el cierre se termina (V31) | Ventana a cero tras reiniciar; suma de más de una ventana por reiniciar | host |
+| FR-MED-17 | Lógica pura: NVS vacía y 200 gal; NVS de la versión anterior con `casa_cerrada`=true y 200 gal; después `casa_cerrada`=true por `config/set` y 51 gal; reinicio; portal; NVS borrada | Los dos primeros, `solo_aviso`; corta tras recibir el modo; la marca sigue al reiniciar y al pasar por el portal, y se pierde al borrar | Corte sin la marca; fuga o `g_ciego` sin actuar por faltar la marca | host |
+| FR-MED-18 | HA: nodo desconectado durante la escena y luego conectado; HA que arranca con el nodo en otro modo; nodo sin `modo_casa_recibido`; modo igual | Un `casa_cerrada` reenviado en ≤ 2 min en los tres primeros; ninguno en el último | Modo viejo sin corregir; reenvíos sin fin | host |
+| FR-MED-19 | `config/set` de cada parámetro del corte: valor nuevo, el mismo valor, 0, fuera de rango y `consumo_alerta_gal` ≥ `consumo_corte_gal` | Un `corte_config` con el valor nuevo; ninguno con el mismo; los demás se rechazan, salvo el factor en 0, que se acepta con su evento y deja `corte_consumo`=`sin_factor` | Un cambio que debilita el corte sin evento | host |
+| FR-MED-20 | Cada mensaje de §6.8, repetido y mezclado, durante: sonda mojada en cada estado de la válvula, seco, flotador sin agua y pulsación larga | Mismo resultado y mismo tiempo que sin los mensajes | Fuga sin cierre; bomba permitida sin agua; `bloqueo_fuga` borrado | host |
+| FR-MED-11/15 | Banco: pulsos hasta 51 gal con casa cerrada, sin broker; luego broker y rearme | Cierra y corta; evento desde la cola; rearme según FR-MED-15 | Depender de la Pi | bench |
+| FR-MED-12 | Banco: nivel simulado que baja con el DAC | Cierra por balance | Cierre por un solo valor | bench |
 
 ## 7. Energía y batería (D2, idea #33)
 
@@ -1688,14 +1859,15 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 - **FR-LOC-02** [Must] [user] D16: la pulsación corta (< 1 s) deberá silenciar el zumbador
   y no deberá cambiar el estado de la válvula ni de la bomba.
 - **FR-LOC-03** [Must] [user] D16: la pulsación larga (≥ 3 s y < 10 s, evaluada al soltar)
-  deberá ejecutar la fila que corresponda de V10, V11, V16, V25, V26, V28 y de B07, B08, B16.
+  deberá ejecutar la fila que corresponda de V10, V11, V16, V25, V26, V28 y de B07, B08, B16;
+  con `bloqueo_consumo`, antes se aplica FR-MED-15.
   Actúan las dos máquinas, cada una con su fila y su línea A1 o A2; si al menos una rechaza,
   el LED da el patrón de rechazo (§8.2) [user, 2026-11-28, Q-10].
 - **FR-LOC-06** [Must] [user] R-08, Q-01 (2026-11-28): una pulsación de ≥ 10 s, evaluada al
   soltar, deberá borrar solo los heredados de clima §17 de Wi-Fi y MQTT (`wifi_ssid`,
   `wifi_pass`, `mqtt_host`, `mqtt_port`, `mqtt_user`, `mqtt_pass`), `zona` y `sitio`, escribir
   la línea A10, guardar lo de FR-MED-03 y reiniciar, para que el nodo arranque en PORTAL.
-  Deberá conservar las claves de FR-PER-01 (bloqueos, motivo e instantes de los cortes por
+  Deberá conservar las claves de FR-PER-01 y las de §6.8 (`bloqueo_consumo`, `solo_en_persona`, `modo_casa_recibido`, la ventana, lo que falta de las 24 h de FR-MED-15) (bloqueos, motivo e instantes de los cortes por
   seco), el total y los pulsos del medidor (FR-MED-03), todos los parámetros del nodo del
   portal de §19 (`sonda_activa`, `rango_transductor_cm`, `altura_util_cm`, `i_marcha_a`,
   `i_seco_a`), que el portal deberá mostrar con su valor actual, y los parámetros de campo
@@ -1736,12 +1908,12 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 
 ## 9. Persistencia de bloqueos y arranque (D15)
 
-- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `cerrada_por`, la marca `cierre` (FR-VAL-13), el estado del permiso
+- **FR-PER-01** [Must] [user] D15: `bloqueo_fuga`, `bloqueo_consumo`, `solo_en_persona` y el instante del último rearme a distancia (§6.8), `cerrada_por`, la marca `cierre` (FR-VAL-13), el estado del permiso
   de la bomba, su motivo, los instantes de los cortes por seco de las últimas 24 h y el
   instante del último rearme (B05, B07, B12; P20) deberán guardarse en NVS en cada cambio y solo en los cambios (si la NVS falla, FR-PER-04).
 - **FR-PER-02** [Must] [user] D15: tras cualquier reinicio (corte de alimentación,
   watchdog, pánico, OTA), los valores de FR-PER-01 deberán restaurarse; ningún reinicio
-  deberá poner `bloqueo_fuga` en 0 ni el permiso en PERMITIDA. Los cortes por seco
+  deberá poner `bloqueo_fuga` ni `bloqueo_consumo` en 0 ni el permiso en PERMITIDA. Los cortes por seco
   restaurados y el último rearme restaurado cuentan como ocurridos al arrancar (el reloj
   monótono empieza de cero) [user, 2026-11-15; Q-06, 2026-11-28].
 - **FR-PER-03** [Must] [user] D15: si al arrancar hay una sonda activa en `mojada`, la
@@ -1894,7 +2066,7 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 
 | Tópico | Dir. | Payload (ejemplo) | QoS | Retain |
 |---|---|---|---|---|
-| `valvula/state` | → | `{"estado":"cerrada","bloqueo_fuga":true,"cerrada_por":"fuga"\|"orden"\|"bateria"\|"ejercicio"\|"sondas"\|"ninguno","t_cierre_ms":8200,"t_apertura_ms":8100,"ts":…}` | 1 | sí |
+| `valvula/state` | → | `{"estado":"cerrada","bloqueo_fuga":true,"bloqueo_consumo":false,"solo_en_persona":false,"cerrada_por":"fuga"\|"orden"\|"bateria"\|"ejercicio"\|"sondas"\|"consumo"\|"ninguno","t_cierre_ms":8200,"t_apertura_ms":8100,"ts":…}` | 1 | sí |
 | `valvula/set` | ← | `{"accion":"cerrar"\|"abrir"\|"ejercicio"\|"posponer_ejercicio","motivo":"fuga_remota"\|"casa_cerrada"\|"llegada"\|"manual"}` | 1 | no |
 | `bomba/state` | → | `{"permiso":"cortada","motivo":"seco","intentos_24h":1,"calibrada":true,"ts":…}` | 1 | sí |
 | `bomba/set` | ← | `{"accion":"cortar"\|"permitir"\|"rearmar"}` | 1 | no |
@@ -1903,12 +2075,12 @@ diagnóstico). Prefijo `<sitio>/<zona>/<nodo>/` como en el piloto.
 | `presion` | → | `{"v":46.4,"u":"psi","valido":true,"ts":…}` | 0 | sí |
 | `corriente_bomba` | → | `{"v":4.1,"u":"A","ts":…}` | 0 | sí |
 | `medidor` | → | `{"total_gal":12345.67,"caudal_gph":180,"pulsos":3261,"galones_por_pulso":1.0,"ts":…}` (§6.7) | 0 | sí |
-| `medidor/set` | ← | `{"accion":"permitir_consumo","min":90}` (FR-MED-06) | 1 | no |
+| `medidor/set` | ← | `{"accion":"permitir_consumo","min":90}` (FR-MED-06) o `{"accion":"rearmar_consumo"}` (FR-MED-15) | 1 | no |
 | `flotador` | → | `{"estado":"agua"\|"sin_agua","ts":…}` | 1 | sí |
 | `red` | → | `{"estado":"presente"\|"ausente","ts":…}` | 1 | sí |
 | `bateria` | → | `{"v":12.9,"u":"V","estado":"ok"\|"baja"\|"critica","ts":…}` | 1 | sí |
 | `visibilidad` | → | `{"vref":"ok"\|"falla"\|"sin_dato","lector":"ok"\|"falla"\|"sin_dato","ciego":false,"ts":…}` (FR-IO-07) | 1 | sí |
-| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"flotador_pegado"\|"falla_vref"\|"ciego"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"gal"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
+| `evento` | → | `{"tipo":"fuga"\|"falla_valvula"\|"movimiento_manual"\|"falla_sonda"\|"falla_adc"\|"bomba_seco"\|"bomba_bloqueada"\|"ciclado_anormal"\|"bateria_baja"\|"bateria_critica"\|"orden_rechazada"\|"flotador_falla"\|"flotador_pegado"\|"falla_vref"\|"ciego"\|"casa_cerrada"\|"consumo_casa_cerrada"\|"medidor_falla"\|"sondas_config"\|"consumo_permitido"\|"consumo_anormal"\|"corte_config"\|"falla_nvs",…,"ts":…,"edad_s":…}` (`edad_s` solo en los eventos que salen de la cola, FR-PUB-04; `consumo_casa_cerrada` lleva además `"motivo":"hora"\|"diario"`, `"gal"` y `"ventana_min"`; `consumo_permitido` lleva `"hasta_min"` (FR-MED-10), §6.7; `consumo_anormal` y `corte_config`, FR-MED-11/19; `sondas_config` lleva `"inactivas"`, FR-CFG-A3; `falla_nvs` lleva `"motivo"`, FR-PER-04) | 1 | no |
 | `config/set`, `config/state` | ←, → | §16 | 1 | no, sí |
 | `status`, `cmd/ota` | →, ← | heredados (clima §9.3, §12) | 1 | sí, no |
 
@@ -1948,7 +2120,7 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 - **FR-PUB-04** [Must] [user] H-93 (P23): un evento crítico (`fuga`, `falla_valvula`,
   `movimiento_manual`, `falla_sonda`, `falla_adc`, `falla_vref`, `bomba_seco`,
   `bomba_bloqueada`, `ciclado_anormal`, `bateria_baja`, `bateria_critica`,
-  `flotador_falla`, `flotador_pegado`, `consumo_casa_cerrada`, `falla_nvs`, `ciego`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
+  `flotador_falla`, `flotador_pegado`, `consumo_casa_cerrada`, `consumo_anormal`, `falla_nvs`, `ciego`) generado fuera de OPERATIVO deberá guardarse en una cola en RAM y
   publicarse al entrar en OPERATIVO, después de los tópicos de FR-PUB-02, en el orden en
   que ocurrió, con `edad_s` (segundos del reloj monótono desde que ocurrió) y con `ts` solo
   si la hora era válida al ocurrir. La cola no sobrevive a un reinicio: tras un reinicio,
@@ -1960,7 +2132,7 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 - **FR-ORD-01** [Must] [user] regla de confirmación: cada orden de válvula o bomba deberá
   responderse con su `…/state` final o con un evento `orden_rechazada` que incluya el
   motivo (`fuga_activa`, `sin_agua`, `nivel_bajo`, `ocupado`, `payload`, `accion`,
-  `sondas_en_falla` (V25, H-93), `bateria_critica` (V26), `bloqueada` (B14), `estado` (V28, FR-EJE-04)).
+  `sondas_en_falla` (V25, H-93), `bateria_critica` (V26), `bloqueada` (B14), `estado` (V28, FR-EJE-04, FR-MED-15), `consumo` (V36, B19, FR-MED-15)).
 - **FR-ORD-02** [Must] [derived] (P15): un payload > 256 bytes, JSON no válido, una
   acción desconocida o un campo de tipo incorrecto deberán rechazarse con
   `orden_rechazada` (`payload` o `accion`), sin efecto y sin reinicio.
@@ -1970,10 +2142,10 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
   ejecutar V05 con `cerrada_por`=`orden` y no deberá poner `bloqueo_fuga` en 1.
 - **FR-ORD-05** [Must] [user] (S1-01, 2026-11-28): las órdenes que relajan o configuran
   (`config/set` con un valor válido de §19, `valvula/set` `abrir` y `ejercicio`, y `bomba/set`
-  `permitir` y `rearmar`) comparten un límite: como máximo una admitida cada 10 s y 30 en
+  `permitir` y `rearmar`, y `rearmar_consumo`) comparten un límite: como máximo una admitida cada 10 s y 30 en
   cualquier hora móvil. Una que lo exceda deberá rechazarse con `orden_rechazada` (`ocupado`),
   sin efecto y sin escribir en NVS, y no cuenta para el límite. `cerrar`, `cortar`,
-  `posponer_ejercicio` y `medidor/set` no tienen límite.
+  `posponer_ejercicio` y `permitir_consumo` no tienen límite.
 - **FR-ORD-06** [Must] [user] (S1-02, 2026-11-28): un `permitir` que llegue menos de 60 s
   después del último `cortar` recibido deberá rechazarse con `orden_rechazada` (`ocupado`).
 
@@ -2186,7 +2358,7 @@ saltos (FR-TIME-A3, FR-TIME-A4) y cómo se comporta el ejercicio (FR-TIME-A5).
   FR-VAL-04 y los ≤ 100 ms de FR-VAL-05), y también los de la bomba (`t_seco_s`,
   `t_rearme_min`, los cortes de las últimas 24 h y los 10 min de P20), de la batería
   (FR-ENE-04/05), del medidor (`consumo_ventana_min`, el periodo permitido de `medidor/set` con
-  `consumo_margen_min`, las 24 h de FR-MED-09 y los 60 s de FR-MED-03), del ciclado
+  `consumo_margen_min`, las 24 h de FR-MED-09, los 60 s de FR-MED-03 y los plazos de §6.8), del ciclado
   (`ciclado_ventana_min`), del zumbador (`zumbador_min`), de las órdenes (los 10 s, la hora
   móvil y los 60 s de FR-ORD-05/06), de la conectividad (FR-CON-A1/A2), `edad_s` de la cola,
   `duracion_s` de §13.3 y la cuenta de `ejercicio_dias`. Un salto de la hora (la primera
@@ -2276,6 +2448,9 @@ Parámetros de campo (interfaz `mqtt`, NVS, efecto inmediato; valores de §4.4):
 | `consumo_ventana_min` | entero | 60 | 10–1440 | P32 |
 | `consumo_margen_min` | entero | 120 | 0–720 | P32 |
 | `consumo_diario_gal` | entero | 13 | 3–500 | P34 |
+| `consumo_corte_gal` | entero | 50 | 20–1000, mayor que `consumo_alerta_gal`; no admite 0 (FR-MED-19) | P58 |
+| `consumo_corte_ventana_min` | entero | 120 | 30–1440 | P58 |
+| `cisterna_gal_por_cm` | decimal | 0 (sin medir: el corte solo avisa) | 0–500; se mide en la puesta en marcha | P58 |
 
 Ningún parámetro de campo (`mqtt`) permite apagar el cierre por fuga ni el corte por seco o
 por flotador (D17); los que podrían hacerlo con valores extremos están en el portal.
@@ -2351,6 +2526,9 @@ Con las credenciales del broker, `medidor/set` puede alargar el periodo permitid
 `consumo_casa_cerrada`; cada periodo abierto o alargado genera el evento `consumo_permitido`
 (FR-MED-10) y el aviso de FR-VIG-04, para que un periodo que no abrió el propietario se note
 [user, 2026-11-28, Q-11].
+**Riesgo aceptado (P58 g) [user, 2026-12-26], como en P22:** con el corte de §6.8, ese mismo mensaje, `casa_cerrada`=false, unos límites altos o el
+factor en 0 ya no callan solo un aviso: dejan el corte por consumo en solo aviso. Cada uno genera su evento y su aviso (FR-MED-10, FR-CFG-A5, FR-MED-19);
+no tocan el cierre por fuga ni los demás cortes (FR-MED-20).
 Una secuencia larga de órdenes válidas no puede gastar la NVS: las que relajan o configuran
 tienen límite (FR-ORD-05, FR-ORD-06), y si la NVS falla el nodo arranca con la bomba cortada y
 avisa (FR-PER-04, FR-VIG-05) [user, 2026-11-28, S1-01]; si se perdieron el Wi-Fi y el broker,
@@ -2374,7 +2552,8 @@ Se heredan NFR-SEC-01, NFR-SEC-02 y FR-SEC-03 de clima §19.2, con este reposito
   longitud y orden, deberá provocar: una apertura con una sonda activa mojada; el permiso
   PERMITIDA con el flotador sin agua; un movimiento con IN1 = IN2 = 1; un valor de
   configuración fuera de §19; un cambio de un parámetro del portal; dejar sin vigilancia
-  una sonda cableada; anular el corte por seco o por nivel crítico; o la salida de BLOQUEADA.
+  una sonda cableada; anular el corte por seco o por nivel crítico; la salida de BLOQUEADA; o borrar
+  `bloqueo_consumo` por otra vía que FR-MED-15.
 - **FR-SEC-A2** [Must] [derived] (auditoría, punto 1): el nodo solo deberá abrir
   conexiones hacia el broker, los servidores SNTP de FR-TIME-A1 (el principal y
   `pool.ntp.org`) y los hosts OTA permitidos.
@@ -2536,6 +2715,19 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   está la 1 o la 12, ni la 3, la 4 y la 9 si está la 5 o la 6, porque ya lo dicen; si caen la referencia y el lector sale la 5 o la 6, aunque no haya `lector`=`falla`; la 10 y la 11 no van. Tras un reinicio del hub la lista se mantiene. (m) Si la frase 2 vuelve después de haber terminado y pasó menos de 1 h desde su último Telegram, el hub la publica con
   `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. Desde las frases de agua cerrada (1, 10, 11 y 13), sin ver `valvula/state` el hub no pasa a la 2 ni a la 12: publica la 13 o la 1. (n) Con la 11 puesta, un `sin_dato` de menos
   de 1 min no la cambia.
+- **FR-VIG-11** [Should] [derived] A-37: con `casa_cerrada`=true y fuera de un periodo permitido, si el nivel válido baja ≥ 5 cm en
+  2 h (medianas de 60 s; ajustable), el hub deberá avisar `nivel_baja_sin_causa` una vez por episodio. Sin nivel válido no avisa.
+- **FR-VIG-12** [Should] [derived] A-37: con `casa_cerrada`=false, si entre las 00:00 y las 05:00 (hora de RD) entran pulsos durante más
+  de 60 min sin un hueco mayor de 15 min (ajustable), el hub deberá avisar `consumo_nocturno`, una vez por noche.
+- **FR-VIG-13** [Must] [derived] (P58): cada evento `consumo_anormal` y `corte_config` deberá producir un aviso de HA al propietario por Telegram,
+  con la hora de RD, en ≤ 1 min. El de `motivo`=`corte` dice que el agua está cerrada solo si `valvula/state` es `cerrada` (P50); si a los
+  45 s no lo es, dice que puede estar abierta. Mientras `bloqueo_consumo` siga puesto, un recordatorio cada 24 h; si un `abrir` se
+  rechaza con `consumo` (por ejemplo, al preparar la llegada), HA deberá decir por qué no hay agua y cómo rearmar
+  (con `solo_en_persona`, que solo se puede en la casa).
+- **FR-VIG-14** [Must] [derived] (P58): si `modo_casa_recibido` falta, o `casa_cerrada` no coincide con el modo de la casa, durante más de
+  10 min con el nodo conectado (FR-MED-18), HA deberá avisar una vez por episodio «el nodo no tiene el modo de la casa: el corte por
+  consumo puede no actuar como debe». Con `casa_cerrada`=true y `corte_consumo`=`sin_factor` durante más de 10 min deberá avisar, una vez
+  por episodio, que el corte por consumo solo avisa porque falta medir la cisterna.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
   aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
   desde que HA lo recibe, también si llega de la cola con `edad_s` (FR-PUB-04). Es aparte de la frase de FR-VIG-09 y no depende
@@ -2634,6 +2826,11 @@ quedan los avisos `movimiento_manual` y `falla_valvula`.
 | FR-VIG-09 | Hub, P50: fuga con `cerrando` durante 8, 30 y 60 s, y luego `cerrada` o `falla`; cierre por batería, palanca a `abierta` y vuelve la luz; lo mismo con `falla` | Con 8 y 30 s, una sola frase, la del estado final, en ≤ 1 min desde `cerrada` o `falla`; con 60 s, la de agua abierta a los 45 s y después la del estado final; la 8 termina al volver la luz | «Mantengo el agua cerrada» en `cerrando`; la 8 pegada con la luz de vuelta y la válvula sin cerrar | host |
 | FR-VIG-09 | Hub y tablet, P55: fuga con cada una de las otras causas y con varias; una sonda que alterna 5 s mal y 5 s bien; la causa termina; la fuga termina con la causa puesta; la casa se abre o se cierra; el hub se reinicia; las mismas causas sin fuga | Con la 7, la lista con cada causa una vez y en orden, en ≤ 1 min; la causa sale a más de 15 s de terminar; ningún Telegram ni `episodio` nuevo por la lista | La lista con otra frase; una causa que parpadea; la 10 o la 11 en la lista; la lista vacía por un reinicio del hub | host |
 | FR-VIG-09 | Hub, regla (i): causas que alternan cada 3, 5 y 10 s; dos sondas fallan 1 s, se abre la casa y queda una floja; la válvula pasa de `cerrada` a `abierta` a los 40 s | Una frase en ≤ 1 min, de una causa vista en los últimos 15 s, con la válvula y la casa de ese momento | «Mantengo el agua cerrada» con la casa abierta, o con la válvula abierta | host |
+| FR-VIG-11 | Hub con historial: casa cerrada, nivel −6 cm en 2 h; −4 cm; con riego; nivel inválido un tramo; un pico de 10 s | Un aviso solo en el primer caso | Aviso con dato inválido o por un pico | host |
+| FR-VIG-12 | Hub: casa abierta, pulsos de 00:30 a 01:45; con un hueco de 20 min; de día; casa cerrada | Un aviso solo en el primer caso | Dos por noche | host |
+| FR-VIG-13 | HA: `consumo_anormal` con `corte` y la válvula en `cerrada`, en `cerrando` 60 s y en `falla`; con `solo_aviso`; de la cola; `bloqueo_consumo` 3 días; `abrir` rechazado con `consumo` | Un aviso en ≤ 1 min desde que se sabe el estado; un recordatorio al día; el motivo del rechazo | «Agua cerrada» sin estarlo | host |
+| FR-VIG-14 | HA: nodo sin la marca o con otro modo durante 5 y 15 min; nodo desconectado | Un aviso solo con 15 min | Aviso con el nodo desconectado (lo da FR-VIG-01) | host |
+| FR-VIG-14 | HA: casa cerrada con `corte_consumo`=`sin_factor` durante 5 min, 15 min y 3 días; casa abierta | Un aviso solo pasados 10 min con la casa cerrada; no se repite | Un aviso por mensaje | host |
 | FR-VIG-08 | Hub con el historial simulado de `nivel` y `medidor`: (a) 24 h con la casa cerrada (o la bomba cortada), el nivel quieto (≤ 2 cm) y 66 gal de entrada; (a2) lo mismo con la casa abierta y la bomba permitida; (a3) lo mismo sin las señales `casa_cerrada` ni `bomba/state`; (a4) como (a) pero con un periodo permitido (`consumo_permitido`) que cubre todo el día; (b) como (a) con 40 gal; (c) 15 días de caída de 0,8 cm por día sin entrada; (d) 10 días de la misma caída; (e) 15 días de caída con un llenado a mitad; (f) 15 días con una semana sin caída; (g) después de (a), 24 h con el nivel moviéndose más de 2 cm y luego otra vez quieto con 66 gal; (h) 14 días de caída, 7 sin caída y otra vez 14 de caída; (i) como (c) pero con la casa abierta y la bomba permitida; (j) como (c) pero con una semana de las dos cubierta por periodos permitidos (o con la casa abierta); (k) como (c) pero con una semana de las dos con solo 12 h sin consumo, y la misma con 30 h | (a) `nivel_atascado` en ≤ 1 h con la hora; (a2), (a3) y (a4) ningún aviso; (c) y (e) `nivel_deriva` en ≤ 1 h con la hora; (i), (j) y (k, con 12 h) ningún aviso, y (k, con 30 h) `nivel_deriva`; (g) y (h) un segundo aviso solo en el episodio nuevo; un solo aviso por episodio | Aviso en (a2), (a3), (a4), (b), (d), (f), (i), (j) o (k con 12 h); dos avisos del mismo episodio; aviso con menos historial que la ventana; cualquier orden a la válvula o a la bomba | host |
 | FR-VIG-07 | HA de la casa y el nodo-agua con el lazo de nivel abierto de verdad (y, para la presión, la señal del sensor a menos de 0,3 V); o con el nodo desconectado del broker y otro cliente MQTT que publica `nivel` con `valido`=false una vez y luego `valido`=true; después `valido`=false dos veces seguidas con 60 s entre ellas; y un `nivel` retenido con `valido`=false que HA recibe al reconectar (una vez con HA caído 2 h, y otra reconectando HA o el broker menos de 60 s después de una publicación `valido`=false) | Con una sola publicación, ningún aviso; con dos seguidas, un aviso `nivel_invalido` (o `presion_invalida`) en el teléfono en ≤ 1 min con la hora, y uno solo mientras siga inválido; el retenido que llega al reconectar no avisa | Aviso con una sola publicación o con un retenido; dos avisos del mismo episodio; sin aviso a más de 1 min; cualquier orden a la válvula o a la bomba | field |
 | FR-VIG-06 | HA de la casa; publicar desde otro cliente MQTT un `evento` `flotador_pegado` con el tópico del nodo | Un aviso en el teléfono en ≤ 1 min con la hora | Sin aviso; aviso a más de 1 min | field |
