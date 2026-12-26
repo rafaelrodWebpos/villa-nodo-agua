@@ -164,7 +164,7 @@ static bom_accion_t aplicar_bom(prot_t *p, const prot_entrada_t *e, bom_evento_t
 static bool avisar(prot_aviso_t *a, bool falla, uint32_t t_ms)
 {
     if (!falla) {
-        a->activa = a->callada = false;
+        a->activa = false;
         if (a->dicha && t_ms - a->vista_ms >= PROT_AVISO_REARME_MS) a->dicha = false;
         return false;
     }

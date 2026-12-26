@@ -628,7 +628,7 @@ static void ciego_rearme(void)
         OK(cuantos(&w, PEV_CIEGO, 1) == 1, "desborde %d: %d avisos", k, cuantos(&w, PEV_CIEGO, 1));
         correr(&w, t0 + 70000);
         uint32_t f = cuando(&w, PEV_CIEGO, 0, 0);
-        OK(cuantos(&w, PEV_CIEGO, 0) == 1 && f - t0 == PROT_CIEGO_REARME_MS, "desborde %d: fin a los %u ms", k, f - t0);
+        OK(cuantos(&w, PEV_CIEGO, 0) == 1 && f - t0 == 60000u, "desborde %d: fin a los %u ms", k, f - t0);
     }
 
     /* U32-2 · con la válvula en FALLA, cada g_ciego nuevo da su reintento aunque el episodio siga abierto */
