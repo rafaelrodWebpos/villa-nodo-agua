@@ -656,6 +656,146 @@ _b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0xE0, 0, 0x30, 0, 0])
 check(pa.prueba_d_apagado(_b) == (True, []) and _b.bus.escrituras == [bytes([0x46, 0xE0, 0])], f"d_apagado: {_b.bus.escrituras}")
 _b.bus.leer = lambda addr, n: bytes(18) + bytes([0x30, 0x80, 0, 0x30, 0, 0])
 check(pa.prueba_d_apagado(_b)[0] is None, "d_apagado con el canal todavía encendido debía ser «no se pudo medir»")
+# TC-PUB-A7: el puente de verdad, con sockets
+import socket as _s7  # noqa: E402
+import time as _t7  # noqa: E402
+_brk = _s7.create_server(("127.0.0.1", 0))
+_pu = pa.Puente("127.0.0.1", destino=_brk.getsockname(), puerto=0)
+_nodo = _s7.create_connection(("127.0.0.1", _pu.puerto), timeout=3)
+_lado, _ = _brk.accept()
+_lado.settimeout(3)
+_nodo.sendall(b"uno")
+check(_lado.recv(16) == b"uno", "el puente no pasa hacia el broker")
+_lado.sendall(b"dos")
+check(_nodo.recv(16) == b"dos", "el puente no pasa hacia la ES32-A")
+_pu.congelado.set()
+_t7.sleep(0.15)
+_nodo.sendall(b"tres")
+_lado.settimeout(0.4)
+try:
+    check(False, f"frenado pasó {_lado.recv(16)!r}")
+except TimeoutError:
+    pass
+_pu.congelado.clear()
+_lado.settimeout(3)
+check(_lado.recv(16) == b"tres", "al soltar no llegó lo retenido")
+check(not pa.puerto_libre(_pu.puerto), "puerto_libre no ve el puente abierto")
+try:
+    pa.Puente("127.0.0.1", puerto=_pu.puerto)
+    check(False, "dos puentes en el mismo puerto")
+except OSError:
+    pass
+_pu.cerrar()
+check(pa.puerto_libre(_pu.puerto), "el puerto siguió abierto tras cerrar")
+check(_nodo.recv(16) == b"" and _lado.recv(16) == b"", "cerrar el puente dejó conexiones vivas")
+_nodo.close(), _lado.close(), _brk.close()
+
+
+class _MqttA7(_MqttFP):
+    """El nodo de _MqttFP detrás de un puente falso: frenado, sus mensajes esperan y salen al soltar.
+    `viejo`: el broker se queda con el mensaje anterior de ese tópico (lo que FR-PUB-06 no permite)."""
+
+    def __init__(self, reloj, bus, viejo=(), llega=True, frena=True, reinicia=False, sin_vis=False, **kw):
+        self.cola, self.guardado, self.viejo, self.frena, self.reinicia, self.sin_vis = [], {}, viejo, frena, reinicia, sin_vis
+        self.t0, self.t_status, self.es_ciego, self.tarda = reloj.ahora, -1e9, None, 0.0
+        self.congelado, self.conexiones, self.cerrado = __import__("threading").Event(), int(llega), False
+        self.puerto = 1
+        super().__init__(reloj, bus=bus, causa="sondas", **kw)
+
+    def _pub(self, sub, obj, retain=False):
+        m = {"t": self.reloj.ahora, "topic": f"{self.base}/{sub}", "payload": json.dumps(obj), "retain": retain}
+        self.cola.append(m)
+        self._vaciar()
+
+    def _vaciar(self):
+        if self.congelado.is_set() and self.frena:
+            return
+        for m in self.cola:
+            sub = m["topic"][len(self.base) + 1:]
+            self.msgs.append(dict(m, t=self.reloj.ahora))
+            if m["retain"] and not (sub in self.viejo and m["t"] < self.reloj.ahora and self.guardado.get(sub, {}).get("t") == self.reloj.ahora):
+                self.guardado[sub] = {"j": json.loads(m["payload"]), "t": self.reloj.ahora}
+        self.cola = []
+
+    def bombear(self, espera=0.0):
+        super().bombear(espera)
+        ciego = bool(self.t_corto is not None and self.t_corto in self.fallas) and self.config["casa_cerrada"]
+        if ciego != self.es_ciego and not self.sin_vis:
+            self.es_ciego = ciego
+            self._pub("visibilidad", {"vref": "ok", "ciego": ciego}, True)
+        if self.reloj.ahora - self.t_status >= 60 and self.conexiones:
+            self.t_status = self.reloj.ahora
+            up = int(self.reloj.ahora - self.t0) + 500
+            if self.reinicia and self.congelado_ya:
+                up = 5
+            self._pub("status", {"estado": "online", "uptime_s": up}, True)
+        self._vaciar()
+
+    @property
+    def congelado_ya(self):
+        return len(self.fallas) >= 2
+
+    def cerrar(self):
+        self.cerrado = True
+
+
+def _correr_a7(**kw):
+    rel = Reloj()
+    rel.ahora = 1000.0
+    viejo, libre = pa.time, pa.puerto_libre
+    pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
+    pa.puerto_libre = lambda p=0: True
+    try:
+        bus = _BusFP()
+        bus.reloj = rel
+        mq = _MqttA7(rel, bus, **kw)
+        b = pa.Banco(types.SimpleNamespace(base=mq.base, dac_addr=pa.MCP4728_DIR, i2c="x", broker="x"), _PinesFP(rel, mq), bus, mq)
+        r = pa.prueba_pub_a7(b, mq, retenidos=lambda _b: {k: v["j"] for k, v in mq.guardado.items()})
+        check(mq.cerrado and not bus.v_d == 0.0, f"{kw}: el puente no se cerró o D quedó encendido")
+        return r, mq, bus
+    finally:
+        pa.time, pa.puerto_libre = viejo, libre
+
+
+(_r, _f), _m, _bus = _correr_a7()
+check(_r is True and _f == [], f"pub_a7 bueno: {_r} {_f}")
+check([v for _, v in _bus.d][-1] is None and len([1 for _, v in _bus.d if v == 0.0]) == 2, f"pub_a7: canal D {_bus.d}")
+(_r, _f), _, _ = _correr_a7(casa=True)
+check(_r is True and _f == [], f"pub_a7 con la casa ya cerrada: {_r} {_f}")
+(_r, _f), _, _ = _correr_a7(viejo=("visibilidad",))
+check(_r is True and len(_f) == 1 and "visibilidad retenido" in _f[0], f"visibilidad vieja debía fallar: {_r} {_f}")
+(_r, _f), _, _ = _correr_a7(viejo=("fuga/3",))
+check(_r is True and len(_f) == 1 and "fuga/3" in _f[0], f"fuga/3 vieja debía fallar: {_r} {_f}")
+(_r, _f), _, _ = _correr_a7(reinicia=True)
+check(_r is True and any("se reinició" in x for x in _f), f"reinicio sin ver: {_r} {_f}")
+# la laptop se cae a mitad: el latido falla, el puente se cierra y el canal D queda apagado
+_rel = Reloj()
+_rel.ahora = 1000.0
+_bus = _BusFP()
+_bus.reloj = _rel
+_viejo, _libre = pa.time, pa.puerto_libre
+pa.time, pa.puerto_libre = types.SimpleNamespace(monotonic=_rel.monotonic, sleep=_rel.sleep), lambda p=0: True
+
+
+def _sin_laptop(*x, **k):
+    if _rel.ahora > 1060:
+        raise BrokenPipeError
+
+
+_mq = _MqttA7(_rel, _bus, llega=False)
+pa.print = _sin_laptop
+try:
+    pa.prueba_pub_a7(pa.Banco(types.SimpleNamespace(base=_mq.base, dac_addr=pa.MCP4728_DIR, i2c="x", broker="x"), _PinesFP(_rel, _mq), _bus, _mq), _mq)
+    check(False, "sin laptop la prueba siguió")
+except BrokenPipeError:
+    check(_mq.cerrado and _rel.ahora < 1070 and _bus.v_d is None, f"sin laptop el puente siguió abierto hasta {_rel.ahora}")
+finally:
+    pa.print = lambda *a, **k: None
+    pa.time, pa.puerto_libre = _viejo, _libre
+for _kw, _t in (({"llega": False}, "no llegó al puente"), ({"frena": False}, "no la frenó"), ({"sin_vis": True}, "visibilidad no dice"),
+                ({"cable_d": False}, "columna 24")):
+    (_r, _f), _, _ = _correr_a7(**_kw)
+    check(_r is None and _t in _f[0], f"pub_a7 {_kw}: {_r} {_f}")
 (_r, _f), _, _, _ = _correr_fp(con_bus=False)
 check(_r is None and "MCP4728" in _f[0], f"sin DAC debía ser «no se pudo medir»: {_f}")
 check(abs(pa.vbat_a_volts_a2(12.2) - 2.0333) < 1e-3 and 12.4 / 6 < pa.vbat_a_volts_a2(pa.VBAT_PRUEBA_V) < 3.2,

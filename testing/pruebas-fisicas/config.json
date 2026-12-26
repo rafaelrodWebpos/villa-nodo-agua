@@ -100,7 +100,8 @@
    "vbat_fija",
    "vref_fija",
    "nivel_fijo",
-   "final_perdido"
+   "final_perdido",
+   "pub_a7"
   ],
   "scripts/bench/diagnostico.sh": [
    "TB-DIAG-NIV-01",

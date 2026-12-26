@@ -42,6 +42,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 # --------------------------------------------------------------------------- pines
@@ -1118,6 +1119,188 @@ def prueba_final_perdido(b):
         b.nota(f"casa_cerrada devuelta a {v}" if _poner_casa(b, v) else f"AVISO: no se confirmó casa_cerrada = {v}, el valor de antes")
 
 
+# ------------------------------------------------------------------ TC-PUB-A7 (FR-PUB-06): la red se frena, no se cae
+# Puente temporal (decisión 1A del propietario, 26-dic-2026): la ES32-A llega al broker por este programa, que puede dejar de
+# pasar bytes. Vive solo mientras corre la prueba, no instala nada, no toca el cortafuegos ni el broker y no guarda lo que pasa.
+PUENTE_PUERTO = 18830                     # el que dejar_operativo.sh --puente graba en la ES32-A; debe estar libre en la Pi
+AP_BANCO = "192.168.4.1"                  # la Pi en la red que ella misma levanta para las placas (la misma de operativo.py)
+A7_LLEGA_S = 300                          # FR-CON-02: con el broker caído el nodo espera cada vez más entre intentos
+A7_CORTO_S, A7_SUELTO_S = 10.0, 5.0       # sondas en corto (FR-SON-02: 5 s seguidos) y otra vez secas, con la red frenada: 15 s < 60 s
+A7_VIGENTE_S = 5.0                        # FR-PUB-06
+A7_STATUS_S = 150                         # `status` sale cada 60 s
+
+
+class Puente:
+    """Pasa bytes entre la ES32-A y el broker de la Pi. `congelado`: no lee ni pasa nada; lo enviado espera en los búferes y sale
+    al soltar. Solo escucha en la dirección donde la ES32-A entra al banco (`host`), no en la red de la casa."""
+
+    def __init__(self, host, destino=("127.0.0.1", 1883), puerto=PUENTE_PUERTO):
+        self.destino, self.congelado, self.fin = destino, threading.Event(), threading.Event()
+        self.conexiones, self.pares = 0, []
+        self.srv = socket.create_server((host, puerto))       # OSError si el puerto ya es de otro
+        self.srv.settimeout(0.2)
+        self.puerto = self.srv.getsockname()[1]
+        self.hilo = threading.Thread(target=self._aceptar, daemon=True)
+        self.hilo.start()
+
+    def _aceptar(self):
+        while not self.fin.is_set():
+            try:
+                cli, _ = self.srv.accept()
+            except OSError:                                    # el tope de 0,2 s, o cerrado
+                continue
+            try:
+                brk = socket.create_connection(self.destino, timeout=5)
+            except OSError:
+                cli.close()
+                continue
+            self.conexiones += 1
+            self.pares.append((cli, brk))
+            threading.Thread(target=self._pasar, args=(cli, brk), daemon=True).start()
+
+    def _pasar(self, a, z):
+        try:
+            while not self.fin.is_set():
+                if self.congelado.is_set():
+                    time.sleep(0.02)
+                    continue
+                for s in select.select([a, z], [], [], 0.05)[0]:
+                    if self.congelado.is_set():
+                        break
+                    datos = s.recv(4096)
+                    if not datos:
+                        return
+                    (z if s is a else a).sendall(datos)
+        except (OSError, ValueError):
+            pass
+        finally:
+            a.close()
+            z.close()
+
+    def cerrar(self):
+        self.fin.set()
+        self.hilo.join(6)
+        self.srv.close()
+        for par in self.pares:
+            for s in par:
+                s.close()
+
+
+def puerto_libre(puerto=PUENTE_PUERTO):
+    """True si nadie escucha en ese puerto de la Pi. Lo abre y lo cierra en el acto, sin aceptar a nadie."""
+    try:
+        socket.create_server(("", puerto)).close()
+        return True
+    except OSError:
+        return False
+
+
+def prueba_puerto_a7(b):
+    if not puerto_libre():
+        return None, [f"en el puerto {PUENTE_PUERTO} de la Pi escucha alguien: no se toca"]
+    b.nota(f"puerto {PUENTE_PUERTO} de la Pi: cerrado, nadie escucha")
+    return True, []
+
+
+def retenidos_ahora(b, espera_s=1.0):
+    """Lo que el broker tiene guardado en este momento: un cliente nuevo, que solo recibe los retenidos."""
+    m = MQTT(b.a.broker)
+    try:
+        m.suscribir(f"{b.base}/#")
+        fin = time.monotonic() + espera_s
+        while time.monotonic() < fin:
+            m.bombear(0.1)
+        return {x["topic"][len(b.base) + 1:]: _json(x["payload"]) for x in m.msgs if x["retain"]}
+    finally:
+        m.cerrar()
+
+
+def _esperar_viva(b, plazo_s, cond):
+    """Como _esperar, con un latido cada 5 s: si se corta la conexión con la laptop, imprimir falla, la prueba acaba y el puente se
+    cierra en segundos en vez de quedar abierto en la Pi."""
+    fin = b.t() + plazo_s
+    while b.t() < fin:
+        r = _esperar(b, min(5.0, fin - b.t()), cond)
+        if r is not None:
+            return r
+        print(".", end="", flush=True)
+    return None
+
+
+def prueba_pub_a7(b, puente=None, retenidos=retenidos_ahora):
+    """TC-PUB-A7: con la red frenada las sondas y `visibilidad` cambian dos veces (canal D en corto y suelto); al soltarla, a los 5 s
+    el broker guarda el estado vigente (secas, sin ciego) y la ES32-A no se reinició. Sin manos: el cable de la columna 24 a la
+    34 ya está puesto y la ES32-A apunta al puente (dejar_operativo.sh --puente)."""
+    if not b.mqtt:
+        return None, ["TC-PUB-A7 necesita --base y el broker del banco"]
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    dac_d = DAC(b.bus, "D", b.a.dac_addr)
+    if puente is None:
+        try:
+            puente = Puente(AP_BANCO)
+        except OSError as e:
+            return None, [f"no se pudo abrir el puente en el puerto {PUENTE_PUERTO} de la Pi (¿red del banco apagada o puerto ocupado?): {e.strerror}"]
+    ciego = lambda: _json((_ultimo_estado(b, "visibilidad") or (0, ""))[1]).get("ciego")
+    try:
+        t_ini = time.monotonic()
+        b.nota(f"puente abierto; esperando a la ES32-A (hasta {A7_LLEGA_S} s)")
+        if not _esperar_viva(b, A7_LLEGA_S, lambda: puente.conexiones or None):
+            return None, ["la ES32-A no llegó al puente: la Pi no deja entrar por ese puerto o la ES32-A no apunta a él. No se abre nada"]
+        up = lambda desde: (b.mqtt.ultimo(f"{b.base}/status", desde) or {}).get("uptime_s")
+        antes = _esperar_viva(b, A7_STATUS_S, lambda: up(t_ini))
+        if antes is None:
+            return None, ["la ES32-A llegó al puente pero su `status` no salió por el broker"]
+        if not _esperar_viva(b, 60, lambda: True if ciego() is False else None):
+            return None, ["visibilidad no dice «ciego: false» antes de empezar (¿firmware sin ese tópico?)"]
+        if (leer_config(b, 0.0) or {}).get("casa_cerrada") not in (True, 1) and not _poner_casa(b, 1):
+            return None, ["config/set casa_cerrada=1 sin confirmar: sin eso las sondas en falla no cambian «ciego»"]
+        mal = comprobar_canal_d(b, dac_d)
+        if mal:
+            return None, [mal]
+        if not _esperar_viva(b, 20, lambda: True if ciego() is False else None):
+            return None, ["visibilidad no volvió a «ciego: false» después de probar el cable"]
+        _esperar_viva(b, 3, lambda: None)                       # que no quede nada en camino
+        n_con, t_hielo = puente.conexiones, time.monotonic()
+        puente.congelado.set()
+        _esperar_viva(b, 1, lambda: None)
+        marca = len(b.mqtt.msgs)
+        b.nota("red frenada: sondas en corto y otra vez secas")
+        dac_d.poner(0.0)
+        _esperar_viva(b, A7_CORTO_S, lambda: None)
+        dac_d.apagar()
+        _esperar_viva(b, A7_SUELTO_S, lambda: None)
+        if len(b.mqtt.msgs) != marca:
+            return None, ["pasaron mensajes con la red frenada: el puente no la frenó"]
+        t_suelta = time.monotonic()
+        puente.congelado.clear()
+        b.nota(f"red suelta tras {t_suelta - t_hielo:.1f} s")
+        _esperar_viva(b, A7_VIGENTE_S, lambda: None)
+        ret = retenidos(b)
+        vistos = [(m["topic"][len(b.base) + 1:], _json(m["payload"])) for m in b.mqtt.msgs if m["t"] >= t_suelta]
+        cambiaron = {t for t, j in vistos if t.startswith("fuga/") and j.get("estado") not in (None, "seca")}
+        if not cambiaron or not any(t == "visibilidad" and j.get("ciego") is True for t, j in vistos):
+            return None, ["no se vio que las sondas y `visibilidad` cambiaran con la red frenada"]
+        b.nota(f"cambiaron con la red frenada: {sorted(cambiaron)} y visibilidad; conexiones al puente: {puente.conexiones}"
+               + (" (se reconectó)" if puente.conexiones != n_con else " (la misma)"))
+        f = [f"fuga/{n} retenido dice «{ret.get(f'fuga/{n}', {}).get('estado')}» a los {A7_VIGENTE_S:.0f} s y la sonda está seca"
+             for n in range(1, 9) if ret.get(f"fuga/{n}", {}).get("estado") != "seca"]
+        if ret.get("visibilidad", {}).get("ciego") is not False:
+            f.append(f"visibilidad retenido dice «ciego: {ret.get('visibilidad', {}).get('ciego')}» a los {A7_VIGENTE_S:.0f} s y el nodo ya ve")
+        despues = _esperar_viva(b, A7_STATUS_S, lambda: up(t_suelta + 1))
+        if despues is None:
+            f.append(f"sin `status` de la ES32-A en los {A7_STATUS_S} s siguientes")
+        elif despues < antes + (t_suelta - t_hielo):
+            f.append(f"la ES32-A se reinició: uptime {antes} s antes y {despues} s después")
+        return True, f
+    finally:
+        try:
+            dac_d.apagar()
+        finally:
+            puente.cerrar()
+            b.nota(f"puente cerrado; puerto de la Pi: {'cerrado' if puerto_libre(puente.puerto) else 'SIGUE ABIERTO'}")
+
+
 class MedPulso:
     """Copia de med_muestra() (components/medidor/medidor.c): un pulso por cierre ≥ 50 ms tras ≥ 50 ms abierto."""
 
@@ -1295,7 +1478,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1335,8 +1518,8 @@ def dejar_reposo(pines, bus, a):
     el nivel y la referencia (y la batería si se dio --vbat-dac). Orden para dejar los tres: vbat_fija, vref_fija y
     nivel_fijo ÚLTIMO (vbat_fija apaga nivel y referencia; vref_fija apaga el nivel; nivel_fijo no apaga nada).
     leer_dac no escribe nada."""
-    if a.prueba in ("leer_dac", "dac_cero", "d_apagado"):
-        return   # leer_dac: solo lectura; dac_cero y d_apagado: ya hicieron lo suyo en el DAC y no tocan los pines
+    if a.prueba in ("leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7"):
+        return   # leer_dac y puerto_a7: solo lectura; dac_cero, d_apagado y pub_a7: ya hicieron lo suyo en el DAC y no tocan los pines
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
         if a.prueba != "nivel_fijo":
@@ -1410,8 +1593,8 @@ def main(argv=None):
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
                     continue
-            elif pr == "d_apagado":
-                t, f = prueba_d_apagado(b)
+            elif pr in ("d_apagado", "puerto_a7", "pub_a7"):
+                t, f = {"d_apagado": prueba_d_apagado, "puerto_a7": prueba_puerto_a7, "pub_a7": prueba_pub_a7}[pr](b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
