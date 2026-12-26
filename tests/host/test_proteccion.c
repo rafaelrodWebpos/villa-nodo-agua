@@ -9,6 +9,7 @@
 #include "proteccion.h"
 #include "ordenes.h"
 #include "configuracion.h"
+#include "cola_eventos.h"
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -591,6 +592,113 @@ static void ciego_rearme(void)
     OK(cuantos(&x, PEV_CIEGO, 0) == 1, "sin fin de episodio: %d", cuantos(&x, PEV_CIEGO, 0));
     sondas_ciegas(&x, true, 6000);
     OK(cuantos(&x, PEV_CIEGO, 1) == 2, "no se re-armó: %d", cuantos(&x, PEV_CIEGO, 1));
+
+    /* U32-2 · la referencia en falla cierra igual con el episodio ya abierto por las sondas */
+    static sim_t r; sim_iniciar(&r, &LIMPIO, 1.0);
+    correr(&r, 3000);
+    sondas_ciegas(&r, true, 10000);
+    sondas_ciegas(&r, false, 3000);
+    ordenar(&r, PORD_ABRIR); correr(&r, r.t + 5000);
+    OK(r.p.val.estado == VAL_ABIERTA, "referencia: no reabre: %s", val_nombre_estado(r.p.val.estado));
+    r.pl.v_a3 = 2.5f; correr(&r, r.t + 10000);
+    OK(r.p.val.estado == VAL_CERRADA && r.p.val.cerrada_por == VCP_SONDAS && cuantos(&r, PEV_CIEGO, 1) == 1,
+       "la referencia no cierra dentro del episodio: %s, %d avisos", val_nombre_estado(r.p.val.estado), cuantos(&r, PEV_CIEGO, 1));
+
+    /* U32-2 · abrir la casa un momento no cierra el episodio (§4.18); la válvula cierra igual al volver */
+    static sim_t h; sim_iniciar(&h, &LIMPIO, 1.0);
+    correr(&h, 3000);
+    sondas_ciegas(&h, true, 10000);
+    h.p.cfg.casa_cerrada = false; correr(&h, h.t + 3000);
+    OK(!h.p.ciego_activo && cuantos(&h, PEV_CIEGO, 0) == 0, "casa abierta: ciego activo o fin de episodio");
+    ordenar(&h, PORD_ABRIR); correr(&h, h.t + 5000);
+    OK(h.p.val.estado == VAL_ABIERTA, "casa abierta: no reabre: %s", val_nombre_estado(h.p.val.estado));
+    h.p.cfg.casa_cerrada = true; correr(&h, h.t + 5000);
+    OK(h.p.val.estado == VAL_CERRADA && cuantos(&h, PEV_CIEGO, 1) == 1, "casa cerrada otra vez: %s, %d avisos",
+       val_nombre_estado(h.p.val.estado), cuantos(&h, PEV_CIEGO, 1));
+
+    /* U32-2 · el plazo es de 60 s justos desde el último g_ciego, también con el desborde de 32 bits en medio */
+    for (int k = 0; k < 9; k++) {
+        static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0);
+        if (k) w.base_ms = 0x100000000ull - 10000u * (uint32_t)k;
+        correr(&w, 3000);
+        sondas_ciegas(&w, true, 7000);
+        w.pl.sonda[1] = w.pl.sonda[6] = SECA;
+        while (w.p.ciego_activo) paso(&w);
+        uint32_t t0 = w.p.ciego_visto_ms - (uint32_t)w.base_ms; /* última lectura con g_ciego */
+        OK(cuantos(&w, PEV_CIEGO, 1) == 1, "desborde %d: %d avisos", k, cuantos(&w, PEV_CIEGO, 1));
+        correr(&w, t0 + 70000);
+        uint32_t f = cuando(&w, PEV_CIEGO, 0, 0);
+        OK(cuantos(&w, PEV_CIEGO, 0) == 1 && f - t0 == PROT_CIEGO_REARME_MS, "desborde %d: fin a los %u ms", k, f - t0);
+    }
+
+    /* U32-2 · con la válvula en FALLA, cada g_ciego nuevo da su reintento aunque el episodio siga abierto */
+    static sim_t v; sim_iniciar(&v, &LIMPIO, 1.0);
+    correr(&v, 3000);
+    v.pl.carrera_ms = 1e9;                                      /* trabada: ningún final llega */
+    sondas_ciegas(&v, true, v.p.cfg.t_carrera_max_s * 1000 * 5);
+    OK(v.p.val.estado == VAL_FALLA, "trabada: %s", val_nombre_estado(v.p.val.estado));
+    for (int i = 0; i < 3; i++) {
+        sondas_ciegas(&v, false, 3000);
+        int antes = cuantos(&v, PEV_VAL, -1);
+        sondas_ciegas(&v, true, 7000);
+        OK(cuantos(&v, PEV_VAL, -1) > antes && v.s.in1, "vuelta %d: sin reintento en FALLA (%s)", i, val_nombre_estado(v.p.val.estado));
+        correr(&v, v.t + v.p.cfg.t_carrera_max_s * 1000 * 5);
+        OK(v.p.val.estado == VAL_FALLA, "vuelta %d: no vuelve a FALLA: %s", i, val_nombre_estado(v.p.val.estado));
+    }
+    OK(cuantos(&v, PEV_CIEGO, 1) >= 1, "trabada: sin aviso");
+}
+
+/* Los eventos MQTT de la protección en la cola de FR-PUB-04, como sin red */
+static void encolar(cola_ev_t *c, const sim_t *x, int *visto)
+{
+    for (; *visto < x->n_log; (*visto)++) {
+        prot_ev_tipo_t t = x->log[*visto].tipo;
+        cev_t ev = { .tipo = t == PEV_FALLA_SONDA ? "falla_sonda" : t == PEV_CIEGO && x->log[*visto].a ? "ciego" : NULL };
+        if (ev.tipo) cev_poner(c, &ev);
+    }
+}
+
+/* P59 (auditoría U-32, U32-1): una sonda floja da un `falla_sonda` cada 60 s sin falla, no uno por ida y vuelta */
+static void falla_sonda_rearme(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0);
+    static cola_ev_t c; cev_iniciar(&c);
+    int visto = 0;
+    correr(&x, 3000);
+    for (int i = 0; i < 327; i++) {                             /* 60 min sin red: 6 s en falla, 5 s bien */
+        sondas_ciegas(&x, true, 6000);
+        OK(prot_g_ciego(&x.p), "vuelta %d: g_ciego no sigue a la falla", i);
+        encolar(&c, &x, &visto);
+        sondas_ciegas(&x, false, 5000);
+        encolar(&c, &x, &visto);
+        if (x.n_log > 400) x.n_log = visto = 0;                 /* el registro del arnés es de 512 */
+    }
+    int ciegos = 0, fallas = 0;
+    cev_t ev;
+    while (cev_sacar(&c, &ev)) { ciegos += !strcmp(ev.tipo, "ciego"); fallas += !strcmp(ev.tipo, "falla_sonda"); }
+    OK(ciegos == 1 && fallas == 2 && c.perdidos == 0, "60 min: %d ciego, %d falla_sonda, %u perdidos", ciegos, fallas, (unsigned)c.perdidos);
+
+    /* cada sonda lleva su cuenta: otra que falla avisa enseguida; y la primera, solo tras 60 s sin falla */
+    for (int k = 0; k < 9; k++) {
+        static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0);
+        if (k) y.base_ms = 0x100000000ull - 10000u * (uint32_t)k;
+        y.p.cfg.casa_cerrada = false;
+        correr(&y, 3000);
+        y.pl.sonda[1] = ABIERTA; correr(&y, y.t + 7000);
+        y.pl.sonda[1] = SECA; correr(&y, y.t + 1000);
+        y.pl.sonda[6] = CORTO; correr(&y, y.t + 7000);
+        OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 1 && cuantos(&y, PEV_FALLA_SONDA, 7) == 1, "%d: la otra sonda no avisó", k);
+        y.pl.sonda[1] = CORTO; correr(&y, y.t + 7000);
+        OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 1 && y.p.falla_avisada[1], "%d: repetido o sin declarar", k);
+        y.pl.sonda[1] = SECA; correr(&y, y.t + 54000);           /* 54 + 5 de declararse: 59 s sin falla */
+        y.pl.sonda[1] = ABIERTA; correr(&y, y.t + 6000);
+        OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 1, "%d: se re-armó antes de 60 s", k);
+        y.pl.sonda[1] = SECA; correr(&y, y.t + 56000);           /* 61 s */
+        y.pl.sonda[1] = ABIERTA; correr(&y, y.t + 6000);
+        OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 2, "%d: no se re-armó: %d", k, cuantos(&y, PEV_FALLA_SONDA, 2));
+        correr(&y, y.t + 130000);                               /* fija: no se repite aunque pasen más de 60 s */
+        OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 2, "%d: falla fija repetida", k);
+    }
 }
 
 /* P07-2 (auditoría de P-07): el peor ciclo de eventos. Los 3 ADS caen a la vez con la casa cerrada y las 8
@@ -1636,6 +1744,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "visibilidad")) visibilidad();
     else if (!strcmp(c, "ciego_evento")) ciego_evento();
     else if (!strcmp(c, "ciego_rearme")) ciego_rearme();
+    else if (!strcmp(c, "falla_sonda_rearme")) falla_sonda_rearme();
     else if (!strcmp(c, "peor_ciclo")) peor_ciclo();
     else if (!strcmp(c, "rearme_reinicio")) rearme_reinicio();
     else if (!strcmp(c, "portal")) portal();

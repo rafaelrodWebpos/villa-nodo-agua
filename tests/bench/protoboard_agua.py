@@ -727,6 +727,7 @@ HOLD_S = 3 * P3_S                         # 90 s (FR-VAL-10)
 TOL_CIERRE_S = 0.5 + 0.5                  # ±0,5 s del plan + 0,5 s de margen (MQTT, muestreo y antirrebote de 50 ms)
 V15_ANTES_S = 1.0                         # un «desconocida» que llega hasta 1 s antes que movimiento_manual cuenta (se publican en el mismo instante)
 CAUSA_A_S = 10                            # la causa se pone a los 10 s de la pérdida (test-plan)
+FALLA_SONDA_S = 5.0                       # FR-SON-02
 SONDAS_FALLA_S = 20                       # FR-SON-02: 5 s seguidos en corto; con margen ×4
 CAUSA_MAX_S = 60                          # y debe verse antes de esto: si no, el 90 s no sería lo que cierra
 VBAT_CRITICA_V = 11.5                     # crítica es < 12,0 V: medio voltio de margen
@@ -992,9 +993,14 @@ def prueba_d_apagado(b):
 
 
 def _sondas_en_falla(b, desde):
-    """Las sondas que avisaron `falla_sonda` desde esa hora."""
-    ev = [_json(m["payload"]) for m in b.mqtt.msgs if m["topic"] == f"{b.base}/evento" and m["t"] >= desde]
-    return {x.get("sonda") for x in ev if isinstance(x, dict) and x.get("tipo") == "falla_sonda"}
+    """Las sondas que desde esa hora pasaron a una clase de falla y llevan en ella los 5 s de FR-SON-02. Se mira `fuga/<n>` y no el
+    evento: `falla_sonda` no se repite hasta 60 s después de la falla anterior (P59)."""
+    malas = set()
+    for n in range(1, 9):
+        t, p = _ultimo_estado(b, f"fuga/{n}", desde) or (None, "")
+        if t is not None and _json(p).get("estado") in ("abierta", "corto", "indeterminada") and time.monotonic() - t >= FALLA_SONDA_S:
+            malas.add(n)
+    return malas
 
 
 def _todas_secas(b):

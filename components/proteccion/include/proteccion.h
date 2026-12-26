@@ -26,6 +26,7 @@
 #define PROT_VIS_HUECO_MS 5000u        /* 20 lecturas perdidas: sin lecturas no hay prueba, la cuenta empieza de nuevo */
 #define PROT_CIEGO_MIN_SONDAS 2        /* FR-SON-05: N = 2 (H-93) */
 #define PROT_CIEGO_REARME_MS 60000u    /* FR-SON-06 (F12): tiempo seguido sin g_ciego para volver a avisar `ciego` */
+#define PROT_SONDA_REARME_MS 60000u    /* FR-SON-02 (P59): lo mismo, por sonda, para volver a avisar `falla_sonda` */
 #define PROT_FLOTADOR_FALLA_S 600u     /* FR-BOM-10: 10 min */
 #define PROT_FLOTADOR_PEGADO_S 600u    /* FR-BOM-11: 10 min (P39) */
 #define PROT_FLOTADOR_MARGEN_PCT 10    /* FR-BOM-11: nivel < nivel_flotador_pct − 10 */
@@ -190,6 +191,8 @@ typedef struct {
     uint32_t buena_ms[2];               /* última lectura buena del 0x48 y del 0x49 */
     bool en_falla[PROT_N_SONDAS], falla_avisada[PROT_N_SONDAS];
     uint32_t falla_desde_ms[PROT_N_SONDAS];
+    bool falla_dicha[PROT_N_SONDAS];         /* P59: ya salió `falla_sonda` y no ha pasado 60 s sin falla */
+    uint32_t falla_vista_ms[PROT_N_SONDAS];  /* último ciclo con la falla declarada */
     bool ads_ok[ES_N_ADS];
     /* P54: la tarea de medidas dejó de entregar */
     bool sin_medidas;
@@ -223,7 +226,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
 /* Un paso de 10 ms */
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s);
 prot_persistente_t prot_persistente(const prot_t *p);
-/* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). Solo para abrir: FR-OTA-A1 habla de `mojada` */
+/* No `g_seco`: alguna sonda activa en `mojada`, o retenida como mojada porque su ADS cayó (P53). Solo para abrir; la OTA usa prot_ota_ocupado */
 bool prot_sonda_mojada(const prot_t *p);
 /* FR-OTA-A1: la OTA se rechaza con la válvula en movimiento o con una sonda que cuenta como mojada,
  * incluida la retenida con su ADS caído (P53; [38], decisión del 22-dic). */

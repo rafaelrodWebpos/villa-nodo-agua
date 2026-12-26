@@ -199,7 +199,7 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     /* Sondas: clase (FR-SON-01) y falla (FR-SON-02); las inactivas no cuentan (FR-SON-03) */
     for (int i = 0; i < PROT_N_SONDAS; i++) {
         if (!p->cfg.sonda_activa[i]) {
-            p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = false;
+            p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = p->falla_dicha[i] = false;
             p->fug[i].seguidas = 0;
             p->fuga_dicha[i] = false;
             continue;                                          /* `sonda_activa` solo cambia al arrancar (portal) */
@@ -217,12 +217,15 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
             if (!p->en_falla[i]) { p->en_falla[i] = true; p->falla_desde_ms[i] = e->t_ms; }
             uint32_t umbral = c == -1 ? 0u : PROT_FALLA_SONDA_MS;   /* ADS caído: ya (FR-IO-06, ≤ 2 s) */
             if (!p->falla_avisada[i] && e->t_ms - p->falla_desde_ms[i] >= umbral) {
-                p->falla_avisada[i] = true;
-                emitir(s, PEV_FALLA_SONDA, i + 1, c, 0, 0);
+                p->falla_avisada[i] = true;                     /* g_ciego y el LED la siguen sin retraso */
+                if (!p->falla_dicha[i]) { p->falla_dicha[i] = true; emitir(s, PEV_FALLA_SONDA, i + 1, c, 0, 0); }
             }
         } else {
             p->en_falla[i] = p->falla_avisada[i] = false;
         }
+        /* P59: una sonda que va y viene es un solo aviso; se re-arma tras 60 s seguidos sin falla declarada, como `ciego` (P56) */
+        if (p->falla_avisada[i]) p->falla_vista_ms[i] = e->t_ms;
+        else if (p->falla_dicha[i] && e->t_ms - p->falla_vista_ms[i] >= PROT_SONDA_REARME_MS) p->falla_dicha[i] = false;
     }
     for (int k = 0; k < 2; k++) {
         if (p->ads_ok[k] || e->ads_fresca[k]) p->buena_ms[k] = e->t_ms;

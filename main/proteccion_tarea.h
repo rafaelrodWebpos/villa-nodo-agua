@@ -22,6 +22,8 @@ void medidor_guardar_ya(void);
 #include "medidor.h"
 /* Eventos MQTT de la protección y del medidor (§13.1) para el publicador; false si no hay */
 bool proteccion_evento(cev_t *ev, uint32_t espera_ms);
+/* Eventos que se perdieron antes de llegar al publicador: suman en `eventos_perdidos` (FR-PUB-05) */
+uint32_t proteccion_ev_perdidos(void);
 
 /* Foto del estado para los tópicos de §13.1 (FR-PUB-01/02/03) */
 typedef struct {
