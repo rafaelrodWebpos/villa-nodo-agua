@@ -22,6 +22,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 | 🔴 **bomba bloqueada** | La bomba quedó bloqueada por cortes repetidos por seco. | Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo, y con agua. | Llame si no se resuelve con agua en la cisterna. |
 | 🔴 **batería crítica** | Batería crítica. Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. | Ahorre agua; se abre sola cuando vuelva la corriente. | Llame si pasa con luz de la red. |
 | 🔴 **consumo con la casa cerrada** | Sale agua con la casa cerrada: los galones que dice el aviso en los minutos que dice el aviso, con el motivo que dice el aviso. | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel. | Llame si sigue o se repite: puede ser una fuga lenta. |
+| 🔴 **consumo de agua anormal** | Consumo de agua anormal: los galones que dice el aviso en los minutos que dice el aviso, resultado el que dice el aviso. | Si el resultado es «corte», el nodo mandó cerrar el agua y parar la bomba: mire en el panel si la válvula llegó a cerrar. Revise llaves, inodoros, riego y piscina. | Llame si no encuentra la causa o si se repite. |
 
 ## Avisos para la próxima visita
 
@@ -48,6 +49,7 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 | **casa cerrada activada o desactivada** | Modo «casa cerrada» ahora activado o desactivado. | Con la casa cerrada el nodo es más estricto con las fugas. Si no fue usted, revise quién lo cambió. | No hace falta. |
 | **sondas de fuga inactivas** | Sondas de fuga inactivas: las que dice el aviso. | Acuérdese de reactivarlas al terminar la obra o la prueba. | No hace falta. |
 | **consumo permitido** | Consumo permitido con la casa cerrada hasta la hora que dice el aviso. | Nada; pasada la hora, vuelve la vigilancia estricta. | No hace falta. |
+| **ajuste del corte por consumo** | Cambió un ajuste del corte de agua por consumo: el que dice el aviso. | Si no fue usted, revise quién lo cambió. | No hace falta. |
 | **ventana de mantenimiento** | El primer sábado del mes, de 8:00 a 10:00 a. m., hay pruebas del mes: mojar una sonda con un trapo, apagar 5 minutos el vigilante, comparar flotador y presión, revisar borneras con salitre. | Haga las pruebas que dice el aviso. | Llame si alguna prueba falla. |
 | **ejercicio de la válvula hecho** | La válvula cerró y abrió bien, con los tiempos que dice el aviso. Si dice «RECHAZADO» o «no respondió», la válvula no hizo el ejercicio. | Si dice «RECHAZADO» o «no respondió», revise la válvula en la próxima visita. | Llame si se repite. |
 
