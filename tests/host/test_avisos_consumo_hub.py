@@ -5,6 +5,7 @@ import json
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "diagnostico"))
@@ -289,6 +290,19 @@ class ConsumoNocturno(unittest.TestCase):
         self.assertEqual(len(a), 1)
         h2 = pulsos([((0, 30), (1, 45))], dia=11)
         self.assertEqual(len(recorrer(h2, rd(0, 0, 11), rd(6, 0, 11), estado)[0]), 1)
+
+
+class CadaUnaAparte(unittest.TestCase):
+    def test_solo_evalua_nada_mas_la_que_se_pide(self):
+        previo = {"nivel_baja_sin_causa": {"activo": True, "libre_desde": None, "avisado": 1.0},
+                  "consumo_nocturno": {"noche": "2026-12-01"}}
+        for regla, otra, rota in (("nivel_baja_sin_causa", "consumo_nocturno", "_seguido"),
+                                  ("consumo_nocturno", "nivel_baja_sin_causa", "_baja")):
+            with self.subTest(regla=regla), mock.patch.object(hub, rota, side_effect=RuntimeError("x")):
+                self.assertEqual(list(hub.evaluar([], T0, solo=regla)[1]), [regla])
+                self.assertEqual(hub.evaluar([], T0, previo, solo=regla)[1][otra], previo[otra])   # la otra, intacta
+                with self.assertRaises(RuntimeError):
+                    hub.evaluar([], T0)
 
 
 if __name__ == "__main__":

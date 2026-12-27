@@ -87,13 +87,7 @@ def cargar_reglas():
         return al.evaluar(historial, ahora, estado, procs[0], solo=regla)
 
     def consumo(ac, regla, historial, ahora, estado):
-        """`evaluar` corre las dos reglas juntas: si la otra revienta con sus medidas, se repite sin ellas."""
-        try:
-            avisos, estado_nuevo = ac.evaluar(historial, ahora, estado)
-        except Exception:
-            otra = "medidor_gal" if regla == "nivel_baja_sin_causa" else "nivel_cm"
-            avisos, estado_nuevo = ac.evaluar([m for m in historial if m["senal"] != otra], ahora, estado)
-        return [a for a in avisos if a["aviso"] == regla], estado_nuevo
+        return ac.evaluar(historial, ahora, estado, solo=regla)
 
     for modulo, funcion, suyas in (("avisos_lectura", lectura, REGLAS[:2]), ("avisos_consumo_hub", consumo, REGLAS[2:])):
         try:

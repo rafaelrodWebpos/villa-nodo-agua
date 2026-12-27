@@ -1,8 +1,8 @@
 """A-45 · avisos del hub del cierre por consumo: `nivel_baja_sin_causa` (FR-VIG-11) y `consumo_nocturno`
 (FR-VIG-12).
 
-Solo biblioteca estándar: sin red ni hardware; todavía no está conectado a la Pi (como avisos_lectura.py). Se llama
-cada minuto con el historial de señales y devuelve los avisos nuevos y el estado, que el que llama guarda tal cual
+Solo biblioteca estándar: sin red ni hardware (como avisos_lectura.py). Lo llama el hub (avisos_hub.py) cada minuto
+con el historial de señales y devuelve los avisos nuevos y el estado, que el que llama guarda tal cual
 (solo números, textos y booleanos) y devuelve en la vuelta siguiente. Ninguno mueve la válvula ni la bomba.
 
 Historial: muestras {"t": segundos epoch, "senal": nombre, "valor": ...} como en motor.py:
@@ -139,12 +139,8 @@ def _seguido(historial, ahora, a):
             "noche": local.date().isoformat()}
 
 
-def evaluar(historial, ahora, estado=None, ajustes=None):
-    """(avisos, estado_nuevo). Un aviso es {aviso, t, evidencia}."""
-    a = {**AJUSTES, **(ajustes or {})}
-    estado = {k: dict(v) for k, v in (estado or {}).items()}
-    avisos = []
-
+def _evaluar_baja(historial, ahora, estado, a):
+    """Lleva el episodio en `estado`; devuelve la evidencia si toca avisar, None si no."""
     ep = estado.setdefault("nivel_baja_sin_causa", {"activo": False, "libre_desde": None, "avisado": None})
     ev = _baja(historial, ahora, a)
     if motor.valor_en(_casa(historial), ahora) is False:
@@ -155,17 +151,35 @@ def evaluar(historial, ahora, estado=None, ajustes=None):
         # El episodio solo cuenta como avisado si el aviso sale: si el nodo ya habló, se vuelve a mirar cada minuto
         if toca and not _nodo_ya_aviso(historial, ahora - a["ventana_s"], ahora):
             ep["activo"], ep["avisado"] = True, ahora
-            avisos.append({"aviso": "nivel_baja_sin_causa", "t": ahora, "evidencia": ev})
+            return ev
     elif ep["activo"]:
         if ep["libre_desde"] is None:
             ep["libre_desde"] = ahora
         if ahora - ep["libre_desde"] >= a["episodio_fin_s"]:
             ep["activo"], ep["libre_desde"] = False, None
+    return None
 
+
+def _evaluar_noche(historial, ahora, estado, a):
+    """Lo mismo para `consumo_nocturno`: una vez por noche."""
     noche = estado.setdefault("consumo_nocturno", {"noche": None})
     ev = _seguido(historial, ahora, a)
     if ev is not None and ev["noche"] != noche["noche"]:
         noche["noche"] = ev["noche"]
         if not _nodo_ya_aviso(historial, ev["desde"], ahora):
-            avisos.append({"aviso": "consumo_nocturno", "t": ahora, "evidencia": ev})
+            return ev
+    return None
+
+
+def evaluar(historial, ahora, estado=None, ajustes=None, solo=None):
+    """(avisos, estado_nuevo). Un aviso es {aviso, t, evidencia}. `solo`: evalúa nada más esa regla (el hub las llama
+    aparte, para que una que falle no tumbe la otra)."""
+    a = {**AJUSTES, **(ajustes or {})}
+    estado = {k: dict(v) for k, v in (estado or {}).items()}
+    avisos = []
+    for aviso, regla in (("nivel_baja_sin_causa", _evaluar_baja), ("consumo_nocturno", _evaluar_noche)):
+        if solo in (None, aviso):
+            ev = regla(historial, ahora, estado, a)
+            if ev is not None:
+                avisos.append({"aviso": aviso, "t": ahora, "evidencia": ev})
     return avisos, estado

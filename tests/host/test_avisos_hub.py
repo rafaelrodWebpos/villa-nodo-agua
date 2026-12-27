@@ -522,15 +522,16 @@ class CadaReglaAparte(unittest.TestCase):
 
     def test_las_dos_de_consumo_no_se_tumban_entre_si(self):
         from diagnostico import avisos_consumo_hub as ac
-        verdadera = ac._seguido
-
-        def rota(historial, *a):
-            if any(x["senal"] == "medidor_gal" for x in historial):
-                raise RuntimeError("dato que no se esperaba")
-            return verdadera(historial, *a)
-        with mock.patch.object(ac, "_seguido", rota):
-            pi = Pi().servicio([("config/state", CERRADA)]).minutos(100, baja=0.1)
-        self.assertEqual(pi.reglas(), ["nivel_baja_sin_causa"])
+        baja, noche = "nivel_baja_sin_causa", "consumo_nocturno"
+        for rota, mala, buena, correr in (
+                ("_seguido", noche, baja, lambda: Pi().servicio([("config/state", CERRADA)]).minutos(100, baja=0.1)),
+                ("_baja", baja, noche,
+                 lambda: Pi(MEDIANOCHE).servicio([("config/state", ABIERTA)]).minutos(90, gal_min=1))):
+            with self.subTest(rota=mala), mock.patch.object(ac, rota, side_effect=RuntimeError("x")):
+                pi = correr()
+                self.assertEqual(pi.reglas(), [buena])
+                vivo = pi.retenidos[VIVO]["reglas"]
+                self.assertEqual((vivo[mala], vivo[buena]), ("falla", "ok"))
 
     def test_todo_el_modulo_roto_deja_las_frases(self):
         pi = Pi().servicio([("config/state", CERRADA)])
