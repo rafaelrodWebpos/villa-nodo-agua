@@ -734,6 +734,8 @@ CAUSA_MAX_S = 60                          # y debe verse antes de esto: si no, e
 VBAT_CRITICA_V = 11.5                     # crítica es < 12,0 V: medio voltio de margen
 OBSERVAR_S = 260                          # 3 × P3 + P3 + reintento (el caso de host mira a 250 s)
 PERIODO_FP_S = 0.1
+PALANCA_OBSERVAR_S = HOLD_S + 10          # (b): con un final activo no vale el plazo de 3 × P3; se mira 10 s más allá
+PALANCA_FIRME_S = 5.0                     # sin más movimientos a mano: el cable quedó firme
 DIV_VBAT = 6.0                            # es_vbat_v(): el nodo multiplica por 6 lo que lee en A2 (divisor 1:6 de SU placa)
 VBAT_PRUEBA_V = 12.8                      # «ok» es ≥ 12,4 V (P5): 0,4 V de margen = 67 mV en A2, contra 1 mV por paso del MCP4728
 BAT_OK_ESPERA_S = 180                     # el nodo mide la batería cada 60 s (línea ana:): 3 ciclos
@@ -1125,6 +1127,100 @@ def prueba_final_perdido(b):
         b.nota(f"casa_cerrada devuelta a {v}" if _poner_casa(b, v) else f"AVISO: no se confirmó casa_cerrada = {v}, el valor de antes")
 
 
+def prueba_palanca(b):
+    """TC-VAL-B2 (b), la lógica: tras un movimiento a mano con el final «abierta» puesto, ni la batería crítica (V22) ni las sondas en
+    falla (V24) mueven el motor. Aquí el cable de G a IO6, sacado y vuelto a poner, hace de palanca; la de verdad se prueba en la villa.
+    Al final una orden de cerrar comprueba que la Pi sí ve el motor. (None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
+    preparar(b)
+    a = b.a
+    if not b.mqtt or not a.vbat_dac or a.vbat_dac == "D":
+        return None, ["faltan --base (el broker del banco) y --vbat-dac B o C"]
+    if not b.bus or not b.bus.responde(a.dac_addr):
+        return None, [f"el MCP4728 (0x{a.dac_addr:02x}) no responde en {a.i2c}"]
+    dac, dac_d = DAC(b.bus, a.vbat_dac, a.dac_addr), DAC(b.bus, "D", a.dac_addr)
+    campo = lambda sub, c: _json((_ultimo_estado(b, sub) or (0, ""))[1]).get(c)
+    mano = lambda desde: [m["t"] for m in b.mqtt.msgs if m["topic"] == f"{b.base}/evento" and m["t"] >= desde
+                          and _json(m["payload"]).get("tipo") == "movimiento_manual"]
+    dac.poner(vbat_a_volts_a2(a.vbat_v))
+    if not _esperar(b, BAT_OK_ESPERA_S, lambda: True if campo("bateria", "estado") == "ok" else None):
+        return None, [f"bateria no llegó a «ok» en {BAT_OK_ESPERA_S} s"]
+    previo = (leer_config(b, 0.0) or {}).get("casa_cerrada")
+    if previo is None:
+        return None, ["sin config/state retenido con casa_cerrada: no sé qué valor devolver al terminar"]
+    t_orden = -1e9
+
+    def quieto(causa, puesta):
+        """Observa PALANCA_OBSERVAR_S con la causa puesta. None si no llegó; si no, los fallos."""
+        t, muestras, visto = time.monotonic(), [], None
+        while visto is None or time.monotonic() < visto + PALANCA_OBSERVAR_S:
+            muestras.append(b.muestra())
+            if puesta():
+                visto = visto or time.monotonic()
+            elif visto is not None:
+                return None
+            if visto is None and time.monotonic() > t + BAT_OK_ESPERA_S:
+                return None
+            b.mqtt.bombear(PERIODO_FP_S)
+        b.nota(f"{causa}: {len(muestras)} muestras en {time.monotonic() - t:.0f} s; válvula «{campo('valvula/state', 'estado')}»")
+        f = [f"{causa}: el motor se movió después de mover la válvula a mano"] if any(m["in1"] or m["in2"] for m in muestras) else []
+        if campo("valvula/state", "estado") != "abierta":
+            f.append(f"{causa}: valvula/state dice «{campo('valvula/state', 'estado')}» y debía seguir «abierta»")
+        return f
+
+    try:
+        for v in (0, 1):                      # con la casa abierta se prueba el canal D sin que cierre el agua
+            time.sleep(max(0.0, t_orden + ORDEN_ESPACIO_S - time.monotonic()))
+            t_orden = time.monotonic()
+            if not _poner_casa(b, v):
+                return None, [f"config/set casa_cerrada={v} sin confirmar"]
+            mal = comprobar_canal_d(b, dac_d) if v == 0 else None
+            if mal:
+                return None, [mal]
+        if not _esperar(b, 60, lambda: True if campo("valvula/state", "estado") == "abierta" else None):
+            return None, ["valvula/state no dice «abierta»: ¿puente entre G y IO6 de la ES32-A?"]
+        t_listo = time.monotonic()
+        print("LISTO-PARA-LAS-MANOS", flush=True)
+        # las manos sacan el cable de IO6 y lo vuelven a meter, sin tope: dos movimientos a mano y otra vez «abierta»
+        def repuesto():
+            m, est = mano(t_listo), _ultimo_estado(b, "valvula/state")
+            return True if len(m) >= 2 and time.monotonic() - m[-1] >= PALANCA_FIRME_S and _json(est[1]).get("estado") == "abierta" else None
+        _hasta(b, repuesto)
+        b.nota("cable sacado y vuelto a poner (movimiento_manual, «abierta»); desde aquí no hay manos")
+        fallos = []
+        dac.poner(vbat_a_volts_a2(VBAT_CRITICA_V))
+        r = quieto("batería crítica sin red eléctrica", lambda: campo("bateria", "estado") == "critica"
+                   and "ausente" in str((_ultimo_estado(b, "red") or (0, ""))[1]))
+        if r is None:
+            return None, ["la batería crítica sin red no llegó o no se mantuvo"]
+        fallos += r
+        dac.poner(vbat_a_volts_a2(a.vbat_v))
+        if not _esperar(b, BAT_OK_ESPERA_S, lambda: True if campo("bateria", "estado") == "ok" else None):
+            return None, ["la batería no volvió a «ok»"]
+        dac_d.poner(0.0)
+        r = quieto("sondas en falla con la casa cerrada", lambda: campo("visibilidad", "ciego") is True)
+        dac_d.apagar()
+        if r is None:
+            return None, ["visibilidad no llegó a «ciego: true» o no se mantuvo (¿firmware sin ese tópico?)"]
+        fallos += r
+        # la Pi tiene que ver el motor: si no, «no se movió» no prueba nada
+        time.sleep(max(0.0, t_orden + ORDEN_ESPACIO_S - time.monotonic()))
+        t_orden = time.monotonic()
+        b.orden("valvula/set", '{"accion":"cerrar","motivo":"manual"}')
+        fin, vio = time.monotonic() + 10, False
+        while time.monotonic() < fin and not vio:
+            vio = bool(b.muestra()["in1"])
+            b.mqtt.bombear(PERIODO_FP_S)
+        if not vio:
+            return None, ["con la orden de cerrar la Pi no vio el motor (IN1): lo anterior no prueba nada"]
+        b.nota("la orden de cerrar sí movió el motor: la Pi lo ve")
+        return True, fallos
+    finally:
+        dac_d.apagar()
+        time.sleep(max(0.0, t_orden + ORDEN_ESPACIO_S - time.monotonic()))
+        v = 1 if previo in (True, 1) else 0
+        b.nota(f"casa_cerrada devuelta a {v}" if _poner_casa(b, v) else f"AVISO: no se confirmó casa_cerrada = {v}, el valor de antes")
+
+
 # ------------------------------------------------------------------ TC-PUB-A7 (FR-PUB-06): la red se frena, no se cae
 # Puente temporal (decisión 1A del propietario, 26-dic-2026): la ES32-A llega al broker por este programa, que puede dejar de
 # pasar bytes. Vive solo mientras corre la prueba, no instala nada, no toca el cortafuegos ni el broker y no guarda lo que pasa.
@@ -1484,7 +1580,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "palanca", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1617,6 +1713,8 @@ def main(argv=None):
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
                     continue
+            elif pr == "palanca":
+                t, f = prueba_palanca(b)
             elif pr == "final_perdido":
                 t, f = prueba_final_perdido(b)
                 if t is None:

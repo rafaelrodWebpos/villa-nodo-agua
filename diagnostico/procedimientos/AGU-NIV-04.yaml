@@ -39,11 +39,11 @@ pasos:
     no: {causa: direccion_cambiada, remedio: "Une ADDR con SDA (0x4A) como dice el esquema.", ir: cierre}
   - id: 4
     accion: "Apaga el nodo, cambia la placa ADS1115 por la de repuesto (ADDR a SDA) y enciéndelo."
-    debes_ver: "El evento falla_adc no vuelve y el nivel sale válido en el panel."
+    debes_ver: "El nivel sale válido en el panel y el lector sigue en ok."
     si: {causa: placa_ads, remedio: "Deja la placa nueva y marca la vieja como dañada.", ir: cierre}
     no: {causa: placa_nodo, remedio: "La falla es de la placa del nodo: avisa al técnico para cambiarla.", ir: cierre}
 cierre:
-  debes_ver: "Sin eventos falla_adc durante 1 h y el nivel válido en el panel."
+  debes_ver: "El lector (visibilidad) en ok durante 1 h seguida y el nivel válido en el panel."
 piezas: ["multímetro", "placa ADS1115 de repuesto", "cables dupont o del conector del nodo"]
 prueba_banco:
   id: TB-DIAG-NIV-04

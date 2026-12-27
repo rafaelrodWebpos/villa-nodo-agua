@@ -101,6 +101,7 @@
    "vref_fija",
    "nivel_fijo",
    "final_perdido",
+   "palanca",
    "pub_a7"
   ],
   "scripts/bench/diagnostico.sh": [
