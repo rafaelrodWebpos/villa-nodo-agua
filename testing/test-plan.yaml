@@ -1207,6 +1207,32 @@ tests:
       FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: "tests/ha/test_avisos_criticos.py"
     status: implemented
+  - id: TC-VIG-A15
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-13]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.47 (P58): ha/paquetes/avisos_consumo.yaml da un aviso por cada corte; dice cerrada solo si valvula/state es cerrada y, si a los 45 s no lo es, que puede estar abierta; sin el evento, sale por bloqueo_consumo a los 60 s y sin galones; un recordatorio cada 24 h; el motivo de un abrir rechazado y por qué un solo aviso no cerró, cada frase una vez por hora; el cambio de ajuste con el límite nuevo; ninguna orden al nodo. Los textos, palabra por palabra como los aprobó el propietario. Antes de instalar: la orden «rearmar el corte» del panel (H-120). El teléfono, en la puesta en marcha
+    impl: "tests/ha/test_avisos_consumo.py"
+    status: implemented
+  - id: TC-VIG-A16
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-14]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.47 (P58): con el nodo conectado y modo_casa_recibido en falso más de 10 min, un aviso por episodio; con la casa cerrada y sin_factor más de 10 min, uno por episodio; ninguno con el nodo desconectado. Falta el «no coincide» con el modo de la casa (FR-MED-18, H-120)
+    impl: "tests/ha/test_avisos_consumo.py"
+    status: implemented
   - id: TC-VIG-A12
     shape: workflow
     kind: standard
@@ -3881,6 +3907,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B3", nota: "Si se corta la luz entre las 4 escrituras del corte (milisegundos) puede perderse la marca bloqueo_consumo: la bomba queda cortada, nada abre solo, pero un abrir normal basta y no gasta el rearme de 24 h"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), para el PR de Home Assistant", nota: "Tras un corte, rearmar a distancia son tres órdenes: rearmar_consumo, abrir y rearmar, con 10 s o más entre una y otra (FR-ORD-05). El límite real para mostrar es consumo_corte_gal + 2 × cisterna_gal_por_cm, los dos ya en config/state"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), nivel no válido en un relleno", nota: "Con el factor medido y el sensor de nivel caído más de 5 min, el nodo compara solo el medidor contra consumo_corte_gal, sin margen: un relleno de más de 50 gal con la casa cerrada corta. Es lo que dice FR-MED-12 (P58 b). Pendiente de confirmar por el propietario"}
+  - {date: 2026-12-26, origen: "avisos de Home Assistant de A-38 (FR-VIG-13/14)", nota: "El propietario aprobó el 26-dic los textos de ha/paquetes/avisos_consumo.yaml; el de FR-VIG-14 ya no es «el nodo no tiene el modo de la casa» sino «El nodo del agua no sabe si la casa está cerrada…», y la misma frase reemplaza a la de la fila de modos de falla (AGU-MF-73). Cada frase sale como mucho una vez por hora (el corte nunca se retiene). Poner el FSD al día en la próxima ronda. Falta en HA el «no coincide» de FR-VIG-14 (FR-MED-18, H-120)"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
