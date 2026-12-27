@@ -61,6 +61,70 @@ int main(void)
     for (int i = 0; i < CEV_CAP + 1; i++) { cev_t e = ev("fuga", i, 0); cev_poner(&c, &e); }
     OK(c.perdidos == 1 && cev_sacar(&c, &s) && !strcmp(s.extra, "\"n\":1"), "todos fuga: sale el más antiguo (%s)", s.extra);
 
+    /* FR-PUB-05 (A-44): con la cola llena sale primero una repetición y queda la primera vez de cada uno */
+    cev_iniciar(&c);
+    cev_t ciego = { .tipo = "ciego", .t_ms = 100 };
+    cev_poner(&c, &ciego);
+    for (int i = 0; i < 110; i++) {                            /* 10 min: dos sondas, 6 s mal y 5 s bien */
+        cev_t e = ev("falla_sonda", i % 2 ? 7 : 2, 1000u + (uint32_t)i * 5500u);
+        e.ts_valido = true; e.ts = 1795000000u + (uint32_t)i;
+        OK(cev_poner(&c, &e), "crítico no aceptado");
+    }
+    OK(c.n == CEV_CAP && c.perdidos == 111 - CEV_CAP, "n=%d perdidos=%u", c.n, (unsigned)c.perdidos);
+    OK(cev_sacar(&c, &s) && !strcmp(s.tipo, "ciego") && s.t_ms == 100, "se perdió el ciego (%s)", s.tipo);
+    OK(cev_sacar(&c, &s) && !strcmp(s.extra, "\"n\":2") && s.ts == 1795000000u, "primera hora de la sonda 2");
+    OK(cev_sacar(&c, &s) && !strcmp(s.extra, "\"n\":7") && s.ts == 1795000001u, "primera hora de la sonda 7");
+
+    /* llega uno nuevo: sale la repetición más antigua, no el más antiguo */
+    cev_iniciar(&c);
+    cev_poner(&c, &ciego);
+    for (int i = 0; i < CEV_CAP - 1; i++) {                    /* posiciones 1…31; la 11 y la 21 repiten la 1 */
+        cev_t e = ev("falla_sonda", i == 10 || i == 20 ? 0 : i, (uint32_t)i);
+        cev_poner(&c, &e);
+    }
+    cev_t nuevo = { .tipo = "bateria_baja", .t_ms = 999 };
+    cev_poner(&c, &nuevo);
+    int ceros = 0; uint32_t segundo = 0, ultimo = 0;
+    OK(c.n == CEV_CAP && c.perdidos == 1, "n=%d perdidos=%u", c.n, (unsigned)c.perdidos);
+    for (int i = 0; cev_sacar(&c, &s); i++) {
+        if (i == 0) OK(!strcmp(s.tipo, "ciego"), "salió el ciego sin ser repetición");
+        if (!strcmp(s.extra, "\"n\":0") && ceros++ == 1) segundo = s.t_ms;
+        ultimo = s.t_ms;
+    }
+    OK(ceros == 2 && segundo == 20 && ultimo == 999, "salió la repetición equivocada (%d, %u, %u)", ceros, (unsigned)segundo, (unsigned)ultimo);
+
+    /* hay una repetición en la cola y el que llega también repite: sale la de la cola (la más antigua) y el nuevo entra */
+    cev_iniciar(&c);
+    for (int i = 0; i < CEV_CAP; i++) { cev_t e = ev("falla_sonda", i == 9 ? 0 : i, 1); cev_poner(&c, &e); }
+    cev_t rep = ev("falla_sonda", 5, 7);
+    cev_poner(&c, &rep);
+    int entraron = 0;
+    while (cev_sacar(&c, &s)) entraron += s.t_ms == 7;
+    OK(entraron == 1 && c.perdidos == 1, "el nuevo no entró habiendo otra repetición más antigua");
+
+    /* la única repetición es el que llega: no entra y se cuenta. Mismo tipo con otros campos, o mismos campos con otro
+     * tipo, no es repetición: sale el más antiguo, como antes. Un `fuga` repetido no sale por esta regla */
+    static const struct { const char *tipo; int n; int primero; int entra; } CASOS[] = {
+        { "falla_sonda", 5, 0, 0 }, { "falla_sonda", 90, 1, 1 }, { "falla_adc", 5, 1, 1 }, { "fuga", 900, 1, 1 },
+    };
+    for (size_t k = 0; k < sizeof CASOS / sizeof CASOS[0]; k++) {
+        cev_iniciar(&c);
+        for (int i = 0; i < CEV_CAP; i++) { cev_t e = ev(i == 31 ? "fuga" : "falla_sonda", i == 31 ? 900 : i, 0); cev_poner(&c, &e); }
+        cev_t e = ev(CASOS[k].tipo, CASOS[k].n, 7);
+        cev_poner(&c, &e);
+        int entro = 0, fugas_k = 0, n0 = -1;
+        for (int i = 0; cev_sacar(&c, &s); i++) {
+            if (i == 0) sscanf(s.extra, "\"n\":%d", &n0);
+            entro += s.t_ms == 7;
+            fugas_k += !strcmp(s.tipo, "fuga");
+        }
+        OK(n0 == CASOS[k].primero && entro == CASOS[k].entra && c.perdidos == 1 && fugas_k == 1 + !strcmp(CASOS[k].tipo, "fuga"),
+           "caso %zu: primero %d, entró %d, fugas %d, perdidos %u", k, n0, entro, fugas_k, (unsigned)c.perdidos);
+    }
+    cev_iniciar(&c);                                           /* sin llenar, las repeticiones se guardan todas */
+    for (int i = 0; i < CEV_CAP; i++) { cev_t e = ev("falla_sonda", 2, 0); cev_poner(&c, &e); }
+    OK(c.n == CEV_CAP && c.perdidos == 0, "descartó sin estar llena");
+
     /* los críticos de FR-PUB-04 */
     const char *crit[] = { "fuga", "falla_valvula", "movimiento_manual", "falla_sonda", "falla_adc", "falla_vref",
                            "bomba_seco", "bomba_bloqueada", "ciclado_anormal", "bateria_baja", "bateria_critica", "flotador_falla", "consumo_casa_cerrada", "falla_nvs", "ciego" };
