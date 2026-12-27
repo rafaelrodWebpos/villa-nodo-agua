@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """A-30: decide la ventana de sondas quietas a partir de un UDP log ya guardado por leer_udplog.sh --todo.
 
-  python3 -I scripts/bench/sondas_quietas.py <archivo> <inicio_epoch> <fin_epoch>
+  python3 -I scripts/bench/sondas_quietas.py <archivo> <inicio_epoch> <fin_epoch> [<retenidos.json>]
+
+El nodo solo escribe «son:» cuando una sonda cambia: después de un reinicio con todo quieto el registro no dice el estado.
+<retenidos.json> (leer_sondas.py, leído al cerrar la ventana) lo completa; solo vale si el nodo consta en línea.
 
 Códigos: 0 = PASA, 1 = NO PASA (se midió y no cumple), 2 = NO CONCLUYENTE (no se pudo medir).
 Solo lee el archivo.
 """
 import datetime
+import json
 import re
 import sys
 import zoneinfo
@@ -26,8 +30,8 @@ def lineas(texto):
             yield t, int(m[2]), m[3]
 
 
-def decidir(texto, ini, fin):
-    """(código, motivo)."""
+def decidir(texto, ini, fin, retenidos=None):
+    """(código, motivo). retenidos: lo que da leer_sondas.py, o None."""
     todas = [x for x in lineas(texto) if x[0] <= fin]
     ventana = [x for x in todas if x[0] >= ini]
     if not ventana:
@@ -48,21 +52,30 @@ def decidir(texto, ini, fin):
         m = SON.search(resto)
         if m:
             estado[int(m[1])] = m[2]
+    if retenidos and retenidos.get("online") is True:        # es lo publicado ahora: manda sobre el registro
+        estado.update({int(n): e for n, e in retenidos.get("sondas", {}).items()})
     mal = [f"s{n} {e}" for n, e in sorted(estado.items()) if e != "seca"]
     if mal:
         return NO_PASA, "quietas pero no todas secas: " + ", ".join(mal)
     falta = [f"s{n}" for n in range(1, 9) if n not in estado]
     if falta:
-        return NO_CONCLUYENTE, "el registro no trae el estado de " + ", ".join(falta)
+        return NO_CONCLUYENTE, "ni el registro ni el broker traen el estado de " + ", ".join(falta)
     return PASA, "cero líneas «son:» y s1–s8 en «seca»"
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         print(__doc__)
         return NO_CONCLUYENTE
+    retenidos = None
+    if len(argv) == 4:
+        try:
+            with open(argv[3], encoding="utf-8") as f:
+                retenidos = json.load(f)
+        except (OSError, ValueError):
+            pass                                              # sin retenidos se decide solo con el registro
     with open(argv[0], encoding="utf-8") as f:
-        codigo, motivo = decidir(f.read(), float(argv[1]), float(argv[2]))
+        codigo, motivo = decidir(f.read(), float(argv[1]), float(argv[2]), retenidos)
     print(f"sondas quietas: {['PASA', 'NO PASA', 'NO CONCLUYENTE'][codigo]} — {motivo}")
     return codigo
 

@@ -1,0 +1,18 @@
+id: TC-DIAG-B1.NIV-01
+prueba: TC-DIAG-B1
+titulo: El diagnóstico reconoce el lazo de nivel abierto
+regla: "4.1"
+descripcion:
+  - "Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1."
+  - "Sin manos: no se mueve ningún cable. Dura unos 8 minutos."
+  - El programa simula el nivel con la placa roja, espera a que sea válido y luego lo quita como si el cable estuviera abierto.
+  - "Cómo queda al terminar: AP y broker apagados y la placa roja en 0 V. La ES32-A se vuelve a dejar operativa con `scripts/bench/dejar_operativo.sh`."
+codigo: [components/es, components/proteccion, components/diagnostico, components/publicador, main/proteccion_tarea.c, main/publicador_tarea.c]
+piezas: [ES32-A, Azul-3, MCP4728, Protoboard]
+secuencia:
+  - programa: [scripts/bench/protoboard.sh, vbat_fija, --vbat-dac, B]      # la ES32-A arranca con la batería bien
+    espera: "vbat_fija: PASA"
+  - programa: [scripts/bench/dejar_operativo.sh]
+  - firmware: true
+  - programa: [scripts/bench/diagnostico.sh, TB-DIAG-NIV-01]
+    espera: "PASA TB-DIAG-NIV-01"
