@@ -1,7 +1,7 @@
 # Condiciones para instalar el agua
 
 Lista única, al 22-dic-2026 (main `f9d56c1`, FSD 0.8.41; la sección de evidencia del nivel, al main `8a6ada5`). Reúne lo que estaba repartido; **el detalle y el texto que manda siguen en el
-documento de origen**. No cambia el FSD, el plan ni las puertas. **Nada de lo de abajo está instalado.**
+documento de origen**. No cambia el FSD, el plan ni las puertas. **Nada de lo de abajo está instalado.** Puesto al día el 27-dic (main 82f60e5) solo en F3, F5, F11 y la sección de banco del 27-dic.
 
 Quién: **R** = Rafael (decisión, hoja de datos o paso físico) · **A** = sesión AGUA · **H** = sesión HARNESS (tablero) · **Aud** = auditor
 independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o **casa** (puesta en marcha).
@@ -12,15 +12,15 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 |---|---|---|---|---|---|
 | F1 | El motor de la válvula aguanta los reintentos: unos 55 intentos por hora (44 % del tiempo), y hasta 71 % con dos fallas a la vez y `t_carrera_max_s`=120 (38 % con 30). Si no, hace falta un tope de reintentos (otra ronda del FSD) | Falta la hoja de datos | R + A | laptop | `estado-sesion-agua.md` («ANTES DE INSTALAR el #232»); FSD §4.14 (AGU-MF-52) |
 | F2 | Reinicio real en la placa con la tarea de medidas bloqueada (#236) | Solo probado en la laptop | A, carga R | banco | FSD NFR-WDT-A1; `fsd_pending` «FSD 0.8.40 (P54)» |
-| F3 | Imagen de banco del código actual, migración real de la configuración guardada (NVS) en la ES32-A y vuelta atrás controlada | Sin hacer; la ES32-A tiene una imagen vieja | A, carga R | banco | `estado-sesion-agua.md` («P-07 unido»); Manual de usuario §10.1 |
+| F3 | Imagen de banco del código actual, migración real de la configuración guardada (NVS) en la ES32-A y vuelta atrás controlada | **Parcial (27-dic):** la imagen del código actual (`0.0.0-ddc93aa-bench`; `components` y `main` no han cambiado hasta 82f60e5) está grabada en la ES32-A y pasó la regresión corta. **Sin probar:** la migración de la configuración guardada (la regresión borra la NVS) y la vuelta atrás controlada | A, carga R | banco | `estado-sesion-agua.md` («P-07 unido»); Manual de usuario §10.1 |
 | F4 | Pruebas de banco del medidor y de FR-SON-06 | Sin hacer | A, pasos R | banco | `estado-sesion-agua.md` («P-07 unido») |
-| F5 | `visibilidad` y el retenido al día en el nodo real: TC-PUB-A7 y la prueba de banco de FR-IO-07 | Código en main, sin correr | A | banco | `condiciones-instalacion-hub-frases.md` punto 0 |
+| F5 | `visibilidad` y el retenido al día en el nodo real: TC-PUB-A7 y la prueba de banco de FR-IO-07 | **Parcial (27-dic):** TC-PUB-A7 PASA (`test-results/protoboard/20261227T160156Z-pub_a7-745b414.log`, unido en 82f60e5). La prueba de banco de FR-IO-07 (los 15 s de `vref` y `lector`) sigue sin correr | A | banco | `condiciones-instalacion-hub-frases.md` punto 0 |
 | F6 | TC-PER-A5 (arranque sin configuración guardada) | Sin correr | A | banco | `auditoria-seguridad-fase-2.md` R-04 |
 | F7 | 24 h (TC-WDT-01) sobre la primera versión completa antes de instalar: la que hay es anterior a P49–P54 y a `visibilidad` | Repetir | A | banco | reglas del propietario §4.2; plan, TC-WDT-01 |
 | F8 | Auditoría de seguridad S2 (nodo y configuración de producción) y revisión reforzada S4 | Sin hacer. S1 dio OPEN sobre un código muy anterior | Aud | laptop | FSD §3.5; `auditoria-seguridad-fase-2.md` |
 | F9 | La OTA queda apagada hasta su auditoría y la puerta S3; no se activa sin probar la cadena de firma en una placa de prueba; la primera instalación va por cable (P57). La sonda retenida como mojada ya la rechaza (FR-OTA-A1, 0.8.43) | Decidido 24-dic; OTA apagada | Aud + R | banco | FSD §3.3, §3.4; FR-OTA-A1 |
 | F10 | La placa final sale con firma, Secure Boot v2 y cifrado de flash (FR-SEC-A4): una imagen sin firmar no arranca | Sin hacer; no se graba en placas del banco | A, R, Aud | casa | FSD FR-SEC-A4 y §3.4 |
-| F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y las puertas 03 y 04 abiertas: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
+| F11 | Las pruebas críticas de banco en verde (hoy 21 sin correr, entre ellas las de F5 y F6) y las puertas 03 y 04 abiertas: faltan las E/S, la válvula y los sensores reales (agenda 2 a 5) | Sin hacer. Al 82f60e5 hay 21 pruebas críticas de banco que no constan como pasadas (entre ellas F6 y TC-VAL-B2, que espera la palanca de verdad) | A, pasos R | banco | plan de pruebas (`banco_con_la_compra`, `gate_03`) |
 | F12 | `ciego` que va y viene: 60 s sin `g_ciego` antes de volver a avisar (P56, FSD 0.8.44). Probado en la laptop; falta probarlo en el banco con la imagen nueva | Decidido 24-dic; banco NO PROBADO | A | banco | FR-SON-06; TC-PROT-A1-ciego_rearme |
 
 ## 2. Antes de instalar los avisos y el hub de frases
@@ -97,6 +97,21 @@ para pruebas de host: `test-results/trazas/README.md`.
 | `protoboard.sh salidas` | **PASA** | `test-results/protoboard/20261223T214340Z-salidas-694bdf1.log` |
 
 **NO PROBADO el 23-dic:** NIV-02, NIV-04, NIV-06, NIV-05, TC-VAL-B2, IN1/IN2 en alto, el cable del flotador (las salidas no lo distinguen) y el código actual.
+
+## Banco del 27-dic (firmware actual `0.0.0-ddc93aa-bench`)
+
+Evidencia unida en 82f60e5; los registros están en `test-results/protoboard/` y la ficha de cada prueba en `test-results/fisicas/`.
+Sensores y válvula simulados: nada de esto sustituye la puesta en marcha en la casa.
+
+| Qué se probó | Resultado | Registro | Qué NO prueba |
+|---|---|---|---|
+| Regresión corta | **9 PASA**; TC-HA-A1 sin correr | `test-results/20261227T132546Z-3676694/` | El paquete de HA |
+| TC-VAL-B2, batería | **PASA** (causa a 50,6 s de un tope de 60) | `20261227T143745Z-final_perdido-ef99351.log` | La válvula de verdad |
+| TC-VAL-B2, sondas | **PASA** | `20261227T150013Z-final_perdido-444e480.log` | La válvula de verdad |
+| TC-VAL-B2, palanca (lógica) | **PASA** | `20261227T151431Z-palanca-444e480.log` | La palanca de verdad |
+| TC-DIAG-B1, NIV-04 | **PASA** | `test-results/diagnostico/20261227T153559Z-TB-DIAG-NIV-04-444e480.json` | NIV-01, 02, 06 con este firmware; NIV-03 y NIV-05 |
+| TC-MED-C15, corte por consumo y reinicio | **PASA** en la repetición (la primera falló por la herramienta) | `20261227T154419Z-consumo_nivel-745b414.log`, `20261227T155158Z-consumo_despues-745b414.log` | El factor real de la cisterna (C7) ni los pulsos del medidor (C8) |
+| TC-PUB-A7, retenidos con la red frenada | **PASA** | `20261227T160156Z-pub_a7-745b414.log` | FR-IO-07 completo |
 
 ## Lo que ya está resuelto (para no volver a preguntarlo)
 
