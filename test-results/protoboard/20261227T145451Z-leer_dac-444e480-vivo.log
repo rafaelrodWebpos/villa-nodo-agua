@@ -1,0 +1,14 @@
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 90 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA

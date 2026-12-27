@@ -1,0 +1,18 @@
+{
+ "id": "TC-VAL-B2.bateria",
+ "hora": "2026-12-27T10:25:47-04:00",
+ "resultado": "NO SE PUDO MEDIR",
+ "motivo": "«scripts/bench/protoboard.sh final_perdido --vbat-dac B --causa bateria» terminó con código 2",
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "ef9935159cf62e76e136403674eda269783541e8",
+ "piezas": [
+  "ES32-A",
+  "Azul-3",
+  "MCP4728",
+  "Protoboard"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T101452-2639152_TC-VAL-B2.bateria.log"
+}

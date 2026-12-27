@@ -1,0 +1,17 @@
+{
+ "id": "TC-MED-C15",
+ "hora": "2026-12-27T11:53:23-04:00",
+ "resultado": "PASA",
+ "motivo": null,
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "745b4145d6d5fa8629784b15be3678566c4adbf6",
+ "piezas": [
+  "ES32-A",
+  "Azul-3",
+  "MCP4728"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T114206-2660760_TC-MED-C15.log"
+}

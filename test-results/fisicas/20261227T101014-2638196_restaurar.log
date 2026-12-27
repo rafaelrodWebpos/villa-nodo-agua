@@ -1,0 +1,61 @@
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 10:10:15 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.19s
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 10:10:20 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 64.27s (0:01:04)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 10:11:27 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.71s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T141130Z-dac_cero-3676694.log
+PASA
+
+DEJAR COMO ESTABA, 1 de 2 · Azul-1
+  Haz:       Saca la punta del cable de prueba, el que viene de la placa roja
+  Dónde:     columna 34 de la protoboard, debajo del pin impreso «A0»
+  Debes ver: en la columna 34 queda solo el cable que ya estaba
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:11:38-04:00
+
+DEJAR COMO ESTABA, 2 de 2 · MCP4728
+  Haz:       Saca la punta del cable de prueba que está en la placa roja
+  Dónde:     columna 24 de la protoboard, debajo del pin impreso «D»
+  Debes ver: la columna 24 queda sin ningún cable
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:11:40-04:00
+
+Comprobando el banco. No toques nada.
+$ scripts/bench/protoboard.sh puerto_a7
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === puerto_a7 ===
+[    0.0 s] puerto 18830 de la Pi: cerrado, nadie escucha
+[    0.0 s] === resultado ===
+[    0.0 s] puerto_a7: PASA
+registro: test-results/protoboard/20261227T141140Z-puerto_a7-3676694.log
+PASA
+$ python3 scripts/bench/comprobar_reposo.py
+banco en reposo
+
+BANCO RESTAURADO.

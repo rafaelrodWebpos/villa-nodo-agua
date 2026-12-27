@@ -1,0 +1,18 @@
+{
+ "id": "TC-VAL-B2.bateria",
+ "hora": "2026-12-27T10:42:51-04:00",
+ "resultado": "PASA",
+ "motivo": null,
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "ef9935159cf62e76e136403674eda269783541e8",
+ "piezas": [
+  "ES32-A",
+  "Azul-3",
+  "MCP4728",
+  "Protoboard"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T103540-2645081_TC-VAL-B2.bateria.log"
+}

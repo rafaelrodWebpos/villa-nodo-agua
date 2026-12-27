@@ -1,0 +1,28 @@
+id_corrida=1798382266-ef99351
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === final_perdido ===
+[    0.1 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (batería de 12.80 V)
+[   20.7 s] final perdido a t=20.7 s (movimiento_manual); desde aquí no hay manos
+[   71.4 s] causa (bateria) a 50.6 s de la pérdida
+evidencia: t_perdida=20.741 s (llegada de movimiento_manual menos su edad_s)
+evidencia: evento movimiento_manual llegó a 20.741 s, edad_s=0, hora del evento=20.741 s
+evidencia: evento bateria_baja llegó a 31.164 s, edad_s=0, hora del evento=31.164 s
+evidencia: evento bateria_critica llegó a 71.371 s, edad_s=0, hora del evento=71.371 s
+evidencia: evento falla_valvula llegó a 140.919 s, edad_s=0, hora del evento=140.919 s
+evidencia: evento falla_valvula llegó a 171.131 s, edad_s=0, hora del evento=171.131 s
+evidencia: valvula/state desconocida (cerrada_por=ninguno) llegó a 20.736 s (-0.005 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=bateria) llegó a 110.873 s (+90.132 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=bateria) llegó a 140.912 s (+120.171 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=bateria) llegó a 141.104 s (+120.363 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=bateria) llegó a 171.124 s (+150.383 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 20.749 s (+0.008 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 110.871 s (+90.130 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 140.873 s (+120.132 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 141.112 s (+120.371 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 171.131 s (+150.390 s de t_perdida)
+evidencia: 2445 muestras; solo se anotan los cambios de IN1/IN2
+[  281.3 s] 2445 muestras; eventos ['movimiento_manual', 'bateria_baja', 'bateria_critica', 'falla_valvula', 'falla_valvula']; estados ['desconocida', 'cerrando', 'falla', 'cerrando', 'falla']
+[  281.3 s] orden config/set {"param": "casa_cerrada", "v": 1}
+[  287.4 s] AVISO: no se confirmó casa_cerrada = 1, el valor de antes
+[  287.4 s] === resultado ===
+[  287.4 s] final_perdido: PASA

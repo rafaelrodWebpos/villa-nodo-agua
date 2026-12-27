@@ -1,0 +1,134 @@
+=== TC-DIAG-B1.NIV-04 · El diagnóstico reconoce un cable de datos suelto en la placa del nivel ===
+Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1 · 11:31 a. m.
+  Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1.
+  Son 2 pasos (el primero solo de mirar) y al final 1 para dejarlo como estaba. Ninguno tiene tiempo máximo.
+  Si en el paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
+  El programa graba un minuto normal antes de pedirte el paso, ve solo que la placa dejó de responder y graba un minuto más.
+Pasos con tus manos: 2
+  1. Azul-3: mira el pin impreso «SDA» de la Azul-3, sin tocar
+  2. Azul-3: saca la punta del cable largo de datos (no el puente corto que va a la columna 56)
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+   Enter a las 2026-12-27T11:33:04-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_fija --vbat-dac B
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA
+registro: test-results/protoboard/20261227T153304Z-vbat_fija-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 11:33:06 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 61.05s (0:01:01)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_leida --vbat-dac B
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === vbat_leida ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[   54.3 s] la ES32-A lee 12.85 V de batería
+[   54.3 s] === resultado ===
+[   54.3 s] vbat_leida: PASA
+registro: test-results/protoboard/20261227T153411Z-vbat_leida-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh leer_dac
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 80 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA
+registro: test-results/protoboard/20261227T153507Z-leer_dac-444e480.log
+PASA
+Firmware leído del nodo: 0.0.0-ddc93aa-bench
+
+PASO 1 de 2 · Azul-3
+  Haz:       Mira el pin impreso «SDA» de la Azul-3, sin tocar
+  Dónde:     columna 55 de la protoboard, el 4.º pin contando desde VDD (columna 52)
+  Debes ver: hay un cable largo y un puente corto que va a la columna 56, debajo del pin impreso «ADDR»
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T11:35:59-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/diagnostico.sh TB-DIAG-NIV-04
+
+PASO 2 de 2 · Azul-3
+  Haz:       Saca la punta del cable largo de datos (no el puente corto que va a la columna 56)
+  Dónde:     columna 55 de la protoboard, debajo del pin impreso «SDA», el 4.º contando desde VDD
+  Debes ver: la punta queda al aire y las demás de esa placa siguen puestas
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:38:43-04:00
+
+Trabajando sola. No toques nada.
+[    0.0 s] TB-DIAG-NIV-04: empieza
+[    0.0 s] lazo 12.00 mA (1.800 V en el shunt)
+[    0.0 s] esperando nivel válido estable (hasta 10:00)
+[    0.0 s] nivel válido estable: empieza la grabación
+[    0.0 s] lazo 12.00 mA (1.800 V en el shunt)
+LISTO-PARA-LAS-MANOS
+.
+.
+.
+.
+.
+.
+[   92.6 s] detectado: falla_adc
+[  154.0 s] lazo 12.00 mA (1.800 V en el shunt)
+[  154.0 s] TB-DIAG-NIV-04: 45 mensajes grabados
+historial: test-results/diagnostico/20261227T153559Z-TB-DIAG-NIV-04-444e480.json
+PASA TB-DIAG-NIV-04: AGU-NIV-04 falta/fija, primera causa cable_i2c_suelto
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 11:39:41 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.71s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T153946Z-dac_cero-444e480.log
+PASA
+
+DEJAR COMO ESTABA, 1 de 1 · Azul-3
+  Haz:       Mete la punta del cable largo que quedó al aire
+  Dónde:     columna 55 de la protoboard, debajo del pin impreso «SDA», el 4.º contando desde VDD
+  Debes ver: la punta queda firme en la columna 55
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:41:09-04:00
+
+Comprobando el banco. No toques nada.
+$ python3 scripts/bench/comprobar_reposo.py
+banco en reposo
+
+BANCO RESTAURADO.
+
+RESULTADO TC-DIAG-B1.NIV-04: PASA

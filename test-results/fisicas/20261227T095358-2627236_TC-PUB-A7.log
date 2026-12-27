@@ -1,0 +1,202 @@
+=== TC-PUB-A7 · Con la red frenada, el broker termina guardando lo que el nodo ve de verdad ===
+Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1 · 9:53 a. m.
+  Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1.
+  Son 4 pasos (los 2 primeros solo de mirar) y al final 2 para dejar todo como estaba. Ningún paso tiene tiempo máximo.
+  Si en un paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
+  Un cable de la placa roja a la Azul-1 le deja al programa poner las sondas en falla. Mientras se mide no hay que tocar nada.
+  La ES32-A llega al broker por un puente que abre el programa en la Pi, solo mientras mide. El programa lo frena unos 16 segundos y mira qué quedó guardado.
+  Las sondas en falla mandan cerrar la válvula del banco. Es lo esperado.
+  Necesita el firmware candidato: el de antes (c6aa677) no publica «visibilidad».
+  Entre preparar, medir y dejar la ES32-A en su broker de siempre tarda unos 20 minutos, casi todo solo.
+Pasos con tus manos: 4
+  1. MCP4728: mira el pin impreso «D» de la placa roja, sin tocar
+  2. Azul-1: mira el pin impreso «A0» de la Azul-1, sin tocar
+  3. MCP4728: mete una punta de otro cable suelto
+  4. Azul-1: mete la punta libre de ese cable
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+   Enter a las 2026-12-27T09:58:45-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh puerto_a7
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === puerto_a7 ===
+[    0.0 s] puerto 18830 de la Pi: cerrado, nadie escucha
+[    0.0 s] === resultado ===
+[    0.0 s] puerto_a7: PASA
+registro: test-results/protoboard/20261227T135845Z-puerto_a7-3676694.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_fija --vbat-dac B
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA
+registro: test-results/protoboard/20261227T135846Z-vbat_fija-3676694.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 09:58:48 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 63.89s (0:01:03)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh leer_dac
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 80 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA
+registro: test-results/protoboard/20261227T135956Z-leer_dac-3676694.log
+PASA
+Firmware leído del nodo: 0.0.0-ddc93aa-bench
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh d_apagado --vbat-dac B
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === d_apagado ===
+[    0.1 s] canal D del MCP4728 apagado (salida suelta, 500 kΩ a masa)
+[    0.1 s] === resultado ===
+[    0.1 s] d_apagado: PASA
+registro: test-results/protoboard/20261227T135957Z-d_apagado-3676694.log
+PASA
+
+PASO 1 de 4 · MCP4728
+  Haz:       Mira el pin impreso «D» de la placa roja, sin tocar
+  Dónde:     columna 24 de la protoboard, entre el pin C (columna 23) y el pin VCC (columna 25)
+  Debes ver: en la columna 24 no hay ningún cable puesto y queda un agujero libre
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T10:00:49-04:00
+
+PASO 2 de 4 · Azul-1
+  Haz:       Mira el pin impreso «A0» de la Azul-1, sin tocar
+  Dónde:     columna 34 de la protoboard, el 7.º pin contando desde VDD (columna 28)
+  Debes ver: en la columna 34 hay un cable puesto y queda un agujero libre
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T10:01:22-04:00
+
+PASO 3 de 4 · MCP4728
+  Haz:       Mete una punta de otro cable suelto
+  Dónde:     columna 24 de la protoboard, en el agujero libre debajo del pin impreso «D»
+  Debes ver: la punta queda firme en la columna 24 y la otra punta sigue libre
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:01:57-04:00
+
+PASO 4 de 4 · Azul-1
+  Haz:       Mete la punta libre de ese cable
+  Dónde:     columna 34 de la protoboard, en el agujero libre debajo del pin impreso «A0»
+  Debes ver: el cable une las columnas 24 y 34, y el que ya estaba en la 34 sigue puesto
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:02:22-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 10:02:22 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.71s
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh --puente
+precondiciones: OK
+corriendo 2026-12-27 10:02:25 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 57.25s
+ES32-A apuntando al puente de TC-PUB-A7
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh pub_a7
+[    1.0 s] firmware de la ES32-A: NO LEÍDO (sin status retenido) (status: -)
+[    1.0 s] === pub_a7 ===
+[    1.0 s] puente abierto; esperando a la ES32-A (hasta 300 s)
+[    7.2 s] el canal D manda sobre las sondas: fallaron [1, 2] y volvieron a «seca»
+..[   11.4 s] red frenada: sondas en corto y otra vez secas
+...[   26.4 s] red suelta tras 16.0 s
+.[   32.5 s] cambiaron con la red frenada: ['fuga/1', 'fuga/2', 'fuga/3', 'fuga/4', 'fuga/5', 'fuga/6', 'fuga/7', 'fuga/8'] y visibilidad; conexiones al puente: 1 (la misma)
+[   32.5 s] puente cerrado; puerto de la Pi: cerrado
+[   32.5 s] ERROR: ConnectionError: el broker cerró la conexión
+[   32.5 s] === resultado ===
+registro: test-results/protoboard/20261227T140324Z-pub_a7-3676694.log
+NO SE PUDO MEDIR (código 2)
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 10:03:58 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.76s
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 10:04:03 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 63.75s (0:01:03)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 10:05:11 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.75s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T140514Z-dac_cero-3676694.log
+PASA
+
+DEJAR COMO ESTABA, 1 de 2 · Azul-1
+  Haz:       Saca la punta del cable de prueba, el que viene de la placa roja
+  Dónde:     columna 34 de la protoboard, debajo del pin impreso «A0»
+  Debes ver: en la columna 34 queda solo el cable que ya estaba
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:05:42-04:00
+
+DEJAR COMO ESTABA, 2 de 2 · MCP4728
+  Haz:       Saca la punta del cable de prueba que está en la placa roja
+  Dónde:     columna 24 de la protoboard, debajo del pin impreso «D»
+  Debes ver: la columna 24 queda sin ningún cable
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T10:05:47-04:00
+
+Comprobando el banco. No toques nada.
+$ scripts/bench/protoboard.sh puerto_a7
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === puerto_a7 ===
+[    0.0 s] puerto 18830 de la Pi: cerrado, nadie escucha
+[    0.0 s] === resultado ===
+[    0.0 s] puerto_a7: PASA
+registro: test-results/protoboard/20261227T140547Z-puerto_a7-3676694.log
+PASA
+$ python3 scripts/bench/comprobar_reposo.py
+NO SE PUDO LEER el banco (URLError)
+
+BANCO SIN RESTAURAR: no pasó la comprobación «python3 scripts/bench/comprobar_reposo.py». Ninguna otra prueba arranca hasta arreglarlo.
+  Pendiente a mano · Azul-1: saca la punta del cable de prueba, el que viene de la placa roja. Dónde: columna 34 de la protoboard, debajo del pin impreso «A0»
+  Pendiente a mano · MCP4728: saca la punta del cable de prueba que está en la placa roja. Dónde: columna 24 de la protoboard, debajo del pin impreso «D»
+
+RESULTADO TC-PUB-A7: NO SE PUDO MEDIR: «scripts/bench/protoboard.sh pub_a7» terminó con código 2
