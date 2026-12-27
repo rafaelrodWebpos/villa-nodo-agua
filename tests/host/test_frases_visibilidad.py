@@ -975,11 +975,11 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "avisadas", "falla_sonada", "aviso"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "bat_sonada", "bat_cierre_sonado", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada",
                                      "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
-                                     "avisadas"})
+                                     "avisadas", "bat_sonada", "bat_cierre_sonado"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1893,6 +1893,28 @@ class Revision276(unittest.TestCase):
         oido = self.oye((una, 30), (dos, 30), (una, 30), (bien, 30), (dos, 30), (una, 30))
         self.assertEqual([i for i, *_ in oido], [2, 12], oido)
 
+    def test_A2_la_bateria_critica_con_una_falla_que_parpadea(self):
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        mal, bien = estado(*self.ABIERTA, *bat, *self.DOS), estado(*self.ABIERTA, *bat, *self.BIEN)
+        oido = self.oye(*[(mal, 30), (bien, 30)] * 60)
+        self.assertLessEqual(len(oido), 2, oido)
+        sana = estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((sana, 120), (bien, 120), previo=self.p, t=self.t)        # crítica otra vez: nunca se calla
+        self.assertEqual([i for i, *_ in oido], [8])
+
+    def test_A2_un_cierre_nuevo_por_bateria_suena(self):
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        oido = self.oye((estado(*self.ABIERTA, *self.BIEN, *bat), 100),
+                        (estado(CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN, *bat), 100))
+        self.assertEqual([i for i, *_ in oido], [8, 8])
+
+
+    def test_A2_la_bateria_no_borra_la_memoria_de_las_otras(self):
+        abierta = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        dos = estado(*abierta, *self.DOS)
+        oido = self.oye((dos, 30), (estado(*abierta, *self.BIEN, *bat), 30), (dos, 30))     # la 12, la 8 y otra vez la 12
+        self.assertEqual([i for i, *_ in oido], [12, 8], oido)
 
 if __name__ == "__main__":
     unittest.main()
