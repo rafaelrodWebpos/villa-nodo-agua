@@ -73,6 +73,10 @@ static void limite(void)
     nuevo(POCO); agua(200, 1); OK(N.cortes == 1 && N.c.bloqueo, "con la marca puesta no hay otro: %d", N.cortes);
     nuevo(POCO); for (int i = 0; i < 500; i++) paso(0.1);
     esperar(5); OK(N.cortes == 0, "50,0 gal en pulsos de 0,1 no es más de 50");
+    /* igual con el nivel no válido: ahí no hay margen que tape el redondeo */
+    nuevo(POCO); N.cm = SIN; esperar(400); for (int i = 0; i < 500; i++) { paso(0.1); esperar(5); }   /* 10 por tramo: la suma da 50,000006 */
+    esperar(5); OK(N.cortes == 0, "50,0 gal sin nivel no es más de 50");
+    paso(0.1); OK(N.cortes == 1, "50,1 gal sin nivel no cortó");
     paso(0.1); esperar(2); OK(N.cortes == 1, "50,1 gal sí");
     static const double P[] = { 0.2, 0.4, 0.7, 0.3, 0.05, 1.3 };
     for (size_t i = 0; i < sizeof P / sizeof P[0]; i++) {
@@ -96,7 +100,7 @@ static void cuenta_cero(void)
     nuevo(POCO); casa(false); agua(60, 5); casa(true); agua(10, 5); OK(N.cortes == 0 && N.avisos == 1, "60 con la casa abierta y 10 cerrada: %d", N.avisos);
     nuevo(POCO); agua(30, 5); casa(true); agua(21, 5); esperar(2); OK(N.cortes == 1, "repetir el modo tocó la cuenta");
     nuevo(POCO); agua(30, 5); cor_config(&N.c, &N.cfg, true, N.t); agua(21, 5); OK(N.cortes == 0, "false y true en el mismo paso");
-    nuevo(0); agua(51, 1); esperar(2); N.cfg.gal_por_cm = 5; cor_config(&N.c, &N.cfg, false, N.t); agua(1, 5); OK(N.cortes == 0, "el factor de 0 a 5 no empezó de cero");
+    nuevo(0); agua(51, 1); esperar(2); N.cfg.gal_por_cm = POCO; cor_config(&N.c, &N.cfg, false, N.t); agua(1, 5); OK(N.cortes == 0, "poner el factor no empezó de cero");
     nuevo(POCO); agua(40, 1); N.cfg.gal_por_cm = 0.02; cor_config(&N.c, &N.cfg, false, N.t); agua(11, 1); esperar(2); OK(N.cortes == 1, "cambiar un factor ya medido no borra la cuenta");
     /* un reinicio borra el periodo: ni lo gastado en él ni el nivel que bajó cortan después */
     nuevo(POCO); agua(40, 5); N.permitido = true; agua(60, 5); N.permitido = false; cortar_corriente(0); agua(20, 5); esperar(2); OK(N.cortes == 0, "reinicio dentro del periodo");
