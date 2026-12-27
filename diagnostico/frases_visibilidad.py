@@ -430,11 +430,6 @@ def clave(fila, abierta, sin):
     return f"{fila}{'a' if abierta else ''}"
 
 
-def _peso(k):
-    """Orden de gravedad de una clave: menor es más grave; la de agua abierta, antes que todas."""
-    return "a" not in k, _GRAVEDAD.index(int(re.match("[0-9]+", k)[0]))
-
-
 def _de_la_hora(avisadas, k, ms):
     return [t for t in avisadas.get(k, []) if 0 <= ms - t < SONDA_S * 1000]
 
@@ -457,7 +452,7 @@ def _repetida(prev, k, ms, estado):
         return False                             # el aviso de ESTE cierre todavía no ha sonado
     if k == "10" and estado["cerrada_por"] != "sondas":
         return False                             # un cierre sin causa conocida puede ser otro
-    return len(sono) >= 2 or not any(_peso(x) < _peso(k) for x in despues)
+    return True                                  # una vez por hora y por frase, estricta: que suene otra no la reinicia
 
 
 def _la_mas_grave_vista(vistas, estado):
@@ -589,9 +584,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     else:
         prev["callada"] = (en_la_hora and vuelve) or (k is not None and _repetida(prev, k, ms, estado))
     if sale is not None and not prev["callada"]:
-        if sale in (7, 8):               # tras la fuga o la batería, todo vuelve a ser noticia; la 11 conserva su hora
+        cierre_nuevo = _cerrada_por_sondas(estado) and not prev["cierre_sonado"] and sale in _CIERRES
+        if sale in (7, 8) or cierre_nuevo:   # tras una fuga o un cierre nuevo, todo vuelve a ser noticia; la 11 conserva su hora
             once = _de_la_hora(prev["avisadas"], "11", ms)
-            prev["avisadas"] = {**({"11": once} if once else {}), str(sale): [ms]}
+            prev["avisadas"] = {**({"11": once} if once else {}), (str(sale) if sale in (7, 8) else k or str(sale)): [ms]}
         elif sale == 11:                 # tras «ya puedo leer», cualquier falla es noticia
             prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms]}, 0, None
         elif k:

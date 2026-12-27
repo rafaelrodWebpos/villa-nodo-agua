@@ -1401,7 +1401,7 @@ class Decisiones22Dic(unittest.TestCase):
         s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "abierta")), p, 160, 200)
         self.assertEqual((s[-1]["id"], s[-1]["callada"]), (1, False))
         s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "seca")), p, 200, 240)
-        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))     # venía de otra frase, no de un fin
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, True))      # una vez por hora: la 1 no reinicia la hora de la 2
 
     MALA = (CERRADA, sonda(3, "abierta"), sonda(5, "seca"))
 
@@ -1584,16 +1584,16 @@ class ParpadeoLento(unittest.TestCase):
         suena, _, _ = self.tramos((mal, 30), (bien, 30), (mal, 30), (bien, 30), (reabrio, 60), (mal, 30), (bien, 30))
         self.assertEqual([i for i, _, _ in suena], [1, 1])
 
-    def test_una_mas_grave_suena_y_despues_la_menor_vuelve_a_sonar(self):
+    def test_una_mas_grave_suena_y_despues_la_menor_espera_su_hora(self):
         una = estado(ABIERTA, sonda(2, "abierta"), sonda(7, "seca"))
         suena, _, _ = self.tramos((una, 30), (estado(ABIERTA, *self.DOS), 30), (una, 30))
-        self.assertEqual([i for i, _, _ in suena], [2, 12, 2])
+        self.assertEqual([i for i, _, _ in suena], [2, 12])
 
-    def test_como_mucho_dos_veces_en_la_hora_aunque_cada_vez_suene_una_mas_grave(self):
+    def test_como_mucho_una_vez_en_la_hora_aunque_suene_una_mas_grave(self):
         ref = estado(*self.CIERRE, *self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True}))
         una = estado(*self.CIERRE, sonda(2, "abierta"), sonda(7, "seca"))
         suena, _, _ = self.tramos((ref, 30), (una, 30), (ref, 30), (estado(*self.CIERRE, *self.DOS), 30), (ref, 30))
-        self.assertEqual([i for i, _, _ in suena], [3, 13, 3, 1])
+        self.assertEqual([i for i, _, _ in suena], [3, 13, 1])
 
     def test_despues_de_la_fuga_todo_vuelve_a_ser_noticia(self):
         dos = estado(ABIERTA, *self.DOS)
@@ -1885,6 +1885,13 @@ class Revision276(unittest.TestCase):
                     oido = self.oye((estado(CERRADA, valv("cerrando", "sondas"), vis, *sondas), tarda), (cerrado, 120),
                                     previo=self.p, t=self.t)
                     self.assertTrue([x for x in oido if not x[2] and x[1] <= self.t - 120 + 20], oido)
+
+    def test_una_vez_por_hora_es_estricta_aunque_suene_una_mas_grave(self):
+        abierta = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+        dos, una = estado(*abierta, *self.DOS), estado(*abierta, sonda(2, "abierta"), sonda(7, "seca"))
+        bien = estado(*abierta, *self.BIEN)
+        oido = self.oye((una, 30), (dos, 30), (una, 30), (bien, 30), (dos, 30), (una, 30))
+        self.assertEqual([i for i, *_ in oido], [2, 12], oido)
 
 
 if __name__ == "__main__":
