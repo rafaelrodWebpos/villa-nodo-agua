@@ -2,7 +2,9 @@
 """H2 · FR-VIG-09 · el proceso del hub: une `frases_visibilidad` con el broker de la casa. Corre en la Pi.
 
 Se suscribe a lo que el nodo ya publica (FSD §13.1), calcula la frase y la publica en `<base>/hub/frase`
-(retenida, QoS 1). **No publica nada más**: no manda ninguna orden a la válvula ni a la bomba.
+(retenida, QoS 1). Con el mismo proceso, `avisos_hub.py` corre las reglas de aviso y publica `<base>/hub/aviso/<regla>`
+y `<base>/hub/vivo` (A-46). **No publica nada más**: no manda ninguna orden a la válvula ni a la bomba.
+Los avisos van aparte: un error suyo se registra y las frases siguen.
 
   - Sesión persistente (`clean_session=false`, client-id fijo, QoS 1): el broker guarda los eventos mientras esté caído.
   - Al arrancar junta VENTANA_ARRANQUE_S segundos de mensajes, siembra con su propio `hub/frase` retenido y después
@@ -33,13 +35,21 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from diagnostico import frases_visibilidad as fv  # noqa: E402
+try:
+    from diagnostico import avisos_hub
+except Exception as _e:             # una copia incompleta no puede dejar la casa sin las frases
+    avisos_hub = None
+    print(f"sin avisos de nivel y consumo: {type(_e).__name__}: {_e}", flush=True)
 
 VENTANA_ARRANQUE_S = 10     # los retenidos llegan en menos de 1 s; con margen de sobra (regla 7.1)
 TIC_S = 1                   # `evaluar` pide cada 5 s o menos
 ESPERA_MAX_S = 30           # tope entre intentos de conexión
 SUSCRIPCIONES = ["+/+/+/" + t for t in ("hub/frase", "fuga/+", "config/state", "valvula/state", "visibilidad",
-                                        "nivel", "bateria", "red", "evento")]
-_TEMAS = {s[len("+/+/+/"):] for s in SUSCRIPCIONES} - {"fuga/+"}
+                                        "nivel", "bateria", "red", "evento", "medidor", "bomba/state",
+                                        "hub/nivel_invalido", "hub/aviso/+")]
+_TEMAS = {s[len("+/+/+/"):] for s in SUSCRIPCIONES} - {"fuga/+", "hub/aviso/+"}
+_SOLO_AVISOS = ("medidor", "bomba/state")      # y los `hub/aviso/<regla>` propios: las frases no los usan
+NIVEL_INVALIDO = "hub/nivel_invalido"           # {"v": bool}, retenido: lo calcula HA (FR-VIG-07) y es la frase 9 (H3)
 # lo que el nodo tiene retenido y hace falta haber visto para creer que una causa terminó (FR-PUB-02)
 PRUEBA = frozenset(["config/state", "valvula/state", "bateria", "red"] + [f"fuga/{n}" for n in range(1, 9)])
 AVISO_FALTAN_S = 60         # después de esto sin datos completos, se dice en el registro (y cada hora)
@@ -56,7 +66,7 @@ def log(texto):
 def partir(topico):
     """(base, tema) de un tópico de un nodo de agua, o None."""
     p = topico.split("/", 3)
-    if len(p) != 4 or not p[2].startswith("agua-") or not (p[3] in _TEMAS or p[3].startswith("fuga/")):
+    if len(p) != 4 or not p[2].startswith("agua-") or not (p[3] in _TEMAS or p[3].startswith(("fuga/", "hub/aviso/"))):
         return None
     return "/".join(p[:3]), p[3]
 
@@ -65,7 +75,8 @@ class Hub:
     """La lógica, sin red: recibe mensajes y relojes, y llama a `publicar(topico, texto)`."""
 
     def __init__(self, publicar, pared=time.time, mono=time.monotonic, disco=None, repedir=lambda: None,
-                 espera_buena=fv.LECTURA_AVISO_S):
+                 espera_buena=fv.LECTURA_AVISO_S, avisos=None):
+        self.avisos, self._dicho = avisos, {}
         self.publicar, self.pared, self.mono, self.disco, self.repedir = publicar, pared, mono, disco, repedir
         self.espera_buena = espera_buena
         self.nodos = {}             # base → {"estado", "previo", "ultima", "vistos", "por_probar", "avisar"}
@@ -84,6 +95,18 @@ class Hub:
         for base, n in self.nodos.items():
             if n["ultima"] is not None:
                 self.publicar(base + "/hub/frase", json.dumps(n["ultima"]))
+        self._aparte("reconectar")
+
+    def _aparte(self, que, *args):
+        """Llama a los avisos de nivel y consumo. Pase lo que pase ahí, las frases siguen."""
+        if self.avisos is None:
+            return
+        try:
+            getattr(self.avisos, que)(*args)
+        except Exception as e:
+            if self.mono() >= self._dicho.get(que, 0):          # una vez por hora
+                self._dicho[que] = self.mono() + 3600
+                log(f"avisos de nivel y consumo, error en {que}: {type(e).__name__}: {e}")
 
     def al_desconectar(self):
         if self.conectado and self.listo:       # al volver, el broker puede traer retenidos viejos
@@ -110,6 +133,9 @@ class Hub:
             return                              # vacío (retenido borrado) o roto
         if not isinstance(dato, dict):
             return
+        self._aparte("mensaje", *partes, dato, retenido, not self.listo)
+        if partes[1] in _SOLO_AVISOS or partes[1].startswith("hub/aviso/"):
+            return
         if not self.listo:
             self.espera.append((*partes, dato, retenido))
             if partes[1] == "evento":           # paho confirma al volver de aquí: antes, al disco
@@ -133,6 +159,7 @@ class Hub:
         if self.pendientes:                     # ya evaluados: sus causas van en la frase guardada (`activas`)
             self.pendientes = []
             self._guardar()
+        self._aparte("tic", self.conectado)     # al final: primero las frases
 
     def _nodo(self, base):
         return self.nodos.setdefault(base, {"estado": fv.vacio(), "previo": None, "ultima": None,
@@ -144,6 +171,7 @@ class Hub:
         self.guardado["frases"].pop(base, None)
         self.pendientes = [x for x in self.pendientes if x[0] != base]
         self._guardar()
+        self._aparte("olvidar", base)
         log(f"{base}: olvidado")
 
     def _arrancar(self):
@@ -166,15 +194,21 @@ class Hub:
         cola = [(b, t, d, r) for b, t, d, r in self.espera if t != "hub/frase"]
         ya = [[b, t, d] for b, t, d, _ in cola]
         viejos = [(b, t, d, False) for b, t, d in self.pendientes if [b, t, d] not in ya]
-        for base, tema, dato, retenido in viejos + cola:
+        for base, tema, dato, retenido in _en_orden(viejos + cola):
             self._aplicar(base, tema, dato, retenido)
         self.espera, self.listo = [], True
+        self._aparte("reconectar")
         log(f"hub listo: {len(self.nodos)} nodo(s) de agua")
 
     def _aplicar(self, base, tema, dato, retenido):
         n = self._nodo(base)
         try:
-            n["estado"] = fv.aplicar(n["estado"], tema, dato)
+            if tema == NIVEL_INVALIDO:
+                if not isinstance(dato.get("v"), bool):
+                    return
+                n["estado"] = fv.aplicar(n["estado"], "nivel_invalido", dato)
+            else:
+                n["estado"] = fv.aplicar(n["estado"], tema, dato)
             if not (retenido and n["rancio"]):
                 n["vistos"].add(tema)
             if tema == "nivel" and not retenido:     # QoS 0: nunca viene de la cola
@@ -191,7 +225,8 @@ class Hub:
             n["previo"] = {**n["previo"], "lee_desde": None}
         salida, previo = fv.evaluar(n["estado"], n["previo"], self.pared(), mono=self.mono(), espera_buena=self.espera_buena)
         if n["por_probar"]:
-            faltan = PRUEBA - n["vistos"]
+            pide = PRUEBA | {NIVEL_INVALIDO} if n["previo"]["id"] == 9 else PRUEBA      # la 9 solo la termina quien la dijo
+            faltan = pide - n["vistos"]
             if not faltan:
                 n["por_probar"] = False
             else:
@@ -243,6 +278,20 @@ class Hub:
             os.replace(self.disco + ".tmp", self.disco)
         except (OSError, ValueError, TypeError) as e:      # disco lleno o de solo lectura: los avisos siguen
             log(f"no pude guardar el estado: {type(e).__name__}")
+
+
+def _en_orden(cola):
+    """Punto 25: lo de la cola del broker que es más viejo (`ts`) que un retenido del mismo nodo se aplica antes que él,
+    aunque llegue después. Lo demás, y lo que no trae hora, queda en el orden de llegada."""
+    out = []
+    for x in cola:
+        base, _, dato, retenido = x
+        i = len(out)
+        if not retenido and type(dato.get("ts")) in (int, float):
+            i = next((k for k, (b, _, d, r) in enumerate(out) if r and b == base and type(d.get("ts")) in (int, float)
+                      and d["ts"] >= dato["ts"]), i)
+        out.insert(i, x)
+    return out
 
 
 def _sospechar(n):
@@ -354,6 +403,33 @@ def espera_buena(entorno):
     return fv.LECTURA_AVISO_S
 
 
+def reglas_apagadas(entorno):
+    """HUB_<REGLA>=1 la enciende y =0 la apaga; sin variable, o con otro valor, queda como de fábrica."""
+    out = []
+    for regla in avisos_hub.REGLAS:
+        nombre, fabrica = f"HUB_{regla.upper()}", "0" if regla in avisos_hub.APAGADAS else "1"
+        valor = entorno.get(nombre) or fabrica
+        if valor not in ("0", "1"):
+            log(f"{nombre} no vale (0 o 1): uso {fabrica}")
+            valor = fabrica
+        if valor == "0":
+            out.append(regla)
+    return out
+
+
+def crear_avisos(publicar, entorno):
+    """Los avisos de nivel y consumo, o None si no se pueden montar: las frases salen igual."""
+    if avisos_hub is None:
+        return None
+    try:
+        disco = archivo_estado(entorno)
+        return avisos_hub.Avisos(publicar, os.path.dirname(os.path.abspath(disco)) if disco else None,
+                                 apagadas=reglas_apagadas(entorno), log=log)
+    except Exception as e:
+        log(f"sin avisos de nivel y consumo: {type(e).__name__}: {e}")
+        return None
+
+
 def cliente_mqtt(hub_publicar_en, entorno):
     """Cliente paho (1.6 o 2.x) con sesión persistente; devuelve (cliente, hub)."""
     import paho.mqtt.client as mqtt
@@ -367,8 +443,11 @@ def cliente_mqtt(hub_publicar_en, entorno):
     if entorno.get("HUB_MQTT_CA"):
         c.tls_set(ca_certs=entorno["HUB_MQTT_CA"])
     todo = [(s, 1) for s in SUSCRIPCIONES]
-    hub = hub_publicar_en(lambda t, m: c.publish(t, m, qos=1, retain=True), disco=archivo_estado(entorno),
-                          repedir=lambda: c.subscribe(todo), espera_buena=espera_buena(entorno))
+
+    def publicar(t, m):
+        c.publish(t, m, qos=1, retain=True)
+    hub = hub_publicar_en(publicar, disco=archivo_estado(entorno), repedir=lambda: c.subscribe(todo),
+                          espera_buena=espera_buena(entorno), avisos=crear_avisos(publicar, entorno))
     if not hub.disco:
         log("sin STATE_DIRECTORY: no se guarda nada en disco")
 
@@ -428,6 +507,7 @@ def main(entorno=os.environ):
                 log(f"error al evaluar: {type(e).__name__}: {e}")
                 raise                           # systemd lo levanta de nuevo y vuelve a sembrar
             avisar_systemd("WATCHDOG=1")
+    hub._aparte("cerrar")
     cliente.disconnect()
 
 

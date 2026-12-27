@@ -624,5 +624,62 @@ class Systemd(unittest.TestCase):
                 del os.environ["NOTIFY_SOCKET"]
 
 
+class NivelInvalido(unittest.TestCase):
+    """H3: `hub/nivel_invalido` retenido (lo calcula HA) da la frase 9, y un reinicio del hub no la pierde ni la termina."""
+    MAL, BIEN = ("hub/nivel_invalido", {"v": True}), ("hub/nivel_invalido", {"v": False})
+
+    def con_la_9(self):
+        b = Banco().arrancado(*SECO, self.MAL, retenido=True)
+        b.pasan(30)
+        self.assertEqual([x["id"] for _, x in b.salidas], [9])
+        return b
+
+    def test_sale_y_termina(self):
+        b = self.con_la_9()
+        b.llega(*self.BIEN)
+        b.pasan(30)
+        self.assertIsNone(b.salidas[-1][1]["id"])
+
+    def test_reinicio_sin_el_retenido_no_da_un_fin(self):
+        vieja = self.con_la_9().salidas[-1][1]
+        for retenidos, fin in (((), False), ((self.MAL,), False), ((self.BIEN,), True)):
+            c = Banco().arrancado(*SECO, ("hub/frase", vieja), *retenidos)
+            c.pasan(120)
+            self.assertEqual(None in [x["id"] for _, x in c.salidas], fin, retenidos)
+
+    def test_un_valor_raro_no_cuenta(self):
+        for v in ("false", 1, None, [1]):
+            b = Banco().arrancado(*SECO, ("hub/nivel_invalido", {"v": v}))
+            b.pasan(60)
+            self.assertEqual(b.salidas, [], v)
+
+
+class ColaYRetenidos(unittest.TestCase):
+    """Punto 25: el broker puede entregar un retenido antes que lo que tenía en la cola."""
+    VIS = {"vref": "ok", "lector": "ok", "ciego": False}
+
+    def test_lo_viejo_de_la_cola_no_pisa_al_retenido(self):
+        b = Banco()
+        b.hub.al_suscribir()
+        for tema, dato in SECO:
+            b.llega(tema, dato, retenido=True)
+        b.llega("visibilidad", {**self.VIS, "ts": 200}, retenido=True)
+        b.llega("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno", "bloqueo_fuga": False, "ts": 200}, retenido=True)
+        b.llega("evento", {"tipo": "falla_vref", "ts": 100})
+        b.llega("valvula/state", {**FUGA[1], "ts": 100})
+        b.pasan(60)
+        self.assertEqual(b.salidas, [])
+
+    def test_lo_nuevo_que_llega_en_vivo_si_manda(self):
+        b = Banco()
+        b.hub.al_suscribir()
+        for tema, dato in SECO:
+            b.llega(tema, dato, retenido=True)
+        b.llega("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno", "bloqueo_fuga": False, "ts": 200}, retenido=True)
+        b.llega("valvula/state", {**FUGA[1], "ts": 201})
+        b.pasan(60)
+        self.assertEqual(b.salidas[-1][1]["id"], 7)
+
+
 if __name__ == "__main__":
     unittest.main()

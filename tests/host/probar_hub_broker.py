@@ -2,7 +2,7 @@
 
 Se ejecuta donde haya `mosquitto`, `mosquitto_pub`, `mosquitto_sub`, paho-mqtt y PyYAML, por ejemplo en un contenedor sin red:
     python3 tests/host/probar_hub_broker.py
-Tarda dos minutos y medio.
+Tarda unos cuatro minutos.
 """
 import json
 import os
@@ -27,6 +27,12 @@ def pub(tema, dato, retener):
 def frase(espera=2):
     """El `hub/frase` retenido del broker, o None."""
     r = subprocess.run(["mosquitto_sub", "-p", PUERTO, "-t", f"{B}/hub/frase", "-C", "1", "-W", str(espera)],
+                       capture_output=True, text=True)
+    return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def retenido(tema, espera=2):
+    r = subprocess.run(["mosquitto_sub", "-p", PUERTO, "-t", f"{B}/{tema}", "-C", "1", "-W", str(espera)],
                        capture_output=True, text=True)
     return json.loads(r.stdout) if r.stdout.strip() else None
 
@@ -96,12 +102,31 @@ def main():
         for p in procesos:                           # corte de luz: caen juntos y el broker vuelve vacío
             p.kill()
             p.wait(10)
-        arrancar(broker)
+        m = arrancar(broker)
         h = arrancar(hub)
         time.sleep(40)
         ahora_ = frase()
         assert (ahora_["id"], ahora_["episodio"]) == (antes["id"], antes["episodio"]), (antes, ahora_)
         print("5. corte de luz con el broker vacío: ni fin falso ni aviso nuevo: bien")
+
+        aviso = {"aviso": "nivel_atascado", "episodio": 1_700_000_000_000, "t": 1_700_000_000, "evidencia": {}}
+        h.terminate()
+        assert h.wait(10) == 0
+        pub("hub/aviso/nivel_atascado", aviso, True)
+        h = arrancar(hub)
+        time.sleep(15)
+        vivo = retenido("hub/vivo")
+        assert abs(vivo["t"] - time.time()) < 60 and vivo["disco"] == "ok", vivo
+        assert vivo["reglas"] == {"nivel_atascado": "ok", "nivel_deriva": "apagada", "nivel_baja_sin_causa": "apagada",
+                                  "consumo_nocturno": "apagada"}, vivo
+        m.kill()                                     # vuelve sin retenidos: no guarda nada en disco
+        m.wait(10)
+        arrancar(broker)
+        time.sleep(45)
+        assert retenido("hub/aviso/nivel_atascado") == aviso
+        time.sleep(35)
+        assert retenido("hub/vivo")["t"] > vivo["t"]
+        print("5b. latido con las reglas, y el broker vacío recupera el aviso con el mismo episodio: bien")
 
         texto = b"\n".join(textos)
         assert b"READY=1" in texto and texto.count(b"WATCHDOG=1") > 30, texto[:200]

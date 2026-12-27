@@ -1,8 +1,8 @@
 """A-05 · avisos de lectura del hub: `nivel_atascado` y `nivel_deriva` (FSD §13.1, FR-VIG-08).
 
-Solo host y biblioteca estándar: sin red ni hardware; todavía no está conectado a la Pi. Se llama cada hora (o
-menos) con el historial de señales y devuelve los avisos nuevos y el estado de los episodios, que el que llama
-guarda tal cual (un dict con solo números, textos y booleanos) y devuelve en la vuelta siguiente.
+Solo host y biblioteca estándar: sin red ni hardware. Lo llama el hub (avisos_hub.py) cada minuto con el
+historial de señales y devuelve los avisos nuevos y el estado de los episodios, que el que llama guarda tal cual (un
+dict con solo números, textos y booleanos) y devuelve en la vuelta siguiente.
 
 Historial: lista de muestras {"t": segundos, "senal": nombre, "valor": ...} como en motor.py:
   nivel_cm, medidor_gal          lo que publica el nodo (`nivel` con valido=true, `medidor.total_gal`)
@@ -58,20 +58,23 @@ def _detecciones(procedimientos=None):
     return {aviso: {**por_codigo[cod]["deteccion"], **extra} for aviso, (cod, extra, _) in AVISOS.items()}
 
 
-def condicion(historial, ahora, procedimientos=None):
-    """{aviso: evidencia o None}: si la condición de cada aviso se cumple AHORA (sin episodios)."""
+def condicion(historial, ahora, procedimientos=None, solo=None):
+    """{aviso: evidencia o None}: si la condición de cada aviso (o de `solo` uno) se cumple AHORA (sin episodios)."""
     out = {}
     for aviso, det in _detecciones(procedimientos).items():
+        if solo not in (None, aviso):
+            continue
         r = motor._REGLAS[det["regla"]](historial, det, ahora)
         out[aviso] = r["evidencia"] if r else None
     return out
 
 
-def evaluar(historial, ahora, estado=None, procedimientos=None):
-    """(avisos, estado_nuevo). Un aviso {aviso, t, evidencia} sale solo al empezar un episodio."""
+def evaluar(historial, ahora, estado=None, procedimientos=None, solo=None):
+    """(avisos, estado_nuevo). Un aviso {aviso, t, evidencia} sale solo al empezar un episodio. `solo`: el nombre de un aviso,
+    para que el hub llame a cada uno aparte (A-46)."""
     estado = {k: dict(v) for k, v in (estado or {}).items()}
     avisos = []
-    for aviso, ev in condicion(historial, ahora, procedimientos).items():
+    for aviso, ev in condicion(historial, ahora, procedimientos, solo).items():
         ep = estado.setdefault(aviso, {"activo": False, "libre_desde": None})
         fin = AVISOS[aviso][2]
         if ev is not None:
