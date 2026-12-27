@@ -95,9 +95,28 @@ la red.
 
 ### B.2 · Para §11 (confirmar y volver atrás)
 
-- **FR-OTA-A2, texto ampliado:** una imagen nueva deberá marcarse como válida solo cuando, en su primer arranque, haya
-  restaurado los bloqueos de FR-PER-02 **y** alcanzado OPERATIVO. Si no lo logra en **300 s** (heredado de FR-OTA-07), deberá
-  volver a la imagen anterior.
+Decidido por el propietario (27-dic 7:52 p. m.: 1A, 2B, 3B).
+
+- **FR-OTA-A2, texto ampliado** [Must] [user]: una imagen nueva deberá marcarse como válida solo cuando, en su primer arranque,
+  haya restaurado los bloqueos de FR-PER-02, **o arrancado por FR-PER-04 con su `falla_nvs`**, y además lleve el tiempo de
+  «bien seguido» en OPERATIVO que usa seguridad (FR-OTA-S3/S5, P24).
+- **FR-OTA-A4** [Must] [user]: si no lo logra en **30 min** desde su primer arranque, deberá volver a la imagen anterior. Para
+  el nodo de agua sustituye el plazo de 300 s heredado de clima:FR-OTA-07; clima no cambia.
+- **FR-OTA-A5** [Must] [user]: si al cumplirse el plazo la válvula está en movimiento, el reinicio deberá esperar a que
+  termine, con un tope de **5 min**.
+- **FR-OTA-A6** [Must] [user]: una NVS dañada no causa por sí sola la vuelta atrás: la imagen se acepta y se avisa
+  (`falla_nvs`), con el permiso de bomba cortado y la vigilancia de fugas activa (FR-PER-04).
+- **FR-OTA-A7** [Must] [derived]: una imagen nueva que **no sabe leer** la NVS que dejó la anterior es un defecto de la imagen:
+  deberá volver atrás, y mientras esté sin confirmar no deberá borrar la NVS. Cómo se distingue de una NVS dañada: se escribe
+  con el código del PR 3.
+
+| ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
+|---|---|---|---|---|
+| FR-OTA-A2 | Imagen de prueba que no restaura los bloqueos | Vuelve a la anterior | Imagen marcada válida | host y bench |
+| FR-OTA-A4 | Imagen que no llega a OPERATIVO (Wi-Fi guardado perdido) | A los 30 min vuelve; a los 29 min, no | Seguir sin confirmar | host y bench |
+| FR-OTA-A5 | Plazo cumplido con la válvula cerrando | Reinicia al terminar, o a los 5 min | Cierre cortado antes del tope | host |
+| FR-OTA-A6 | NVS dañada al estrenar, llega a OPERATIVO | Imagen válida y `falla_nvs` | Vuelta atrás solo por la NVS | host |
+| FR-OTA-A7 | NVS con un formato que la imagen nueva no sabe leer | Vuelve a la anterior con la NVS intacta | NVS borrada; imagen válida | host |
 
 ### B.3 · Para §11 (fuga durante la descarga)
 
@@ -108,15 +127,3 @@ la red.
 | ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
 |---|---|---|---|---|
 | FR-OTA-A3 | Descarga en curso; mojar una sonda | Orden de cerrar en ≤ 1,5 s; `ota`=`rechazado:ocupado`; sigue la imagen actual | Reinicio; imagen nueva arrancable | host y bench |
-| FR-OTA-A2 | Imagen de prueba que no alcanza OPERATIVO | A los 300 s vuelve a la anterior | Imagen marcada válida | host y bench |
-
-### B.4 · Reglas que el FSD no tiene y que hay que decidir
-
-Las tres esperan decisión del propietario (se las lleva el PM). El PR 3 no programa ninguna.
-
-1. **Vuelta atrás con la válvula en movimiento.** El reinicio de los 300 s podría cortar un cierre. Propuesta: esperar a que la
-   válvula termine (tope 5 min) y entonces reiniciar. Una sonda mojada no frena la vuelta atrás: los bloqueos se guardan.
-2. **¿300 s bastan si el broker está caído?** Con la regla heredada, una imagen buena vuelve atrás si la Pi está apagada justo
-   después de la OTA. Propuesta: dejarlo así (es el lado seguro) y avisarlo en el manual de la OTA. Seguridad usa otra regla
-   (120 s bien seguidos, tope 30 min).
-3. **«Restaurar los bloqueos» cuando la NVS está dañada** (`falla_nvs`). Propuesta: no confirmar; volver atrás.
