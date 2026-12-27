@@ -240,7 +240,7 @@ void cor_guardada(corte_t *c, uint32_t t_s, bool ok)
     c->sec++;
     c->ya = c->cambio = false;
     c->cm_guardado = c->cm;
-    c->guardada_s = c->reloj_s = t_s;
+    c->guardada_s = t_s;                                 /* `reloj_s` no: con caudal seguido no se guardaría lo que falta de las 24 h */
     c->hay_guardada = c->hay_reloj = c->reloj_vivo = true;   /* recién escrita, el tiempo pasado es 0 */
 }
 

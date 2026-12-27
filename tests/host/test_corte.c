@@ -154,6 +154,11 @@ static void lecturas(void)
     /* con el nivel recién caído (≤ 5 min) un relleno no corta; pasados, sí (P58 b) */
     nuevo(5); { double cm = 100; for (int s = 0; s < 3000; s++) { cm += 0.004; N.cm = cm; paso(s % 60 == 0); } N.cm = SIN; esperar(290); OK(N.cortes == 0, "hueco corto"); }
     agua(5, 1); esperar(20); OK(N.cortes == 1 && !N.ult.por_nivel, "hueco largo: sigue el medidor solo");
+    /* tras un hueco largo no valen las lecturas de antes: el nivel volvió 20 cm más bajo, y eso no es consumo de la ventana */
+    for (uint32_t f = 0; f < 60; f += 5) { nuevo(5); N.cm = SIN; esperar(360 + f); N.cm = 80; esperar(3 * H); OK(N.cortes == 0, "lecturas de antes del hueco (%u)", (unsigned)f); }
+    /* con una lectura buena cada 4 min no hay hueco, pero la primera mediana solo vale para los tramos de los últimos 5 min */
+    nuevo(5); N.tam = 0; N.hay_r = false; cortar_corriente(0); for (int k = 0; k < 25; k++) { N.cm = SIN; esperar(239); N.cm = 100; paso(0); }
+    esperar(120); mover(86, 600); esperar(60); OK(N.cortes == 0, "la primera mediana llegó a tramos de hace más de 5 min");
     /* sensor que aparece después de la primera cuenta */
     nuevo(5); cortar_corriente(0); N.cm = SIN; esperar(100); N.cm = 100; esperar(100); mover(86, 1800); esperar(90); OK(N.cortes == 1, "nivel que llega tarde");
 }
@@ -220,6 +225,14 @@ static void gracia(void)
     OK(N.cortes == 1, "reinicios tras las 24 h: %d", N.cortes);
     nuevo(5); agua(51, 1); esperar(2); cor_rearmar_persona(&N.c, N.t); paso(0); cortar_corriente(0); OK(N.c.gracia, "un reinicio enseguida la perdió");
     esperar(24 * H + 2 - (N.t - 5)); OK(!N.c.gracia, "no acabó"); cortar_corriente(0); OK(!N.c.gracia, "reinicio a los 2 s de acabar");
+    /* con caudal seguido, un reinicio (o uno cada 20 h) no las da otra vez (auditoría de #281, M1) */
+    for (int k = 0; k < 3; k++) {
+        nuevo(5); agua(51, 1); esperar(2); cor_rearmar_persona(&N.c, N.t); N.cortes = 0; uint32_t min = 0;
+        if (k) for (; min < 20 * 60; min++) agua(1, 60);
+        if (k) { OK(N.r.gracia_s <= 4 * H + 60, "caudal seguido: en la NVS faltan %u s", (unsigned)N.r.gracia_s); cortar_corriente(0); }
+        for (; min < 60 * 60 && !N.cortes; min++) { agua(1, 60); if (k == 2 && min % (20 * 60) == 0) cortar_corriente(0); }
+        OK(N.cortes == 1 && min >= 24 * 60 + 50 && min <= 24 * 60 + 54, "caudal seguido, caso %d: corta a los %u min", k, (unsigned)min);
+    }
     /* otra pulsación no las alarga */
     nuevo(5); agua(51, 1); esperar(2); cor_rearmar_persona(&N.c, N.t); uint32_t fin = N.c.gracia_fin_s; esperar(100); cor_rearmar_persona(&N.c, N.t); OK(N.c.gracia_fin_s == fin, "la pulsación la alargó");
     /* con la casa abierta no hay 24 h */
@@ -238,6 +251,13 @@ static void reinicios(void)
     nuevo(5); mover(93, 1800); esperar(61); cortar_corriente(0); mover(86, 1800); esperar(120); OK(N.cortes == 1 && N.ult.por_nivel, "bajada partida por un reinicio");
     /* hueco largo del nivel antes del reinicio */
     nuevo(5); mover(94, 600); { double cm = N.cm; N.cm = SIN; esperar(400); N.cm = cm; } esperar(130); cortar_corriente(0); mover(86, 1200); esperar(100); OK(N.cortes == 0, "el reinicio borró el hueco");
+    /* una hora sin gasto antes del reinicio también cuenta para el hueco: a las 2 h del hueco el nivel vuelve a servir */
+    nuevo(5); N.cm = SIN; esperar(360); N.cm = 100; esperar(600); paso(1); esperar(H); cortar_corriente(0); esperar(56 * 60); mover(86, 300); esperar(90);
+    OK(N.cortes == 1 && N.ult.por_nivel, "el hueco rejuveneció con el reinicio: %d", N.cortes);
+    /* y para el plazo de 24 h entre avisos */
+    nuevo(5); casa(false); agua(60, 5); esperar(10 * H); cortar_corriente(0); esperar(15 * H); agua(60, 5); esperar(2); OK(N.avisos == 2, "el aviso rejuveneció con el reinicio: %d", N.avisos);
+    /* dos reinicios sin gasto ni nivel entre medias: las 3 h entre los dos cuentan */
+    nuevo(5); N.cm = SIN; agua(40, 5); esperar(61); cortar_corriente(0); esperar(3 * H); cortar_corriente(0); agua(11, 5); esperar(2); OK(N.cortes == 0, "tras dos reinicios contó lo de hace 3 h");
     /* la cuenta en cero también se guarda */
     nuevo(5); casa(false); agua(49, 1); casa(true); paso(0); cortar_corriente(0); agua(10, 5); OK(N.cortes == 0, "el cero no se guardó");
     /* sin luz entre las dos escrituras: el reloj es de una ventana anterior y no vale */
