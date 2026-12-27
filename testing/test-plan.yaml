@@ -3924,6 +3924,19 @@ tests:
     evidence: test-results/20261205T230355Z-5562e9c/
     observed: >
       campo sntp_host vacío por defecto; 192.0.2.300 da error solo en sntp_host, sin «probando»; vacío aceptado; sin escritura de NVS
+  - id: TC-TERM-01
+    # H-122 (Rafael, 27-dic-2026), A-48
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 4
+    tier: manual
+    nivel: critico
+    verifies: [NFR-WDT-01]
+    needs: []
+    expect: '4 h en caja cerrada (la caja definitiva, tapa puesta), con el nodo trabajando y la temperatura registrada (dentro de la caja y del ambiente) → registro de las 4 h sin huecos ni reinicios del nodo. Temperatura máxima admitida, puntos de medida y cadencia: por medir y por fijar (hojas de datos de las piezas de la caja). No debe: darse por cumplida sin el registro'
+    impl: null
+    status: not_run
 
 tier_checks:
   host: "ci.yml/host-tests (ctest: tier_smoke + los TC-* host heredados)"
