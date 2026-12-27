@@ -29,6 +29,8 @@ import socket
 import sys
 import time
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from diagnostico import frases_visibilidad as fv  # noqa: E402
 
@@ -307,6 +309,21 @@ def _sin_buena_noticia(n, salida, previo):
     return {**anterior, "activas": activas}, {**viejo, "activas": activas}
 
 
+def comprobar_textos(ruta=None):
+    """Al arrancar: el yaml trae las 13 frases y la buena noticia; si no, el hub no arranca y dice qué falta (B4)."""
+    try:
+        faltan = [str(i) for i in sorted(set(range(1, 14)) - set(fv.frases(ruta)))]
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, yaml.YAMLError) as e:
+        raise SystemExit(f"avisos_texto.yaml no se puede leer ({type(e).__name__}): copiar el de esta versión del repo")
+    try:
+        if not isinstance(fv.buena_noticia(ruta), str):
+            faltan.append("buena_noticia")
+    except (KeyError, TypeError):
+        faltan.append("buena_noticia")
+    if faltan:
+        raise SystemExit(f"avisos_texto.yaml está viejo o incompleto, faltan: {', '.join(faltan)}. Copiar el de esta versión del repo")
+
+
 def avisar_systemd(texto):
     destino = os.environ.get("NOTIFY_SOCKET")
     if not destino:
@@ -377,6 +394,7 @@ def cliente_mqtt(hub_publicar_en, entorno):
 
 
 def main(entorno=os.environ):
+    comprobar_textos()
     cliente, hub = cliente_mqtt(Hub, entorno)
     host, puerto = entorno.get("HUB_MQTT_HOST") or "127.0.0.1", int(entorno.get("HUB_MQTT_PUERTO") or 1883)
     seguir = [True]

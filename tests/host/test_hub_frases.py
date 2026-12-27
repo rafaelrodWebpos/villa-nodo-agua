@@ -2,7 +2,11 @@
 import json
 import pathlib
 import sys
+import os
+import tempfile
 import unittest
+
+import yaml
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
@@ -504,6 +508,23 @@ class NoticiaPendiente(unittest.TestCase):
             b.llega("nivel", {"valido": True})
             b.pasan(60)
         self.assertEqual([o for _, o in b.salidas if o.get("aviso") and not o["callada"]], [])
+
+
+class Textos(unittest.TestCase):
+    """B4: un avisos_texto.yaml viejo tumba el hub al arrancar, con un mensaje claro, no diez minutos después."""
+    def test_falta_una_frase_o_la_buena_noticia(self):
+        with open(fv._TEXTOS, encoding="utf-8") as f:
+            bueno = yaml.safe_load(f)
+        h.comprobar_textos()
+        for malo, pista in (({k: v for k, v in bueno.items() if k != "buena_noticia"}, "buena_noticia"),
+                            ({**bueno, "frases_visibilidad": bueno["frases_visibilidad"][:-1]}, "13")):
+            with tempfile.TemporaryDirectory() as d:
+                ruta = os.path.join(d, "t.yaml")
+                with open(ruta, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(malo, f, allow_unicode=True)
+                with self.assertRaises(SystemExit) as e:
+                    h.comprobar_textos(ruta)
+                self.assertIn(pista, str(e.exception))
 
 
 class Disco(unittest.TestCase):
