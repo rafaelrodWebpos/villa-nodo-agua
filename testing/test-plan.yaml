@@ -841,6 +841,8 @@ tests:
       el código y la primera causa de su procedimiento
     impl: "scripts/bench/diagnostico.sh todo (tests/bench/diagnostico_banco.py + scripts/diagnostico/verificar_banco.py)"
     status: not_run
+    # 27-dic-2026, NIV-04 repetido con 0.0.0-ddc93aa-bench: PASA (test-results/fisicas/20261227T113157-2655354_TC-DIAG-B1.NIV-04.log y
+    #  test-results/diagnostico/20261227T153559Z-TB-DIAG-NIV-04-444e480.json). El status del test no cambia (faltan casos).
     xfail: {strict: true, reason: "sin banco hoy (16-dic): se corre con Rafael en casa; escrita y sin correr (A-34 F1)"}
     # Estado por caso al 22-dic-2026 (el status del test NO cambia: faltan casos). Solo cuenta lo que respalda un historial con id_corrida:
     #  - NIV-05 RESPALDADO: PASA con aire el 18-dic (1f9b1cc, test-results/diagnostico/20261219T031628Z-TB-DIAG-NIV-05-1f9b1cc.json)
@@ -879,6 +881,11 @@ tests:
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
     impl: "scripts/bench/candados.py abrir TC-VAL-B2.bateria, TC-VAL-B2.sondas y TC-VAL-B2.palanca (tests/bench/protoboard_agua.py::prueba_final_perdido y ::prueba_palanca; host: tests/host/test_protoboard_agua.py y test_proteccion final_perdido)"   # variante B (puente G→GPIO 6 de la ES32-A)
     status: not_run
+    # 27-dic-2026, firmware 0.0.0-ddc93aa-bench: pasan (a) batería, (a) sondas y (b) la lógica de la palanca.
+    #  - batería: test-results/fisicas/20261227T103540-2645081_TC-VAL-B2.bateria.log y test-results/protoboard/20261227T143745Z-final_perdido-ef99351.log (causa a 50,6 s de 60; cierre a 90,13 s)
+    #  - sondas: test-results/fisicas/20261227T104936-2651541_TC-VAL-B2.sondas.log y test-results/protoboard/20261227T150013Z-final_perdido-444e480.log (cierre a 89,97 s)
+    #  - palanca, lógica: test-results/fisicas/20261227T111004-2653127_TC-VAL-B2.palanca.log y test-results/protoboard/20261227T151431Z-palanca-444e480.log
+    #  El status NO cambia: el expect (b) pide la palanca DE VERDAD, que sigue SIN PROBAR (válvula de la villa).
     # Corregido el 26-dic-2026 (A-42): decía «successful» y solo se había corrido una de las tres partes en el banco.
     #  - (a) sondas: PASA el 18-dic (corrida 4, abajo). Se repite una vez con el firmware candidato: cambió el código de válvula y protección.
     #  - (a) batería: NUNCA corrida en el banco (solo en host).
@@ -1154,7 +1161,10 @@ tests:
     impl: "scripts/bench/candados.py abrir TC-PUB-A7 (tests/bench/protoboard_agua.py::prueba_pub_a7; host: tests/host/test_protoboard_agua.py)"
     # 26-dic-2026: el freno es un puente TCP dentro del programa (decisión 1A del propietario): vive solo mientras mide, no instala
     # nada, no toca el cortafuegos ni el broker. Se frena unos 16 s en vez de 8: la falla de sonda tarda 5 s (FR-SON-02).
-    status: not_run
+    status: successful
+    date: 2026-12-27
+    commit: 745b414   # herramienta; firmware 0.0.0-ddc93aa-bench
+    evidence: test-results/protoboard/20261227T160156Z-pub_a7-745b414.log   # ficha: test-results/fisicas/20261227T115722-2661968_TC-PUB-A7.log. El primer intento (9:53 a. m.) no midió.
   - id: TC-FUG-A9
     shape: workflow
     kind: standard
@@ -2496,7 +2506,12 @@ tests:
       `abrir` no abre y el rearme a distancia lo quita. Los pulsos de FR-MED-11 no se repiten en banco: los cubre el host y la
       ruta del pulso ya pasó con el medidor real (19-dic).
     impl: "testing/pruebas-fisicas/TC-MED-C15.yaml"
-    status: not_run
+    status: successful
+    date: 2026-12-27
+    commit: 745b414   # herramienta; firmware 0.0.0-ddc93aa-bench
+    evidence: test-results/protoboard/20261227T154419Z-consumo_nivel-745b414.log   # y test-results/protoboard/20261227T155158Z-consumo_despues-745b414.log; ficha: test-results/fisicas/20261227T114206-2660760_TC-MED-C15.log
+    # El primer intento (11:20 a. m.) dio FALLA por la herramienta (flotador sin agua, #298). Usa valores de prueba (factor y
+    # umbral de banco): no cierra E-AGU-02.
   - id: TC-MED-C16
     shape: workflow
     kind: standard

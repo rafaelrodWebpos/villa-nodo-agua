@@ -1,0 +1,8 @@
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === consumo_despues ===
+..[   11.5 s] orden valvula/set {"accion": "abrir", "motivo": "manual"}
+...[   38.5 s] orden medidor/set {"accion": "rearmar_consumo"}
+[   50.5 s] orden config/set {"param": "consumo_corte_gal", "v": 50}
+[   62.7 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 0}
+[   63.7 s] === resultado ===
+[   63.7 s] consumo_despues: PASA

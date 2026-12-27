@@ -1,0 +1,6 @@
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === puerto_a7 ===
+[    0.0 s] puerto 18830 de la Pi: cerrado, nadie escucha
+[    0.0 s] === resultado ===
+[    0.0 s] puerto_a7: PASA

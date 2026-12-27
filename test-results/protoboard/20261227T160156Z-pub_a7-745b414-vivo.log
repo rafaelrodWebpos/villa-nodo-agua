@@ -1,0 +1,10 @@
+[    1.0 s] firmware de la ES32-A: NO LEÍDO (sin status retenido) (status: -)
+[    1.0 s] === pub_a7 ===
+[    1.0 s] puente abierto; esperando a la ES32-A (hasta 300 s)
+[    7.4 s] el canal D manda sobre las sondas: fallaron [7, 8] y volvieron a «seca»
+..[   11.4 s] red frenada: sondas en corto y otra vez secas
+...[   26.4 s] red suelta tras 16.0 s
+.[   32.5 s] cambiaron con la red frenada: ['fuga/1', 'fuga/2', 'fuga/3', 'fuga/4', 'fuga/5', 'fuga/6', 'fuga/7', 'fuga/8'] y visibilidad; conexiones al puente: 1 (la misma)
+..[   47.7 s] puente cerrado; puerto de la Pi: cerrado
+[   47.7 s] === resultado ===
+[   47.7 s] pub_a7: PASA

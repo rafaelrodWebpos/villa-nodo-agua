@@ -1,0 +1,6 @@
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === vbat_leida ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[   53.9 s] la ES32-A lee 12.80 V de batería
+[   53.9 s] === resultado ===
+[   53.9 s] vbat_leida: PASA

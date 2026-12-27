@@ -1,0 +1,109 @@
+=== TC-MED-C15 · Con la casa cerrada, si la cisterna baja de golpe el nodo corta el agua y el corte aguanta un reinicio ===
+Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1 · 11:20 a. m.
+  Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1.
+  Sin manos: no se mueve ningún cable. Dura unos 15 minutos.
+  El programa simula el nivel de la cisterna con la placa roja. Primero una bajada de 10 segundos, que no debe cortar; luego una que se queda, que sí.
+  Después reinicia la ES32-A, comprueba que el corte sigue puesto, lo rearma a distancia y deja la configuración de fábrica.
+  Va la última de la pasada: sin finales de carrera la válvula puede quedar en falla.
+  Cómo queda al terminar: sin corte y con la configuración de fábrica; la válvula puede quedar en «falla» (sin finales no llega al extremo) y la bomba cortada.
+  Qué lo devuelve a normal: `scripts/bench/dejar_operativo.sh`, que borra la memoria de la ES32-A y la configura de nuevo; lo hace sola la siguiente ficha. No hay que tocar nada.
+Pasos con tus manos: 0. No tienes que tocar nada.
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+   Enter a las 2026-12-27T11:20:28-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_fija --vbat-dac B
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA
+registro: test-results/protoboard/20261227T152028Z-vbat_fija-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 11:20:29 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 61.95s (0:01:01)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_leida --vbat-dac B
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === vbat_leida ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[   54.9 s] la ES32-A lee 12.85 V de batería
+[   54.9 s] === resultado ===
+[   54.9 s] vbat_leida: PASA
+registro: test-results/protoboard/20261227T152135Z-vbat_leida-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh leer_dac
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 80 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA
+registro: test-results/protoboard/20261227T152231Z-leer_dac-444e480.log
+PASA
+Firmware leído del nodo: 0.0.0-ddc93aa-bench
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh consumo_nivel
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === consumo_nivel ===
+[   68.9 s] orden config/set {"param": "casa_cerrada", "v": true}
+[   80.9 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 10}
+[   92.9 s] orden config/set {"param": "consumo_corte_gal", "v": 20}
+[   94.1 s] nivel 60 % asentándose 150 s
+........................................................[  374.2 s] la bajada corta no cortó; ahora baja y se queda
+......[  404.4 s] cortó a los 30 s
+........[  455.5 s] orden medidor/set {"accion": "rearmar_consumo"}
+[  456.5 s] rearme de limpieza: hecho
+[  467.6 s] orden config/set {"param": "consumo_corte_gal", "v": 50}
+[  479.7 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 0}
+[  480.7 s] === resultado ===
+[  480.7 s] consumo_nivel: FALLA
+[  480.7 s]   - bomba/state no dice motivo consumo: {'permiso': 'cortada', 'motivo': 'flotador', 'intentos_24h': 0, 'calibrada': False}
+registro: test-results/protoboard/20261227T152232Z-consumo_nivel-444e480.log
+FALLA
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 11:30:35 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.83s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T153040Z-dac_cero-444e480.log
+PASA
+$ python3 scripts/bench/comprobar_reposo.py
+banco en reposo
+
+BANCO RESTAURADO.
+
+RESULTADO TC-MED-C15: FALLA: «scripts/bench/protoboard.sh consumo_nivel» terminó con código 1

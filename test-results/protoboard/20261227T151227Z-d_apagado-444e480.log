@@ -1,0 +1,6 @@
+id_corrida=1798384347-444e480
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === d_apagado ===
+[    0.1 s] canal D del MCP4728 apagado (salida suelta, 500 kΩ a masa)
+[    0.1 s] === resultado ===
+[    0.1 s] d_apagado: PASA

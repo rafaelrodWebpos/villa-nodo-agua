@@ -1,0 +1,6 @@
+id_corrida=1798384220-444e480
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA

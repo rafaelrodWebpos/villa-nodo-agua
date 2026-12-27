@@ -1,0 +1,39 @@
+id_corrida=1798383614-444e480
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === final_perdido ===
+[    0.1 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (batería de 12.80 V)
+[    1.3 s] orden config/set {"param": "casa_cerrada", "v": false}
+[    8.0 s] el canal D manda sobre las sondas: fallaron [1, 2, 3, 4, 5, 6] y volvieron a «seca»
+[   12.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+[   13.3 s] casa_cerrada = 1 (antes True)
+[  109.9 s] final perdido a t=109.9 s (movimiento_manual); desde aquí no hay manos
+[  125.1 s] causa (sondas) a 15.2 s de la pérdida
+evidencia: t_perdida=109.912 s (llegada de movimiento_manual menos su edad_s)
+evidencia: evento movimiento_manual llegó a 109.912 s, edad_s=0, hora del evento=109.912 s
+evidencia: evento falla_sonda llegó a 125.109 s, edad_s=0, hora del evento=125.109 s
+evidencia: evento falla_sonda llegó a 125.125 s, edad_s=0, hora del evento=125.125 s
+evidencia: evento falla_sonda llegó a 125.133 s, edad_s=0, hora del evento=125.133 s
+evidencia: evento falla_sonda llegó a 125.149 s, edad_s=0, hora del evento=125.149 s
+evidencia: evento falla_sonda llegó a 125.163 s, edad_s=0, hora del evento=125.163 s
+evidencia: evento falla_sonda llegó a 125.170 s, edad_s=0, hora del evento=125.170 s
+evidencia: evento falla_sonda llegó a 125.191 s, edad_s=0, hora del evento=125.191 s
+evidencia: evento falla_sonda llegó a 125.197 s, edad_s=0, hora del evento=125.197 s
+evidencia: evento ciego llegó a 125.204 s, edad_s=0, hora del evento=125.204 s
+evidencia: evento falla_valvula llegó a 229.895 s, edad_s=0, hora del evento=229.895 s
+evidencia: evento falla_valvula llegó a 260.120 s, edad_s=0, hora del evento=260.120 s
+evidencia: valvula/state desconocida (cerrada_por=ninguno) llegó a 109.906 s (-0.006 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=sondas) llegó a 199.873 s (+89.961 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=sondas) llegó a 229.887 s (+119.975 s de t_perdida)
+evidencia: valvula/state cerrando (cerrada_por=sondas) llegó a 230.113 s (+120.200 s de t_perdida)
+evidencia: valvula/state falla (cerrada_por=sondas) llegó a 260.113 s (+150.200 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 109.921 s (+0.008 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 199.881 s (+89.968 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 229.895 s (+119.983 s de t_perdida)
+evidencia: IN1=1 IN2=0 desde 230.109 s (+120.197 s de t_perdida)
+evidencia: IN1=0 IN2=0 desde 260.119 s (+150.207 s de t_perdida)
+evidencia: 2456 muestras; solo se anotan los cambios de IN1/IN2
+[  370.5 s] 2456 muestras; eventos ['movimiento_manual', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'falla_sonda', 'ciego', 'falla_valvula', 'falla_valvula']; estados ['desconocida', 'cerrando', 'falla', 'cerrando', 'falla']
+[  370.5 s] orden config/set {"param": "casa_cerrada", "v": true}
+[  371.5 s] casa_cerrada devuelta a 1
+[  371.5 s] === resultado ===
+[  371.5 s] final_perdido: PASA

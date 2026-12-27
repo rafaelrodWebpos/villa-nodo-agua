@@ -1,0 +1,268 @@
+=== TC-VAL-B2.palanca · Si alguien abre la válvula a mano, el nodo no la cierra por batería ni por sondas ===
+Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1 · 11:10 a. m.
+  Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1.
+  Un cable de la columna 8 a IO6 de la ES32-A, con una resistencia de 1 kΩ a la línea «−», hace de aviso de «válvula abierta». Sacarlo y volver a meterlo es lo que vería el nodo si alguien mueve la palanca.
+  Prueba solo la lógica del nodo. La palanca de verdad sigue sin probar hasta tener la válvula de la villa.
+  Otro cable, de la placa roja a la Azul-1, le deja al programa poner las sondas en falla.
+  Hace falta una resistencia de 1 kΩ del kit y un cable macho–hembra. La punta suelta queda unida a masa solo a través de la resistencia: si toca otro pin, no daña nada.
+  Son 11 pasos (los 3 primeros solo de mirar) y al final 6 para dejar todo como estaba. Ningún paso tiene tiempo máximo.
+  Si en un paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
+  Después de los pasos, el programa pone la batería crítica y luego las sondas en falla. El motor debe seguir quieto las dos veces.
+  Al final manda cerrar y el motor sí se mueve. Es para comprobar que el programa lo ve. Dura unos 8 minutos sin tocar nada.
+  Necesita el firmware candidato: el de antes (c6aa677) no publica «visibilidad».
+Pasos con tus manos: 11
+  1. MCP4728: mira el pin impreso «D» de la placa roja, sin tocar
+  2. Azul-1: mira el pin impreso «A0» de la Azul-1, sin tocar
+  3. Protoboard: mira la columna 8 de la protoboard, sin tocar
+  4. MCP4728: mete una punta de otro cable suelto
+  5. Azul-1: mete la punta libre de ese cable
+  6. Protoboard: mete una pata de una resistencia suelta de 1 kΩ (bandas marrón, negro, negro, marrón, marrón)
+  7. Protoboard: mete la otra pata de la resistencia
+  8. Protoboard: mete la punta macho de un cable suelto macho–hembra
+  9. ES32-A: mete la punta hembra del mismo cable
+  10. ES32-A: saca la punta hembra del cable que está en IO6
+  11. ES32-A: mete la punta que acabas de sacar
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+   Enter a las 2026-12-27T11:10:19-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_fija --vbat-dac B
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA
+registro: test-results/protoboard/20261227T151019Z-vbat_fija-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 11:10:21 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 65.51s (0:01:05)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_leida --vbat-dac B
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === vbat_leida ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[   53.9 s] la ES32-A lee 12.80 V de batería
+[   53.9 s] === resultado ===
+[   53.9 s] vbat_leida: PASA
+registro: test-results/protoboard/20261227T151130Z-vbat_leida-444e480.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh leer_dac
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 80 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA
+registro: test-results/protoboard/20261227T151226Z-leer_dac-444e480.log
+PASA
+Firmware leído del nodo: 0.0.0-ddc93aa-bench
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh d_apagado --vbat-dac B
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === d_apagado ===
+[    0.1 s] canal D del MCP4728 apagado (salida suelta, 500 kΩ a masa)
+[    0.1 s] === resultado ===
+[    0.1 s] d_apagado: PASA
+registro: test-results/protoboard/20261227T151227Z-d_apagado-444e480.log
+PASA
+
+PASO 1 de 11 · MCP4728
+  Haz:       Mira el pin impreso «D» de la placa roja, sin tocar
+  Dónde:     columna 24 de la protoboard, entre el pin C (columna 23) y el pin VCC (columna 25)
+  Debes ver: en la columna 24 no hay ningún cable puesto y queda un agujero libre
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T11:12:39-04:00
+
+PASO 2 de 11 · Azul-1
+  Haz:       Mira el pin impreso «A0» de la Azul-1, sin tocar
+  Dónde:     columna 34 de la protoboard, el 7.º pin contando desde VDD (columna 28)
+  Debes ver: en la columna 34 hay un cable puesto y queda un agujero libre
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T11:12:46-04:00
+
+PASO 3 de 11 · Protoboard
+  Haz:       Mira la columna 8 de la protoboard, sin tocar
+  Dónde:     columna 8, mitad de arriba, contando desde el extremo del número 1
+  Debes ver: en la columna 8 no hay ningún cable ni resistencia
+Si es así, pulsa Enter. Si no, escribe N y pulsa Enter: la prueba para y no se mueve nada más: 
+   Enter a las 2026-12-27T11:12:51-04:00
+
+PASO 4 de 11 · MCP4728
+  Haz:       Mete una punta de otro cable suelto
+  Dónde:     columna 24 de la protoboard, en el agujero libre debajo del pin impreso «D»
+  Debes ver: la punta queda firme en la columna 24 y la otra punta sigue libre
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:13:02-04:00
+
+PASO 5 de 11 · Azul-1
+  Haz:       Mete la punta libre de ese cable
+  Dónde:     columna 34 de la protoboard, en el agujero libre debajo del pin impreso «A0»
+  Debes ver: el cable une las columnas 24 y 34, y el que ya estaba en la 34 sigue puesto
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:13:48-04:00
+
+PASO 6 de 11 · Protoboard
+  Haz:       Mete una pata de una resistencia suelta de 1 kΩ (bandas marrón, negro, negro, marrón, marrón)
+  Dónde:     línea «−» de la mitad de arriba, la misma donde entra el cable negro de la ES32-A, en un agujero libre cerca de la columna 8
+  Debes ver: la pata queda firme en la línea «−» y la otra pata sigue al aire
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:14:00-04:00
+
+PASO 7 de 11 · Protoboard
+  Haz:       Mete la otra pata de la resistencia
+  Dónde:     columna 8 de la protoboard, mitad de arriba, en un agujero libre
+  Debes ver: la resistencia une la columna 8 con la línea «−»
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:14:04-04:00
+
+PASO 8 de 11 · Protoboard
+  Haz:       Mete la punta macho de un cable suelto macho–hembra
+  Dónde:     columna 8 de la protoboard, mitad de arriba, en otro agujero libre de esa columna
+  Debes ver: la punta macho queda firme en la columna 8 y la punta hembra sigue libre
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:14:07-04:00
+
+PASO 9 de 11 · ES32-A
+  Haz:       Mete la punta hembra del mismo cable
+  Dónde:     columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)
+  Debes ver: el cable une la columna 8 con IO6
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:14:31-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh palanca --vbat-dac B
+
+PASO 10 de 11 · ES32-A
+  Haz:       Saca la punta hembra del cable que está en IO6
+  Dónde:     columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3
+  Debes ver: el pin IO6 queda libre
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:14:54-04:00
+
+PASO 11 de 11 · ES32-A
+  Haz:       Mete la punta que acabas de sacar
+  Dónde:     columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)
+  Debes ver: el cable une otra vez la columna 8 con IO6
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:15:20-04:00
+
+Trabajando sola. No toques nada.
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === palanca ===
+[    1.3 s] orden config/set {"param": "casa_cerrada", "v": false}
+[    8.0 s] el canal D manda sobre las sondas: fallaron [1, 2, 3, 4] y volvieron a «seca»
+[   12.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+LISTO-PARA-LAS-MANOS
+.
+.
+.
+.
+.
+.
+[   44.6 s] cable sacado y vuelto a poner (movimiento_manual, «abierta»); desde aquí no hay manos
+[  144.7 s] batería crítica sin red eléctrica: 939 muestras en 100 s; válvula «abierta»
+[  250.3 s] sondas en falla con la casa cerrada: 996 muestras en 105 s; válvula «abierta»
+[  250.3 s] orden valvula/set {"accion":"cerrar","motivo":"manual"}
+[  251.4 s] la orden de cerrar sí movió el motor: la Pi lo ve
+[  261.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+[  262.3 s] casa_cerrada devuelta a 1
+[  262.3 s] === resultado ===
+[  262.3 s] palanca: PASA
+registro: test-results/protoboard/20261227T151431Z-palanca-444e480.log
+PASA
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 11:18:55 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.70s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T151900Z-dac_cero-444e480.log
+PASA
+
+DEJAR COMO ESTABA, 1 de 6 · ES32-A
+  Haz:       Saca la punta hembra del cable que está en IO6
+  Dónde:     columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3
+  Debes ver: el pin IO6 queda libre
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:19:29-04:00
+
+DEJAR COMO ESTABA, 2 de 6 · Protoboard
+  Haz:       Saca la punta macho del cable de prueba
+  Dónde:     columna 8 de la protoboard, mitad de arriba
+  Debes ver: la columna 8 queda sin el cable
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:19:38-04:00
+
+DEJAR COMO ESTABA, 3 de 6 · Protoboard
+  Haz:       Saca la pata de la resistencia de 1 kΩ que está en la columna 8
+  Dónde:     columna 8 de la protoboard, mitad de arriba
+  Debes ver: la columna 8 queda sin la resistencia
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:19:41-04:00
+
+DEJAR COMO ESTABA, 4 de 6 · Protoboard
+  Haz:       Saca la pata de la resistencia de 1 kΩ que está en la línea «−»
+  Dónde:     línea «−» de la mitad de arriba, cerca de la columna 8
+  Debes ver: la resistencia queda suelta
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:19:43-04:00
+
+DEJAR COMO ESTABA, 5 de 6 · Azul-1
+  Haz:       Saca la punta del cable de prueba, el que viene de la placa roja
+  Dónde:     columna 34 de la protoboard, debajo del pin impreso «A0»
+  Debes ver: en la columna 34 queda solo el cable que ya estaba
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:19:59-04:00
+
+DEJAR COMO ESTABA, 6 de 6 · MCP4728
+  Haz:       Saca la punta del cable de prueba que está en la placa roja
+  Dónde:     columna 24 de la protoboard, debajo del pin impreso «D»
+  Debes ver: la columna 24 queda sin ningún cable
+  Si ya está así, no toques nada.
+Suelta y pulsa Enter (sin límite de tiempo): 
+   Enter a las 2026-12-27T11:20:00-04:00
+
+Comprobando el banco. No toques nada.
+$ python3 scripts/bench/comprobar_reposo.py
+banco en reposo
+
+BANCO RESTAURADO.
+
+RESULTADO TC-VAL-B2.palanca: PASA
