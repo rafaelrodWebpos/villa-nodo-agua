@@ -33,6 +33,7 @@ Al terminar deja 23–25 en «ip pd» y 26 en «ip pn» (documento de cableado, 
 """
 import argparse
 import fcntl
+import itertools
 import json
 import os
 import re
@@ -402,10 +403,13 @@ def mqtt_decodificar_publish(flags, cuerpo):
     return topic, cuerpo[k:].decode(errors="replace"), bool(flags & 1)
 
 
+_CONEXIONES = itertools.count(1)
+
+
 class MQTT:
     def __init__(self, host, puerto=1883):
         self.s = socket.create_connection((host, puerto), timeout=5)
-        self.s.sendall(mqtt_connect(f"protoboard-{os.getpid()}"))
+        self.s.sendall(mqtt_connect(f"protoboard-{os.getpid()}-{next(_CONEXIONES)}"))   # con el mismo id el broker echa a la anterior
         self.buf, self.msgs, self.pid = b"", [], 1
         self.ping_cada = 20.0                     # keepalive 60 s / 3: sin PINGREQ mosquitto corta a los 90 s
         self.ultimo_envio = time.monotonic()

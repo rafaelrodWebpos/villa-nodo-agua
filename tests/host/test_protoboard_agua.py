@@ -899,6 +899,57 @@ except BlockingIOError as e:
 _a.close()
 _b.close()
 
+# Dos conexiones a la vez (retenidos_ahora en TC-PUB-A7 y consumo_despues, 27-dic): como mosquitto, este broker de mentira
+# echa al cliente anterior si llega otro con su mismo client_id
+import threading as _th
+
+
+def _broker_que_echa(servidor, clientes):
+    def atender(s):
+        buf = b""
+        while True:
+            try:
+                d = s.recv(4096)
+            except OSError:
+                return
+            if not d:
+                return
+            pq, buf = pa.mqtt_paquetes(buf + d)
+            for tipo, _flags, cuerpo in pq:
+                if tipo == 1:                                             # CONNECT: protocolo (10 bytes) y client_id
+                    cid = cuerpo[12:12 + int.from_bytes(cuerpo[10:12], "big")]
+                    if cid in clientes:
+                        clientes[cid].shutdown(_sk.SHUT_RDWR)
+                    clientes[cid] = s
+                    s.sendall(b"\x20\x02\x00\x00")
+                elif tipo == 8:                                           # SUBSCRIBE
+                    s.sendall(b"\x90\x03" + cuerpo[:2] + b"\x00" + pa.mqtt_publish("s/z/n/status", '{"v":1}', True))
+    while True:
+        try:
+            s, _ = servidor.accept()
+        except OSError:
+            return
+        _th.Thread(target=atender, args=(s,), daemon=True).start()
+
+
+_srv = _sk.create_server(("127.0.0.1", 0))
+_th.Thread(target=_broker_que_echa, args=(_srv, {}), daemon=True).start()
+_conectar = pa.socket.create_connection
+pa.socket.create_connection = lambda dir, timeout=None: _conectar(_srv.getsockname(), timeout)
+try:
+    _principal = pa.MQTT("broker")
+    _principal.suscribir("s/z/n/#")
+    _b2 = types.SimpleNamespace(a=types.SimpleNamespace(broker="broker"), base="s/z/n")
+    check(pa.retenidos_ahora(_b2, 0.3) == {"status": {"v": 1}}, "retenidos_ahora no trajo el retenido")
+    for _ in range(3):
+        _principal.bombear(0.2)
+    _principal.cerrar()
+except (ConnectionError, OSError) as e:
+    check(False, f"la segunda conexión tumbó la principal: {e}")
+finally:
+    pa.socket.create_connection = _conectar
+    _srv.close()
+
 # vbat_fija: pone el canal B de la batería de prueba y lo DEJA puesto; el reposo de las demás pruebas sí lo pone en 0 V
 class _BusVF(_BusFP):
     pass
