@@ -11,7 +11,7 @@ nodo-agua que usan los procedimientos de nivel:
   nivel_ma    corriente del lazo en mA (float) o "invalido" si el nodo dice valido=false sin la mA
   nivel_cm    nivel en cm (float), solo con lectura válida
   medidor_gal   total acumulado del medidor DAE en galones (float)
-  adc_0x4a    "ok" | "falla" (evento falla_adc con ads 0x4a)
+  adc_0x4a    "ok" | "falla" (`visibilidad.lector`; sin él, el evento falla_adc con ads 0x4a)
   lluvia, red contexto opcional para la intermitencia (bool / "presente" | "ausente")
 
 Clasifica:
@@ -363,9 +363,13 @@ def diagnosticar(historial, procedimientos, ahora=None):
 def desde_mqtt(mensajes, rango_cm):
     """Historial a partir de mensajes del nodo-agua: [{"t", "topic" (sufijo o completo), "payload"}].
     `nivel` válido da nivel_cm y la mA (4 + 16 × cm / rango); sin validez da "invalido", salvo que
-    el mensaje traiga `ma` (pendiente en el FSD). `evento` falla_adc con ads 0x4a pone adc_0x4a en
-    falla; el siguiente `nivel` válido lo devuelve a ok. `medidor.total_gal` (galones) da medidor_gal."""
+    el mensaje traiga `ma` (pendiente en el FSD). adc_0x4a sale de `visibilidad.lector` (`falla`/`ok`),
+    que cambia en cada caída del convertidor; el evento `falla_adc` no se repite si va y viene (P59).
+    Sin `visibilidad` (historial de un firmware anterior): el evento pone falla y el siguiente `nivel`
+    válido lo devuelve a ok. `medidor.total_gal` (galones) da medidor_gal."""
     h, adc_falla = [], False
+    con_lector = any(m["topic"].rsplit("/", 1)[-1] == "visibilidad" and m["payload"].get("lector") in ("ok", "falla")
+                     for m in mensajes)
     for m in sorted(mensajes, key=lambda x: x["t"]):
         t, top, p = float(m["t"]), m["topic"].rsplit("/", 1)[-1], m["payload"]
         if top == "nivel":
@@ -373,12 +377,14 @@ def desde_mqtt(mensajes, rango_cm):
                 h.append({"t": t, "senal": "nivel_cm", "valor": float(p["v"])})
                 ma = p.get("ma", 4.0 + 16.0 * float(p["v"]) / float(rango_cm))
                 h.append({"t": t, "senal": "nivel_ma", "valor": float(ma)})
-                if adc_falla:
+                if adc_falla and not con_lector:
                     h.append({"t": t, "senal": "adc_0x4a", "valor": "ok"})
                     adc_falla = False
             else:
                 h.append({"t": t, "senal": "nivel_ma",
                           "valor": float(p["ma"]) if "ma" in p else "invalido"})
+        elif top == "visibilidad" and p.get("lector") in ("ok", "falla"):
+            h.append({"t": t, "senal": "adc_0x4a", "valor": p["lector"]})
         elif top == "evento" and p.get("tipo") == "falla_adc" and str(p.get("ads", "")).lower() == "0x4a":
             h.append({"t": t, "senal": "adc_0x4a", "valor": "falla"})
             adc_falla = True

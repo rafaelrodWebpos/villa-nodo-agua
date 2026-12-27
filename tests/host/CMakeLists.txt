@@ -254,6 +254,7 @@ add_test(NAME TC-MED-C9 COMMAND test_corte reinicios)
 add_test(NAME TC-MED-C10 COMMAND test_corte danada)
 add_test(NAME TC-MED-C11 COMMAND test_corte estados)
 add_test(NAME TC-MED-C12 COMMAND test_corte desgaste)
+add_test(NAME TC-MED-C17 COMMAND test_corte margen)
 
 # TC-CFG-A1 · FR-CFG-A1…A4 (catálogo de §19 y config/set, §16)
 add_executable(test_configuracion test_configuracion.c ${COMP}/configuracion/configuracion.c)

@@ -22,8 +22,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
-[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | d_apagado | puerto_a7 | pub_a7 | consumo_nivel | consumo_despues | todo"
-case "$1" in salidas|rearme|fase2|dae|final_perdido|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|d_apagado|puerto_a7|pub_a7|consumo_nivel|consumo_despues|todo) ;; *) fallo "prueba desconocida: $1";; esac
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | palanca | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | d_apagado | puerto_a7 | pub_a7 | consumo_nivel | consumo_despues | todo"
+case "$1" in salidas|rearme|fase2|dae|final_perdido|palanca|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|d_apagado|puerto_a7|pub_a7|consumo_nivel|consumo_despues|todo) ;; *) fallo "prueba desconocida: $1";; esac
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a

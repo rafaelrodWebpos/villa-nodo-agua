@@ -194,7 +194,7 @@ def test_tc_io_a6_ads_desconectado(testbench, dut_slot, dut_mac, firmware, run_d
                     res[casa] = {"adc": adc and adc["ts"] - (t - 5), "sondas": sorted(sondas), "in1": bool(mov),
                                  "cierre": bool(cierre)}
                     tb.human_interaction("Vuelve a conectar el ADS1115 0x49 y pulsa Hecho", 300)
-                    time.sleep(10)
+                    time.sleep(75)          # A-40 (P59): `falla_adc` no se repite hasta 60 s después de la falla anterior
         finally:
             secar_sondas(tb)
         c.note("", "## Resultado", "", *(f"- casa_cerrada={k}: {v}" for k, v in res.items()))

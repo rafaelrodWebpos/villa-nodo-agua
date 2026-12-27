@@ -41,7 +41,7 @@ solo harían daño si tocaran 5 V. La sesión muestra estos pasos en la ventana,
   regla está probada en host (`TC-TIME-A5`) y es de confort (regla 4.1). En la regresión corta solo se mira en el registro que el
   nodo sigue sincronizando la hora.
 - **Queda para la puesta en marcha, obligatoria antes de confiar en el corte:** la cadena completa con agua real (medidor, más de
-  50 gal en 2 h, válvula cerrada): `TC-MED-C16`.
+  50 gal + 2 cm × factor en 2 h, válvula cerrada): `TC-MED-C16`.
 
 ## Qué ve cada caso que solo el banco puede ver
 - **`TC-MED-C15`:** el nivel pasando por el convertidor y el filtro de verdad, y las marcas del corte guardadas en la memoria real a

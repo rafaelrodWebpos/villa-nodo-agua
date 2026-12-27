@@ -1,5 +1,6 @@
 /* A-22 · TC-PUB-A5 · FR-IO-07: el enlace entre el núcleo y el publicador, `foto()` de main/proteccion_tarea.c de verdad.
  * También TC-IO-A10 (P54): la tarea de protección real, con una válvula, una NVS y un watchdog falsos. Lo que no se usa aborta. */
+#include <math.h>
 #include <setjmp.h>
 #include <stdlib.h>
 #include "../../main/proteccion_tarea.c"
@@ -24,12 +25,12 @@ TickType_t xTaskGetTickCount(void) { return 0; }
 /* Planta de la tarea de protección real: válvula con sus finales, medidas cada 250 ms, watchdog de 30 s y NVS */
 static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, abrir_ms, llegan_ms, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
                 int p3; double por_pulso; int n_anormal; char anormal[100]; uint32_t rearme_ms; const char *resp; int n_resp;
-                struct { char k[16]; char v[1100]; size_t n; } nvs[12]; int n_claves; bool nvs_rota; const char *rota; int ven_motor; int escr[12]; char orden_nvs[200]; } P;
+                struct { char k[16]; char v[1100]; size_t n; } nvs[12]; int n_claves; bool nvs_rota; const char *rota; int ven_motor; int escr[12]; char orden_nvs[200]; uint32_t boton_ms, suelta_ms, cerro_ms; } P;
 enum { SALIO = 1, REINICIO };
 es_hw_digitales_t es_hw_digitales(void)
 {
     if (!P.bucle) abort();
-    return (es_hw_digitales_t){ .fin_abierta = !P.trabada && P.pos >= 1, .fin_cerrada = !P.trabada && P.pos <= 0, .flotador_agua = true, .red_presente = true,
+    return (es_hw_digitales_t){ .fin_abierta = !P.trabada && P.pos >= 1, .fin_cerrada = !P.trabada && P.pos <= 0, .flotador_agua = true, .red_presente = true, .boton = s_t >= P.boton_ms && s_t < P.suelta_ms,
                                 .medidor = P.pulsos && (P.por_pulso ? s_t % 1000 < 500 : s_t % 10000 < 5000) };
 }
 void es_hw_salidas(bool in1, bool in2, bool rele, bool led_verde, bool led_rojo, bool zumbador)
@@ -46,6 +47,7 @@ void vTaskDelayUntil(TickType_t *t, TickType_t n)
     if (g_wdt_vueltas != P.vueltas_wdt) { P.vueltas_wdt = g_wdt_vueltas; P.ult_wdt = s_t; }
     s_t += 10;
     if (P.llegan_ms && s_t == P.llegan_ms) s_prot.cfg.casa_cerrada = false;
+    if (P.cerro_ms && s_t == P.cerro_ms) s_cerro = true;
     if (s_t - P.ult_wdt >= 30000) longjmp(s_salir, REINICIO);
     if (s_t >= P.hasta) longjmp(s_salir, SALIO);
     if (s_t % 250 == 0 && (s_t < P.cuelga || s_t >= P.vuelve)) {
@@ -89,10 +91,13 @@ int xQueueReceive(QueueHandle_t q, void *d, TickType_t t)
     *(int *)d = PORD_ABRIR;
     return pdTRUE;
 }
+static bool s_cola_llena;
+static int s_puestos;                                    /* tamaño pedido para la cola de eventos */
 int xQueueSend(QueueHandle_t q, const void *d, TickType_t t)
 {
     if (q == s_q_resp) { P.resp = ((const prot_resp_t *)d)->rechazo; P.n_resp += ((const prot_resp_t *)d)->medidor; }
     if (q != s_q_med) return 1;
+    if (s_cola_llena) return 0;
     if (!strcmp(((const cev_t *)d)->tipo, "consumo_anormal")) { P.n_anormal++; strcpy(P.anormal, ((const cev_t *)d)->extra); }
     const char *x = ((const cev_t *)d)->tipo;
     P.fallas_val += !strcmp(x, "falla_valvula"); P.consumo += !strcmp(x, "consumo_casa_cerrada");
@@ -105,7 +110,7 @@ NO(bool es_hw_pinza_iniciar(void))
 NO(bool es_hw_pinza_muestras(int16_t *mv, int n))
 NO(void vTaskDelay(TickType_t t))
 int xTaskCreate(void (*f)(void *), const char *n, int pila, void *arg, int prio, void *h) { return 1; }
-QueueHandle_t xQueueCreate(int n, size_t tam) { static char c[3]; static int i; return &c[i++ % 3]; }
+QueueHandle_t xQueueCreate(int n, size_t tam) { static char c[3]; static int i; if (tam == sizeof(cev_t)) s_puestos = n; return &c[i++ % 3]; }
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -121,7 +126,7 @@ static bool arranque(bool por_wdt, uint32_t cuelga, uint32_t vuelve, uint32_t ha
     prot_config_t c; prot_config_fabrica(&c);
     c.casa_cerrada = !P.casa_abierta; if (P.p3) c.t_carrera_max_s = (uint32_t)P.p3;
     prot_persistente_t n = nvs_leer();
-    if (P.por_pulso) { c.cisterna_gal_por_cm = 5; s_mcfg.galones_por_pulso = P.por_pulso; }
+    if (P.por_pulso) { c.cisterna_gal_por_cm = 0.01;   /* sin margen que cuente */ s_mcfg.galones_por_pulso = P.por_pulso; }
     prot_iniciar(&s_prot, &c, &n, 0);
     corte_leer(0);
     s_cor_gal = 0; s_cor_permitido = false; s_nvs_pend = false;
@@ -187,6 +192,31 @@ static void reinicio_por_medidas(void)
 static const char *nvs_de(const char *k) { for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) return P.nvs[i].v; return NULL; }
 static int escrituras(const char *k) { for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) return P.escr[i]; return 0; }
 static void casa(double gal) { planta(3, 0); P.pulsos = true; P.por_pulso = gal; config_modo_recibido(); }
+static double gal_de(const cor_ventana_nvs_t *v) { double g = 0; for (int i = 0; v && i < v->n; i++) g += v->tr[i].gal; return g; }
+static double gal_vivos(void) { double g = 0; for (int i = 0; i < s_prot.corte.n; i++) g += s_prot.corte.tr[i].gal; return g; }
+static int s_portales; static double s_gal_portal, s_gal_nvs;
+static void al_portal(void) { s_portales++; s_gal_portal = gal_vivos(); s_gal_nvs = gal_de((const cor_ventana_nvs_t *)nvs_de(NVS_CLAVE_VENTANA)); }
+/* Lo que la tarea hace alrededor del corte: al arrancar, al volver al portal y con lo que llega por la red */
+static void corte_alrededor(void)
+{
+    /* proteccion_iniciar(), tal cual, recupera la ventana y lo que falta de las 24 h (FR-MED-15/16) */
+    casa(0.25); arranque(false, NUNCA, NUNCA, 125000);
+    s_prot.corte.gracia = true; s_prot.corte.gracia_fin_s = seg() + 5000; corte_guardar(seg(), true);
+    double antes = gal_vivos(); OK(antes > 25, "precondición: %.1f gal", antes);
+    memset(&s_prot, 0, sizeof s_prot); s_t = 7000; P.bucle = true;
+    proteccion_ganchos_t g = s_g; proteccion_iniciar(&g); P.bucle = false;
+    OK(fabs(gal_vivos() - antes) < 0.01, "al arrancar: %.1f gal de %.1f", gal_vivos(), antes);
+    OK(s_prot.corte.gracia && s_prot.corte.gracia_fin_s == 7 + 5000, "al arrancar: faltan %d s de las 24 h", (int)(s_prot.corte.gracia_fin_s - 7));
+    /* la casa que se cierra a los 30 s pone la cuenta en cero: 51 gal desde ahí, no desde el arranque */
+    casa(1); P.cerro_ms = 30000; arranque(false, NUNCA, NUNCA, 75000); OK(!s_prot.corte.bloqueo, "cerrar la casa no puso la cuenta en cero");
+    casa(1); P.cerro_ms = 30000; arranque(false, NUNCA, NUNCA, 90000); OK(s_prot.corte.bloqueo, "tras cerrar la casa no corta");
+    /* de vuelta al portal, la ventana queda guardada al día antes de reiniciar (FR-LOC-06) */
+    casa(0.25); s_portales = 0; P.boton_ms = 40000; P.suelta_ms = 51000; s_g.reentrada_portal = al_portal; arranque(false, NUNCA, NUNCA, 53000); s_g.reentrada_portal = NULL;
+    OK(s_portales == 1 && s_gal_portal > 10 && fabs(s_gal_portal - s_gal_nvs) < 0.01, "portal: %d veces, %.1f gal, %.1f en la NVS", s_portales, s_gal_portal, s_gal_nvs);
+    /* un rearme a distancia antes de las primeras medidas no se atiende ni gasta el de las 24 h (FR-MED-15) */
+    casa(1); arranque(false, NUNCA, NUNCA, 60000); P.pulsos = false; P.n_resp = 0; P.rearme_ms = 20; arranque(false, NUNCA, NUNCA, 8000);
+    OK(s_prot.corte.bloqueo && !cor_marcas(&s_prot.corte).remoto && !((const prot_remoto_nvs_t *)nvs_de(NVS_CLAVE_REARME))->remoto, "un rearme al arrancar quedó como hecho");
+}
 static void corte_en_la_tarea(void)
 {
     casa(1);                                                   /* 1 gal por segundo: el 51 llega a los 51 s */
@@ -261,7 +291,18 @@ int main(void)
     int altas = g_wdt_altas;
     reinicio_por_medidas();
     corte_en_la_tarea();
+    corte_alrededor();
     OK(g_wdt_altas > altas, "la tarea de protección no está en el watchdog");
+    /* A-40 (P23, FR-PUB-05): 32 puestos hacia el publicador, y lo que no cabe se cuenta */
+    OK(s_puestos == 32 && CEV_CAP == 32, "cola hacia el publicador de %d puestos", s_puestos);
+    uint32_t antes = proteccion_ev_perdidos();
+    med_encolar("fuga", "", 0, false, 0);
+    OK(proteccion_ev_perdidos() == antes, "contó un evento que sí entró");
+    s_cola_llena = true;
+    med_encolar("fuga", "", 0, false, 0);
+    med_encolar("ciego", "", 0, false, 0);
+    s_cola_llena = false;
+    OK(proteccion_ev_perdidos() == antes + 2, "perdidos %u, esperados %u", (unsigned)proteccion_ev_perdidos(), (unsigned)antes + 2);
     memset(&s_med, 0, sizeof s_med);
     static prot_t p;
     prot_foto_t f;
