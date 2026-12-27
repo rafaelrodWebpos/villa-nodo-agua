@@ -120,9 +120,10 @@ class Ha:
         if self.e(eid) == valor:
             return
         self.e.update({eid: Estado(valor, self.t)})
-        for tr in self.auto("agua_aviso_fin_del_episodio")["triggers"]:
-            if tr["entity_id"] == eid and tr["to"] == valor:
-                self.lanza(self.auto("agua_aviso_fin_del_episodio"), Disparo(tr["id"]))
+        for a in PAQ["automation"]:                           # las que miran el cambio sin `for`
+            for tr in a["triggers"]:
+                if tr["trigger"] == "state" and "for" not in tr and tr["entity_id"] == eid and tr["to"] == valor:
+                    self.lanza(a, Disparo(tr.get("id")))
 
     def pasa(self, seg):
         for _ in range(seg):
@@ -342,10 +343,11 @@ def test_el_evento_de_un_episodio_no_calla_el_siguiente(cual):       # B-2 y B-5
             ha.pasa(4)
         ha.pasa(dura - 4 * len(sondas))
         pon(ha, cual, False)
-        ha.pasa(5)
+        ha.pasa(3600 if cual == "falla_valvula" else 5)              # la de válvula tiene tope de una por hora (H-119)
         pon(ha, cual, True)                                          # otro, y su evento se pierde
         ha.pasa(60)
-        assert ha.mensajes[len(sondas):] == [SIN_HORA[cual]], (dura, sondas)
+        primeros = 1 if cual == "falla_valvula" else len(sondas)     # dos eventos de válvula seguidos: un aviso
+        assert ha.mensajes[primeros:] == [SIN_HORA[cual]], (dura, sondas)
 
 
 def test_un_corte_con_el_evento_justo_antes_que_el_estado():         # B-1
@@ -525,3 +527,44 @@ def test_solo_avisa_sin_hub_y_sin_ordenes():
     assert all(t["qos"] == 1 for a in (*PAQ["automation"], *PAQ["template"]) for t in a["triggers"] if t["trigger"] == "mqtt")
     for dom in ("input_boolean", "input_number", "input_text"):
         assert all("initial" not in v for v in PAQ[dom].values())    # con `initial` HA olvidaría el episodio al arrancar
+
+
+# H-119: la válvula que vibra (final de carrera suelto) no llena el teléfono
+def vaiven(ha, periodo, segundos, con_evento):
+    for _ in range(segundos // (2 * periodo)):
+        valvula(ha, "falla")
+        if con_evento:
+            trabada(ha)
+        ha.pasa(periodo)
+        valvula(ha, "abierta")
+        ha.pasa(periodo)
+
+
+@pytest.mark.parametrize("periodo", [1, 13, 30, 60])
+@pytest.mark.parametrize("con_evento", [True, False])
+def test_la_valvula_que_vibra_avisa_una_vez_por_hora(periodo, con_evento):
+    ha = casa()
+    vaiven(ha, periodo, 3480, con_evento)
+    assert len(ha.mensajes) == 1, ha.mensajes[:5]
+    vaiven(ha, periodo, 600, con_evento)                      # pasada la hora, vuelve a avisar una vez
+    assert len(ha.mensajes) == 2, ha.mensajes[:5]
+
+
+def test_una_fuga_nunca_se_calla_y_reinicia_la_hora_de_la_valvula():
+    ha = casa()
+    trabada(ha)
+    for n in range(3):
+        ha.pasa(100)
+        fuga(ha, n + 1)
+        trabada(ha)
+    assert [m.startswith("Fuga") for m in ha.mensajes] == [False, True, False, True, False, True, False]
+
+
+def test_el_tope_de_la_valvula_sobrevive_al_reinicio_de_ha():
+    ha = casa()
+    trabada(ha)
+    ha.arranca(60)
+    ha.pasa(100)
+    trabada(ha)
+    assert len(ha.mensajes) == 1
+

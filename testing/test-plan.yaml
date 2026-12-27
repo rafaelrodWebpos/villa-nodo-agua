@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.47
+fsd_version: 0.8.48
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -1204,7 +1204,7 @@ tests:
     verifies: [FR-VIG-10]
     needs: [hosted-ci]
     expect: >
-      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. El teléfono, en la puesta en marcha (TC-VIG-A7)
+      FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. FSD 0.8.48 (H-119): el de falla_valvula, la primera vez y después como mucho uno por hora (vaivén de 1, 13, 30 y 60 s, con y sin evento; sobrevive al reinicio de HA); la fuga nunca se calla y reinicia la hora. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: "tests/ha/test_avisos_criticos.py"
     status: implemented
   - id: TC-VIG-A12
