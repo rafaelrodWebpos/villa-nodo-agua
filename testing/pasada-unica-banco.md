@@ -20,7 +20,18 @@ Cada ficha se abre con `scripts/bench/candados.py abrir <ID>`. Los minutos son e
 | 5 | `TC-DIAG-B1.NIV-04` | 2 (1) | 1 | 10 |
 | 6 | `TC-MED-C15` (corte por consumo) | 0 | 0 | 15 |
 
-**Total:** 33 pasos (10 de solo mirar) y 17 para deshacer; unas 2 h a 2 h 15 min, casi todo de espera.
+**Cinta en los pines de 5 V (una vez al empezar, se quita al terminar).** Algunos cables del banco quedan con una punta suelta;
+solo harían daño si tocaran 5 V. La sesión muestra estos pasos en la ventana, antes de la fila 1 y después de la fila 6:
+
+1. En la **ES32-A**, pon un pedazo de cinta aislante sobre el pin que tiene impreso «5V», si no tiene cable. *Debes ver:* el pin
+   tapado y los vecinos sin moverse. Enter.
+2. En la **Pi del banco**, pon cinta sobre los dos primeros pines de la fila del borde de la placa, contando desde el extremo
+   contrario a los puertos USB (son los de 5 V), si no tienen cable. *Debes ver:* los dos tapados. Enter.
+3. Si alguno de esos pines **tiene un cable puesto**, no lo tapes ni lo toques: responde «no» en la ventana y la pasada no empieza
+   hasta que la sesión lo resuelva.
+4. Al terminar la pasada: quita la cinta de la ES32-A. Enter. Quita la cinta de la Pi. Enter.
+
+**Total** (con la cinta): 35 pasos (10 de solo mirar) y 19 para deshacer; unas 2 h a 2 h 15 min, casi todo de espera.
 
 - Las filas 1 a 3 usan la misma resistencia y el mismo cable de la columna 8 y van seguidas. Cada ficha los pone y los quita: los
   candados exigen que cada prueba deje el banco como estaba, así que no se pueden dejar puestos de una a otra.
