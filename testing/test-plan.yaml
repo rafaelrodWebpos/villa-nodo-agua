@@ -880,13 +880,12 @@ tests:
       un final activo (el operador mueve la palanca de verdad hasta un extremo), V22 y V24 no cierran, por mucho que
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
     impl: "scripts/bench/candados.py abrir TC-VAL-B2.bateria, TC-VAL-B2.sondas y TC-VAL-B2.palanca (tests/bench/protoboard_agua.py::prueba_final_perdido y ::prueba_palanca; host: tests/host/test_protoboard_agua.py y test_proteccion final_perdido)"   # variante B (puente G→GPIO 6 de la ES32-A)
-    status: successful
+    status: not_run
     # 27-dic-2026, firmware 0.0.0-ddc93aa-bench: pasan (a) batería, (a) sondas y (b) la lógica de la palanca.
     #  - batería: test-results/fisicas/20261227T103540-2645081_TC-VAL-B2.bateria.log y test-results/protoboard/20261227T143745Z-final_perdido-ef99351.log (causa a 50,6 s de 60; cierre a 90,13 s)
     #  - sondas: test-results/fisicas/20261227T104936-2651541_TC-VAL-B2.sondas.log y test-results/protoboard/20261227T150013Z-final_perdido-444e480.log (cierre a 89,97 s)
     #  - palanca, lógica: test-results/fisicas/20261227T111004-2653127_TC-VAL-B2.palanca.log y test-results/protoboard/20261227T151431Z-palanca-444e480.log
-    #  La palanca DE VERDAD sigue SIN PROBAR (válvula de la villa): este estado no la cubre.
-    date: 2026-12-27
+    #  El status NO cambia: el expect (b) pide la palanca DE VERDAD, que sigue SIN PROBAR (válvula de la villa).
     # Corregido el 26-dic-2026 (A-42): decía «successful» y solo se había corrido una de las tres partes en el banco.
     #  - (a) sondas: PASA el 18-dic (corrida 4, abajo). Se repite una vez con el firmware candidato: cambió el código de válvula y protección.
     #  - (a) batería: NUNCA corrida en el banco (solo en host).
