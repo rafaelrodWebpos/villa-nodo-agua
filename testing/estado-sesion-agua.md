@@ -1,5 +1,13 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 27-dic-2026, 12:20 p. m. (RD) — jornada de banco terminada; el banco se traslada
+
+- **Pasan** (firmware 0.0.0-ddc93aa-bench): regresión corta (TC-HA-A1 sin correr), TC-VAL-B2 batería, sondas y lógica de la palanca, TC-DIAG-B1.NIV-04, TC-MED-C15 y TC-PUB-A7. Evidencia en #299.
+- **Banco:** restaurado, AP y broker apagados, cinta quitada.
+- **Sigue al volver:** autodiagnóstico `--rapido` y `testing/aceptacion-banco-traslado.md`, sin grabar (lo pide el PM). Después: A-49, descongelar #289 (renumerar su fila H10), A-48, FR-ENE-08 [propuesto] (fsd_pending), TC-HA-A1.
+- **Notas:** masa de la placa roja (columna 20) floja a ratos; causa «batería» a 50,6 s de un tope de 60; si la ficha de C15 se corta entre sus dos programas, BCM 26 queda puesto (`protoboard.sh salidas` lo suelta); el resumen «Pasos con tus manos» no dice dónde.
+- **Commits solo locales sin PR:** borrador A-37, restauración guiada (fb92e3d), propuesta P14 de eFuses, WIP de pasos de batería.
+
 ## 24-dic-2026, 6:45 a. m. (RD) — repaso de la mañana (A-32)
 
 - **Unidos:** A-29 (#265, `diagnostico.sh` espera nivel válido), A-30 (#266, `sondas_quietas.sh`) y la nota #267. Los «pendientes de herramientas» de abajo ya están hechos.
