@@ -1403,6 +1403,126 @@ def prueba_pub_a7(b, puente=None, retenidos=retenidos_ahora):
             b.nota(f"puente cerrado; puerto de la Pi: {'cerrado' if puerto_libre(puente.puerto) else 'SIGUE ABIERTO'}")
 
 
+# ---- A-38: corte por consumo anormal (FSD §6.8) ----
+CON_PCT_ALTO, CON_PCT_BAJO = 60.0, 50.0      # con 200 cm útiles: bajan 20 cm = 200 gal con 10 gal/cm
+CON_CONFIG = (("casa_cerrada", 1), ("cisterna_gal_por_cm", 10), ("consumo_corte_gal", 20))
+CON_FABRICA = (("consumo_corte_gal", 50), ("cisterna_gal_por_cm", 0))
+CON_ASIENTA_S = 150          # la mediana del nivel usa 60 s; se deja más del doble
+CON_PICO_S = 10              # una bajada corta que no debe cortar
+CON_SIN_CORTE_S = 120
+CON_CORTE_S = 240            # la mediana cambia a los ~30 s; tope muy holgado
+CON_ARRANQUE_S = 200
+
+
+def _retenido(b, sub):
+    return _json((_ultimo_estado(b, sub) or (0, ""))[1])
+
+
+def _poner_config(b, param, v):
+    """config/set confirmado por config/state; respeta FR-ORD-05."""
+    _esperar(b, ORDEN_ESPACIO_S, lambda: None)
+    t = time.monotonic()
+    b.orden("config/set", json.dumps({"param": param, "v": v}))
+    return _esperar(b, 15, lambda: True if (b.mqtt.ultimo(f"{b.base}/config/state", t) or {}).get(param) == v else None) is True
+
+
+def _rearmar_consumo(b):
+    _esperar(b, ORDEN_ESPACIO_S, lambda: None)
+    b.orden("medidor/set", json.dumps({"accion": "rearmar_consumo"}))
+    return _esperar(b, 20, lambda: True if _retenido(b, "valvula/state").get("bloqueo_consumo") is False else None) is True
+
+
+def prueba_consumo_nivel(b):
+    """FR-MED-11/12: con la casa cerrada y el factor puesto, una bajada corta del nivel simulado no corta y una sostenida sí.
+    Deja el corte puesto: lo comprueba consumo_despues tras reiniciar. Sin manos. (None, [motivo]) si no se pudo medir."""
+    if not b.mqtt:
+        return None, ["necesita --base y el broker del banco"]
+    if not b.bus or not b.bus.responde(b.a.dac_addr):
+        return None, [f"el MCP4728 (0x{b.a.dac_addr:02x}) no responde en {b.a.i2c}"]
+    nivel, vref = DAC(b.bus, b.a.canal_dac, b.a.dac_addr), DAC(b.bus, b.a.canal_vref, b.a.dac_addr)
+    valvula = lambda: _retenido(b, "valvula/state")
+    if _esperar(b, 30, lambda: valvula().get("estado")) is None or "bloqueo_consumo" not in valvula():
+        return None, ["valvula/state sin `bloqueo_consumo`: el firmware de la ES32-A no trae A-38"]
+    if valvula().get("bloqueo_consumo") or valvula().get("bloqueo_fuga"):
+        return None, ["la ES32-A ya tiene un bloqueo puesto (consumo o fuga): no se toca"]
+    vref.poner(b.a.vref_v)
+    nivel.poner(v_para_nivel_pct(CON_PCT_ALTO))
+    if _esperar(b, 90, lambda: True if _retenido(b, "nivel").get("valido") is True else None) is None:
+        return None, ["el nodo no da el nivel por válido con el canal de nivel puesto"]
+    hecho = False
+    try:
+        for param, v in CON_CONFIG:
+            if not _poner_config(b, param, v):
+                return None, [f"config/set {param}={v} sin confirmar"]
+        if _esperar(b, 30, lambda: True if _retenido(b, "config/state").get("corte_consumo") == "activo" else None) is None:
+            return None, [f"corte_consumo={_retenido(b, 'config/state').get('corte_consumo')}: no quedó activo"]
+        b.nota(f"nivel {CON_PCT_ALTO:.0f} % asentándose {CON_ASIENTA_S} s")
+        _esperar_viva(b, CON_ASIENTA_S, lambda: None)
+        if valvula().get("bloqueo_consumo"):
+            return True, ["cortó con el nivel quieto"]
+        nivel.poner(v_para_nivel_pct(CON_PCT_BAJO))
+        _esperar_viva(b, CON_PICO_S, lambda: None)
+        nivel.poner(v_para_nivel_pct(CON_PCT_ALTO))
+        if _esperar_viva(b, CON_SIN_CORTE_S, lambda: valvula().get("bloqueo_consumo") or None):
+            return True, [f"una bajada de {CON_PICO_S} s cortó: debía usar la mediana, no un solo valor"]
+        b.nota("la bajada corta no cortó; ahora baja y se queda")
+        t = time.monotonic()
+        nivel.poner(v_para_nivel_pct(CON_PCT_BAJO))
+        if _esperar_viva(b, CON_CORTE_S, lambda: valvula().get("bloqueo_consumo") or None) is None:
+            return True, [f"sin corte a los {CON_CORTE_S} s de bajar el nivel"]
+        b.nota(f"cortó a los {time.monotonic() - t:.0f} s")
+        _esperar_viva(b, 40, lambda: None)                       # la válvula termina o da falla; el evento sale
+        v, bomba = valvula(), _retenido(b, "bomba/state")
+        evs = [_json(m["payload"]) for m in b.mqtt.msgs if m["topic"] == f"{b.base}/evento" and m["t"] >= t]
+        f = []
+        if v.get("cerrada_por") != "consumo":
+            f.append(f"cerrada_por={v.get('cerrada_por')}")
+        if v.get("estado") in ("abierta", "abriendo"):
+            f.append(f"la válvula quedó {v.get('estado')}")
+        if bomba.get("motivo") != "consumo":
+            f.append(f"bomba/state no dice motivo consumo: {bomba}")
+        if not any(x.get("tipo") == "consumo_anormal" and x.get("motivo") == "corte" for x in evs):
+            f.append("sin evento consumo_anormal con motivo «corte»")
+        hecho = not f
+        return True, f
+    finally:
+        if not hecho:                                             # no dejar el banco cortado ni con la configuración cambiada
+            if valvula().get("bloqueo_consumo"):
+                b.nota(f"rearme de limpieza: {'hecho' if _rearmar_consumo(b) else 'NO se pudo'}")
+            for param, v in CON_FABRICA:
+                _poner_config(b, param, v)
+
+
+def prueba_consumo_despues(b, retenidos=retenidos_ahora):
+    """FR-MED-14/15 tras un reinicio de verdad (lo pide el lanzador): el corte sigue puesto, `abrir` no abre y el rearme a
+    distancia lo quita. Deja la configuración de fábrica. (None, [motivo]) si no se pudo medir."""
+    if not b.mqtt:
+        return None, ["necesita --base y el broker del banco"]
+    up = lambda: _retenido(b, "status").get("uptime_s")
+    if _esperar_viva(b, CON_ARRANQUE_S, lambda: True if (up() is not None and up() < CON_ARRANQUE_S) else None) is None:
+        return None, ["no se vio el arranque nuevo de la ES32-A en `status`"]
+    _esperar_viva(b, 10, lambda: None)
+    ret = retenidos(b)
+    v = ret.get("valvula/state", {})
+    f = []
+    if v.get("bloqueo_consumo") is not True or v.get("cerrada_por") != "consumo":
+        f.append(f"tras reiniciar no quedó el corte: {v}")
+    if any(m["topic"] == f"{b.base}/evento" and _json(m["payload"]).get("tipo") == "consumo_anormal" for m in b.mqtt.msgs):
+        f.append("tras reiniciar volvió a cortar: la marca guardada no sirvió")
+    if ret.get("config/state", {}).get("cisterna_gal_por_cm") != 10:
+        f.append("tras reiniciar no quedó la configuración del corte")
+    b.orden("valvula/set", json.dumps({"accion": "abrir", "motivo": "manual"}))
+    _esperar_viva(b, 15, lambda: None)
+    if _retenido(b, "valvula/state").get("estado") in ("abriendo", "abierta"):
+        f.append("`abrir` movió la válvula con el corte puesto")
+    if not _rearmar_consumo(b):
+        f.append("el rearme a distancia no quitó el corte (si ya hubo otro en 24 h, solo sale con la pulsación larga)")
+    for param, val in CON_FABRICA:
+        if not _poner_config(b, param, val):
+            f.append(f"no se pudo dejar {param}={val}")
+    return True, f
+
+
 class MedPulso:
     """Copia de med_muestra() (components/medidor/medidor.c): un pulso por cierre ≥ 50 ms tras ≥ 50 ms abierto."""
 
@@ -1580,7 +1700,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "palanca", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "palanca", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1620,8 +1740,8 @@ def dejar_reposo(pines, bus, a):
     el nivel y la referencia (y la batería si se dio --vbat-dac). Orden para dejar los tres: vbat_fija, vref_fija y
     nivel_fijo ÚLTIMO (vbat_fija apaga nivel y referencia; vref_fija apaga el nivel; nivel_fijo no apaga nada).
     leer_dac no escribe nada."""
-    if a.prueba in ("leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7"):
-        return   # leer_dac y puerto_a7: solo lectura; dac_cero, d_apagado y pub_a7: ya hicieron lo suyo en el DAC y no tocan los pines
+    if a.prueba in ("leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel"):
+        return   # leer_dac y puerto_a7: solo lectura; dac_cero, d_apagado, pub_a7 y consumo_nivel (su nivel sigue para consumo_despues): no tocan los pines
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
         if a.prueba != "nivel_fijo":
@@ -1695,8 +1815,8 @@ def main(argv=None):
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
                     continue
-            elif pr in ("d_apagado", "puerto_a7", "pub_a7"):
-                t, f = {"d_apagado": prueba_d_apagado, "puerto_a7": prueba_puerto_a7, "pub_a7": prueba_pub_a7}[pr](b)
+            elif pr in ("d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues"):
+                t, f = {"d_apagado": prueba_d_apagado, "puerto_a7": prueba_puerto_a7, "consumo_nivel": prueba_consumo_nivel, "consumo_despues": prueba_consumo_despues, "pub_a7": prueba_pub_a7}[pr](b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
