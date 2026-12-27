@@ -756,3 +756,88 @@ def test_la_revision_no_repite_un_aviso_que_esta_saliendo():
     corte(ha)                                               # sale del T0+50 al T0+70; la revisión cae en T0+60
     ha.pasa(300)
     assert ha.mensajes == [CERRE]
+
+
+# ------------------------------------------------------------------ segunda revisión (J1 y J2)
+def test_un_reloj_que_estuvo_adelantado_no_calla_un_corte():
+    for con_evento in (True, False):
+        ha = casa()
+        for k in ("enviando_ts", "estado_ts"):
+            ha.e[f"input_number.agua_consumo_{k}"].state = str(T0 + 2 * 86400)
+        valvula(ha)
+        if con_evento:
+            corte(ha)
+        ha.pasa(61)
+        assert ha.mensajes == [CERRE if con_evento else SIN_GAL_CERRE]
+
+
+def test_una_hora_futura_no_calla_un_cambio_de_ajuste():
+    ha = casa()
+    ha.e["input_text.agua_consumo_ajuste_visto"].state = "consumo_corte_gal=100"
+    ha.e["input_number.agua_consumo_ajuste_visto_ts"].state = str(T0 + 30 * 86400)
+    _ajuste(ha, "consumo_corte_gal", 50, 100)
+    ha.pasa(30)
+    assert len(ha.mensajes) == 1
+
+
+def test_la_confirmacion_no_se_pierde_si_falla_su_envio():
+    ha = casa()
+    valvula(ha, "cerrando")
+    corte(ha)
+    ha.pasa(120)
+    ha.falla = 1
+    valvula(ha)
+    ha.pasa(180)
+    assert ha.mensajes == [ABIERTA, CONFIRMADA]
+
+
+def test_tambien_confirma_despues_de_un_recordatorio_que_dijo_abierta():
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    valvula(ha, "falla")
+    ha.pasa(86460)
+    valvula(ha)
+    ha.pasa(120)
+    assert ha.mensajes == [CERRE, SIN_GAL_ABIERTA, CONFIRMADA]
+
+
+def test_un_corte_con_el_nodo_desconectado_no_dice_cerrada():
+    ha = casa()
+    valvula(ha)
+    ha.llega("status", {"estado": "offline"})
+    corte(ha)
+    ha.pasa(46)
+    assert ha.mensajes == [ABIERTA]
+
+
+def test_con_el_nodo_desconectado_no_se_da_por_rearmado():
+    ha = casa()
+    valvula(ha, "cerrada", False)
+    ha.llega("status", {"estado": "offline"})
+    corte(ha)
+    ha.pasa(46)
+    assert ha.mensajes == [ABIERTA]
+
+
+def test_desconectado_no_se_da_por_confirmada():
+    ha = casa()
+    valvula(ha, "falla")
+    corte(ha)
+    ha.pasa(46)
+    ha.llega("status", {"estado": "offline"})
+    valvula(ha)
+    ha.pasa(600)
+    assert ha.mensajes == [ABIERTA]
+
+
+def test_un_corte_nuevo_no_hereda_la_confirmacion_pendiente():
+    ha = casa()
+    valvula(ha, "falla")
+    corte(ha)
+    ha.pasa(46)
+    valvula(ha, "abierta", False)
+    ha.pasa(120)
+    valvula(ha)
+    ha.pasa(180)
+    assert ha.mensajes == [ABIERTA, SIN_GAL_CERRE]

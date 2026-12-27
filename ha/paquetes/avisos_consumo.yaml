@@ -50,7 +50,9 @@ automation:
             timeout: 45
             continue_on_timeout: true
           - condition: template          # ya lo dijo la revisión (el evento llegó tarde)
-            value_template: "{{ t | float(0) > states('input_number.agua_consumo_estado_ts') | float(0) }}"
+            value_template: >-
+              {{ t | float(0) > states('input_number.agua_consumo_estado_ts') | float(0)
+                 or states('input_number.agua_consumo_estado_ts') | float(0) > now().timestamp() + 60 }}
           - action: script.agua_consumo_corte
             data: {t: "{{ t }}", gal: "{{ p.gal if p.get('gal') is number else '' }}", ventana: "{{ p.get('ventana_min', '') }}"}
       - if:
@@ -169,7 +171,7 @@ automation:
           - condition: template
             value_template: >-
               {{ puesto | bool and is_state('input_boolean.agua_consumo_corte_dado', 'off')
-                 and ahora | float(0) - states('input_number.agua_consumo_enviando_ts') | float(0) >= 60 }}
+                 and not -60 <= ahora | float(0) - states('input_number.agua_consumo_enviando_ts') | float(0) < 60 }}
         then:
           - action: input_number.set_value
             target: {entity_id: input_number.agua_consumo_estado_ts}
@@ -182,10 +184,10 @@ automation:
             value_template: >-
               {{ puesto | bool and confirmada | bool and is_state('input_boolean.agua_consumo_sin_confirmar', 'on') }}
         then:
-          - action: input_boolean.turn_off
-            target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
           - action: script.agua_consumo_otros
             data: {frase: confirmada}
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
       - if:
           - condition: template
             value_template: >-
@@ -215,6 +217,12 @@ automation:
                     {%- else -%}
                       El agua sigue cerrada por consumo anormal. Si ya revisó y está todo bien, rearme el corte, abra el agua y rearme la bomba.
                     {%- endif -%}
+              - if:
+                  - condition: template
+                    value_template: "{{ not confirmada | bool }}"
+                then:
+                  - action: input_boolean.turn_on
+                    target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
       # minutos con el nodo conectado y sin el modo: se suman, para que un nodo que se cae a ratos también avise
       - if:
           - condition: template
