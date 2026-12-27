@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.45
+fsd_version: 0.8.46
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -404,10 +404,17 @@ change_history:
     0.8.44 (2026-12-24) [user, 2026-12-24, condiciones F12 y F9 de instalación]: P56, el evento `ciego` no vuelve a salir hasta que
     pasen 60 s seguidos sin `g_ciego` (FR-SON-06; la válvula y `visibilidad` siguen sin retraso). P57, condiciones para activar la OTA
     (§3.4); el rechazo con una sonda retenida ya estaba desde la 0.8.43. Cambia el firmware. Modos de falla en §4.18 (AGU-MF-61 y 62).
+  - >-
     0.8.45 (2026-12-26) [user, 2026-12-26, A-38, por medio del PM]: PROPUESTA hasta que el PR se una. Con la casa cerrada, un consumo
     anormal corta la bomba y cierra la válvula en el nodo, sin Pi ni internet (§6.8, FR-MED-11…20; cambia FR-MED-07; filas V33–V36 y B17–B19); con la casa
     abierta solo avisa. Avisos del hub `nivel_baja_sin_causa` y `consumo_nocturno` (FR-VIG-11/12). Avisos de HA en FR-VIG-13/14. P58 decidida entera por el
     propietario [user, 2026-12-26]. Modos de falla en §4.19 (AGU-MF-63…78). El firmware no está escrito.
+  - >-
+    0.8.46 (2026-12-26) [derived, auditoría U-32, A-40; referencia y lectores, por medio del PM]: PROPUESTA hasta que el PR se una.
+    **Cambio de comportamiento** en FR-SON-02, FR-SON-04 y FR-IO-06 (P59): `falla_sonda`, `falla_vref` y `falla_adc` ya no se repiten en cada
+    ida y vuelta; salen una vez por episodio de cada falla. Así, sin red, una falla que va y viene cada pocos segundos no saca de la cola al
+    `ciego`. `eventos_perdidos` cuenta también lo que se pierda antes de la cola (FR-PUB-05). FR-SON-06 aclarado, sin cambio. Cambia el
+    firmware; la detección, la válvula, `g_ciego`, el LED y `visibilidad` no. Modos de falla en §4.18 y §4.20 (AGU-MF-79 y 80).
 ```
 
 ## Convenciones de este documento
@@ -825,6 +832,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P56 | **Un `ciego` que va y viene es un solo episodio.** El evento `ciego` sale al empezar el episodio y el episodio termina cuando pasan 60 s seguidos sin `g_ciego`; antes de eso no se vuelve a avisar. La válvula (V24) y `visibilidad` siguen a `g_ciego` sin retraso. Se descartó un mínimo de 10 min entre dos `ciego`. Dato: el 24-dic a las 6:03 a. m., en el banco, las sondas s1–s4 parpadearon dos veces en 6 s; sin red, un `ciego` repetido llena la cola de 32 eventos | aceptado [user] 2026-12-24 | FR-SON-06 |
 | P57 | **La OTA no se activa todavía.** Queda apagada hasta la auditoría de agua y la puerta S3; no se activa antes de probar la cadena de firma en una placa de prueba; la primera instalación en la villa va por cable. Se rechaza con una sonda `mojada` o retenida como mojada (FR-OTA-A1) | aceptado [user] 2026-12-24 | §3.4, FR-OTA-A1 |
 | P58 | **Cierre por consumo anormal (A-38).** Decidido [user, 2026-12-26]: casa cerrada, fuera de riego y relleno, más de 50 gal en 2 h (ajustable), o por bajada de nivel → corta, cierra y avisa sin Pi; casa abierta, solo aviso. **Decidido también [user, 2026-12-26, por medio del PM]**, solo para este corte: (a) **rearme** a distancia con confirmación, una sola vez cada 24 h; si vuelve a cortar dentro de esas 24 h, solo en la casa; no cambia el rearme por fuga, sondas ni batería; con un reinicio o sin hora válida, el lado seguro; (b) **falla del sensor de nivel:** sigue el medidor y se avisa de la falla; no corta por precaución; (c) **riego sin declarar o Pi caída:** corta igual y avisa cuando pueda. Decisión técnica [derived]: (d) tras un reinicio la ventana sigue desde NVS; (e) el nivel cuenta por balance con `cisterna_gal_por_cm`, no con un umbral propio en cm. **Segunda tanda [user, 2026-12-26, por medio del PM]**, también solo para este corte: (f) **relleno de la cisterna** (1A): el medidor cuenta lo que entra a la cisterna, no lo que gasta la casa; el nodo resta el relleno con el nivel y el factor `cisterna_gal_por_cm`, y mientras ese factor no esté medido solo avisa. Con el factor medido y el sensor de nivel caído vale (b): sigue el medidor solo y corta. (g) **riesgo por la red** (3A): se acepta, como en P22, que quien tenga las credenciales del broker pueda dejar el corte en solo aviso, siempre con aviso al propietario. (h) **rearme en persona con el modo todavía en «cerrada»** (2A): solo avisa durante 24 h, porque hay alguien en la casa; después el corte vuelve a quedar activo, con la cuenta en cero | (a)–(c) y (f)–(h) aceptado [user] 2026-12-26; (d) y (e) [derived] | FR-MED-11…20 |
+| P59 | **Una falla que va y viene es un solo aviso.** Vale para `falla_sonda`, `falla_vref` y `falla_adc`; cada sonda, cada lector y la referencia llevan su propia cuenta. (a) La primera vez el evento sale al instante. (b) Si la misma falla vuelve antes de 60 s seguidos sin ella, no sale otro evento. (c) Si esa vuelta se queda 60 s seguidos, sale uno. (d) Solo se limita el aviso: la detección, la válvula, `g_ciego`, el LED, `fuga/<n>` y `visibilidad` siguen sin retraso. Dato: sin red, dos sondas flojas sacaban al `ciego` de la cola de 32 a los 184 s; un lector, a los 59 s; la referencia, a los 360 s | propuesto [derived] 2026-12-26 | FR-SON-02, FR-SON-04, FR-IO-06 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
 reinicios, con P26), P5 (`red` mide la salida del inversor, no la red pública), P8 (elegir
@@ -1201,9 +1209,12 @@ Las filas de la plantilla que no aparecen quedan como en §4.17.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
-| 12 | Sonda o cable flojo: `g_ciego` va y viene (AGU-MF-61) | `g_ciego` cambia varias veces en menos de 60 s | Cierra el agua cada vez que está ciego (V24); `visibilidad` dice lo que ve en el momento | Un solo `ciego` por episodio | Sola, a los 60 s seguidos de ver | Sin cambio | FR-SON-06 / TC-PROT-A1 | — |
-| 16 | La cola de eventos se llena sin red | — | El `ciego` repetido ya no entra. `falla_sonda` sí puede repetirse (queda pendiente) | — | Al volver la red | Sin cambio | FR-PUB-04 | — |
+| 12 | Sonda o cable flojo: `g_ciego` va y viene (AGU-MF-61) | `g_ciego` cambia varias veces en menos de 60 s | Cierra el agua cada vez que está ciego (V24); `visibilidad` dice lo que ve en el momento | Un solo `ciego` por episodio | Sola, a los 60 s seguidos de ver | Sin cambio | FR-SON-06 / TC-SON-A6 | — |
+| 16 | La cola de eventos se llena sin red | — | El `ciego` repetido no entra, ni desde la 0.8.46 `falla_sonda`, `falla_vref` y `falla_adc` (P59) | — | Al volver la red | Sin cambio | FR-PUB-04 | — |
 | 11 | Reinicio en medio de un episodio (AGU-MF-62) | La memoria del episodio no se guarda | Si sigue ciego, cierra y avisa `ciego` otra vez: es el lado de avisar de más | Un `ciego` nuevo | Sola | Sin cambio | FR-SON-06 | — |
+
+**Volver a cerrar la casa dentro del episodio no avisa otra vez** (U32-4): si la falla sigue viva y la casa pasa a abierta y vuelve a
+cerrada antes de 60 s, la válvula cierra y `valvula/state` lo dice, pero no sale otro `ciego`.
 
 ### 4.19 Modos de falla — ronda 0.8.45 (cierre por consumo anormal)
 
@@ -1231,6 +1242,17 @@ Las filas de la plantilla que no aparecen quedan como en §4.14.
 **Límites:** un consumo por debajo del límite no cierra; el medidor no cuenta bien por debajo de 0,25 GPM; un periodo permitido tapa
 un consumo anormal mientras dura (las sondas de fuga siguen cerrando). Si la boya no cierra y la cisterna rebosa, el corte no detiene el
 agua que entra de la calle: solo avisa del consumo. El riego y la piscina están antes de la válvula: a ellos los para el corte de la bomba.
+
+### 4.20 Modos de falla — ronda 0.8.46 (eventos de falla que se repiten)
+
+Las filas de la plantilla que no aparecen quedan como en §4.18 y §4.19.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 12 | Una sonda, la referencia o un lector va y viene durante horas, sin red (AGU-MF-79) | Falla declarada varias veces con menos de 60 s entre una y otra | La válvula cierra como siempre (V24) | Un evento por falla y un `ciego`, que siguen en la cola | Sola, a los 60 s sin falla | Sin cambio | FR-SON-02, FR-SON-04, FR-IO-06 / TC-SON-A6 | — |
+| 12 | La falla vuelve antes de 60 s y se queda | 60 s seguidos en falla | Igual que la primera vez | Otro evento a los 60 s; `fuga/<n>` y `visibilidad`, al momento | Arreglar la pieza | Sin cambio | FR-SON-02 / TC-SON-A6 | — |
+| 16 | La falla va y viene despacio: más de 60 s mal y menos de 60 s bien, sin red (AGU-MF-80) | — | La válvula cierra igual | **Límite conocido:** cada vuelta da un evento y el `ciego` sale de la cola (con dos sondas, 70 s mal y 5 s bien, a los 21 min); `valvula/state` y `visibilidad` quedan retenidos y lo dicen | Al volver la red | `eventos_perdidos` | FR-PUB-05 / — | — |
+| 16 | El publicador se para y no recibe los eventos | La cola de paso de 32 se llena | Nada cambia en la protección | `eventos_perdidos` del `status`; `bloqueo_fuga` sigue retenido | Al volver el publicador | Sin cambio | FR-PUB-05 / — | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -1997,10 +2019,12 @@ repositorio.
   `abierta`, `corto` o `indeterminada` según las bandas de P4.
 - **FR-SON-02** [Must] [user] D6: un lazo activo en `abierta`, `corto` o `indeterminada`
   durante 5 s seguidos deberá publicar el evento `falla_sonda` y no deberá mover la válvula,
-  salvo el cierre preventivo de FR-SON-05.
+  salvo el cierre preventivo de FR-SON-05. El evento deberá salir **una vez por episodio de cada sonda** (P59): el episodio
+  termina cuando esa sonda pasa **60 s seguidos sin falla declarada**. Si dentro del episodio la falla vuelve y se queda **60 s seguidos**,
+  deberá salir otra vez. Lo demás (`g_ciego`, el LED, `fuga/<n>`) no espera esos 60 s.
 - **FR-SON-04** [Must] [user] H-93: con A3 del 0x4A fuera de 3,0–3,6 V o el 0x4A sin
   responder durante 5 s seguidos, el nodo deberá publicar el evento `falla_vref` (una vez
-  por cambio a falla), escribir `son: vref nominal` y mostrar en el LED la prioridad 2
+  por episodio, con la regla de P59 y FR-SON-02), escribir `son: vref nominal` y mostrar en el LED la prioridad 2
   (§8.2). La clasificación sigue con la referencia nominal de §2.2. Con el 0x4A sin responder, los 5 s cuentan desde que se
   declara caído (P49): como máximo 7 s desde la primera lectura perdida.
 - **FR-SON-05** [Must] [user] H-93 (P22): con `g_ciego` (§5.2) el nodo deberá cerrar la
@@ -2011,7 +2035,7 @@ repositorio.
   nodo deberá publicar el evento `ciego` (sin campos extra) **una sola vez por episodio**, haya o no cierre de la válvula
   (con la válvula ya CERRADA por una orden, o por la bomba, también sale). El evento deberá salir en el mismo ciclo en que
   empieza `g_ciego`. El episodio termina cuando pasan **60 s seguidos sin `g_ciego`** (P56) [user, 2026-12-24]; mientras no
-  termine, el evento no deberá repetirse aunque `g_ciego` se quite y vuelva. Ni la válvula (V24) ni `visibilidad` esperan esos 60 s, y deberá guardarse en la cola de FR-PUB-04 si no hay red. El fin del
+  termine, el evento no deberá repetirse aunque `g_ciego` se quite y vuelva. Ni la válvula (V24) ni `visibilidad` esperan esos 60 s. El evento `ciego` deberá guardarse en la cola de FR-PUB-04 si no hay red. El fin del
   episodio no tiene evento: se ve en `visibilidad` (`ciego`=false, FR-IO-07). Con `casa_cerrada`=false no hay `g_ciego` y no hay evento. El evento no
   cambia ningún estado de la válvula ni de la bomba.
 - **FR-SON-03** [Must] [derived]: una sonda con `sonda_activa`=false no deberá
@@ -2021,7 +2045,8 @@ repositorio.
 - **FR-IO-05** [Must] [derived]: los finales, el flotador y el botón deberán filtrarse
   con un antirrebote de 50 ms.
 - **FR-IO-06** [Must] [derived] (P49): un ADS1115 que no responda deberá marcar sus canales en
-  `falla` (sondas → `falla_sonda`, nivel → `falla`) en ≤ 2 s y publicar `falla_adc`. Deberá hacerlo solo tras **3 intentos
+  `falla` (sondas → `falla_sonda`, nivel → `falla`) en ≤ 2 s y publicar `falla_adc` (una vez por episodio de cada convertidor, con la
+  regla de P59 y FR-SON-02). Deberá hacerlo solo tras **3 intentos
   fallidos seguidos**; con 1 o 2 el nodo deberá seguir con las últimas lecturas buenas de ese convertidor, sin evento ni
   movimiento de la válvula. Caído, el nodo deberá volver a probarlo cada 1 s, y solo **3 lecturas buenas seguidas** terminan
   la falla; hasta entonces cuenta como que no responde, salvo para FR-FUG-01 (P52).
@@ -2042,6 +2067,7 @@ repositorio.
 | FR-SON-01 | Función pura con fracciones en cada banda y en los bordes | Clasificación según P4 | Otra clase | host |
 | FR-SON-01 | El banco presenta 10 kΩ, 3 kΩ, abierto y corto en cada canal | `seca`, `mojada`, `abierta`, `corto` | Otra clase | bench |
 | FR-SON-02 | Lazo 6 abierto 6 s | Una línea A9 `eve: falla_sonda` (sonda 6, `abierta`); válvula sin movimiento; en la Fase 2, además, el evento MQTT | Cierre | bench |
+| FR-SON-02, FR-SON-04, FR-IO-06 (P59) | Lógica pura, 60 min sin red con la cola de FR-PUB-04 y la casa cerrada: dos sondas, ocho sondas y la referencia (6 s mal, 5 s bien), un lector (4 s y 4 s), sondas y lector a la vez, y todo a la vez. Aparte: otra falla mientras una está callada; 59 s y 61 s sin falla; una falla que vuelve y se queda; falla fija 130 s; con el desborde del reloj de 32 bits | La cola termina con un `ciego` y un evento por falla, 0 perdidos; `g_ciego` y el cierre siguen a la falla en cada vuelta; la otra falla avisa enseguida; la que se queda avisa a los 60 s, una vez | Aviso repetido antes de 60 s; `g_ciego` o cierre retrasado; el `ciego` fuera de la cola | host |
 | FR-SON-03 | Sonda 8 inactiva y en corto | Estado `inactiva`; sin eventos | Evento o cierre | bench |
 | FR-SON-04 | `casa_cerrada`=false; el banco baja A3 a 2,5 V durante 6 s; luego la devuelve a 3,3 V (con `casa_cerrada`=true, lo mismo y además el cierre de FR-SON-05) | Un `falla_vref` a 5 s ± 1 s; `son: vref nominal`; LED rojo 1 Hz; sin `falla_vref` repetidos; al volver, LED según el resto de condiciones | Ningún evento; eventos repetidos sin cambio; reinicio | bench |
 | FR-SON-06 | Lógica pura: dos sondas en falla con la válvula abierta; lo mismo con la válvula ya CERRADA por una orden; con `casa_cerrada`=false; la referencia en falla; el fin del episodio y uno nuevo | Un `ciego` a los 5 s de la segunda falla (con la válvula abierta, cerrada por orden o con la referencia caída), ninguno repetido dentro del episodio, uno nuevo en el episodio siguiente; `cerrada_por` sin cambio si ya estaba CERRADA por orden | Ningún evento con la válvula ya cerrada; evento con `casa_cerrada`=false; evento repetido en el mismo episodio; cualquier movimiento de la válvula por el evento | host |
@@ -2128,7 +2154,7 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 - **FR-PUB-05** [Must] [derived] H-93 (P23): con la cola llena, el nodo deberá descartar el
   evento más antiguo que no sea `fuga` (si todos son `fuga`, el `fuga` más antiguo) y
   publicar el número de
-  descartados en `status` como `eventos_perdidos`.
+  descartados en `status` como `eventos_perdidos`. Ese número incluye los eventos que no quepan en el paso de la protección al publicador.
 - **FR-ORD-01** [Must] [user] regla de confirmación: cada orden de válvula o bomba deberá
   responderse con su `…/state` final o con un evento `orden_rechazada` que incluya el
   motivo (`fuga_activa`, `sin_agua`, `nivel_bajo`, `ocupado`, `payload`, `accion`,

@@ -159,6 +159,30 @@ static bom_accion_t aplicar_bom(prot_t *p, const prot_entrada_t *e, bom_evento_t
     return a;
 }
 
+/* P59: ¿sale el evento de esta falla en este ciclo? La primera, al instante. Si vuelve antes de 60 s seguidos sin falla se calla,
+ * salvo que esa vez se quede 60 s seguidos. Solo decide el aviso: nadie más lee este estado. */
+static bool avisar(prot_aviso_t *a, bool falla, uint32_t t_ms)
+{
+    if (!falla) {
+        a->activa = false;
+        if (a->dicha && t_ms - a->vista_ms >= PROT_AVISO_REARME_MS) a->dicha = false;
+        return false;
+    }
+    bool sale = false;
+    if (!a->activa) {
+        a->activa = true;
+        a->desde_ms = t_ms;
+        a->callada = a->dicha;
+        sale = !a->dicha;
+    } else if (a->callada && t_ms - a->desde_ms >= PROT_AVISO_REARME_MS) {
+        a->callada = false;
+        sale = true;
+    }
+    a->dicha = true;
+    a->vista_ms = t_ms;
+    return sale;
+}
+
 static bool clase_falla(int c) { return c == -1 || c == SON_ABIERTA || c == SON_CORTO || c == SON_INDETERMINADA; }
 
 /* A-22: una lectura para `visibilidad`. `falla`: declarada con la regla de su evento; `bien`: esta lectura es buena */
@@ -174,7 +198,7 @@ static void vis_lectura(prot_vis_t *v, bool falla, bool bien, uint32_t t_ms)
 static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     for (int k = 0; k < ES_N_ADS; k++) {                      /* FR-IO-06 */
-        if (p->ads_ok[k] && !e->ads_ok[k]) emitir(s, PEV_FALLA_ADC, k, 0, 0, 0);
+        if (avisar(&p->av_adc[k], !e->ads_ok[k], e->t_ms)) emitir(s, PEV_FALLA_ADC, k, 0, 0, 0);
         p->ads_ok[k] = e->ads_ok[k];
     }
     /* Referencia de los lazos: A3 del 0x4A o la nominal (FSD 0.6.0) */
@@ -185,14 +209,14 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         p->vref_nominal_desde_ms = e->t_ms;
     }
     p->vref_nominal = nominal;
-    /* FR-SON-04: la referencia en falla 5 s seguidos es el evento falla_vref (una vez por cambio) */
+    /* FR-SON-04: la referencia en falla 5 s seguidos es el evento falla_vref (una vez por episodio, P59) */
     if (nominal && !p->vref_falla && e->t_ms - p->vref_nominal_desde_ms >= PROT_FALLA_VREF_MS) {
         p->vref_falla = true;
-        emitir(s, PEV_FALLA_VREF, 1, 0, 0, 0);
     } else if (!nominal && p->vref_falla) {
         p->vref_falla = false;
         emitir(s, PEV_FALLA_VREF, 0, 0, 0, 0);
     }
+    if (avisar(&p->av_vref, p->vref_falla, e->t_ms)) emitir(s, PEV_FALLA_VREF, 1, 0, 0, 0);
     bool nueva = p->ads_ok[2] && !e->ads_repetida[2];         /* P49: una lectura perdida no es buena: la cuenta empieza de nuevo */
     vis_lectura(&p->vis_vref, p->vref_falla, !nominal && nueva, e->t_ms);
     vis_lectura(&p->vis_lector, !p->ads_ok[2], nueva, e->t_ms);   /* 0x4A: nivel, presión y referencia */
@@ -200,6 +224,7 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     for (int i = 0; i < PROT_N_SONDAS; i++) {
         if (!p->cfg.sonda_activa[i]) {
             p->mojada[i] = p->confirmada[i] = p->en_falla[i] = p->falla_avisada[i] = false;
+            p->av_sonda[i] = (prot_aviso_t){ 0 };
             p->fug[i].seguidas = 0;
             p->fuga_dicha[i] = false;
             continue;                                          /* `sonda_activa` solo cambia al arrancar (portal) */
@@ -216,13 +241,11 @@ static void medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         if (clase_falla(c)) {
             if (!p->en_falla[i]) { p->en_falla[i] = true; p->falla_desde_ms[i] = e->t_ms; }
             uint32_t umbral = c == -1 ? 0u : PROT_FALLA_SONDA_MS;   /* ADS caído: ya (FR-IO-06, ≤ 2 s) */
-            if (!p->falla_avisada[i] && e->t_ms - p->falla_desde_ms[i] >= umbral) {
-                p->falla_avisada[i] = true;
-                emitir(s, PEV_FALLA_SONDA, i + 1, c, 0, 0);
-            }
+            if (e->t_ms - p->falla_desde_ms[i] >= umbral) p->falla_avisada[i] = true;   /* g_ciego y el LED la siguen sin retraso */
         } else {
             p->en_falla[i] = p->falla_avisada[i] = false;
         }
+        if (avisar(&p->av_sonda[i], p->falla_avisada[i], e->t_ms)) emitir(s, PEV_FALLA_SONDA, i + 1, c, 0, 0);
     }
     for (int k = 0; k < 2; k++) {
         if (p->ads_ok[k] || e->ads_fresca[k]) p->buena_ms[k] = e->t_ms;

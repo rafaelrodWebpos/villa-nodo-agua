@@ -2,6 +2,7 @@
  * 10 ms y aplica sus salidas. Sin llamadas de red (§2.3): los eventos solo se registran
  * en el log hasta que exista el publicador de §13 (Fase 2). */
 #include "proteccion_tarea.h"
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,6 +61,7 @@ static med_falla_t s_mf;
 static med_periodo_t s_periodo;                 /* FR-MED-06, en RAM */
 static struct { double galones_por_pulso; int alerta_gal, ventana_min, margen_min, diario_gal; } s_mcfg =
     { 1.0, 5, 60, 120, 13 };                   /* §19, valores de fábrica */
+static atomic_uint s_med_perdidos;             /* eventos que no cupieron en s_q_med (FR-PUB-05) */
 static QueueHandle_t s_q_med;                   /* eventos MQTT hacia el publicador (sin red aquí, §2.3) */
 static QueueHandle_t s_q_ord, s_q_resp;         /* órdenes de §13.1 y sus respuestas (FR-ORD-01) */
 static prot_foto_t s_foto;                      /* bajo s_mux */
@@ -194,8 +196,12 @@ static void med_encolar(const char *tipo, const char *extra, uint32_t t_ms, bool
 {
     cev_t ev = { .tipo = tipo, .t_ms = t_ms, .ts_valido = ts_valido, .ts = ts };
     snprintf(ev.extra, sizeof ev.extra, "%s", extra);
-    if (s_q_med) xQueueSend(s_q_med, &ev, 0);
+    if (!s_q_med || xQueueSend(s_q_med, &ev, 0) == pdTRUE) return;
+    unsigned n = atomic_fetch_add(&s_med_perdidos, 1u) + 1u;   /* el publicador lleva mucho parado: nunca en silencio */
+    ESP_LOGW(TAG, "eve: %s sin sitio hacia el publicador, total=%u", tipo, n);
 }
+
+uint32_t proteccion_ev_perdidos(void) { return atomic_load(&s_med_perdidos); }
 
 bool proteccion_evento(cev_t *ev, uint32_t espera_ms)
 {
@@ -639,7 +645,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
     s_g = *g;
     s_mux = xSemaphoreCreateMutex();
     s_mmux = xSemaphoreCreateMutex();
-    s_q_med = xQueueCreate(16, sizeof(cev_t));
+    s_q_med = xQueueCreate(CEV_CAP, sizeof(cev_t));            /* el peor ciclo da 13 eventos MQTT; con 16 no cabían dos seguidos */
     s_q_ord = xQueueCreate(4, sizeof(int));
     s_q_resp = xQueueCreate(4, sizeof(prot_resp_t));
     med_leer();                                                /* FR-MED-03: restaurar total y pulsos */

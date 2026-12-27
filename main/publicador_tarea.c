@@ -361,9 +361,9 @@ void publicador_entrar_operativo(void)
 
 uint32_t publicador_perdidos(void)
 {
-    if (!s_mux) return 0;
+    if (!s_mux) return proteccion_ev_perdidos();
     xSemaphoreTake(s_mux, portMAX_DELAY);
-    uint32_t n = s_cola.perdidos;
+    uint32_t n = s_cola.perdidos + proteccion_ev_perdidos();
     xSemaphoreGive(s_mux);
     return n;
 }
