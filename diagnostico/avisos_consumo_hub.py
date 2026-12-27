@@ -12,15 +12,24 @@ Historial: muestras {"t": segundos epoch, "senal": nombre, "valor": ...} como en
   consumo_permitido_hasta   ver `avisos_lectura.muestra_consumo_permitido`
   evento                    el `tipo` de cada evento del nodo
 
+Lo que el que llama tiene que conservar si recorta el historial (la casa pasa 4 días cerrada y estos estados solo se
+publican al cambiar; si falta la última muestra, vale «no sé» y la regla se calla):
+  - la última muestra de `casa_cerrada`, y de cualquier otro estado que solo se publica al cambiar, anterior al
+    recorte, por vieja que sea;
+  - los periodos de `consumo_permitido_hasta` vigentes y los que terminaron dentro de lo que queda del historial;
+  - de lo demás (nivel, medidor, eventos), por lo menos `ventana_s` y lo que va desde las 00:00 de esa noche.
+
 Una misma causa, un solo aviso: lo que el nodo ya detectó (`consumo_anormal`, con corte o solo aviso) lo dice HA
-(FR-VIG-13); el hub se calla si ese evento llegó dentro de la ventana que iba a avisar.
+(FR-VIG-13); el hub se calla si ese evento llegó dentro de la ventana que iba a avisar. Si el nivel
+sigue bajando cuando ese evento ya salió de la ventana, el hub sí avisa: el agua se sigue yendo.
 
 nivel_baja_sin_causa (FR-VIG-11): casa cerrada, sin periodo permitido, y el nivel sostenido baja ≥ 5 cm en 2 h.
   Cada punto es la mediana de 60 s; «sostenido» son dos puntos seguidos, para que un dato suelto (alto o bajo) no
   cuente. Solo entran medidas posteriores al cierre de la casa y al fin del último periodo permitido, y la última no
   puede tener más de 5 min. Un aviso por episodio: termina al abrir la casa o tras 24 h sin la condición.
 consumo_nocturno (FR-VIG-12): casa abierta, entre las 00:00 y las 05:00 (hora de RD), el medidor sube durante más
-  de 60 min sin un hueco mayor de 15 min. Lo que entra en un periodo permitido no cuenta. Un aviso por noche.
+  de 60 min sin un hueco mayor de 15 min. Lo que entra en un periodo permitido no cuenta. Un aviso por noche. Un cero
+  suelto del contador no es entrada; un reinicio a cero de verdad sigue contando desde cero.
 """
 import datetime
 import os
@@ -89,6 +98,24 @@ def _baja(historial, ahora, a):
     return {"baja_cm": round(antes - ahora_cm, 1), "nivel_cm": round(ahora_cm, 1)}
 
 
+def _entradas(historial):
+    """[(t, galones)] de cada subida del medidor. Si baja, la cuenta sigue desde el valor nuevo (reinicio a cero); si
+    después vuelve a donde estaba, la bajada era una lectura suelta y solo cuenta lo que pasa del valor de antes."""
+    out, previo, antes = [], None, []                 # antes: valores de los que bajó, de mayor a menor
+    for t, v in motor.serie(historial, "medidor_gal"):
+        if not motor._es_numero(v) or (previo is None and v <= 0):      # un cero al empezar no sirve de base
+            continue
+        base = previo
+        if previo is not None and v < previo:
+            antes.append(previo)
+        while antes and v >= antes[-1]:
+            base = antes.pop()
+        if base is not None and v > base:
+            out.append((t, v - base))
+        previo = v
+    return out
+
+
 def _seguido(historial, ahora, a):
     """Evidencia si de madrugada, con la casa abierta, lleva entrando agua más de `seguido_s`; None si no."""
     local = datetime.datetime.fromtimestamp(ahora, RD)
@@ -96,15 +123,11 @@ def _seguido(historial, ahora, a):
         return None
     ini = local.replace(hour=a["noche_desde_h"], minute=0, second=0, microsecond=0).timestamp()
     casa, periodos = _casa(historial), _periodos(historial)
-    previo, primero, ultimo, gal = None, None, None, 0.0
-    for t, v in motor.serie(historial, "medidor_gal"):
+    primero, ultimo, gal = None, None, 0.0
+    for t, delta in _entradas(historial):
         if t > ahora:
             break
-        if not motor._es_numero(v):
-            continue
-        sube = previo is not None and v > previo
-        delta, previo = (v - previo if sube else 0.0), v      # un contador que vuelve atrás solo cambia la base
-        if not sube or t < ini or motor.valor_en(casa, t) is not False or _permitido(periodos, t):
+        if t < ini or motor.valor_en(casa, t) is not False or _permitido(periodos, t):
             continue
         if ultimo is None or t - ultimo > a["hueco_s"]:
             primero, gal = t, 0.0
@@ -122,16 +145,17 @@ def evaluar(historial, ahora, estado=None, ajustes=None):
     estado = {k: dict(v) for k, v in (estado or {}).items()}
     avisos = []
 
-    ep = estado.setdefault("nivel_baja_sin_causa", {"activo": False, "libre_desde": None})
+    ep = estado.setdefault("nivel_baja_sin_causa", {"activo": False, "libre_desde": None, "avisado": None})
     ev = _baja(historial, ahora, a)
     if motor.valor_en(_casa(historial), ahora) is False:
         ep["activo"], ep["libre_desde"] = False, None
     elif ev is not None:
         ep["libre_desde"] = None
-        if not ep["activo"]:
-            ep["activo"] = True                      # aunque lo haya dicho el nodo: el episodio ya está contado
-            if not _nodo_ya_aviso(historial, ahora - a["ventana_s"], ahora):
-                avisos.append({"aviso": "nivel_baja_sin_causa", "t": ahora, "evidencia": ev})
+        toca = not ep["activo"]                      # un recordatorio se añadiría aquí, con `avisado`
+        # El episodio solo cuenta como avisado si el aviso sale: si el nodo ya habló, se vuelve a mirar cada minuto
+        if toca and not _nodo_ya_aviso(historial, ahora - a["ventana_s"], ahora):
+            ep["activo"], ep["avisado"] = True, ahora
+            avisos.append({"aviso": "nivel_baja_sin_causa", "t": ahora, "evidencia": ev})
     elif ep["activo"]:
         if ep["libre_desde"] is None:
             ep["libre_desde"] = ahora
