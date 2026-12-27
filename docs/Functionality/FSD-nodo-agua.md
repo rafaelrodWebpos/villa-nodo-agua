@@ -1277,7 +1277,7 @@ Las filas de la plantilla que no aparecen quedan como en §4.20.
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
 | 12 | Un final de carrera suelto: `falla` va y viene (AGU-MF-81) | `estado` entra y sale de `falla` | El nodo no cambia | Como mucho uno por hora de «no abrió» y otro de «no cerró»; lo que siga en falla sale al vencer la hora; la fuga, siempre | Arreglar el final de carrera | Sin cambio | FR-VIG-10 / TC-VIG-A11 | — |
-| 13 | La válvula se traba otra vez dentro de la hora | Otro `falla_valvula` | El nodo no cambia | No repite este aviso (**límite**); queda el estado en la tablet, y la frase de FR-VIG-09 solo si el cierre era por seguridad | Revisión en persona | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
+| 13 | La válvula se traba otra vez dentro de la hora | Otro `falla_valvula` | El nodo no cambia | Si es del mismo sentido («no abrió» o «no cerró») que el ya avisado, se agrupa: sale al vencer la hora si sigue en `falla` (**límite:** si se arregla antes, no sale); si es del otro sentido, sale enseguida | Revisión en persona | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -2810,7 +2810,10 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   reinicie, y una hora guardada en el futuro (reloj que estuvo adelantado) no calla. Si el evento se pierde y el estado entra en
   `falla` dos veces en 5 min sin durar 30 s, HA deberá avisar.
   **Límite:** dentro de la hora, dos atascos del mismo sentido dan un solo aviso; y tras «puede estar abierta» y «ya puedo leer», un
-  segundo atasco en la hora que termina cerrando no vuelve a decir que cerró.
+  segundo atasco en la hora que termina cerrando no vuelve a decir que cerró. Y si se pierden **todos** los eventos, cada falla dura
+  menos de 30 s y vuelven a más de 5 min una de otra, HA no avisa ninguna (no es una falla continua).
+  [derived, H-119] **Dos avisos a propósito:** un cierre por consumo que se atasca puede dar el de `falla_valvula` y el de
+  «la válvula no confirma» (FR-VIG-14), igual que una fuga da el suyo y la frase 7: son mejores dos que ninguno.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 

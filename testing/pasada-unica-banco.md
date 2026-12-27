@@ -7,6 +7,11 @@
 2. A-43 unido: la prueba de `falla_adc` y el diagnóstico de nivel (M1 y M2 de la auditoría de #279).
 3. #280 unido (el aviso simulado de «abierta» pasa por 1 kΩ).
 
+## En el banco, antes de la fila 0
+1. Cargar la llave del banco: ventana de Ubuntu, frase una sola vez (8 h). Sin ella no corre nada que entre a la Pi.
+2. Autodiagnóstico (`scripts/bench/autodiagnostico_banco.sh --rapido`): solo lee. Si sale mal, no se graba.
+3. Grabar, con su autorización.
+
 ## Orden
 Cada ficha se abre con `scripts/bench/candados.py abrir <ID>`. Los minutos son estimados.
 

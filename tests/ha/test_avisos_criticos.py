@@ -668,3 +668,24 @@ def test_el_vaiven_que_llega_con_la_valvula_ya_fuera_de_falla_no_avisa():   # B1
     ha = casa()
     ha.corre(PAQ["script"]["agua_aviso_critico"]["sequence"], {"origen": "vaiven", "x": "falla"})
     assert ha.mensajes == []
+
+
+def test_la_fuga_reinicia_tambien_la_hora_de_no_cerro():                 # R2
+    ha = casa()
+    valvula(ha, "falla", por="orden")
+    trabada(ha)
+    ha.pasa(100)
+    fuga(ha)
+    valvula(ha, "falla", fuga=True)
+    trabada(ha)
+    assert [m.startswith("Fuga") for m in ha.mensajes] == [False, True, False], ha.mensajes
+
+
+def test_con_bloqueo_por_fuga_la_falla_cuenta_como_no_cerro():           # R2
+    ha = casa()
+    valvula(ha, "falla")
+    trabada(ha)                                                          # «no abrió»
+    ha.pasa(2)
+    valvula(ha, "falla", fuga=True, por="ninguno")
+    trabada(ha)                                                          # con fuga puesta es otra hora
+    assert len(ha.mensajes) == 2, ha.mensajes

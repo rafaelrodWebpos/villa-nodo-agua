@@ -37,6 +37,7 @@ independiente. Dónde se cumple: **laptop**, **banco**, **Pi** (la de la casa) o
 | H7 | Instalar juntos los paquetes de `ha/README.md` (`agua`, `avisos_nodo`, `avisos_lectura`, `frases_visibilidad`, `mantenimiento_agua`, `estacion_tiempo` y el de la casa que genera `ha_agua.py`) y las vistas | Sin hacer | A, R | Pi | mismas condiciones, punto 7; `ha/README.md`, «Instalación» |
 | H8 | Antes de instalar HA: avisar el cambio de litros a galones del medidor (historial) | Sin hacer | A | Pi | `fsd_pending` «P07-8» |
 | H9 | Antes de conectar `nivel_deriva` o `nivel_baja_sin_causa` al hub real: medir el ruido de la sonda de nivel | Sin medir | A, R | casa | `fsd-pending-consolidado.md` D [5] |
+| H10 | **Obligatoria antes de instalar:** el vigilante externo tiene la URL del nodo de agua en `vig_latido_urls` (en `secrets.yaml` de la Pi de la casa, nunca en un repo). Sin ella **no hay aviso de «nodo de agua caído»**: los avisos del nodo y el del modo de la casa callan a propósito cuando está sin conexión. **Comprobación:** con todo instalado, apagar el nodo de agua → el aviso llega al teléfono en ≤ 4 min; encenderlo otra vez | Sin hacer | A, R | casa | FSD P36 y FR-VIG-01; tablero FR-VIG-T13 |
 
 ## 3. En la puesta en marcha (casa)
 
