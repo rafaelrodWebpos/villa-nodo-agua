@@ -862,6 +862,32 @@ def prueba_vbat_fija(b):
     return True, []
 
 
+VBAT_LEIDA_MIN_V, VBAT_LEIDA_MAX_V = 12.6, 13.0      # con VBAT_PRUEBA_V = 12.8 puesto
+
+
+def prueba_vbat_leida(b):
+    """Antes de pedir manos: con la batería de prueba puesta, la ES32-A debe leerla (mensaje «bateria» nuevo, uno cada
+    60 s). Un cable flojo suma volts y entonces «crítica» nunca llega. Deja el canal puesto, como vbat_fija.
+    (None, [motivo]) si no se pudo medir; (True, fallos) si midió."""
+    if not b.mqtt:
+        return None, ["falta --base (el broker del banco)"]
+    t, f = prueba_vbat_fija(b)
+    if t is None:
+        return None, f
+    desde = time.monotonic() + 2.0
+    def nueva():
+        m = b.mqtt.ultimo(f"{b.base}/bateria", desde)
+        return (m["v"],) if m and m.get("v") is not None else None
+    leida = _esperar(b, BAT_OK_ESPERA_S, nueva)
+    if not leida:
+        return None, [f"la ES32-A no publicó «bateria» en {BAT_OK_ESPERA_S} s"]
+    b.nota(f"la ES32-A lee {leida[0]:.2f} V de batería")
+    if not VBAT_LEIDA_MIN_V <= leida[0] <= VBAT_LEIDA_MAX_V:
+        return True, [f"la ES32-A lee {leida[0]:.2f} V y debía leer {b.a.vbat_v:.2f}: revisar la masa (columna 20) y el cable "
+                      "de la columna 22 a la 60 antes de seguir"]
+    return True, []
+
+
 def prueba_nivel_fijo(b):
     """(None, [motivo]) si no se pudo poner; (True, []) si el canal --canal-dac (A por defecto, el lazo de nivel hacia
     A0 del 0x4A) quedó en un nivel VÁLIDO (--nivel-pct, 50 % por defecto = 7,2 mA = 1,08 V en el shunt de 150 Ω) y se
@@ -1035,6 +1061,7 @@ def comprobar_canal_d(b, dac_d):
 
 def _poner_casa(b, v):
     """config/set casa_cerrada; hora (reloj de la Pi) en que config/state la confirma, o None."""
+    v = bool(v)                  # el nodo rechaza un número (rechazado:payload): este parámetro es true/false
     tp = time.monotonic()
     b.orden("config/set", json.dumps({"param": "casa_cerrada", "v": v}))
     return _esperar(b, 5, lambda: time.monotonic() if (b.mqtt.ultimo(f"{b.base}/config/state", tp) or {}).get("casa_cerrada") in (v, bool(v)) else None)
@@ -1424,6 +1451,8 @@ def _retenido(b, sub):
 
 def _poner_config(b, param, v):
     """config/set confirmado por config/state; respeta FR-ORD-05."""
+    if param == "casa_cerrada":
+        v = bool(v)
     _esperar(b, ORDEN_ESPACIO_S, lambda: None)
     t = time.monotonic()
     b.orden("config/set", json.dumps({"param": param, "v": v}))
@@ -1704,7 +1733,7 @@ def prueba_dae(b, lector=None):
 
 def args_parser():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "palanca", "vbat_fija", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues", "todo"])
+    p.add_argument("prueba", choices=["salidas", "rearme", "fase2", "dae", "final_perdido", "palanca", "vbat_fija", "vbat_leida", "vref_fija", "nivel_fijo", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues", "todo"])
     p.add_argument("--base", help="raíz MQTT del nodo (sitio/zona/nodo); sin ella no se usa el broker")
     p.add_argument("--broker", default="127.0.0.1")
     p.add_argument("--i2c", default="/dev/i2c-1")
@@ -1744,7 +1773,7 @@ def dejar_reposo(pines, bus, a):
     el nivel y la referencia (y la batería si se dio --vbat-dac). Orden para dejar los tres: vbat_fija, vref_fija y
     nivel_fijo ÚLTIMO (vbat_fija apaga nivel y referencia; vref_fija apaga el nivel; nivel_fijo no apaga nada).
     leer_dac no escribe nada."""
-    if a.prueba in ("leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel"):
+    if a.prueba in ("vbat_leida", "leer_dac", "dac_cero", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel"):
         return   # leer_dac y puerto_a7: solo lectura; dac_cero, d_apagado, pub_a7 y consumo_nivel (su nivel sigue para consumo_despues): no tocan los pines
     pines.reposo()
     if bus and bus.responde(a.dac_addr):
@@ -1819,8 +1848,8 @@ def main(argv=None):
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
                     continue
-            elif pr in ("d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues"):
-                t, f = {"d_apagado": prueba_d_apagado, "puerto_a7": prueba_puerto_a7, "consumo_nivel": prueba_consumo_nivel, "consumo_despues": prueba_consumo_despues, "pub_a7": prueba_pub_a7}[pr](b)
+            elif pr in ("vbat_leida", "d_apagado", "puerto_a7", "pub_a7", "consumo_nivel", "consumo_despues"):
+                t, f = {"vbat_leida": prueba_vbat_leida, "d_apagado": prueba_d_apagado, "puerto_a7": prueba_puerto_a7, "consumo_nivel": prueba_consumo_nivel, "consumo_despues": prueba_consumo_despues, "pub_a7": prueba_pub_a7}[pr](b)
                 if t is None:
                     resultados[pr] = ("NO SE PUDO MEDIR", f)
                     codigo = max(codigo, 2)
