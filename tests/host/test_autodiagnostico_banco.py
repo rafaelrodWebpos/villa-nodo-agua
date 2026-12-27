@@ -292,6 +292,69 @@ check("ssh-add" in open(os.path.join(RAIZ, "scripts/bench/autodiagnostico_banco.
 db = open(os.path.join(RAIZ, "tests/bench/diagnostico_banco.py"), encoding="utf-8").read()
 check('"id_corrida": args.id_corrida' in db, "diagnostico_banco.py: el id de la corrida debe ir dentro del JSON")
 
+# A-51: el pin 26 de la Pi fuera de «ip pn» se dice, sin cambiar el código de salida
+class PinesConFlot(PinesFalsos):
+    def __init__(self, texto):
+        super().__init__()
+        self.texto = texto
+
+    def estado(self, pin):
+        return ad_pa.parse_pinctrl(self.texto)[pin]
+
+
+ad_pa = cargar("tests/bench/protoboard_agua.py", "pa")
+for linea, debe in (("26: ip    pn | hi // GPIO26 = input", None), ("26: ip    pd | lo // GPIO26 = input", "«pd»"),
+                    ("26: ip    pu | hi // GPIO26 = input", "«pu»"), ("26: op dh pn | hi // GPIO26 = output", "salida"),
+                    (None, "no se pudo leer")):
+    r, m, _ = correr(SANO, [BUENO] * 10, PinesConFlot(linea) if linea else PinesFalsos())
+    salida = ad.armar_salida(m, r, "c", 1)
+    avisos = salida["avisos"]
+    check(salida["codigo"] == 0, f"pin 26 «{linea}»: el código no cambia")
+    check(not avisos if debe is None else len(avisos) == 1 and debe in avisos[0], f"pin 26 «{linea}»: {avisos}")
+    check(not RE_RED.search(todo_res(salida)), f"pin 26: la salida trae datos de red: {avisos}")
+r, m, _ = correr(SANO, [BUENO] * 10, PinesConFlot("26: ip    pd | lo // GPIO26 = input"))
+pines_reales = ad_pa.Pines(run=lambda *a, **k: type("R", (), {"returncode": 0, "stderr": "", "stdout": " 26: op dh pd | hi // x\n"})())
+check(pines_reales.estado(26) == ("op", "pd", 1), "Pines.estado")
+
+
+# A-51: broker que no contesta (filtrado) frente a broker apagado (rechazado), sin escribir la dirección
+def intentar(error):
+    import types
+
+    class Cliente:
+        def __init__(self, *a, **k): pass
+        def reconnect_delay_set(self, **k): pass
+        def connect(self, *a, **k): raise error
+
+    falso = types.ModuleType("paho.mqtt.client")
+    falso.Client, falso.CallbackAPIVersion, falso.MQTTv311 = Cliente, types.SimpleNamespace(VERSION2=2), 4
+    previos = {n: sys.modules.get(n) for n in ("paho", "paho.mqtt", "paho.mqtt.client", "pytest")}
+    sys.modules.update({"paho": types.ModuleType("paho"), "paho.mqtt": types.ModuleType("paho.mqtt"),
+                        "paho.mqtt.client": falso})
+    sys.modules["paho"].mqtt, sys.modules["paho.mqtt"].client = sys.modules["paho.mqtt"], falso
+    sys.modules.setdefault("pytest", types.ModuleType("pytest"))
+    try:
+        bl = cargar("tests/bench/benchlib.py", "bl")
+        reloj = iter(range(0, 1000, 20))
+        bl.time = types.SimpleNamespace(time=lambda: next(reloj), sleep=lambda _s: None, time_ns=lambda: 1)
+        tb = types.SimpleNamespace(base_url="http://" + ".".join(["10", "9", "8", "7"]) + ":8080")
+        try:
+            with bl.suscriptor_mqtt(tb, "x"):
+                pass
+        except BaseException as e:       # noqa: BLE001 — se devuelve para mirarlo
+            return e
+    finally:
+        for n, v in previos.items():
+            sys.modules.pop(n, None) if v is None else sys.modules.__setitem__(n, v)
+
+
+e = intentar(TimeoutError("timed out"))
+check(isinstance(e, AssertionError) and "mqtt-allow" in str(e) and e.__suppress_context__, f"broker filtrado: {e!r}")
+check(not RE_RED.search(str(e)), "broker filtrado: el mensaje trae una dirección")
+e = intentar(ConnectionRefusedError("refused"))
+check(isinstance(e, ConnectionRefusedError), f"broker apagado: no se le atribuye a la dirección: {e!r}")
+
+
 if fallos:
     print("FALLA test_autodiagnostico_banco:")
     for f in fallos:
