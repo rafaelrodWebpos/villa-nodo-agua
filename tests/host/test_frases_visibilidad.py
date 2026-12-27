@@ -977,7 +977,7 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
         self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "bat_sonada", "bat_cierre_sonado", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar", "lector_visto", "declarada",
+                                     "tapadas", "sembrar", "lector_visto", "declarada", "floja",
                                      "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
                                      "avisadas", "bat_sonada", "bat_cierre_sonado"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
@@ -1915,6 +1915,15 @@ class Revision276(unittest.TestCase):
         dos = estado(*abierta, *self.DOS)
         oido = self.oye((dos, 30), (estado(*abierta, *self.BIEN, *bat), 30), (dos, 30))     # la 12, la 8 y otra vez la 12
         self.assertEqual([i for i, *_ in oido], [12, 8], oido)
+
+    def test_M1_una_sonda_que_parpadea_rapido_y_descansa(self):
+        mal, bien = estado(*self.ABIERTA, sonda(2, "abierta"), sonda(7, "seca")), estado(*self.ABIERTA, *self.BIEN)
+        for pausa in (13, 20, 60):
+            with self.subTest(pausa=pausa):
+                ciclo = [(mal, 5), (bien, 5)] * 6 + [(bien, pausa)]
+                oido = self.oye(*ciclo * (3600 // (60 + pausa)))
+                self.assertLessEqual(sum(i == 2 for i, *_ in oido), 1, oido[:10])
+
 
 if __name__ == "__main__":
     unittest.main()

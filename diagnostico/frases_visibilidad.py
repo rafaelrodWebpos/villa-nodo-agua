@@ -401,6 +401,7 @@ _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", 
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
                  "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False,
                  "callada": False, "sonda_avisada": 0, "sonda": None,
+                 "floja": None,             # [sonda, reloj] de la última vez que hubo una sola sin lectura
                  "sin_dato_desde": None, "lee_desde": None, "otra_desde": None, "cierre_sonado": False,
                  "bat_sonada": False, "bat_cierre_sonado": False,      # la 8: esta batería y este cierre ya se avisaron
                  "falla_sonada": False,     # lo último que oyó el teléfono sobre las sondas es una falla
@@ -539,6 +540,10 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     ms = int(ahora * 1000)
     en_la_hora = prev["sonda_avisada"] > 0 and 0 <= ms - prev["sonda_avisada"] < SONDA_S * 1000
     sin = {k for k, v in estado["sondas"].items() if v in _SIN_LECTURA}
+    if len(sin) == 1:
+        prev["floja"] = [next(iter(sin)), reloj]
+    elif not sin and prev["floja"] and reloj - prev["floja"][1] <= VISTA_S:
+        sin = {prev["floja"][0]}         # parpadea y la frase sale cuando ya lee: sigue siendo esa sonda (M1)
     if estado["cerrada_por"] != "sondas":
         prev["cierre_sonado"] = False
     cierre_bat = estado["cerrada_por"] == "bateria" and estado["valvula"] in ("cerrada", "cerrando")
@@ -605,8 +610,6 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
             prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms]}, 0, None
         elif k or sale == 8:             # la batería no borra la memoria de las otras
             prev["avisadas"] = anotar(prev["avisadas"], k or "8", ms)
-        else:
-            prev["avisadas"] = {}
     if sale in _UNA_SONDA and not prev["callada"]:
         prev["sonda_avisada"], prev["sonda"] = ep, una
     if sale in (1, 3, 5, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas":
