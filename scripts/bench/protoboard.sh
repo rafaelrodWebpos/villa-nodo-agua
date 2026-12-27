@@ -7,6 +7,7 @@
 #   scripts/bench/protoboard.sh todo               # salidas + rearme
 #   scripts/bench/protoboard.sh fase2 --v12 12.1   # DRV8871 + relé SRD-12VDC (12 V); dice qué cable mover
 #   scripts/bench/protoboard.sh dae --galones 5 --caudal "llave abierta"   # medidor DAE (testing/plan-medidor-dae.md)
+#   consumo_nivel y consumo_despues (A-38) van desde la ficha TC-MED-C15; el segundo reinicia antes la ES32-A por el banco
 #   final_perdido va solo desde su ficha: scripts/bench/candados.py abrir TC-VAL-B2
 #   scripts/bench/protoboard.sh vbat_fija --vbat-dac B   # solo pone el canal B en la batería de prueba (2,133 V en A2) y LO DEJA puesto (~10 s)
 #   scripts/bench/protoboard.sh vref_fija   # solo pone el canal C (seguidor MCP6002 → A3 del 0x4A, referencia de los lazos) en 3,2 V y LO DEJA puesto (~10 s); --vref-v 3,0–3,2. Orden si se usan varias: vbat_fija, vref_fija, nivel_fijo ÚLTIMO
@@ -17,15 +18,22 @@
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
 # broker) y, si hacen falta, BENCH_SSH=usuario@pi (por defecto rafael@ y la Pi de TESTBENCH_URL)
 # y BENCH_BASE=sitio/zona/nodo.
-# ssh/scp pueden pedir la clave de la Pi: la escribe el propietario (una sola vez por corrida).
+# ssh/scp van con BatchMode: nunca piden la clave de la Pi; usan la llave del agente del banco.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
-[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | palanca | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | d_apagado | puerto_a7 | pub_a7 | todo"
-case "$1" in salidas|rearme|fase2|dae|final_perdido|palanca|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|d_apagado|puerto_a7|pub_a7|todo) ;; *) fallo "prueba desconocida: $1";; esac
+[ $# -ge 1 ] || fallo "falta la prueba: salidas | rearme | fase2 | dae | final_perdido | palanca | vbat_fija | vref_fija | nivel_fijo | leer_dac | dac_cero | d_apagado | puerto_a7 | pub_a7 | consumo_nivel | consumo_despues | todo"
+case "$1" in salidas|rearme|fase2|dae|final_perdido|palanca|vbat_fija|vref_fija|nivel_fijo|leer_dac|dac_cero|d_apagado|puerto_a7|pub_a7|consumo_nivel|consumo_despues|todo) ;; *) fallo "prueba desconocida: $1";; esac
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a
+# Llave del banco: solo se usa el agente que el propietario ya abrió (también desde la ventana de candados.py,
+# que no hereda SSH_AUTH_SOCK). Aquí no se lee ni se guarda la llave; si el agente no sirve, no se lanza.
+AGENTE="$HOME/.ssh/agent.sock"
+if ! { [ -S "$AGENTE" ] && [ -O "$AGENTE" ] && SSH_AUTH_SOCK="$AGENTE" timeout 10 ssh-add -l >/dev/null 2>&1; }; then
+  fallo "el agente de la llave del banco no responde o no tiene la llave: se carga una vez con ssh-add y se repite"
+fi
+export SSH_AUTH_SOCK="$AGENTE"
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
 DESTINO="${BENCH_SSH:-rafael@$HOST}"
@@ -46,7 +54,7 @@ LOCAL="$DIR/$HORA-$PRUEBA-$(git rev-parse --short HEAD).log"
 CTL="${TMPDIR:-/tmp}/protoboard-ssh-%C"
 # ServerAlive: si se pierde la Pi (red, corte, congelamiento del ssh -t) el ssh sale con error a los ~60 s
 # (15 s × 4) en vez de quedarse colgado, y la prueba se marca «NO SE PUDO MEDIR (código 255)».
-SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+SSHO=(-q -o BatchMode=yes -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 # Registro «vivo»: lo que sale en pantalla se escribe al disco DURANTE la prueba (si el ssh se congela o muere,
 # queda lo que se alcanzó a ver). Si luego no se puede traer el registro de la Pi, este pasa a ser el registro.
 VIVO="${LOCAL%.log}-vivo.log"
@@ -59,6 +67,11 @@ REMOTO="/tmp/protoboard_agua-$ID.log"
 ARGS=("$PRUEBA" --id-corrida "$ID" --salida "$REMOTO" "$@")
 [ -n "$BASE" ] && ARGS+=(--base "$BASE")
 [ "$PRUEBA" = dae ] && ARGS+=(--salida-traza "/tmp/protoboard_dae-$ID.txt")
+if [ "$PRUEBA" = consumo_despues ]; then          # A-38: lo guardado se comprueba con un reinicio de verdad
+  [ -n "${TESTBENCH_TOKEN:-}" ] || fallo ".env sin TESTBENCH_TOKEN"
+  curl -sf -m 30 -H "X-Harness-Token: $TESTBENCH_TOKEN" -H 'Content-Type: application/json' -d '{"slot":"SLOT2"}' \
+    "$TESTBENCH_URL/api/serial/reset" >/dev/null || fallo "el banco no reinició la ES32-A"
+fi
 ENVOLVER=(python3 scripts/bench/candados.py envolver --limpio 0,1 scripts/bench/protoboard.sh "$PRUEBA" --)
 [ "$PRUEBA" = leer_dac ] && ENVOLVER=()          # solo lectura: no cambia el banco
 set +e

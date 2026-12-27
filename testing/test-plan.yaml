@@ -1207,6 +1207,32 @@ tests:
       FSD 0.8.38 (P50): ha/paquetes/avisos_nodo.yaml da un aviso por cada evento fuga y falla_valvula, con el texto de ha/avisos_texto.yaml y la hora de RD en que ocurrió (ts, o llegada menos edad_s); un evento repetido en 60 s da uno solo; si el evento no llega en 30 s, también al arrancar HA, uno sin hora por lo que diga valvula/state, y ninguno más si el evento llega después o el broker se cae y vuelve; fuga y falla, cada una con su episodio; dos con las sondas 1 y 3; sin hub; ninguna orden al nodo. FSD 0.8.48 (H-119): el de falla_valvula, la primera vez y después como mucho uno por hora (vaivén de 1, 13, 30 y 60 s, con y sin evento; sobrevive al reinicio de HA); la fuga nunca se calla y reinicia la hora. Una hora para «no abrió» y otra para «no cerró»; lo que el tope calló y sigue en falla sale al vencer la hora, una vez (también tras reiniciar HA); una hora guardada en el futuro no calla. El teléfono, en la puesta en marcha (TC-VIG-A7)
     impl: "tests/ha/test_avisos_criticos.py"
     status: implemented
+  - id: TC-VIG-A15
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-13]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.47 (P58): ha/paquetes/avisos_consumo.yaml da un aviso por cada corte; dice cerrada solo si valvula/state es cerrada y, si a los 45 s no lo es, que puede estar abierta; sin el evento, sale por bloqueo_consumo a los 60 s y sin galones; un recordatorio cada 24 h; el motivo de un abrir rechazado y por qué un solo aviso no cerró, cada frase una vez por hora; el cambio de ajuste con el límite nuevo; ninguna orden al nodo. Los textos, palabra por palabra como los aprobó el propietario. Antes de instalar: la orden «rearmar el corte» del panel (H-120). El teléfono, en la puesta en marcha
+    impl: "tests/ha/test_avisos_consumo.py"
+    status: implemented
+  - id: TC-VIG-A16
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-14]
+    needs: [hosted-ci]
+    expect: >
+      FSD 0.8.47 (P58): con el nodo conectado y modo_casa_recibido en falso más de 10 min, un aviso por episodio; con la casa cerrada y sin_factor más de 10 min, uno por episodio; ninguno con el nodo desconectado. Falta el «no coincide» con el modo de la casa (FR-MED-18, H-120)
+    impl: "tests/ha/test_avisos_consumo.py"
+    status: implemented
   - id: TC-VIG-A12
     shape: workflow
     kind: standard
@@ -2424,6 +2450,38 @@ tests:
       A-38: la tarea de protección real con una NVS falsa por claves: corte de punta a punta, reinicio a mitad, claves dañadas, escrituras que fallan y su reintento, el rearme guardado antes que la marca; y el publicador real: valvula/state, config/state, corte_config y rearmar_consumo con su límite (FR-ORD-05)
     impl: "tests/host/test_foto.c (ctest TC-PUB-A5-foto), tests/host/test_publicador_tarea.c (TC-PUB-A1-tarea), test_configuracion.c"
     status: implemented
+  - id: TC-MED-C15
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: bench
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-12, FR-MED-14, FR-MED-15, FR-MED-16]
+    needs: []
+    expect: >
+      A-38 en la placa, sin manos: con casa cerrada y el factor puesto, el nivel simulado baja 10 s y no corta; baja y se queda y
+      corta (cerrada_por=consumo, bomba con motivo consumo, evento consumo_anormal). Tras reiniciar de verdad el corte sigue,
+      `abrir` no abre y el rearme a distancia lo quita. Los pulsos de FR-MED-11 no se repiten en banco: los cubre el host y la
+      ruta del pulso ya pasó con el medidor real (19-dic).
+    impl: "testing/pruebas-fisicas/TC-MED-C15.yaml"
+    status: not_run
+  - id: TC-MED-C16
+    shape: workflow
+    kind: standard
+    wave: 3
+    phase: S2
+    tier: field
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-15]
+    needs: [field-site]
+    expect: >
+      En la puesta en marcha, con agua real y la casa cerrada: dejar correr en menos de 2 h más galones que el límite
+      (consumo_corte_gal + 2 × cisterna_gal_por_cm, FR-MED-12), fuera de riego y relleno.
+      El medidor cuenta, la válvula principal cierra de verdad, la bomba queda cortada y llega el aviso; después se rearma. Cubre la
+      cadena completa que en banco no se prueba. Obligatoria antes de confiar en el corte por consumo.
+    impl: null
+    status: not_run
   - id: TC-EJE-A1
     shape: atomic
     kind: standard
@@ -3826,6 +3884,7 @@ tier_checks:
   other: ci.yml/config-checks + build.yml/Verify build constraints (C-HW-01/02/03/08, C-BLD-01…04, C-SEC-A3)
 
 fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
+  - {date: 2026-12-27, origen: "revisión de #285, segunda pasada (J2.1 y J2.4)", nota: "Quedan anotados, sin cambiar: (J2.1) si se rearma mientras el aviso está saliendo, o el evento llega con el nodo «offline», corte_dado puede quedar puesto sin bloqueo y un corte siguiente sin evento solo sale con el recordatorio; (J2.4) si HA se reinicia mientras espera config/state, ese aviso de ajuste se pierde"}
   - {date: 2026-12-26, origen: "H-113 (hallazgo A1 de la auditoría U-32)", nota: "Con una falla que va y viene cada 30 s el hub mandaba unas 119 frases por hora (1 y 11, o 3 y 11), y ni HA ni Telegram lo frenan. Texto propuesto para FR-VIG-09 (m), que hoy dice «una causa más grave nunca se calla»: «Una frase de lectura (todas menos la 7 y la 8) que ya sonó hace menos de 1 h y vuelve sale con callada=true: en las tablets y no por Telegram. La hora es por frase y estricta: que suene otra más grave no la reinicia; la reinician una buena noticia sonada, o una fuga o cierre nuevo. Suena igual: (1) si es la primera de un cierre por sondas; (2) la de agua abierta, si después sonó una que da el agua por cerrada; (3) si sigue puesta, al cumplirse 1 h desde la última vez. Cada sonda suelta lleva su cuenta. La 8 (batería) suena en cada corte de luz nuevo con batería crítica, como mucho una vez por hora (si falta, al cumplirse si sigue el riesgo), y siempre con un cierre por batería; no al reaparecer en el mismo corte». Añadir avisadas, desde, sonada, bat_sonada y bat_cierre_sonado a hub/frase en §13.1; y que HA manda una vez la frase vigente si estaba caído cuando sonó. Aceptado por Rafael el 26-dic-2026 (una vez por hora), según lo pasó el PM. Código y pruebas (ParpadeoLento) en el PR de H-113"}
   - {date: 2026-12-26, origen: "H-113, decisión de Rafael del 26-dic-2026: la frase 11 en el teléfono", nota: "Texto propuesto para FR-VIG-09 (m): «La 11 sale en las tablets a los 15 s, con callada=true, y va a Telegram cuando la lectura lleva 10 min seguidos sin falla (ajustable en el hub, HUB_LECTURA_BUENA_S, de 60 a 3600 s), si después de la última buena noticia sonó otra frase y como mucho una vez por hora; si faltan minutos para la hora, sale al cumplirse. Cualquier falla, una fuga, un reinicio del hub, un corte del broker o 3 min sin oír al nodo empiezan la cuenta de cero. Después de una buena noticia, cualquier falla confirmada vuelve a sonar. Si nada ha sonado de ese cierre por las sondas, la 11 es su único aviso y suena en el acto». Excepción para (c) y para la fila de verificación «Frases distintas por vía» y «≤ 1 min»: «la 11 llega a la tablet en ≤ 1 min y a Telegram tras 10 min seguidos sin falla, ajustable». Ajustar también TC-VIG-A7 y TC-VIG-A8. Límite aceptado: el último mensaje puede decir que hay falla hasta casi 1 h después de terminar"}
   - {date: 2026-12-26, origen: "H-113, decisión de Rafael del 26-dic-2026: frase nueva «Las sondas de agua ya se leen bien.»", nota: "Propuesta para la tabla de FR-VIG-09. Causa: una falla de las sondas (1 a 6, 12 o 13) que sonó en el teléfono termina y la 11 no aplica (casa abierta, o agua cerrada por una orden). Va solo a Telegram, con el mismo trato que la 11 y compartiendo su límite de una por hora; en las tablets el episodio termina como siempre, con la frase vacía. No sale con una fuga, la batería crítica u otra falla activa, ni sin visibilidad=ok. No sigue el patrón «X; … hasta Z», igual que la 11 en (h), y no dice cómo está el agua. Es otra excepción a «tres vías que dicen la misma frase». Hoy vive en buena_noticia de ha/avisos_texto.yaml, fuera de la lista de 13 que el chequeo compara con el FSD. Añadir aviso y falla_sonada a hub/frase en §13.1. El hub y el paquete de HA se instalan juntos: un HA anterior no reenvía aviso. PREGUNTA ABIERTA: la 9 (solo el nivel de la cisterna) sigue sin buena noticia, porque esta frase habla de las sondas"}
@@ -3875,12 +3934,15 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-26, origen: "auditoría U-32 del PR 270, U32-1 (cola A-40)", nota: "Sin red, falla_sonda se repite con cada ida y vuelta de una sonda floja y llena la cola de 32: con dos sondas que alternan 6 s mal y 5 s bien, el único ciego del episodio sale de la cola entre los 3 y los 4 min, y también se desplazan otros críticos que no son fuga (FR-PUB-04/05, FR-SON-06). La válvula cierra igual y al volver la red quedan valvula/state y visibilidad retenidos. HECHO en host (A-40, FSD 0.8.46, P59), también para falla_vref y falla_adc; falta la auditoría. Queda abierto: con más de 60 s mal y menos de 60 s bien, cada vuelta da un evento y el ciego sale de la cola (2 sondas, 70 s y 5 s: a los 21 min; antes, 20); lo resolvería que la cola llena quite primero un evento repetido (cambia FR-PUB-05)"}
   - {date: 2026-12-26, origen: "auditoría de #279 (A-40), B2", nota: "El límite conocido de la cola de 32 es más ancho que lo que dicen FSD §4.20 y la nota de U32-1: con fallas de 70 s mal / 5 s bien en los tres lectores, o en todo a la vez, el único ciego sale de la cola a los 288 s; con el 0x48 solo, a los 588 s; y con la válvula trabada y dos sondas a 6/5, falla_valvula lo saca a los 1149 s. La frase de §4.18 fila 16 que dice que las fallas repetidas «no entran» vale solo para las que vuelven antes de 60 s. Corregir las dos en la próxima ronda del FSD; la propuesta de la cola es A-44."}
   - {date: 2026-12-26, origen: "auditoría de #279 (A-40), B4", nota: "Dos pérdidas de eventos que no suman en eventos_perdidos (0 casos en las corridas): si la cola hacia el publicador no se pudo crear por falta de memoria al arrancar (med_encolar), y lo que no cabe en los 32 eventos de un paso del núcleo, que solo sale en el registro (proteccion_tarea.c). Se arregla con el próximo cambio de ese archivo."}
-  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. HECHO en host lo del nodo (TC-MED-C1, C13 y C14); faltan FR-MED-18 y FR-VIG-11 a FR-VIG-14 (PR de HA) y los dos casos de banco de FR-MED-11/15 y FR-MED-12, que van en la pasada única con el firmware candidato. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
+  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. HECHO en host lo del nodo (TC-MED-C1, C13 y C14); faltan FR-MED-18 y FR-VIG-11 a FR-VIG-14 (PR de HA) y el banco (TC-MED-C15, sin manos), que va en la pasada única con el firmware candidato. El caso de banco por pulsos de FR-MED-11/15 se quitó (cambia cómo se verifica; va en la próxima ronda del FSD): el banco no tiene generador (CR-TB-27 sin montar), la lógica está en host y el pulso ya pasó con el medidor real. La cadena completa (medidor real, más de 50 gal en 2 h, válvula cerrada) se prueba en la puesta en marcha con agua real (TC-MED-C16), obligatoria antes de confiar en el corte. El FSD no decía qué hace un nodo que se actualiza con consumo_alerta_gal de 50 o más: conserva el aviso y el corte queda en aviso + 1 (1A, decisión del PM, 26-dic); va en la próxima ronda del FSD. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B1 y B5", nota: "No se cambiaron porque FR-MED-11 dice exactamente cuándo empieza la cuenta de cero y no incluye estos dos pasos. B1: la primera vez que el nodo recibe casa_cerrada=true, si ya lo tenía de fábrica, no pone la cuenta en cero (repetir el mismo valor no la toca), así que puede cortar con agua gastada antes; pasa una vez por nodo. B5: al alargar consumo_corte_ventana_min, un relleno viejo puede quedar partido y cortar en falso; ponerla en cero dejaría que un mensaje de red retrasara el corte. Decidir los dos en la próxima ronda del FSD"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B2", nota: "Con la marca puesta y la válvula abierta (por ejemplo, tras pasar por un firmware anterior) la bomba queda cortada, pero no se vuelve a cerrar por consumo. No se agrega un cierre al arrancar: podría cerrar una válvula que alguien abrió con la palanca"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B3", nota: "Si se corta la luz entre las 4 escrituras del corte (milisegundos) puede perderse la marca bloqueo_consumo: la bomba queda cortada, nada abre solo, pero un abrir normal basta y no gasta el rearme de 24 h"}
   - {date: 2026-12-26, origen: "auditoría de #281 (A-38), para el PR de Home Assistant", nota: "Tras un corte, rearmar a distancia son tres órdenes: rearmar_consumo, abrir y rearmar, con 10 s o más entre una y otra (FR-ORD-05). El límite real para mostrar es consumo_corte_gal + 2 × cisterna_gal_por_cm, los dos ya en config/state"}
-  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), nivel no válido en un relleno", nota: "Con el factor medido y el sensor de nivel caído más de 5 min, el nodo compara solo el medidor contra consumo_corte_gal, sin margen: un relleno de más de 50 gal con la casa cerrada corta. Es lo que dice FR-MED-12 (P58 b). Pendiente de confirmar por el propietario"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), nivel no válido en un relleno", nota: "Con el factor medido y el sensor de nivel caído más de 5 min, el nodo compara solo el medidor contra consumo_corte_gal, sin margen: un relleno de más de 50 gal con la casa cerrada corta. Es lo que dice FR-MED-12 (P58 b): se queda así. En el PR de Home Assistant, el aviso de ese corte debe decir que el sensor de nivel no se estaba leyendo y que pudo ser un llenado"}
+  - {date: 2026-12-26, origen: "comprobación final de #281 (A-38), F2", nota: "La fila AGU-MF-71 de §4.19 del FSD todavía dice que el relleno se detecta cuando «el nivel sube más de 2 cm». Desde la 0.8.47 se resta todo cambio de nivel. Corregir el texto en la próxima ronda"}
+  - {date: 2026-12-26, origen: "comprobación final de #281 (A-38), fuga lenta", nota: "Con un factor de 13,2 gal/cm el límite real es 76,4 gal en 2 h: una fuga de menos de unos 0,64 gal/min, con el nivel quieto, no llega al corte. Quedan los avisos por hora y diario (FR-MED-05 y FR-MED-09)"}
+  - {date: 2026-12-26, origen: "avisos de Home Assistant de A-38 (FR-VIG-13/14)", nota: "El propietario aprobó el 26 y 27-dic los textos de ha/paquetes/avisos_consumo.yaml (1 a 15); el de FR-VIG-14 ya no es «el nodo no tiene el modo de la casa» sino «El nodo del agua no sabe si la casa está cerrada…», y la misma frase reemplaza a la de la fila de modos de falla (AGU-MF-73). Cada frase sale como mucho una vez por hora (el corte nunca se retiene). Poner el FSD al día en la próxima ronda. Falta en HA el «no coincide» de FR-VIG-14 (FR-MED-18, H-120)"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

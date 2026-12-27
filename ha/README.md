@@ -8,17 +8,21 @@
 | `paquetes/avisos_lectura.yaml` | Avisos de lectura no válida (FR-VIG-07): `nivel_invalido` y `presion_invalida` con dos publicaciones seguidas de `valido`=false; un solo aviso por episodio; usa ayudantes `input_number` e `input_boolean` y `script.agua_aviso` |
 | `paquetes/frases_visibilidad.yaml` | Frase de visibilidad (FR-VIG-09, P07-4): reenvía por Telegram (`script.agua_aviso`) y a la tablet (`sensor.agua_frase_visibilidad`) la frase que calcula el hub (`diagnostico/frases_visibilidad.py`) y publica en `<base>/hub/frase`; una vez por episodio; no manda ninguna orden. Con una fuga, la tablet muestra debajo la lista corta de las otras causas (P55); Telegram no. Sin el hub corriendo en la Pi (`diagnostico/hub_frases.py`, ver `diagnostico/servicio/README.md`) no sale ninguna frase. |
 | `paquetes/avisos_nodo.yaml` | Avisos al propietario por los eventos del nodo de agua (FR-VIG-02 a FR-VIG-06, con `flotador_pegado`), y los de `fuga` y `falla_valvula` (FR-VIG-10): salen por el evento o, si no llega en 30 s, por `valvula/state`; usan ayudantes de HA y `script.agua_aviso`, sin el hub |
+| `paquetes/avisos_consumo.yaml` | Corte por consumo anormal (FR-VIG-13 y parte de FR-VIG-14): corte, solo aviso, recordatorio diario, motivo de un `abrir` rechazado, cambio de ajuste y nodo sin el modo de la casa o sin la cisterna medida; usa `script.agua_aviso`, sin el hub. **No instalar** hasta lo que dice el paso 1 de «Instalación» |
 | `paquetes/mantenimiento_agua.yaml` | Ventana de mantenimiento (P41): OTA solo dentro de ella (FR-MAN-01), ejercicio de la válvula con su resultado (FR-MAN-02) y recordatorio de las pruebas del mes (FR-MAN-03). Necesita `binary_sensor.agua_ventana_mantenimiento`, que sale del archivo de la casa con `scripts/casa/ha_agua.py` |
 | `paquetes/estacion_tiempo.yaml` | Sensores de la estación desde rtl_433 por MQTT, lluvia hoy/24 h/7 días, «lluvia próxima» y aviso de pila baja |
 
-Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py`, `tests/ha/test_avisos_lectura.py`, `tests/ha/test_avisos_criticos.py` y `tests/ha/test_frases_visibilidad.py` (CI, job `ha-config`), sin HA real.
+Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py`, `tests/ha/test_avisos_lectura.py`, `tests/ha/test_avisos_criticos.py`, `tests/ha/test_avisos_consumo.py` y `tests/ha/test_frases_visibilidad.py` (CI, job `ha-config`), sin HA real.
 
 ## Instalación (nada de esto va al repositorio)
 
 1. Paquete: en `configuration.yaml`, `homeassistant: packages: !include_dir_named packages`, y copiar
-   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/avisos_lectura.yaml`, `paquetes/frases_visibilidad.yaml`, `paquetes/mantenimiento_agua.yaml` y
+   `paquetes/agua.yaml`, `paquetes/avisos_nodo.yaml`, `paquetes/avisos_consumo.yaml`, `paquetes/avisos_lectura.yaml`, `paquetes/frases_visibilidad.yaml`, `paquetes/mantenimiento_agua.yaml` y
    `paquetes/estacion_tiempo.yaml` a `packages/`, más el paquete de la casa que genera
    `python3 scripts/casa/ha_agua.py <casa.yaml> packages/agua_casa.yaml` (sondas y ventana).
+   **`paquetes/avisos_consumo.yaml` no se copia** hasta que el tablero (H-120) tenga las tres cosas: la orden «rearmar el
+   corte» en el panel, el envío del modo de la casa al nodo (FR-MED-18) y el aviso cuando el modo «no coincide»
+   (FR-VIG-14). Además, los avisos del hub FR-VIG-11 y FR-VIG-12 todavía no existen.
 2. Vistas: en un panel en modo YAML, `views: [!include vistas/agua.yaml, !include vistas/tiempo.yaml]`;
    o pegar cada archivo en «Editar panel → Editor de configuración en bruto».
 3. IDs de las entidades del nodo de agua: el firmware anuncia `default_entity_id` =
