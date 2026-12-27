@@ -37,16 +37,19 @@ Reglas (FR-VIG-09):
     lectura otras sondas además de esa, sale otra vez y suena. Una causa más grave no se calla.
     `sonda_avisada` (ms) y `sonda` van en `hub/frase` para los reinicios.
   - Parpadeo lento (H-113, propuesta en fsd_pending): cualquier frase de lectura (`_CON_LIMITE`) que ya sonó hace menos de SONDA_S
-    y vuelve, sale con `callada`=true. Suena igual: una vez más en la hora si después sonó una más grave; si es de un cierre
-    de las sondas que todavía no ha sonado; la de agua abierta, si después sonó una que la da por cerrada; y, si sigue puesta,
-    al cumplirse la hora desde la última vez. Cada sonda suelta lleva su propia cuenta.
+    y vuelve, sale con `callada`=true: una vez por hora, por frase y estricta (que suene otra más grave no reinicia la hora).
+    Suena igual: si es de un cierre de las sondas que todavía no ha sonado; la de agua abierta, si después sonó una que la da
+    por cerrada; y, si sigue puesta, al cumplirse la hora desde la última vez. Cada sonda suelta lleva su propia cuenta, y una
+    fuga o un cierre nuevo la empiezan otra vez.
     La 11 («ya puedo leer») sale en la tablet como siempre y suena solo tras LECTURA_AVISO_S seguidos sin falla, una vez por hora como
     mucho y si después de la anterior sonó otra frase (Rafael, 26-dic). Cuando suena, cualquier falla vuelve a ser noticia. Excepción:
     si nada ha sonado de ese cierre por las sondas (la falla duró menos de 12 s), la 11 es su único aviso y suena en el acto.
     Si una falla de lectura que sonó termina sin que aplique la 11 (casa abierta, o agua cerrada por una orden), el teléfono recibe
     `buena_noticia` del yaml en el campo `aviso`, con el mismo trato que la 11 y compartiendo su hora. Para la tablet el episodio
     ya terminó: `id` null y `frase` vacía, como siempre.
-    La 7 y la 8 nunca se callan. La hora de cada una va en `avisadas` de `hub/frase`, para los reinicios.
+    La 7 nunca se calla. La 8 suena al entrar la batería en crítico o con un cierre nuevo por batería, no al reaparecer.
+    La hora de cada una va en `avisadas` de `hub/frase`, para los reinicios. `desde` (ms) es desde cuándo está puesta la frase
+    (la tablet) y `sonada` (ms) cuándo sonó de verdad (HA la manda si estaba caído).
   - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
   - Con el tópico retenido `visibilidad` (A-22) el nodo dice cómo está: `falla` empieza la causa de la referencia o del
     lector y `ok` la termina; mientras diga `falla`, ninguna inferencia de arriba la termina. `sin_dato` (nodo recién
