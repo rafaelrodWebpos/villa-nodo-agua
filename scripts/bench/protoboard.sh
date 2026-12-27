@@ -18,7 +18,7 @@
 # Lee de .env (nunca se imprimen): TESTBENCH_URL (de ahí sale la Pi), DUT_MAC (id del nodo para el
 # broker) y, si hacen falta, BENCH_SSH=usuario@pi (por defecto rafael@ y la Pi de TESTBENCH_URL)
 # y BENCH_BASE=sitio/zona/nodo.
-# ssh/scp pueden pedir la clave de la Pi: la escribe el propietario (una sola vez por corrida).
+# ssh/scp van con BatchMode: nunca piden la clave de la Pi; usan la llave del agente del banco.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
@@ -27,6 +27,13 @@ case "$1" in salidas|rearme|fase2|dae|final_perdido|palanca|vbat_fija|vref_fija|
 PRUEBA="$1"; shift
 
 set -a; . ./.env; set +a
+# Llave del banco: solo se usa el agente que el propietario ya abrió (también desde la ventana de candados.py,
+# que no hereda SSH_AUTH_SOCK). Aquí no se lee ni se guarda la llave; si el agente no sirve, no se lanza.
+AGENTE="$HOME/.ssh/agent.sock"
+if ! { [ -S "$AGENTE" ] && [ -O "$AGENTE" ] && SSH_AUTH_SOCK="$AGENTE" timeout 10 ssh-add -l >/dev/null 2>&1; }; then
+  fallo "el agente de la llave del banco no responde o no tiene la llave: se carga una vez con ssh-add y se repite"
+fi
+export SSH_AUTH_SOCK="$AGENTE"
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
 DESTINO="${BENCH_SSH:-rafael@$HOST}"
@@ -47,7 +54,7 @@ LOCAL="$DIR/$HORA-$PRUEBA-$(git rev-parse --short HEAD).log"
 CTL="${TMPDIR:-/tmp}/protoboard-ssh-%C"
 # ServerAlive: si se pierde la Pi (red, corte, congelamiento del ssh -t) el ssh sale con error a los ~60 s
 # (15 s × 4) en vez de quedarse colgado, y la prueba se marca «NO SE PUDO MEDIR (código 255)».
-SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+SSHO=(-q -o BatchMode=yes -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 # Registro «vivo»: lo que sale en pantalla se escribe al disco DURANTE la prueba (si el ssh se congela o muere,
 # queda lo que se alcanzó a ver). Si luego no se puede traer el registro de la Pi, este pasa a ser el registro.
 VIVO="${LOCAL%.log}-vivo.log"
