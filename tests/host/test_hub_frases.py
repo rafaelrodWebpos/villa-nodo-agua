@@ -2,7 +2,11 @@
 import json
 import pathlib
 import sys
+import os
+import tempfile
 import unittest
+
+import yaml
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
@@ -378,11 +382,179 @@ class LaRegla(unittest.TestCase):
                                          {**viejo, "id": 2, "callada": False, "sonda_avisada": 9000})
         self.assertEqual({k: previo[k] for k in marcas}, marcas)
 
+    def test_la_sustitucion_anota_la_frase_que_sono_y_no_la_descartada(self):          # H-113
+        anterior = {"id": 11, "causa": "x", "frase": "ya leo", "agua_abierta": False, "episodio": 5, "activas": self.ACT,
+                    "tapadas": [], "callada": False, "sonda": None, "avisadas": {"11": [5]}}
+        viejo = {"id": 11, "abierta": False, "tapadas": [], "activas": self.ACT, "avisadas": {"11": [5]}}
+        for fila, sale, clave in ((2, 13, "13:3"), (12, 1, "1")):
+            nueva = {"id": fila, "episodio": 9, "sonda": "3" if fila == 2 else None, "avisadas": {"11": [5], "otra": [9]}}
+            salida, previo = h._sin_buena_noticia({"previo": viejo, "ultima": anterior, "vistos": set()}, {**anterior, **nueva},
+                                                  {**viejo, **nueva})
+            self.assertEqual((salida["id"], salida["avisadas"], previo["avisadas"]), (sale, {"11": [5], clave: [9]}, salida["avisadas"]))
+
     def test_un_cambio_descartado_no_pierde_la_causa_nueva(self):
         nuevas = {**self.ACT, "vref": True}
         (salida, previo), anterior = self.caso({"id": 3, "frase": "otra", "episodio": 9, "activas": nuevas})
         self.assertEqual(salida, {**anterior, "activas": nuevas})
         self.assertEqual((previo["id"], previo["activas"]), (7, nuevas))
+
+
+class LecturaBuena(unittest.TestCase):
+    """La 11 por Telegram pide 10 min oyendo al nodo, no 10 min de silencio (Rafael, 26-dic)."""
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def falla_y_vuelve(self):
+        b = Banco().arrancado(*SECO, CERRADA_SONDAS, self.VIS, *DOS_SIN)
+        self.vive(b, 60)
+        for n in (1, 2):
+            b.llega(f"fuga/{n}", {"estado": "seca"})
+        return b
+
+    def vive(self, b, segundos):
+        for _ in range(segundos // 60):
+            b.llega("nivel", {"valido": True})
+            b.pasan(60)
+
+    def onces(self, b):
+        return [x for t, x in b.salidas if x["id"] == 11 and not x["callada"]]
+
+    def test_con_el_nodo_hablando_sale_a_los_10_min(self):
+        b = self.falla_y_vuelve()
+        self.vive(b, 540)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 120)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_con_el_nodo_callado_no_sale(self):
+        b = self.falla_y_vuelve()
+        b.pasan(3000)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 660)                                         # vuelve a hablar: cuenta desde ahí
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_un_corte_del_broker_empieza_la_cuenta_de_nuevo(self):
+        b = self.falla_y_vuelve()
+        self.vive(b, 540)
+        b.hub.al_desconectar()
+        b.pasan(5)
+        b.hub.al_suscribir()
+        for m in (CERRADA_SONDAS, *(x for x in SECO if x[0] != "valvula/state"), self.VIS):
+            b.llega(*m)
+        self.vive(b, 540)
+        self.assertEqual(self.onces(b), [])
+        self.vive(b, 120)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_sin_haberlo_visto_todo_no_sale(self):
+        b = self.falla_y_vuelve()
+        b.hub.al_desconectar()
+        b.hub.al_suscribir()
+        for m in (CERRADA_SONDAS, *(x for x in SECO if x[0] != "valvula/state"), self.VIS):
+            if m[0] != "fuga/8":
+                b.llega(*m)
+        self.vive(b, 1200)
+        self.assertEqual(self.onces(b), [])
+        b.llega("fuga/8", {"estado": "seca"})
+        b.pasan(5)
+        self.assertEqual(len(self.onces(b)), 1)
+
+    def test_ajuste_por_el_entorno(self):
+        for texto, s in (("", 600), ("120", 120), ("60", 60), ("3600", 3600), ("59", 600), ("3601", 600), ("-5", 600), ("diez", 600), ("²", 600)):
+            self.assertEqual(h.espera_buena({"HUB_LECTURA_BUENA_S": texto}), s, texto)
+        self.assertEqual(h.espera_buena({}), 600)
+
+    def test_sondas_leen_bien_espera_a_verlo_todo_y_sale_una_vez(self):
+        b = Banco().arrancado(*SECO, ("config/state", {"casa_cerrada": False}), self.VIS, *DOS_SIN)
+        self.vive(b, 60)
+        for n in (1, 2):
+            b.llega(f"fuga/{n}", {"estado": "seca"})
+        self.vive(b, 300)
+        b.hub.al_desconectar()
+        b.hub.al_suscribir()
+        faltan = [m for m in (*SECO, ("config/state", {"casa_cerrada": False}), self.VIS) if m[0] != "fuga/8"]
+        for m in faltan:
+            b.llega(*m)
+        self.vive(b, 1200)
+        avisos = lambda: {x["episodio"] for _, x in b.salidas if x.get("aviso") and not x["callada"]}
+        self.assertEqual(avisos(), set())
+        b.llega("fuga/8", {"estado": "seca"})
+        self.vive(b, 1200)
+        self.assertEqual(len(avisos()), 1)
+
+
+class NoticiaPendiente(unittest.TestCase):
+    """B3: con una buena noticia pendiente y un tema que no llega, solo se retiene la buena noticia."""
+    DATOS = {**dict(SECO), "visibilidad": {"vref": "ok", "lector": "ok", "ciego": False}}
+    PENDIENTE = ("hub/frase", {"id": None, "episodio": 5, "falla_sonada": True})
+
+    def test_las_frases_salen_aunque_falte_un_tema(self):
+        cierre = ("valvula/state", {"estado": "cerrada", "cerrada_por": "otra", "bloqueo_fuga": False})
+        referencia = ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": False})
+        abierta = ("config/state", {"casa_cerrada": False})
+        for falta, cambios, fila in (("bateria", (cierre,), 10), ("fuga/3", (cierre,), 10), ("config/state", (cierre,), 10),
+                                     ("config/state", (abierta, referencia), 4)):
+            with self.subTest(falta=falta, fila=fila):
+                datos = {**self.DATOS, **dict(cambios)}
+                del datos[falta]
+                b = Banco().arrancado(*datos.items(), self.PENDIENTE)
+                b.pasan(120)
+                self.assertEqual([o["id"] for _, o in b.salidas if o["frase"] and not o["callada"]], [fila])
+
+    def test_la_buena_noticia_si_espera_los_datos(self):
+        datos = dict(self.DATOS)
+        del datos["fuga/3"]
+        b = Banco().arrancado(*datos.items(), self.PENDIENTE)
+        for _ in range(20):
+            b.llega("nivel", {"valido": True})
+            b.pasan(60)
+        self.assertEqual([o for _, o in b.salidas if o.get("aviso") and not o["callada"]], [])
+
+
+class EsperaDeLaBuenaNoticia(unittest.TestCase):
+    """HUB_LECTURA_BUENA_S tiene que llegar hasta `evaluar`; y la 11, como el `aviso`, solo sale con todo visto."""
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def pasa(self, banco, segundos):
+        for _ in range(segundos // 60):
+            banco.llega("nivel", {"valido": True})
+            banco.pasan(60)
+
+    def test_la_espera_del_entorno_llega_a_evaluar(self):
+        for espera, minutos, sale in ((60, 3, True), (3600, 30, False)):
+            with self.subTest(espera=espera):
+                b = Banco()
+                b.hub.espera_buena = espera
+                b.arrancado(CERRADA, CERRADA_SONDAS, self.VIS, *DOS_SIN)
+                b.pasan(30)                                      # el cierre ya sonó con la 1
+                for n in (1, 2):
+                    b.llega(f"fuga/{n}", {"estado": "seca"})
+                self.pasa(b, minutos * 60)
+                self.assertEqual(any(o["id"] == 11 and not o["callada"] for _, o in b.salidas), sale)
+
+    def test_la_11_no_suena_si_falta_un_tema(self):
+        datos = {**dict(SECO), "visibilidad": self.VIS[1], "valvula/state": CERRADA_SONDAS[1]}
+        del datos["fuga/3"]
+        vieja = {"id": 11, "episodio": 5, "callada": True, "cierre_sonado": True, "avisadas": {"1": [1_800_000_000_000]}}
+        b = Banco().arrancado(*datos.items(), ("hub/frase", vieja))
+        self.pasa(b, 1800)
+        self.assertEqual([o for _, o in b.salidas if o["id"] == 11 and not o["callada"]], [])
+
+
+class Textos(unittest.TestCase):
+    """B4: un avisos_texto.yaml viejo tumba el hub al arrancar, con un mensaje claro, no diez minutos después."""
+    def test_falta_una_frase_o_la_buena_noticia(self):
+        with open(fv._TEXTOS, encoding="utf-8") as f:
+            bueno = yaml.safe_load(f)
+        h.comprobar_textos()
+        for malo, pista in (({k: v for k, v in bueno.items() if k != "buena_noticia"}, "buena_noticia"),
+                            ({**bueno, "frases_visibilidad": bueno["frases_visibilidad"][:-1]}, "13")):
+            with tempfile.TemporaryDirectory() as d:
+                ruta = os.path.join(d, "t.yaml")
+                with open(ruta, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(malo, f, allow_unicode=True)
+                with self.assertRaises(SystemExit) as e:
+                    h.comprobar_textos(ruta)
+                self.assertIn(pista, str(e.exception))
 
 
 class Disco(unittest.TestCase):

@@ -99,7 +99,9 @@ def generar():
     out.append("| Cuando… | Dice |\n|---|---|")
     for r in d["frases_visibilidad"]:
         out.append(f"| {celda(r['descripcion'])} | «{celda(r['frase'])}» |")
-    out.append("")
+    b = d["buena_noticia"]
+    out.append(f"| {celda(b['descripcion'])} | «{celda(b['frase'])}» |")
+    out.append("\nLas dos buenas noticias («Ya puedo leer…» y «ya se leen bien») llegan al teléfono cuando las sondas llevan 10 minutos seguidos sin falla, y como mucho una vez por hora. Si el agua se cerró por una falla muy corta de las sondas, «Ya puedo leer…» llega enseguida.\n")
     out.append(PIE)
     return "\n".join(out).rstrip("\n") + "\n"
 
