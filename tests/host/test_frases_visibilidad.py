@@ -975,11 +975,11 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "desde", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "sonada", "bat_sonada", "bat_cierre_sonado", "avisadas", "falla_sonada", "aviso"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "desde", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "sonada", "bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
                                      "tapadas", "sembrar", "lector_visto", "declarada", "floja", "desde_frase", "sonada",
                                      "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
-                                     "avisadas", "bat_sonada", "bat_cierre_sonado"})
+                                     "avisadas", "bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -2004,6 +2004,79 @@ class Revision276(unittest.TestCase):
         cerrada = (CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN)
         oido = self.ochos((self.luz(False, *cerrada), 60), (self.luz(True, *cerrada), 3700), (self.luz(False, *cerrada), 60))
         self.assertEqual(len(oido), 2, oido)
+
+
+class SegundaRevision276(unittest.TestCase):
+    """Segunda revisión del #276 (26-dic): M3, B5, B6 y B8."""
+    ABIERTA, DOS, BIEN = Revision276.ABIERTA, ParpadeoLento.DOS, ParpadeoLento.BIEN
+    oye, luz = Revision276.oye, Revision276.luz
+
+    def valvula(self, v, por, *sondas, vis=ParpadeoLento.VIS, casa=CERRADA):
+        return estado(casa, valv(v, por), vis, *(sondas or self.BIEN))
+
+    def bat(self, v, por="bateria"):
+        return self.luz(False, CERRADA, valv(v, por), ParpadeoLento.VIS, *self.BIEN)
+
+    def test_M3_la_valvula_en_falla_con_bateria_critica_suena_siempre(self):
+        abierta = lambda oido: [a for i, _, a in oido if i == 8 and a]
+        for antes in (((self.bat("cerrando"), 30),), ((self.bat("cerrando"), 5),), ((self.bat("abierta", "ninguno"), 30),)):
+            with self.subTest(antes=antes[0][1], v=antes[0][0]["valvula"]):
+                self.assertTrue(abierta(self.oye(*antes, (self.bat("falla"), 120))[-1:]))
+        oido = self.oye((self.bat("cerrando"), 30), (self.bat("falla"), 120), (self.bat("cerrando"), 30), (self.bat("falla"), 7200))
+        self.assertEqual(len(abierta(oido)), 2, oido)                  # una por cada vez que entra en falla
+
+    def test_B5_el_segundo_cierre_que_pasa_por_falla_suena_al_cerrar(self):
+        dos = lambda v: self.valvula(v, "sondas", *self.DOS)
+        sana = self.valvula("abierta", "ninguno")
+        self.oye((dos("cerrada"), 30), (sana, 60))
+        oido = self.oye((dos("cerrando"), 5), (dos("falla"), 60), (dos("cerrada"), 60), previo=self.p, t=self.t)
+        self.assertIn((1, False), [(i, a) for i, _, a in oido], oido)
+
+    def test_B5_si_sono_cerrando_y_fallo_el_cierre_logrado_suena(self):
+        sondas, vis = Revision276.causas_de_cierre(self)[5]             # la 5 no espera a que la válvula termine
+        lector = lambda v: self.valvula(v, "sondas", *sondas, vis=vis)
+        oido = self.oye((lector("cerrando"), 30), (lector("falla"), 60), (lector("cerrada"), 60))
+        self.assertEqual(oido[-1][::2], (5, False), oido)                  # lo último que oye: el agua está cerrada
+
+    def test_B6_la_10_por_otra_causa_tambien_una_vez_por_hora(self):
+        ciego = lambda e: {**self.valvula("cerrada", "orden", sonda(2, e), sonda(7, "seca")), "ciego": True}
+        oido = self.oye(*[(ciego("seca"), 30), (ciego("abierta"), 30)] * 60)
+        self.assertEqual([i for i, *_ in oido].count(10), 1, oido)
+        cierre, abierta = self.valvula("cerrada", "otra"), self.valvula("abierta", "ninguno")
+        self.assertEqual([i for i, *_ in self.oye((cierre, 30), (abierta, 30), (cierre, 30))], [10, 10])
+
+    def test_B8_un_cierre_nuevo_reinicia_la_hora(self):
+        casa = ("config/state", {"casa_cerrada": False})
+        otra = self.valvula("abierta", "ninguno", *self.DOS, casa=casa)                # la 12
+        sana = self.valvula("abierta", "ninguno", casa=casa)
+        for fila, (sondas, vis) in Revision276.causas_de_cierre(self).items():
+            with self.subTest(fila=fila):
+                cierre = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                oido = self.oye((otra, 30), (sana, 30), (cierre, 30), (sana, 30), (otra, 30))
+                self.assertEqual([i for i, *_ in oido].count(12), 2, oido)
+                self.assertEqual(oido[-1][0], 12, oido)
+
+    def test_B8_un_cierre_por_bateria_reinicia_la_hora_y_el_siguiente_tambien_suena(self):
+        casa = ("config/state", {"casa_cerrada": False})
+        otra = self.valvula("abierta", "ninguno", *self.DOS, casa=casa)
+        oido = self.oye((otra, 30), (self.bat("cerrada"), 30), (otra, 30), (self.bat("cerrada"), 30), (otra, 30))
+        self.assertEqual([i for i, *_ in oido], [12, 8, 12, 8, 12], oido)
+
+    def test_B8_el_mismo_corte_no_vuelve_a_sonar_al_reaparecer_pasada_la_hora(self):
+        bien, dos = self.luz(False), self.luz(False, *self.ABIERTA, *self.DOS)     # casa cerrada: la 1
+        oido = self.oye((bien, 30), (dos, 3700), (bien, 60))
+        self.assertEqual([i for i, *_ in oido], [8, 1], oido)
+
+    def test_B8_lo_avisado_de_bateria_valvula_y_cierre_sobrevive_al_reinicio(self):
+        o = None
+        p = None
+        for t, e in enumerate([self.bat("cerrando")] * 30 + [self.bat("falla")] * 60, 100):
+            s, p = fv.evaluar(e, p, t)
+            o = s or o
+        r = fv.previo_desde_retenido(json.loads(json.dumps(o)))
+        for campo in ("bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada", "sonada", "cierre_sonado"):
+            self.assertEqual(r[campo], p[campo], campo)
+        self.assertTrue(r["bat_sonada"] and r["bat_falla_sonada"] and r["sonada"])
 
 if __name__ == "__main__":
     unittest.main()

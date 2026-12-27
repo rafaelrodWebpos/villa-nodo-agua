@@ -277,6 +277,7 @@ def _sin_buena_noticia(n, salida, previo):
             previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"],
                       **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde", "avisadas", "falla_sonada", "aviso",
                                                "bat_sonada", "bat_cierre_sonado",
+                                               "bat_falla_sonada", "diez_sonada",
                                                "desde_frase", "sonada") if k in viejo}}
             return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
         x = fv.frases()[sal]
