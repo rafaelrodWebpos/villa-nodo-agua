@@ -1,4 +1,6 @@
-# Dos cosas que quedaron de la jornada de banco del 27-dic (propuestas, sin hacer)
+# Notas del banco del 27-dic
+
+Los puntos 1 y 2 son propuestas, sin hacer. El 3 es el traslado, **todavía abierto**.
 
 ## 1. El margen de la causa «batería» es corto
 
@@ -12,3 +14,25 @@
 - **Riesgo:** solo en el banco. La prueba siguiente podría arrancar con el flotador «con agua».
 - **Ahora, a mano:** `scripts/bench/protoboard.sh salidas` lo suelta.
 - **Propuesta:** un modo `reposo` en `protoboard.sh` que solo suelte los pines, y ponerlo en la restauración de TC-MED-C15.
+
+## 3. Comprobación después del traslado (27-dic, 6:26–6:52 p. m.) — **NO CONCLUYENTE**
+
+Hoja: `aceptacion-banco-traslado.md`, sin grabar. **Nivel de riesgo:** IMPORTANTE · **Regla:** 4.1 y 4.11. Árbol en `66d143a`; firmware leído del nodo: `0.0.0-ddc93aa-bench`. La evidencia quedó en la laptop, sin subir.
+
+| Paso | Resultado | Evidencia |
+|---|---|---|
+| 2 · autodiagnóstico `--rapido` (6:26) | **Pasa:** código 0, 10 de 10, igual que antes del viaje | `test-results/banco/20261227T222624Z-autodiagnostico.json` |
+| 3 · guarda de la placa (6:27) | **Pasa:** `ES32-A: COINCIDE` | — |
+| 4 · `dejar_operativo.sh`, 1.ª corrida (6:27) | **No concluyente:** la laptop no pudo conectar con el 1883 | `test-results/20261227T222714Z-66d143a/` |
+| 4 · 2.ª corrida (6:37), tras cambiar Rafael el permiso | **Pasa:** `1 passed`, ES32-A en OPERATIVO | `test-results/20261227T223739Z-66d143a/` |
+| 5 · nivel (6:38) | **No concluyente:** no corrió. La herramienta no lanza `nivel_fijo` ni `TB-DIAG-NIV-01` fuera de una ficha, y no hay ficha | — |
+| 6 · salidas (6:41) | **Pasa:** `salidas: PASA` (sin el paso 5 antes) | `test-results/protoboard/20261227T224104Z-salidas-66d143a.log` |
+| 7 · sondas quietas (6:41–6:51) | **No concluyente:** cero líneas `son:`, pero el registro no trae el estado de s1–s8. No se repitió | `test-results/udplog/20261227T185144-RD-udplog-slot2.txt` |
+| Cierre (6:52) | Autodiagnóstico `--rapido` sano; banco en reposo; candado libre | `test-results/banco/20261227T225147Z-autodiagnostico.json` |
+
+- **1.ª corrida del 4 (causa, del código del fork del banco, `ap_egress.py`):** por la red de la casa, al 1883 de la Pi solo entra la dirección de la laptop que la Pi tiene anotada. Al cambiar de red, la laptop cambió de dirección. El permiso lo cambió Rafael.
+- **Restaurar:** la primera vez no pudo leer el banco (la consola de la sesión tenía una dirección vieja en una variable); sin la variable, `BANCO RESTAURADO`.
+- **Paso 5:** la hoja pide comandos que la guarda A-41 ya no deja correr sueltos. Hay que hacer la ficha o corregir la hoja.
+- **Paso 7:** el nodo solo escribe `son:` cuando una sonda cambia. Tras el reinicio del paso 4 ninguna cambió, así que `sondas_quietas.py` no puede dar PASA; otra ronda daría lo mismo. Hay que corregir la herramienta o la hoja.
+- **Pin 26 de la Pi:** no se leyó directamente. Por código, `salidas` lo deja en «ip pn» al terminar (`reposo()`).
+- **Sin probar:** NIV-01/02/04/05/06, TC-VAL-B2, IN1/IN2 en alto, el cable del flotador y el código actual.

@@ -1,5 +1,12 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 27-dic-2026, 6:55 p. m. (RD) — comprobación del traslado terminada: no concluyente
+
+- **Banco:** pasan 2, 3, 4 (2.ª corrida) y 6; el 5 no corrió (sin ficha) y el 7 no puede medir tras un reinicio. Detalle: `notas-banco-27dic.md`, punto 3. En reposo, candado libre.
+- **PR:** A-48 (#304) y A-49 (#305) unidos. A-44 (#307, borrador) y A-51 (#308) esperan al PM. #289 descongelado.
+- **Orden del PM:** #289 (juntar main y cerrar la revisión), luego A-44 y A-51. Después: A-52 (avisos con texto que ningún paquete envía).
+- **Pendiente de herramientas:** ficha o corrección de los pasos 5 y 7 de `aceptacion-banco-traslado.md`.
+
 ## 27-dic-2026, 12:20 p. m. (RD) — jornada de banco terminada; el banco se traslada
 
 - **Pasan** (firmware 0.0.0-ddc93aa-bench): regresión corta (TC-HA-A1 sin correr), las tres partes de TC-VAL-B2 (batería, sondas y lógica de la palanca; el test sigue `not_run` por la palanca de verdad), TC-DIAG-B1.NIV-04, TC-MED-C15 y TC-PUB-A7. Evidencia en #299.
