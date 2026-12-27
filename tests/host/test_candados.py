@@ -289,6 +289,34 @@ class Correr(Base):
                          ("PASA", (self.casa / "version").read_text(), self.sha()[:7], True))
         self.assertEqual(self.estado()["deshacer"], [])
 
+    def test_una_parte_de_una_prueba_del_plan_corre(self):
+        # la ficha TC-X-1.a es una parte de TC-X-1: el plan solo trae la prueba entera (TC-VAL-B2.bateria, 27-dic)
+        parte = dict(ficha(), id="TC-X-1.a", prueba="TC-X-1")
+        (self.r / "testing/pruebas-fisicas/TC-X-1.a.yaml").write_text(yaml.safe_dump(parte, allow_unicode=True))
+        self.confirmar()
+        r = self.cli("correr", "TC-X-1.a")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Nivel de riesgo: CRÍTICO", r.stdout)
+
+    def test_las_fichas_del_repo_que_son_parte_de_una_prueba_arrancan(self):
+        """correr() con las fichas de verdad, sin teclado: imprime el encabezado y no pasa del primer Enter."""
+        raiz = pathlib.Path(__file__).resolve().parents[2]
+        partes = [f for f in sorted((raiz / "testing/pruebas-fisicas").glob("TC-*.yaml"))
+                  if "prueba" in yaml.safe_load(f.read_text(encoding="utf-8"))]
+        self.assertGreaterEqual(len(partes), 4)
+        copia = self.t / "copia"
+        for n in subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], check=True, capture_output=True, text=True).stdout.split("\0"):
+            if n and (raiz / n).is_file():
+                (copia / n).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(raiz / n, copia / n)
+        for ficha_real in partes:
+            r = subprocess.run([sys.executable, str(GUION), "--raiz", str(copia), "correr", ficha_real.stem,
+                                "--pedida-por-propietario", "prueba de la CI"],
+                               input="", env=self.env, capture_output=True, text=True, timeout=40)
+            self.assertIn("Nivel de riesgo:", r.stdout, ficha_real.stem + r.stderr)
+            self.assertNotIn("Traceback", r.stderr, ficha_real.stem)
+            self.assertEqual(self.ordenes(), [])
+
     def test_el_registro_no_guarda_el_id_del_nodo(self):
         (self.r / "scripts/ci").mkdir()
         shutil.copy(RAIZ / "scripts/ci/ids_nodo.py", self.r / "scripts/ci/")
