@@ -695,6 +695,10 @@ static void va_y_viene(const char *n, int que, uint32_t mal_ms, uint32_t bien_ms
     static const char *const T[] = { "ciego", "falla_sonda", "falla_vref", "falla_adc" };
     cev_t ev;
     while (cev_sacar(&c, &ev)) for (int i = 0; i < 4; i++) k[i] += !strcmp(ev.tipo, T[i]);
+    if (sondas < 0) {                                           /* vueltas lentas: la cola se llena de repeticiones */
+        OK(k[0] == 1 && c.perdidos > 0, "%s: ciego %d, perdidos %u", n, k[0], (unsigned)c.perdidos);
+        return;
+    }
     OK(k[0] == 1 && k[1] == sondas && k[2] == vrefs && k[3] == adcs && c.perdidos == 0,
        "%s: ciego %d, falla_sonda %d, falla_vref %d, falla_adc %d, perdidos %u", n, k[0], k[1], k[2], k[3], (unsigned)c.perdidos);
 }
@@ -702,6 +706,8 @@ static void va_y_viene(const char *n, int que, uint32_t mal_ms, uint32_t bien_ms
 static void aviso_rearme(void)
 {
     va_y_viene("dos sondas", VV_SONDAS, 6000, 5000, 2, 0, 0);
+    va_y_viene("dos sondas lentas", VV_SONDAS, 70000, 5000, -1, 0, 0);      /* A-44: el ciego salía a los 21 min */
+    va_y_viene("todo lento", VV_OCHO | VV_VREF | VV_LECTOR, 70000, 5000, -1, 0, 0);
     va_y_viene("ocho sondas", VV_OCHO, 6000, 5000, 8, 0, 0);
     va_y_viene("referencia", VV_VREF, 6000, 5000, 0, 1, 0);
     va_y_viene("lector", VV_LECTOR, 4000, 4000, 4, 0, 1);

@@ -1,4 +1,4 @@
-/* L1 eventos — FR-PUB-04/05 (FSD 0.7.1). Núcleo puro. */
+/* L1 eventos — FR-PUB-04/05 (FSD 0.8.50). Núcleo puro. */
 #include "cola_eventos.h"
 #include <stdio.h>
 #include <string.h>
@@ -29,14 +29,28 @@ static void quitar(cola_ev_t *c, int i)
     c->n--;
 }
 
+/* ¿`ev` repite (mismo tipo y campos) alguna de las `n` primeras de la cola? Un `fuga` nunca cuenta como repetición */
+static bool repite(cola_ev_t *c, int n, const cev_t *ev)
+{
+    if (!strcmp(ev->tipo, "fuga")) return false;
+    for (int i = 0; i < n; i++)
+        if (!strcmp(en(c, i)->tipo, ev->tipo) && !strcmp(en(c, i)->extra, ev->extra)) return true;
+    return false;
+}
+
 bool cev_poner(cola_ev_t *c, const cev_t *ev)
 {
     if (!cev_es_critico(ev->tipo)) return false;
     if (c->n == CEV_CAP) {
-        int victima = 0;                                   /* todos fuga: el fuga más antiguo */
-        for (int i = 0; i < c->n; i++) if (strcmp(en(c, i)->tipo, "fuga")) { victima = i; break; }
-        quitar(c, victima);
         c->perdidos++;
+        int victima = -1;
+        for (int i = 1; i < c->n && victima < 0; i++) if (repite(c, i, en(c, i))) victima = i;
+        if (victima < 0 && repite(c, c->n, ev)) return true;   /* la única repetición es el que llega */
+        if (victima < 0) {                                     /* sin repetidos: el más antiguo que no sea fuga */
+            victima = 0;                                       /* todos fuga: el fuga más antiguo */
+            for (int i = 0; i < c->n; i++) if (strcmp(en(c, i)->tipo, "fuga")) { victima = i; break; }
+        }
+        quitar(c, victima);
     }
     *en(c, c->n) = *ev;
     c->n++;

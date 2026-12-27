@@ -1,8 +1,10 @@
-/* L1 eventos — cola de eventos críticos (FSD 0.7.1, FR-PUB-04/05, P23). Núcleo puro.
+/* L1 eventos — cola de eventos críticos (FSD 0.8.50, FR-PUB-04/05, P23). Núcleo puro.
  * Un evento crítico que ocurre fuera de OPERATIVO se guarda en RAM y sale al entrar en
  * OPERATIVO, después de los tópicos con retain, en orden de llegada y con `edad_s`.
- * Llena (32), se descarta el más antiguo que no sea `fuga` (si todos son `fuga`, el `fuga`
- * más antiguo) y se cuenta en `perdidos` (para `eventos_perdidos` del status). */
+ * Llena (32) y contando el que llega, se descarta primero una repetición (un evento que no sea
+ * `fuga`, con el mismo tipo y campos que otro más antiguo; la más antigua), así queda la primera
+ * vez de cada uno. Sin repetidos, el más antiguo que no sea `fuga` (si todos son `fuga`, el
+ * `fuga` más antiguo). Lo descartado se cuenta en `perdidos` (`eventos_perdidos` del status). */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -28,7 +30,7 @@ typedef struct {
 /* ¿Es un evento crítico de FR-PUB-04? (los demás no se guardan) */
 bool cev_es_critico(const char *tipo);
 void cev_iniciar(cola_ev_t *c);
-/* Guarda un evento crítico; false si no es crítico (no se guarda) */
+/* Guarda un evento crítico (con la cola llena puede descartarse él mismo, si es una repetición); false si no es crítico */
 bool cev_poner(cola_ev_t *c, const cev_t *ev);
 /* Saca el más antiguo; false si la cola está vacía */
 bool cev_sacar(cola_ev_t *c, cev_t *ev);
