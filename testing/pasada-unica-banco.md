@@ -1,0 +1,33 @@
+# Pasada única de banco con el firmware candidato
+
+**Nivel de riesgo:** CRÍTICO · **Regla que lo permite:** 4.1.
+
+## Antes de empezar (sin manos)
+1. Firmware candidato unido (A-38) y su imagen de banco construida en la CI. Grabarlo pide autorización.
+2. A-43 unido: la prueba de `falla_adc` y el diagnóstico de nivel (M1 y M2 de la auditoría de #279).
+3. #280 unido (el aviso simulado de «abierta» pasa por 1 kΩ).
+
+## Orden
+Cada ficha se abre con `scripts/bench/candados.py abrir <ID>`. Los minutos son estimados.
+
+| # | Qué | Pasos con manos (de ellos, solo mirar) | Al final, para deshacer | Minutos |
+|---|---|---|---|---|
+| 0 | Grabar y regresión corta (`regresion_corta.sh`) | 0 | 0 | 25–40 |
+| 1 | `TC-VAL-B2.bateria` | 6 (1) | 3 | 12 |
+| 2 | `TC-VAL-B2.sondas` | 10 (3) | 5 | 15 |
+| 3 | `TC-VAL-B2.palanca` | 11 (3) | 6 | 18 |
+| 4 | `TC-PUB-A7` | 4 (2) | 2 | 20 |
+| 5 | `TC-DIAG-B1.NIV-04` | 2 (1) | 1 | 10 |
+| 6 | `TC-MED-C15` (corte por consumo) | 0 | 0 | 15 |
+
+**Total:** 33 pasos (10 de solo mirar) y 17 para deshacer; unas 2 h a 2 h 15 min, casi todo de espera.
+
+- Las filas 1 a 3 usan la misma resistencia y el mismo cable de la columna 8 y van seguidas. Cada ficha los pone y los quita: los
+  candados exigen que cada prueba deje el banco como estaba, así que no se pueden dejar puestos de una a otra.
+- `TC-MED-C15` va la última: sin finales de carrera la válvula puede quedar en falla.
+
+## Qué ve cada caso que solo el banco puede ver
+- **`TC-MED-C15`:** el nivel pasando por el convertidor y el filtro de verdad, y las marcas del corte guardadas en la memoria real a
+  través de un reinicio.
+- **Caso por pulsos de FR-MED-11/15: se quitó.** El banco no tiene generador de pulsos; la lógica está en las pruebas de host y la
+  ruta del pulso ya pasó con el medidor real (19-dic).

@@ -1065,6 +1065,117 @@ check(_r is None and "no responde" in _f[0] and _bus.escrituras == [], f"con el 
 _r, _f = pa.prueba_dac_cero(_banco_dc(None))
 check(_r is None and "no responde" in _f[0], f"sin bus: no se pudo medir: {_f}")
 
+
+# ---- A-38: consumo_nivel y consumo_despues con un nodo falso (nivel por el canal A, mediana de 60 s) ----
+class _NodoCon:
+    base = "s/z/agua-x"
+
+    def __init__(self, reloj, sin_filtro=False, no_corta=False, olvida=False, sin_a38=False, abre=False, solo_persona=False):
+        self.reloj, self.msgs, self.pend = reloj, [], []
+        self.sin_filtro, self.no_corta, self.olvida, self.sin_a38, self.abre, self.solo = sin_filtro, no_corta, olvida, sin_a38, abre, solo_persona
+        self.cfg = {"casa_cerrada": 1, "cisterna_gal_por_cm": 0, "consumo_corte_gal": 50}
+        self.bloqueo, self.estado, self.v_a, self.hist, self.ref, self.nacido = False, "desconocida", 0.0, [], None, reloj.ahora - 500
+        self.ult = -1e9
+
+    def _pub(self, sub, obj, retain=True):
+        self.msgs.append({"t": self.reloj.ahora, "topic": f"{self.base}/{sub}", "payload": json.dumps(obj), "retain": retain})
+
+    def estado_todo(self):
+        v = {"estado": self.estado, "bloqueo_fuga": False, "cerrada_por": "consumo" if self.bloqueo else "ninguno"}
+        if not self.sin_a38:
+            v["bloqueo_consumo"] = self.bloqueo
+        self._pub("valvula/state", v)
+        self._pub("bomba/state", {"motivo": "consumo" if self.bloqueo else "orden"})
+        self._pub("config/state", dict(self.cfg, corte_consumo="activo" if self.cfg["cisterna_gal_por_cm"] else "sin_factor"))
+        self._pub("nivel", {"valido": self.v_a > 0.5})
+        self._pub("status", {"uptime_s": int(self.reloj.ahora - self.nacido)})
+
+    def bombear(self, espera=0.0):
+        self.reloj.ahora += max(espera, 0.2)
+        if self.reloj.ahora - self.ult < 1:
+            return
+        self.ult = self.reloj.ahora
+        self.hist = (self.hist + [self.v_a])[-(1 if self.sin_filtro else 60):]
+        med = sorted(self.hist)[len(self.hist) // 2]
+        if self.cfg["cisterna_gal_por_cm"]:
+            self.ref = med if self.ref is None else self.ref
+            if self.ref - med > 0.05 and not self.no_corta and not self.bloqueo:
+                self.bloqueo, self.estado = True, "cerrada"
+                self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
+        else:
+            self.ref = None
+        self.estado_todo()
+
+    def publicar(self, topic, payload):
+        sub, j = topic[len(self.base) + 1:], json.loads(payload)
+        if sub == "config/set":
+            self.cfg[j["param"]] = j["v"]
+        elif sub == "medidor/set" and not self.solo:
+            self.bloqueo, self.ref = False, None                  # como el nodo: la cuenta vuelve a cero
+        elif sub == "valvula/set" and (self.abre or not self.bloqueo):
+            self.estado = "abierta"
+        self.estado_todo()
+
+    def ultimo(self, topic, desde=0.0):
+        m = [x for x in self.msgs if x["topic"] == topic and x["t"] >= desde]
+        return json.loads(m[-1]["payload"]) if m else None
+
+    def reiniciar(self):
+        self.nacido, self.msgs[:] = self.reloj.ahora, [m for m in self.msgs if m["retain"]]
+        if self.olvida:
+            self.bloqueo, self.ref = False, None
+        if self.olvida == "recorta":
+            self.bloqueo = True
+            self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
+        self.estado_todo()
+
+
+class _BusCon:
+    def __init__(self, nodo):
+        self.nodo = nodo
+
+    def responde(self, addr):
+        return True
+
+    def escribir(self, addr, datos):
+        if (datos[0] >> 1) & 3 == 0:                                    # canal A: el nivel
+            self.nodo.v_a = (((datos[1] & 0x0F) << 8) | datos[2]) * 2.048 * (2 if datos[1] & 0x10 else 1) / 4096
+
+
+def _correr_con(**kw):
+    rel = Reloj()
+    rel.ahora = 1000.0
+    viejo = pa.time
+    pa.time = types.SimpleNamespace(monotonic=rel.monotonic, sleep=rel.sleep)
+    try:
+        n = _NodoCon(rel, **kw)
+        a = types.SimpleNamespace(base=n.base, dac_addr=pa.MCP4728_DIR, i2c="x", broker="x", canal_dac="A", canal_vref="C", vref_v=3.2)
+        b = pa.Banco(a, None, _BusCon(n), n)
+        r1 = pa.prueba_consumo_nivel(b)
+        r2 = None
+        if r1 == (True, []):
+            n.reiniciar()
+            r2 = pa.prueba_consumo_despues(b, retenidos=lambda _b: {m["topic"][len(n.base) + 1:]: json.loads(m["payload"]) for m in n.msgs if m["retain"]})
+        return r1, r2, n
+    finally:
+        pa.time = viejo
+
+
+_r1, _r2, _n = _correr_con()
+check(_r1 == (True, []) and _r2 == (True, []), f"consumo bueno: {_r1} {_r2}")
+check(not _n.bloqueo and _n.cfg["cisterna_gal_por_cm"] == 0 and _n.cfg["consumo_corte_gal"] == 50, f"consumo: no quedó de fábrica {_n.cfg}")
+for _kw, _que in (({"sin_filtro": True}, "un solo valor"), ({"no_corta": True}, "sin corte")):
+    _r1, _, _n = _correr_con(**_kw)
+    check(_r1[0] is True and _r1[1] and _que in _r1[1][0], f"consumo {_kw}: {_r1}")
+    check(not _n.bloqueo and _n.cfg["consumo_corte_gal"] == 50, f"consumo {_kw}: quedó cortado o sin restaurar")
+_r1, _, _n = _correr_con(sin_a38=True)
+check(_r1[0] is None and "A-38" in _r1[1][0] and _n.cfg["cisterna_gal_por_cm"] == 0, f"consumo sin A-38: {_r1}")
+_r1, _r2, _ = _correr_con(olvida="recorta")
+check(_r2 is not None and any("volvió a cortar" in x for x in _r2[1]), f"consumo que recorta al arrancar: {_r2}")
+for _kw, _que in (({"olvida": True}, "no quedó el corte"), ({"abre": True}, "movió la válvula"), ({"solo_persona": True}, "pulsación larga")):
+    _r1, _r2, _ = _correr_con(**_kw)
+    check(_r2 is not None and any(_que in x for x in _r2[1]), f"consumo {_kw}: {_r2}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:

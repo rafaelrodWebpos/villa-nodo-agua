@@ -2423,6 +2423,22 @@ tests:
       A-38: la tarea de protección real con una NVS falsa por claves: corte de punta a punta, reinicio a mitad, claves dañadas, escrituras que fallan y su reintento, el rearme guardado antes que la marca; y el publicador real: valvula/state, config/state, corte_config y rearmar_consumo con su límite (FR-ORD-05)
     impl: "tests/host/test_foto.c (ctest TC-PUB-A5-foto), tests/host/test_publicador_tarea.c (TC-PUB-A1-tarea), test_configuracion.c"
     status: implemented
+  - id: TC-MED-C15
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: bench
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-12, FR-MED-14, FR-MED-15, FR-MED-16]
+    needs: []
+    expect: >
+      A-38 en la placa, sin manos: con casa cerrada y el factor puesto, el nivel simulado baja 10 s y no corta; baja y se queda y
+      corta (cerrada_por=consumo, bomba con motivo consumo, evento consumo_anormal). Tras reiniciar de verdad el corte sigue,
+      `abrir` no abre y el rearme a distancia lo quita. Los pulsos de FR-MED-11 no se repiten en banco: los cubre el host y la
+      ruta del pulso ya pasó con el medidor real (19-dic).
+    impl: "testing/pruebas-fisicas/TC-MED-C15.yaml"
+    status: not_run
   - id: TC-EJE-A1
     shape: atomic
     kind: standard
@@ -3866,7 +3882,7 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-22, origen: "revisión del PR 236 (M1)", nota: "Un reinicio por otra causa (corte de luz, pánico, watchdog de la protección) a mitad de un cierre deja la válvula a medio camino: al arrancar en DESCONOCIDA el motor no se mueve (FR-VAL-06). Decidir si el nodo debe terminar un cierre de protección que quedó a medias. Firmware, riesgo alto, decisión del propietario."}
   - {date: 2026-12-22, origen: "revisión del PR 234 (B-2)", nota: "Un aviso cuyo envío falla siempre se reintenta cada 10 min sin fin, y si tiene varias partes repite las primeras. Con la bandeja H1 casi no debe pasar. Decidir un tope de intentos con un error en el registro."}
   - {date: 2026-12-26, origen: "auditoría U-32 del PR 270, U32-1 (cola A-40)", nota: "Sin red, falla_sonda se repite con cada ida y vuelta de una sonda floja y llena la cola de 32: con dos sondas que alternan 6 s mal y 5 s bien, el único ciego del episodio sale de la cola entre los 3 y los 4 min, y también se desplazan otros críticos que no son fuga (FR-PUB-04/05, FR-SON-06). La válvula cierra igual y al volver la red quedan valvula/state y visibilidad retenidos. HECHO en host (A-40, FSD 0.8.46, P59), también para falla_vref y falla_adc; falta la auditoría. Queda abierto: con más de 60 s mal y menos de 60 s bien, cada vuelta da un evento y el ciego sale de la cola (2 sondas, 70 s y 5 s: a los 21 min; antes, 20); lo resolvería que la cola llena quite primero un evento repetido (cambia FR-PUB-05)"}
-  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. HECHO en host lo del nodo (TC-MED-C1, C13 y C14); faltan FR-MED-18 y FR-VIG-11 a FR-VIG-14 (PR de HA) y los dos casos de banco de FR-MED-11/15 y FR-MED-12, que van en la pasada única con el firmware candidato. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
+  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. HECHO en host lo del nodo (TC-MED-C1, C13 y C14); faltan FR-MED-18 y FR-VIG-11 a FR-VIG-14 (PR de HA) y el banco (TC-MED-C15, sin manos), que va en la pasada única con el firmware candidato. El caso de banco por pulsos de FR-MED-11/15 se quitó: el banco no tiene generador (CR-TB-27 sin montar), la lógica está en host y el pulso ya pasó con el medidor real. El FSD no decía qué hace un nodo que se actualiza con consumo_alerta_gal de 50 o más: conserva el aviso y el corte queda en aviso + 1 (1A, decisión del PM, 26-dic); va en la próxima ronda del FSD. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}
