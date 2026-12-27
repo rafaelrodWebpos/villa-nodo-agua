@@ -1,0 +1,185 @@
+/* Adaptador de la confirmación de la imagen nueva (FSD §11, FR-OTA-A2). Ver ota_confirma_tarea.h. */
+#include "sdkconfig.h"
+#if CONFIG_NODO_OTA
+#include <stdatomic.h>
+#include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include "spi_flash_mmap.h"
+#include "bomba.h"
+#include "ota_confirma.h"
+#include "ota_confirma_tarea.h"
+#include "proteccion.h"
+#include "proteccion_tarea.h"
+
+static const char *TAG = "nodo";
+
+#define VUELTA_MS 100u          /* con la imagen PENDIENTE; la primera foto se ve antes de los 3 s de un rearme a mano (FR-LOC-03) */
+#define LECTURAS 3              /* un fallo suelto de la NVS no es una falla */
+#define AVISO_MS 60000          /* como S17 de seguridad */
+
+/* Qué se encontró en la NVS:
+ * LEIDA: se compara lo guardado con lo que aplica la protección.
+ * DANADA: la flash falla o no quedan páginas; la protección arranca por FR-PER-04 y lo avisa con `falla_nvs`. Se acepta.
+ * AJENA: esta imagen no la sabe leer (o no se sabe por qué). Es defecto de la imagen: no se confirma. */
+typedef enum { NVS_AJENA, NVS_DANADA, NVS_LEIDA } nvs_vista_t;
+
+static ota_confirma_t s_conf;                   /* tras arrancar «gestor», solo la toca él */
+static ota_bloqueos_t s_guardado;               /* con s_vista: los escribe app_main antes de s_lista */
+static nvs_vista_t s_vista;
+static atomic_bool s_lista;                     /* la protección arrancó: ya hay foto y medidor */
+static ota_racha_t s_racha;                     /* solo la toca la tarea de protección; sale por los dos de abajo */
+static atomic_uint_least32_t s_desde_ms, s_ultimo_ms;
+static atomic_bool s_latio;
+static int64_t s_aviso_ms;
+
+static int64_t ahora_ms(void) { return esp_timer_get_time() / 1000; }
+
+void ota_confirma_tarea_iniciar(void)
+{
+    esp_ota_img_states_t st;
+    bool pendiente = esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK &&
+                     st == ESP_OTA_IMG_PENDING_VERIFY;
+    ota_confirma_iniciar(&s_conf, pendiente, 0, OTA_P_TODAS);     /* el plazo cuenta desde el arranque (reloj en 0) */
+    s_aviso_ms = 0;
+}
+
+static void clave(nvs_handle_t h, const char *nombre, ota_clave_t *c)
+{
+    esp_err_t e = ESP_OK;
+    for (int i = 0; i < LECTURAS; i++) {
+        c->n = sizeof c->b;
+        e = nvs_get_blob(h, nombre, c->b, &c->n);
+        if (e == ESP_OK || e == ESP_ERR_NVS_NOT_FOUND) break;
+    }
+    c->hay = e != ESP_ERR_NVS_NOT_FOUND;
+    if (e != ESP_OK) c->n = 0;
+}
+
+/* Las claves de main/proteccion_tarea.c, leídas aparte: si las leyera la protección, un fallo suyo no se vería */
+static nvs_vista_t leer(void)
+{
+    ota_clave_t estado = { 0 }, consumo = { 0 }, rearme = { 0 };
+    nvs_handle_t h;
+    esp_err_t e = ESP_OK;
+    for (int i = 0; i < LECTURAS; i++) {
+        e = nvs_open("proteccion", NVS_READONLY, &h);
+        if (e == ESP_OK || e == ESP_ERR_NVS_NOT_FOUND) break;
+    }
+    if (e == ESP_OK) {
+        clave(h, "estado", &estado);
+        clave(h, "consumo", &consumo);
+        clave(h, "rearme_rem", &rearme);
+        nvs_close(h);
+    } else if (e != ESP_ERR_NVS_NOT_FOUND) return NVS_AJENA;      /* NOT_FOUND: nunca hubo un bloqueo que guardar */
+    return ota_bloqueos_leer(&estado, &consumo, &rearme, &s_guardado) ? NVS_LEIDA : NVS_AJENA;
+}
+
+bool ota_confirma_tarea_nvs(esp_err_t err)
+{
+    if (!s_conf.activa) return false;
+    switch (err) {
+    case ESP_OK: s_vista = leer(); break;
+    case ESP_ERR_NVS_NO_FREE_PAGES:                               /* páginas dañadas o llenas */
+    case ESP_ERR_FLASH_OP_FAIL:
+    case ESP_ERR_FLASH_OP_TIMEOUT: s_vista = NVS_DANADA; break;
+    default: s_vista = NVS_AJENA; break;                          /* ESP_ERR_NVS_NEW_VERSION_FOUND: sana, con otro formato */
+    }
+    if (err != ESP_OK) ESP_LOGE(TAG, "ota: nvs %s (%s), no se borra", s_vista == NVS_DANADA ? "dañada" : "que no se entiende", esp_err_to_name(err));
+    return true;
+}
+
+void ota_confirma_tarea_proteccion(void) { atomic_store(&s_lista, true); }
+
+void ota_confirma_tarea_latido(void)
+{
+    ota_racha_ciclo(&s_racha, (uint32_t)ahora_ms());
+    atomic_store(&s_desde_ms, s_racha.desde_ms);                  /* antes que el último: quien lea este ve también el otro */
+    atomic_store(&s_ultimo_ms, s_racha.ultimo_ms);
+    atomic_store(&s_latio, true);
+}
+
+void ota_confirma_tarea_operativo(void) { ota_confirma_operativo(&s_conf); }
+
+static bool foto_leer(prot_foto_t *f)
+{
+    if (!atomic_load(&s_lista)) return false;
+    proteccion_foto(f);
+    return f->t_cierre_ms != 0 || f->t_apertura_ms != 0;          /* 0 los dos: aún no dio su primer paso (después, -1 o lo medido) */
+}
+
+static void mirar_bloqueos(const prot_foto_t *f)
+{
+    if (s_conf.visto) return;
+    const ota_bloqueos_t a = { f->bloqueo_fuga, f->bom_estado != BOM_PERMITIDA, f->bloqueo_consumo, f->solo_persona };
+    bool bien = s_vista == NVS_LEIDA ? ota_bloqueos_siguen(&s_guardado, &a) : s_vista == NVS_DANADA && a.bomba_cortada;   /* FR-PER-04 */
+    ota_confirma_bloqueos(&s_conf, bien);
+    if (!bien) ESP_LOGE(TAG, "ota: bloqueos sin restaurar (%s), no se confirma", s_vista == NVS_AJENA ? "nvs que no se entiende" : "distintos");
+}
+
+static uint8_t salud(const prot_foto_t *f)                        /* -1: ADS en falla; -2: sin lectura todavía */
+{
+    uint8_t s = OTA_P_ADS48 | OTA_P_ADS49;
+    for (int i = 0; i < 8; i++) if (f->sonda[i] == -1 || f->sonda[i] == -2) s &= (uint8_t)~(i < 4 ? OTA_P_ADS48 : OTA_P_ADS49);
+    if (f->vis_lector == PVIS_OK) s |= OTA_P_ADS4A;
+    if (f->vis_vref == PVIS_OK) s |= OTA_P_VREF;
+    return s;
+}
+
+static bool ventana(void)
+{
+    ota_racha_t r = { .visto = atomic_load(&s_latio) };
+    r.ultimo_ms = atomic_load(&s_ultimo_ms);
+    r.desde_ms = atomic_load(&s_desde_ms);
+    uint32_t t = (uint32_t)ahora_ms();                            /* después de leer: nunca anterior al último ciclo */
+    return ota_racha_cumplida(&r, t);
+}
+
+static void volver(void)
+{
+    ESP_LOGW(TAG, "ota: rollback");                               /* clima:E9 */
+    if (atomic_load(&s_lista)) medidor_guardar_ya();              /* FR-MED-03; sin medidor leído escribiría ceros */
+    esp_err_t e = esp_ota_mark_app_invalid_rollback_and_reboot();      /* si puede, no vuelve */
+    if (e == ESP_ERR_OTA_ROLLBACK_FAILED) {                       /* no hay otra imagen: seguir protegiendo es lo que queda */
+        ESP_LOGE(TAG, "ota: sin imagen anterior, sigue la nueva sin confirmar");
+        ota_confirma_cerrar(&s_conf);
+        return;
+    }
+    ESP_LOGE(TAG, "ota: rollback %s, lo hace el bootloader", esp_err_to_name(e));
+    esp_restart();                                                /* sigue PENDIENTE: el bootloader arranca la anterior */
+}
+
+void ota_confirma_tarea_paso(void)
+{
+    if (!s_conf.activa) return;
+    prot_foto_t f;
+    ota_confirma_ahora_t a = { 0 };
+    if (foto_leer(&f)) {
+        mirar_bloqueos(&f);
+        a = (ota_confirma_ahora_t){ ventana(), salud(&f), f.val_estado == VAL_CERRANDO || f.val_estado == VAL_ABRIENDO };
+    }
+    const int64_t t = ahora_ms();
+    switch (ota_confirma_evaluar(&s_conf, &a, t)) {
+    case OTA_CONFIRMA_MARCAR: {
+        esp_err_t e = esp_ota_mark_app_valid_cancel_rollback();
+        ota_confirma_marcada(&s_conf, e == ESP_OK);
+        if (e == ESP_OK) ESP_LOGI(TAG, "ota: imagen validada");   /* clima:E9 */
+        else ESP_LOGE(TAG, "ota: no se pudo validar (%s)", esp_err_to_name(e));
+        return;
+    }
+    case OTA_CONFIRMA_VOLVER: volver(); return;
+    case OTA_CONFIRMA_ESPERAR: break;
+    }
+    if (t - s_aviso_ms >= AVISO_MS) {
+        s_aviso_ms = t;
+        const uint8_t q = ota_confirma_faltan(&s_conf, &a);
+        ESP_LOGI(TAG, "ota: pendiente faltan=%s%s%s%s%s (%lld s)", q & OTA_F_BLOQUEOS ? "bloqueos " : "", q & OTA_F_OPERATIVO ? "operativo " : "",
+                 q & OTA_F_VENTANA ? "ventana " : "", q & OTA_F_SALUD ? "salud " : "", s_conf.vencida ? "valvula" : "", (long long)(t / 1000));
+    }
+}
+
+uint32_t ota_confirma_tarea_espera_ms(uint32_t max_ms) { return s_conf.activa && max_ms > VUELTA_MS ? VUELTA_MS : max_ms; }
+#endif

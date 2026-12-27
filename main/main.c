@@ -58,6 +58,9 @@
 #include "proteccion_tarea.h"
 #include "proteccion.h"
 #include "publicador_tarea.h"
+#if CONFIG_NODO_OTA
+#include "ota_confirma_tarea.h"
+#endif
 
 static const char *TAG = "nodo";
 static char s_id[IDENTIDAD_LEN];
@@ -433,7 +436,13 @@ static bool hora_para_proteccion(int *hora_local, uint32_t *ahora_s)
     return true;
 }
 
-static bool conectado_para_proteccion(void) { return s_estado == CON_OPERATIVO; }
+static bool conectado_para_proteccion(void)           /* la protección lo llama en cada paso de 10 ms */
+{
+#if CONFIG_NODO_OTA
+    ota_confirma_tarea_latido();                      /* FR-OTA-A2: la protección sigue en ciclo */
+#endif
+    return s_estado == CON_OPERATIVO;
+}
 static esp_mqtt_client_handle_t cliente_mqtt(void) { return s_mqtt; }
 static bool operativo_pub(void)
 {
@@ -558,8 +567,16 @@ static void tarea_gestor(void *arg)
     ESP_ERROR_CHECK(esp_task_wdt_add(NULL));                 /* NFR-WDT-01: tarea de conectividad */
     for (;;) {
         esp_task_wdt_reset();
-        if (xQueueReceive(s_eventos_mqtt, &ev, ES_TICKS(WDT_ALIMENTO_MS)) == pdTRUE)
+#if CONFIG_NODO_OTA
+        const TickType_t espera = pdMS_TO_TICKS(ota_confirma_tarea_espera_ms(WDT_ALIMENTO_MS));
+#else
+        const TickType_t espera = ES_TICKS(WDT_ALIMENTO_MS);
+#endif
+        if (xQueueReceive(s_eventos_mqtt, &ev, espera) == pdTRUE)
             transicion(ev, (con_guardas_t){0});
+#if CONFIG_NODO_OTA
+        ota_confirma_tarea_paso();                           /* FR-OTA-A2, sin s_lock */
+#endif
     }
 }
 
@@ -655,15 +672,20 @@ static void publicar_discovery(void)
  * PENDIENTE. */
 static void mqtt_listo(void)
 {
+#if CONFIG_NODO_OTA
+    ota_confirma_tarea_operativo();                                /* FR-OTA-A2 */
+#endif
     esp_timer_stop(s_t_backoff_mqtt);
     con_backoff_reiniciar(&s_backoff_mqtt);
     s_intento_mqtt = 0;
     publicar_status();
     publicar_discovery();
     publicador_entrar_operativo();                                 /* FR-PUB-02, luego la cola de FR-PUB-04 */
+#if !CONFIG_NODO_OTA                                                /* con la OTA, valida ota_confirma_tarea_paso */
     esp_ota_img_states_t st;
     if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY)
         esp_ota_mark_app_valid_cancel_rollback();
+#endif
 }
 
 static void al_primer_mqtt(void *arg)
@@ -987,12 +1009,20 @@ void app_main(void)
     s_lock = xSemaphoreCreateRecursiveMutex();
     caidas_iniciar(&s_caidas);                     /* FR-CAI-A3: 0, 0 y null al arrancar */
     s_eventos_mqtt = xQueueCreate(8, sizeof(con_evento_t));
+#if CONFIG_NODO_OTA
+    ota_confirma_tarea_iniciar();                  /* antes que «gestor», que es quien confirma o vuelve atrás */
+#endif
     xTaskCreate(tarea_gestor, "gestor", 6144, NULL, 6, NULL);   /* T11 serializa Discovery (§10.2) en su pila */
 
     /* FR-PER-04: sin reinicio en bucle si la NVS falla; la protección arranca con la bomba cortada */
     int nvs_estado = PNVS_OK;
     esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+#if CONFIG_NODO_OTA
+    const bool conservar = ota_confirma_tarea_nvs(err);       /* imagen PENDIENTE: borrarla perdería los bloqueos también para la anterior */
+#else
+    const bool conservar = false;
+#endif
+    if (!conservar && (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND)) {
         nvs_estado = PNVS_BORRADA;
         err = nvs_flash_erase() == ESP_OK ? nvs_flash_init() : ESP_FAIL;
     }
@@ -1003,6 +1033,9 @@ void app_main(void)
     proteccion_iniciar(&(proteccion_ganchos_t){ .hora = hora_para_proteccion, .conectado = conectado_para_proteccion,
                                                 .wdt_bloquear = &s_wdt_bloquear, .reentrada_portal = reentrada_portal,
                                                 .nvs_estado = nvs_estado });
+#if CONFIG_NODO_OTA
+    ota_confirma_tarea_proteccion();
+#endif
 
     /* El ciclo corre en todos los estados, desde el arranque */
     xTaskCreate(tarea_ciclo, "ciclo", 4096, NULL, 5, NULL);
