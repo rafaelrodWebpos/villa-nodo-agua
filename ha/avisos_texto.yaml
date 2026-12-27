@@ -153,7 +153,7 @@ avisos_lectura:
     mantenimiento: "Llame si ve humedad o si el aviso se repite; puede ser una fuga lenta."
   nivel_baja_sin_causa:
     urgencia: hoy
-    texto: "El nivel de la cisterna bajó con la casa cerrada, sin riego ni llenado de piscina ({hora})."
+    texto: "El nivel de la cisterna bajó con la casa cerrada, sin un riego ni un llenado de piscina anunciado ({hora})."
     que_hacer: "Pida a alguien que mire la cisterna, la bomba y las llaves. Este aviso no cierra el agua ni apaga la bomba."
     mantenimiento: "Llame si nadie usó agua: puede haber una fuga."
   consumo_nocturno:
