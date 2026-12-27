@@ -423,8 +423,8 @@ change_history:
     nodo apagado, sin cambio.
   - >-
     0.8.48 (2026-12-26) [derived, H-119, por medio del PM]: PROPUESTA hasta que el PR se una. **Cambio de comportamiento** en
-    FR-VIG-10: el aviso de válvula trabada de HA sale la primera vez y después como mucho una vez por hora; el de fuga sigue saliendo
-    siempre. Cambia HA y el hub; el firmware no. Modos de falla en §4.21.
+    FR-VIG-10: el aviso de válvula trabada de HA sale la primera vez y después como mucho una vez por hora (una hora para «no abrió» y
+    otra para «no cerró»); el tope retrasa o agrupa y nunca calla una falla que sigue; el de fuga sigue saliendo siempre. Cambia HA y el hub; el firmware no. Modos de falla en §4.21.
 ```
 
 ## Convenciones de este documento
@@ -1270,7 +1270,7 @@ Las filas de la plantilla que no aparecen quedan como en §4.20.
 
 | # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
 |---|---|---|---|---|---|---|---|---|
-| 12 | Un final de carrera suelto: `falla` va y viene (AGU-MF-81) | `estado` entra y sale de `falla` | El nodo no cambia | Un aviso de válvula por hora al propietario; la fuga, siempre | Arreglar el final de carrera | Sin cambio | FR-VIG-10 / TC-VIG-A11 | — |
+| 12 | Un final de carrera suelto: `falla` va y viene (AGU-MF-81) | `estado` entra y sale de `falla` | El nodo no cambia | Como mucho uno por hora de «no abrió» y otro de «no cerró»; lo que siga en falla sale al vencer la hora; la fuga, siempre | Arreglar el final de carrera | Sin cambio | FR-VIG-10 / TC-VIG-A11 | — |
 | 13 | La válvula se traba otra vez dentro de la hora | Otro `falla_valvula` | El nodo no cambia | No repite este aviso (**límite**); queda el estado en la tablet, y la frase de FR-VIG-09 solo si el cierre era por seguridad | Revisión en persona | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
@@ -2794,9 +2794,14 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   lo reintenta cada 10 min hasta que el canal vuelva; uno con más de 24 h sin salir, 1 vez al día (mediodía) y al arrancar HA, sin descartarlo nunca [user, 2026-12-22]. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
   guardar, con un error en el registro de HA. Si además falta el canal, el nuevo queda solo como notificación de HA y no se reintenta. HA no manda ninguna orden por ellos.
   [derived, H-119] **Tope de la válvula:** el aviso de `falla_valvula` (por evento o por estado) sale la primera vez y después como
-  mucho **una vez por hora**, aunque sea otro episodio; un aviso de `fuga` sale siempre y reinicia esa hora. La hora se guarda
-  aunque HA se reinicie. Si el evento se pierde y el estado entra en `falla` dos veces en 5 min sin durar 30 s, HA deberá avisar.
-  **Límite:** un segundo atasco distinto dentro de la hora no repite este aviso; queda el estado en la tablet, y la frase de FR-VIG-09 solo si el cierre era por seguridad.
+  mucho **una vez por hora**, aunque sea otro episodio, con **una hora para «no abrió»** (`cerrada_por`=`ninguno`) **y otra para «no
+  cerró»** (`cerrada_por` distinto de `ninguno`, o `bloqueo_fuga`). El tope **retrasa o agrupa, nunca calla una falla que sigue**: si
+  calló un aviso y la válvula sigue en `falla`, HA deberá mandarlo al vencer la hora (revisa cada 5 min). Lo callado que se arregla
+  antes de vencer la hora no se avisa. Un aviso de `fuga` sale siempre y reinicia las dos horas. Las horas se guardan aunque HA se
+  reinicie, y una hora guardada en el futuro (reloj que estuvo adelantado) no calla. Si el evento se pierde y el estado entra en
+  `falla` dos veces en 5 min sin durar 30 s, HA deberá avisar.
+  **Límite:** dentro de la hora, dos atascos del mismo sentido dan un solo aviso; y tras «puede estar abierta» y «ya puedo leer», un
+  segundo atasco en la hora que termina cerrando no vuelve a decir que cerró.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 

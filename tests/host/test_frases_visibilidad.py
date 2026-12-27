@@ -2172,5 +2172,11 @@ class H119(unittest.TestCase):
         self.oye((self.lector("falla"), 60))
         self.assertFalse(self.p["cierre_sonado"])
 
+    def test_M2_lector_que_va_y_viene_con_la_valvula_atascada_como_mucho_4_en_una_hora(self):
+        ronda = [(self.lector("falla"), 30), (self.lector("cerrando", self.OK), 5), (self.lector("cerrada", self.OK), 40)]
+        oido = self.oye(*ronda * (3600 // 75))
+        self.assertLessEqual(len(oido), 4, oido)
+
+
 if __name__ == "__main__":
     unittest.main()

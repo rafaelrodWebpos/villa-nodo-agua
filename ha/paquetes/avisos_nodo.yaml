@@ -11,8 +11,9 @@
 # reinicia, o el cliente MQTT borra lo pendiente): si `valvula/state` lleva 30 s con `bloqueo_fuga`=true o `estado`=`falla`
 # y ese episodio no se avisó, sale el mismo texto con «no sé a qué hora». Cada uno lleva su episodio y su memoria, en
 # ayudantes que HA guarda aunque se reinicie. Los textos son los de ha/avisos_texto.yaml (lo comprueba la CI).
-# H-119: la de válvula trabada avisa la primera vez y después como mucho una vez por hora (un final de carrera suelto); una fuga
-# nunca se calla y reinicia esa hora. Si el evento se perdió y la falla va y viene sin durar 30 s, avisa a la segunda entrada.
+# H-119: la de válvula trabada avisa la primera vez y después como mucho una vez por hora (un final de carrera suelto), con una
+# hora para «no abrió» y otra para «no cerró». El tope retrasa o agrupa: si calló un aviso y la válvula sigue en falla, sale al
+# vencer la hora. Una fuga nunca se calla y reinicia las dos horas. Si el evento se perdió y la falla va y viene sin durar 30 s, avisa a la segunda entrada.
 # Un nodo de agua por casa (como la frase del hub).
 # El plazo de ≤ 1 min y el aviso en el teléfono se prueban en la puesta en marcha (nivel field);
 # aquí, la CI (tests/ha/test_vistas.py) comprueba el filtro y el texto de cada aviso.
@@ -112,6 +113,15 @@ automation:
           - action: script.agua_aviso_critico
             data: {origen: vaiven, x: falla}
 
+  - id: agua_aviso_falla_pendiente
+    alias: Nodo de agua — aviso de válvula trabada que el tope calló y sigue
+    mode: single
+    triggers:
+      - {trigger: time_pattern, minutes: "/5"}
+    actions:
+      - action: script.agua_aviso_critico
+        data: {origen: pendiente, x: falla}
+
   # aparte: la espera del arranque no puede tapar el fin de un episodio
   - id: agua_aviso_al_arrancar
     alias: Nodo de agua — aviso de fuga y de válvula trabada (al arrancar HA)
@@ -162,6 +172,9 @@ template:
       - name: Agua aviso falla estado
         unique_id: agua_aviso_falla_estado
         state: "{{ trigger.payload_json.estado == 'falla' }}"
+      - name: Agua aviso valvula cerraba
+        unique_id: agua_aviso_valvula_cerraba
+        state: "{{ trigger.payload_json.bloqueo_fuga or trigger.payload_json.get('cerrada_por', 'ninguno') != 'ninguno' }}"
 
 script:
   # El único que decide. Uno a la vez, y lee la memoria cuando le toca, no cuando llegó el mensaje (por eso las variables van
@@ -173,7 +186,7 @@ script:
     mode: queued
     max: 100
     fields:
-      origen: {description: "evento, estado o vaiven", required: true}
+      origen: {description: "evento, estado, vaiven o pendiente", required: true}
       x: {description: fuga o falla, required: true}
       t_evento: {description: hora del evento (epoch)}
       clave: {description: sonda y hora del evento}
@@ -199,11 +212,18 @@ script:
           con_evento: "{{ states('input_number.agua_aviso_' ~ x ~ '_ts') | float(0) >= desde | float(0) - 60 }}"
           # un episodio que acaba de empezar tiene su propio plazo de 30 s
           vencido: "{{ activo | bool and not dado | bool and ahora | float(0) - desde | float(0) >= 29 }}"
+          # solo la válvula: ya se avisó de lo mismo («no abrió» o «no cerró») en la última hora (H-119). Un reloj que
+          # estuvo adelantado no calla: la marca en el futuro no cuenta
+          marca: "input_number.agua_aviso_falla_{{ 'cierra' if states('binary_sensor.agua_aviso_valvula_cerraba') == 'on' else 'abre' }}_avisada_ts"
+          tope: "{{ x == 'falla' and 0 <= ahora | float(0) - (states(marca) | float(0)) < 3600 }}"
+          sigue_callada: >-
+            {{ activo | bool and ahora | float(0) - desde | float(0) >= 29 and states('input_boolean.agua_aviso_falla_callada') == 'on' }}
           avisar: >-
-            {{ not (repetido | bool or dicho | bool) if origen == 'evento'
-               else (activo | bool if origen == 'vaiven' else vencido | bool and not con_evento | bool) }}
-          # solo la válvula: ya se avisó en la última hora (H-119)
-          tope: "{{ x == 'falla' and ahora | float(0) - (states('input_number.agua_aviso_falla_avisada_ts') | float(0)) < 3600 }}"
+            {%- if origen == 'evento' -%}{{ not (repetido | bool or dicho | bool) }}
+            {%- elif origen == 'vaiven' -%}{{ activo | bool }}
+            {%- elif origen == 'pendiente' -%}{{ sigue_callada | bool }}
+            {%- else -%}{{ vencido | bool and not con_evento | bool }}
+            {%- endif -%}
           mensaje: >-
             {%- set h = t | float(0) | timestamp_custom('%d/%m %H:%M') if origen == 'evento' else 'no sé a qué hora' -%}
             {%- if x == 'fuga' -%}
@@ -238,11 +258,26 @@ script:
           - condition: template
             value_template: "{{ avisar | bool and not tope | bool }}"
         then:
-          - action: input_number.set_value                      # la fuga la reinicia; la de válvula la marca
-            target:
-              entity_id: input_number.agua_aviso_falla_avisada_ts
-            data:
-              value: "{{ 0 if x == 'fuga' else ahora | int(0) }}"
+          - if:                                                 # la fuga reinicia las dos horas; la de válvula marca la suya
+              - condition: template
+                value_template: "{{ x == 'fuga' }}"
+            then:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.agua_aviso_falla_abre_avisada_ts
+                data:
+                  value: 0
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.agua_aviso_falla_cierra_avisada_ts
+                data:
+                  value: 0
+            else:
+              - action: input_number.set_value
+                target:
+                  entity_id: "{{ marca }}"
+                data:
+                  value: "{{ ahora | int(0) }}"
           - if:
               - condition: template
                 value_template: "{{ origen != 'evento' }}"
@@ -256,6 +291,13 @@ script:
             data:
               mensaje: "{{ mensaje }}"
               hora: "{{ t | float(0) | timestamp_custom('%H:%M') if origen == 'evento' else '' }}"
+      - if:                                                      # anota si el tope lo calló, para sacarlo al vencer la hora
+          - condition: template
+            value_template: "{{ x == 'falla' and avisar | bool }}"
+        then:
+          - action: "input_boolean.turn_{{ 'on' if tope | bool else 'off' }}"
+            target:
+              entity_id: input_boolean.agua_aviso_falla_callada
       - if:                                                      # HA solo guarda cada 15 min; un corte no lo repite ni lo calla
           - condition: template
             value_template: "{{ avisar | bool or vencido | bool }}"
@@ -266,12 +308,14 @@ script:
 input_boolean:
   agua_aviso_fuga_dado: {name: Agua aviso de fuga ya dado}
   agua_aviso_falla_dado: {name: Agua aviso de válvula ya dado}
+  agua_aviso_falla_callada: {name: Agua aviso de válvula callado por el tope}
 input_number:
   agua_aviso_fuga_ts: {name: Agua hora del último evento de fuga del episodio, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_ts: {name: Agua hora del último evento de válvula del episodio, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_fuga_estado_ts: {name: Agua hora del último aviso de fuga por estado, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_estado_ts: {name: Agua hora del último aviso de válvula por estado, min: 0, max: 9999999999, step: 1, mode: box}
-  agua_aviso_falla_avisada_ts: {name: Agua hora del último aviso de válvula enviado, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_falla_abre_avisada_ts: {name: Agua hora del último aviso de que la válvula no abrió, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_falla_cierra_avisada_ts: {name: Agua hora del último aviso de que la válvula no cerró, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_entro_ts: {name: Agua hora en que la válvula entró en falla, min: 0, max: 9999999999, step: 1, mode: box}
 input_text:
   agua_aviso_fuga_vistos: {name: Agua últimos eventos de fuga, max: 255}
