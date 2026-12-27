@@ -2078,5 +2078,52 @@ class SegundaRevision276(unittest.TestCase):
             self.assertEqual(r[campo], p[campo], campo)
         self.assertTrue(r["bat_sonada"] and r["bat_falla_sonada"] and r["sonada"])
 
+
+class Vaiven276(unittest.TestCase):
+    """M4 (26-dic): la válvula que vibra con la falla no llena el teléfono."""
+    ABIERTA, DOS, BIEN, VIS = SegundaRevision276.ABIERTA, ParpadeoLento.DOS, ParpadeoLento.BIEN, ParpadeoLento.VIS
+    oye, luz, valvula, bat = Revision276.oye, Revision276.luz, SegundaRevision276.valvula, SegundaRevision276.bat
+
+    def en_una_hora(self, a, b, periodo):
+        return self.oye(*[(a, periodo), (b, periodo)] * (3600 // (2 * periodo)))
+
+    def test_M4_vaiven_con_bateria_critica(self):
+        for otro, por in (("abierta", "ninguno"), ("cerrando", "bateria")):
+            for periodo in (1, 13, 30, 60):
+                with self.subTest(otro=otro, periodo=periodo):
+                    oido = self.en_una_hora(self.bat("falla"), self.bat(otro, por), periodo)
+                    if (otro, periodo) != ("cerrando", 1):       # ahí la falla no dura para ponerse de frase (igual que main)
+                        self.assertTrue([1 for i, _, a in oido if i == 8 and a], oido)   # M3: la falla suena
+                    self.assertLessEqual(len(oido), 3, oido[:8])
+
+    def test_M4_la_primera_falla_suena_aunque_la_8_ya_sono_y_la_8_siga_puesta(self):
+        abierta = self.bat("abierta", "ninguno")                  # la 8 puesta ya dice «puede estar abierta»
+        oido = self.oye((abierta, 30), (self.bat("falla"), 30))
+        self.assertEqual([(i, a) for i, _, a in oido], [(8, True), (8, True)], oido)
+
+    def test_M4_el_tope_sobrevive_al_reinicio_y_un_cierre_o_una_fuga_nuevos_lo_reinician(self):
+        abierta, falla = self.bat("abierta", "ninguno"), self.bat("falla")
+        self.oye((abierta, 30), (falla, 30), (abierta, 30))
+        antes, t = self.p, self.t
+        salida = fv._salida(antes, fv.activas(falla), fv.frases(), t)
+        self.assertEqual(fv.previo_desde_retenido(json.loads(json.dumps(salida)))["avisadas"], antes["avisadas"])
+        self.assertEqual(self.oye((falla, 60), previo=antes, t=t), [])
+        fuga = {**self.bat("cerrada", "fuga"), "bloqueo_fuga": True}
+        cierre = self.valvula("cerrada", "sondas", *self.DOS)
+        for nombre, nuevo in (("fuga", fuga), ("cierre", cierre)):
+            with self.subTest(nuevo=nombre):
+                oido = self.oye((nuevo, 30), (abierta, 30), (falla, 30), previo=antes, t=t)
+                self.assertEqual((oido[-1][0], oido[-1][2]), (8, True), oido)
+
+    def test_M4_vaiven_de_un_cierre_por_sondas_y_por_otra_causa(self):
+        casos = {f: (self.valvula("falla", "sondas", *son, vis=vis), self.valvula("cerrada", "sondas", *son, vis=vis))
+                 for f, (son, vis) in Revision276.causas_de_cierre(self).items()}
+        casos[10] = (self.valvula("falla", "otra"), self.valvula("cerrada", "otra"))
+        for fila, (falla, cerrada) in casos.items():
+            for periodo in (13, 30, 60):
+                with self.subTest(fila=fila, periodo=periodo):
+                    oido = self.en_una_hora(falla, cerrada, periodo)
+                    self.assertLessEqual(len(oido), 5, oido[:8])     # cerrado, abierta, y una recuperación («c»)
+
 if __name__ == "__main__":
     unittest.main()

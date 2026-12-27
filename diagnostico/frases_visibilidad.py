@@ -49,7 +49,7 @@ Reglas (FR-VIG-09):
     ya terminó: `id` null y `frase` vacía, como siempre.
     La 7 nunca se calla. La 8 suena en cada corte de luz nuevo con la batería crítica, como mucho una vez por hora (si falta,
     al cumplirse, si sigue sin luz y crítica), y siempre con un cierre nuevo por batería; no al reaparecer en el mismo corte. Si la válvula entra en falla con la batería
-    así, «el agua puede estar abierta» suena siempre.
+    así, «el agua puede estar abierta» suena (una vez por hora).
     La hora de cada una va en `avisadas` de `hub/frase`, para los reinicios. `desde` (ms) es desde cuándo está puesta la frase
     (la tablet) y `sonada` (ms) cuándo sonó de verdad (HA la manda si estaba caído).
   - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
@@ -455,6 +455,14 @@ def anotar(avisadas, k, ms):
     return {**{x: v for x, v in quedan.items() if v}, k: [*quedan.get(k, []), ms][-2:]}
 
 
+def _cierre_logrado(prev, k, ms, estado):
+    """El dueño oyó «cerrando», después «puede estar abierta», y ahora sí cerró (B5). Una vez por hora: clave «c»."""
+    sono = _de_la_hora(prev["avisadas"], k, ms)
+    abierta = _de_la_hora(prev["avisadas"], f"{k}a", ms)
+    return bool(sono and abierta and abierta[-1] > sono[-1] and not _de_la_hora(prev["avisadas"], "c", ms)
+                and _cerrada_por_sondas(estado) and estado["valvula"] in ("cerrada", "cerrando"))
+
+
 def _repetida(prev, k, ms, estado):
     """¿La frase `k` ya sonó en la última hora y no dice nada nuevo?"""
     sono = _de_la_hora(prev["avisadas"], k, ms)
@@ -465,6 +473,8 @@ def _repetida(prev, k, ms, estado):
         return not any("a" not in x and x.split(":")[0] in _DICEN_CERRADA for x in despues)
     if _cerrada_por_sondas(estado) and not prev["cierre_sonado"]:
         return False                             # el aviso de ESTE cierre todavía no ha sonado
+    if _cierre_logrado(prev, k, ms, estado):
+        return False
     if k == "10" and estado["cerrada_por"] != "sondas" and not prev["diez_sonada"]:
         return False                             # un cierre sin causa conocida puede ser otro (la válvula abrió antes)
     return True                                  # una vez por hora y por frase, estricta: que suene otra no la reinicia
@@ -555,19 +565,20 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
         prev["floja"] = [next(iter(sin)), reloj]
     elif not sin and prev["floja"] and reloj - prev["floja"][1] <= VISTA_S:
         sin = {prev["floja"][0]}         # parpadea y la frase sale cuando ya lee: sigue siendo esa sonda (M1)
-    if estado["cerrada_por"] != "sondas" or estado["valvula"] == "falla":
-        prev["cierre_sonado"] = False    # tras una falla, el cierre que sí se logre es noticia (B5)
+    if estado["cerrada_por"] != "sondas":
+        prev["cierre_sonado"] = False
     cierre_bat = estado["cerrada_por"] == "bateria" and estado["valvula"] in ("cerrada", "cerrando")
     corte = estado["bateria"] == "critica" and estado["red"] == "ausente"
     if not corte:
         prev["bat_sonada"] = False       # volvió la luz (o se repuso la batería): el próximo corte es otro
     if estado["cerrada_por"] != "bateria" or estado["valvula"] == "abierta":
         prev["bat_cierre_sonado"] = False
-    if estado["valvula"] in ("abierta", "falla"):
+    if estado["valvula"] == "abierta":
         prev["diez_sonada"] = False
     if estado["valvula"] != "falla":
         prev["bat_falla_sonada"] = False
-    bat_falla = estado["valvula"] == "falla" and not prev["bat_falla_sonada"]     # «puede estar abierta»: suena siempre (M3)
+    # «puede estar abierta» suena al entrar en falla (M3); con la válvula vibrando, una vez por hora, clave «8a» (M4)
+    bat_falla = estado["valvula"] == "falla" and not prev["bat_falla_sonada"] and not _de_la_hora(prev["avisadas"], "8a", ms)
     cierre_bat_nuevo = cierre_bat and not prev["bat_cierre_sonado"]
     # la 8: un cierre por batería suena siempre; un corte nuevo, como mucho una vez por hora (si falta, al cumplirse)
     bat_noticia = cierre_bat_nuevo or (corte and not prev["bat_sonada"] and not _de_la_hora(prev["avisadas"], "8", ms))
@@ -617,6 +628,7 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     if sale == 13 and not prev["cierre_sonado"]:
         vuelve = False                   # el aviso de ESTE cierre todavía no ha sonado
     k = clave(sale, ab, sin)
+    logrado = k is not None and _cierre_logrado(prev, k, ms, estado)     # antes de anotar que suena
     if sale == 11:
         prev["callada"] = not buena
     elif sale == 8:                      # al entrar en crítico o con un cierre nuevo por batería, no al reaparecer (A2)
@@ -632,6 +644,11 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
             prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms]}, 0, None
         elif k or sale == 8:             # la batería no borra la memoria de las otras
             prev["avisadas"] = anotar(prev["avisadas"], k or "8", ms)
+    if not prev["callada"]:
+        if logrado:
+            prev["avisadas"] = anotar(prev["avisadas"], "c", ms)
+        if sale == 8 and estado["valvula"] == "falla":
+            prev["avisadas"] = anotar(prev["avisadas"], "8a", ms)
     if sale in _UNA_SONDA and not prev["callada"]:
         prev["sonda_avisada"], prev["sonda"] = ep, una
     if (sale in (1, 3, 5, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas"
