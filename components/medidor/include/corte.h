@@ -70,7 +70,7 @@ typedef struct {
     bool cortar, solo_aviso;           /* como mucho uno */
     double gal;                        /* consumo que se comparó */
     int ventana_min;
-    bool por_nivel;                    /* `fuente`: balance con el nivel, o solo el medidor */
+    bool por_nivel;                    /* `fuente`: `nivel` si cambió más de 2 cm; si no, `medidor` */
 } cor_accion_t;
 
 typedef struct {

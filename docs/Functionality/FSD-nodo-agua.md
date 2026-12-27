@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.46
+fsd_version: 0.8.47
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -415,6 +415,12 @@ change_history:
     ida y vuelta; salen una vez por episodio de cada falla. Así, sin red, una falla que va y viene cada pocos segundos no saca de la cola al
     `ciego`. `eventos_perdidos` cuenta también lo que se pierda antes de la cola (FR-PUB-05). FR-SON-06 aclarado, sin cambio. Cambia el
     firmware; la detección, la válvula, `g_ciego`, el LED y `visibilidad` no. Modos de falla en §4.18 y §4.20 (AGU-MF-79 y 80).
+  - >-
+    0.8.47 (2026-12-26) [user, 2026-12-26, auditoría de A-38, por medio del PM]: PROPUESTA hasta que el PR se una. **Cambio de
+    comportamiento** en FR-MED-12 (P58 i): con el factor medido y el nivel válido, el límite del corte es siempre `consumo_corte_gal`
+    + 2 cm × factor, y el balance cuenta todo cambio de nivel, también el de 2 cm o menos. Así un relleno normal no corta por el
+    error del sensor. `consumo_corte_gal` sigue en 50. Cambia el firmware. FR-MED-16 aclara qué pasa con el nivel que baja con el
+    nodo apagado, sin cambio.
 ```
 
 ## Convenciones de este documento
@@ -831,7 +837,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P55 | **La tablet también dice lo que tapa la fuga.** Mientras sale la frase 7, la tablet muestra debajo una lista corta con las otras causas que hay a la vez (sondas, referencia, lector, batería, nivel). Telegram sigue con una sola frase. La arma el hub con los textos de una tabla y HA solo la enseña. Una causa se queda en la lista hasta 15 s después de verse por última vez, para que un cable flojo no la haga parpadear [derived] | aceptado [user] 2026-12-21, «4 a», por medio del PM | FR-VIG-09 |
 | P56 | **Un `ciego` que va y viene es un solo episodio.** El evento `ciego` sale al empezar el episodio y el episodio termina cuando pasan 60 s seguidos sin `g_ciego`; antes de eso no se vuelve a avisar. La válvula (V24) y `visibilidad` siguen a `g_ciego` sin retraso. Se descartó un mínimo de 10 min entre dos `ciego`. Dato: el 24-dic a las 6:03 a. m., en el banco, las sondas s1–s4 parpadearon dos veces en 6 s; sin red, un `ciego` repetido llena la cola de 32 eventos | aceptado [user] 2026-12-24 | FR-SON-06 |
 | P57 | **La OTA no se activa todavía.** Queda apagada hasta la auditoría de agua y la puerta S3; no se activa antes de probar la cadena de firma en una placa de prueba; la primera instalación en la villa va por cable. Se rechaza con una sonda `mojada` o retenida como mojada (FR-OTA-A1) | aceptado [user] 2026-12-24 | §3.4, FR-OTA-A1 |
-| P58 | **Cierre por consumo anormal (A-38).** Decidido [user, 2026-12-26]: casa cerrada, fuera de riego y relleno, más de 50 gal en 2 h (ajustable), o por bajada de nivel → corta, cierra y avisa sin Pi; casa abierta, solo aviso. **Decidido también [user, 2026-12-26, por medio del PM]**, solo para este corte: (a) **rearme** a distancia con confirmación, una sola vez cada 24 h; si vuelve a cortar dentro de esas 24 h, solo en la casa; no cambia el rearme por fuga, sondas ni batería; con un reinicio o sin hora válida, el lado seguro; (b) **falla del sensor de nivel:** sigue el medidor y se avisa de la falla; no corta por precaución; (c) **riego sin declarar o Pi caída:** corta igual y avisa cuando pueda. Decisión técnica [derived]: (d) tras un reinicio la ventana sigue desde NVS; (e) el nivel cuenta por balance con `cisterna_gal_por_cm`, no con un umbral propio en cm. **Segunda tanda [user, 2026-12-26, por medio del PM]**, también solo para este corte: (f) **relleno de la cisterna** (1A): el medidor cuenta lo que entra a la cisterna, no lo que gasta la casa; el nodo resta el relleno con el nivel y el factor `cisterna_gal_por_cm`, y mientras ese factor no esté medido solo avisa. Con el factor medido y el sensor de nivel caído vale (b): sigue el medidor solo y corta. (g) **riesgo por la red** (3A): se acepta, como en P22, que quien tenga las credenciales del broker pueda dejar el corte en solo aviso, siempre con aviso al propietario. (h) **rearme en persona con el modo todavía en «cerrada»** (2A): solo avisa durante 24 h, porque hay alguien en la casa; después el corte vuelve a quedar activo, con la cuenta en cero | (a)–(c) y (f)–(h) aceptado [user] 2026-12-26; (d) y (e) [derived] | FR-MED-11…20 |
+| P58 | **Cierre por consumo anormal (A-38).** Decidido [user, 2026-12-26]: casa cerrada, fuera de riego y relleno, más de 50 gal en 2 h (ajustable), o por bajada de nivel → corta, cierra y avisa sin Pi; casa abierta, solo aviso. **Decidido también [user, 2026-12-26, por medio del PM]**, solo para este corte: (a) **rearme** a distancia con confirmación, una sola vez cada 24 h; si vuelve a cortar dentro de esas 24 h, solo en la casa; no cambia el rearme por fuga, sondas ni batería; con un reinicio o sin hora válida, el lado seguro; (b) **falla del sensor de nivel:** sigue el medidor y se avisa de la falla; no corta por precaución; (c) **riego sin declarar o Pi caída:** corta igual y avisa cuando pueda. Decisión técnica [derived]: (d) tras un reinicio la ventana sigue desde NVS; (e) el nivel cuenta por balance con `cisterna_gal_por_cm`, no con un umbral propio en cm. **Segunda tanda [user, 2026-12-26, por medio del PM]**, también solo para este corte: (f) **relleno de la cisterna** (1A): el medidor cuenta lo que entra a la cisterna, no lo que gasta la casa; el nodo resta el relleno con el nivel y el factor `cisterna_gal_por_cm`, y mientras ese factor no esté medido solo avisa. Con el factor medido y el sensor de nivel caído vale (b): sigue el medidor solo y corta. (g) **riesgo por la red** (3A): se acepta, como en P22, que quien tenga las credenciales del broker pueda dejar el corte en solo aviso, siempre con aviso al propietario. (h) **rearme en persona con el modo todavía en «cerrada»** (2A): solo avisa durante 24 h, porque hay alguien en la casa; después el corte vuelve a quedar activo, con la cuenta en cero. **Tras la auditoría [user, 2026-12-26, por medio del PM]:** (i) **margen del sensor de nivel:** el error de medir (2 cm × factor) se suma siempre al límite de 50 gal cuando el nivel es válido | (a)–(c) y (f)–(i) aceptado [user] 2026-12-26; (d) y (e) [derived] | FR-MED-11…20 |
 | P59 | **Una falla que va y viene es un solo aviso.** Vale para `falla_sonda`, `falla_vref` y `falla_adc`; cada sonda, cada lector y la referencia llevan su propia cuenta. (a) La primera vez el evento sale al instante. (b) Si la misma falla vuelve antes de 60 s seguidos sin ella, no sale otro evento. (c) Si esa vuelta se queda 60 s seguidos, sale uno. (d) Solo se limita el aviso: la detección, la válvula, `g_ciego`, el LED, `fuga/<n>` y `visibilidad` siguen sin retraso. Dato: sin red, dos sondas flojas sacaban al `ciego` de la cola de 32 a los 184 s; un lector, a los 59 s; la referencia, a los 360 s | propuesto [derived] 2026-12-26 | FR-SON-02, FR-SON-04, FR-IO-06 |
 
 **Próxima ronda del FSD (H-93):** huecos P4 (brownout al arrancar el motor y bucle de
@@ -1716,7 +1722,7 @@ puede no contar bien (< 0,25 GPM): por eso hay un umbral por hora y otro diario 
 ### 6.8 Cierre por consumo anormal (A-38) — propuesta
 
 Lo decidido [user, 2026-12-26]: con `casa_cerrada`=true y fuera de un periodo permitido, un consumo mayor que un límite ajustable
-(de fábrica **más de 50 gal en 2 h**) corta la bomba, cierra la válvula y avisa, sin internet ni Pi; también por bajada del nivel de
+(de fábrica **más de 50 gal en 2 h**, más el margen del sensor de nivel, FR-MED-12) corta la bomba, cierra la válvula y avisa, sin internet ni Pi; también por bajada del nivel de
 la cisterna, para cuando no entra agua de la calle. Con la casa abierta, solo aviso. P58 recoge las decisiones del propietario. Nada de
 esta sección cambia el corte por fuga, sondas o batería.
 
@@ -1731,25 +1737,26 @@ El corte está **activo** solo si se cumplen todas; si falta una, la misma condi
 
 Con todas, `corte_consumo` es `activo`. Si faltan varias, vale la primera de la tabla. `config/state` deberá publicarse también en ≤ 1 s
 cuando `corte_consumo` cambie sin un `config/set` (por ejemplo, al acabar las 24 h). Las pruebas de abajo parten del corte activo y con
-factor 5 gal/cm, salvo que digan otra cosa.
+un factor tan pequeño que el margen no cuenta (el límite es 50 gal), salvo que digan otra cosa.
 
 - **FR-MED-11** [Must] [user]: con el corte activo (tabla de arriba) y `bloqueo_consumo`=0, si el consumo
-  (FR-MED-12) fuera de un periodo permitido en los últimos `consumo_corte_ventana_min` supera `consumo_corte_gal`, el nodo deberá, en
+  (FR-MED-12) fuera de un periodo permitido en los últimos `consumo_corte_ventana_min` supera el límite de FR-MED-12, el nodo deberá, en
   ≤ 2 s: poner `bloqueo_consumo`, cerrar la válvula (V33–V35), cortar la bomba (B17/B18) y publicar el evento crítico
-  `consumo_anormal` (FR-PUB-04) con `motivo`=`corte`, `gal`, `ventana_min` y `fuente` (`medidor` o `nivel`). La marca se guarda en
+  `consumo_anormal` (FR-PUB-04) con `motivo`=`corte`, `gal`, `ventana_min` y `fuente` (`nivel` si el nivel cambió más de 2 cm; si no,
+  `medidor`). La marca se guarda en
   NVS antes de mover; si la NVS falla, se cierra y corta igual. La cuenta empieza de cero con cada paso de `casa_cerrada` de false a
   true (repetir el mismo valor no la toca), al terminar un periodo permitido (con su margen, FR-MED-06), al rearmar y al acabar las
   24 h de FR-MED-15, y al pasar `cisterna_gal_por_cm` de 0 a otro valor.
-- **FR-MED-12** [Must] [user, 2026-12-26] (P58 b, f; el cálculo [derived], P58 e): el medidor cuenta lo que entra a la cisterna, no lo
+- **FR-MED-12** [Must] [user, 2026-12-26] (P58 b, f, i; el cálculo [derived], P58 e): el medidor cuenta lo que entra a la cisterna, no lo
   que gasta la casa. El consumo de la ventana es:
 
-  | `cisterna_gal_por_cm` | Nivel | Consumo que se compara | Qué hace |
-  |---|---|---|---|
-  | > 0 | Válido y cambió más de 2 cm | Galones del medidor − (nivel al final − nivel al principio) × factor; el límite sube en 2 cm × factor, que es el error de medir | Corta |
-  | > 0 | Válido y cambió 2 cm o menos | Galones del medidor | Corta |
-  | > 0 | No sirve (sensor caído) | Galones del medidor, sin restar relleno | Corta, y avisa de la falla (`nivel_invalido`, FR-VIG-07); no corta solo por la falla |
-  | 0 (sin medir) | Cualquiera, también con el sensor caído | Galones del medidor | Solo avisa |
+  | `cisterna_gal_por_cm` | Nivel | Consumo que se compara | Límite | Qué hace |
+  |---|---|---|---|---|
+  | > 0 | Válido, haya cambiado poco o mucho | Galones del medidor − (nivel al final − nivel al principio) × factor | `consumo_corte_gal` + 2 cm × factor (el error de medir) | Corta |
+  | > 0 | No sirve (sensor caído) | Galones del medidor, sin restar relleno | `consumo_corte_gal` | Corta, y avisa de la falla (`nivel_invalido`, FR-VIG-07); no corta solo por la falla |
+  | 0 (sin medir) | Cualquiera, también con el sensor caído | Galones del medidor | `consumo_corte_gal` | Solo avisa |
 
+  El límite que vale sale de `config/state`: `consumo_corte_gal` + 2 × `cisterna_gal_por_cm` (con factor 13,2, 76,4 gal).
   Cada extremo es la mediana de 60 s de medidas válidas. Los huecos sin nivel válido de hasta 5 min seguidos no anulan la ventana; con
   uno mayor el nivel no sirve. Consecuencia: con el factor medido y el sensor caído, un relleno de más de 50 gal también corta.
 - **FR-MED-13** [Must] [user]: con `casa_cerrada`=false, la misma condición solo publica `consumo_anormal` con `motivo`=`solo_aviso`;
@@ -1779,7 +1786,8 @@ factor 5 gal/cm, salvo que digan otra cosa.
     guardar, se rechaza con `ocupado`.
 - **FR-MED-16** [Must] [derived] (P58 d): la suma de la ventana, por tramos con su edad y con su nivel, deberá guardarse en NVS
   con la misma frecuencia que el total (FR-MED-03) y restaurarse tras un reinicio. El tiempo apagado no cuenta como tiempo de la
-  ventana, y se pierde como mucho lo de los últimos 60 s. Un reinicio borra el periodo permitido (FR-MED-06): HA deberá mandarlo de
+  ventana, y se pierde como mucho lo de los últimos 60 s. Si el nivel bajó con el nodo apagado y la casa cerrada, esa bajada cuenta: es
+  agua que se perdió. Un reinicio borra el periodo permitido (FR-MED-06): HA deberá mandarlo de
   nuevo, con los minutos que falten, cuando vea un arranque del nodo con riego o relleno en curso.
 - **FR-MED-17** [Must] [derived]: el corte por consumo deberá quedar **inactivo hasta que el nodo reciba al menos una vez
   `casa_cerrada` por `config/set`** (cualquier valor, también el que ya tenía). El nodo deberá guardar esa marca
@@ -1815,8 +1823,9 @@ se rechaza.
 | FR-MED-11 | Lógica pura, casa cerrada, nivel quieto: 49, 50 y 51 gal en 119 y 121 min | Cierra y corta solo con 51 gal dentro de la ventana; un evento | Cerrar con 50 o repartido en más de la ventana; segundo evento con la marca puesta | host |
 | FR-MED-11 | 60 gal con un periodo permitido; en el margen; 40 gal antes del periodo y 20 después; 60 gal antes de pasar a `casa_cerrada`=true y 10 después; 30 gal, `casa_cerrada`=true repetido y 21 gal | Solo corta en el último caso | Corte en los demás; cuenta a cero por un valor repetido | host |
 | FR-MED-11 | Corte en cada estado de §5.2 y §6.1; en mitad de un ejercicio; con `cerrada_por`=`bateria` y vuelve la luz; con la escritura de NVS fallando; palanca a «abierta» después del corte | V33–V35 y B17/B18; la válvula termina CERRADA y no reabre; con la palanca no vuelve a cerrar y la bomba sigue cortada | V14, V23 o V30 reabren; BLOQUEADA pasa a CORTADA; no cerrar por la NVS | host |
-| FR-MED-12 | Factor 5 gal/cm. Sin pulsos, nivel −13 cm (65 gal) y −11 cm (55 gal); 40 gal del medidor y −6 cm (30 gal); 60 gal del medidor con el nivel quieto | Cierra en el primero (65 > 60), el tercero (70 > 60) y el cuarto (60 > 50); no en el segundo (55 ≤ 60) | Cierre sin sumar el error de medir a un balance | host |
+| FR-MED-12 | Factor 5 gal/cm. Sin pulsos, nivel −13 cm (65 gal) y −11 cm (55 gal); 40 gal del medidor y −6 cm (30 gal); 60 y 61 gal del medidor con el nivel quieto | Cierra en el primero (65 > 60), el tercero (70 > 60) y el quinto (61 > 60); no en el segundo (55 ≤ 60) ni en el cuarto (60 ≤ 60) | Cierre sin sumar el error de medir a un balance | host |
 | FR-MED-12 | Relleno: 200 gal del medidor y nivel +38 cm (190 gal) con factor 5; 200 gal y +20 cm (100 gal) con factor 5 | Nada; corte (100 > 60) | Corte por un relleno normal | host |
+| FR-MED-12 | Factor 13,2 (límite 76,4 gal). Relleno de 500 gal a 2, 5, 10 y 20 gal/min, con el sensor 0, 1, 1,5 y 2 cm bajo y alto; 76 y 77 gal sin cambio de nivel; nivel de ± 1,9, ± 2,0 y ± 2,1 cm con el gasto justo en el límite y un galón más | Nada en los rellenos; corta con 77 y con el galón de más | Corte por un relleno normal; un salto del límite en 2 cm | host |
 | FR-MED-12 | 51 gal del medidor con: factor 5 y nivel no válido; factor 0 y nivel no válido; factor 0 y nivel quieto; factor 0 y nivel +38 cm; factor de 0 a 5 y 1 gal más | Corta solo en el primero, con `nivel_invalido`; los tres siguientes, `solo_aviso`; en el último, nada (la cuenta empezó en cero) | Corte sin el factor medido; con el factor medido, quedarse sin corte por el sensor caído | host |
 | FR-MED-12 | Bajada de 65 gal con factor 5: con lecturas malas sueltas, un hueco de 4 min y uno de 6 min; ruido de ± 1 cm; pico de 10 s | Cierra con las sueltas y con 4 min; con 6 min no cierra por nivel y sigue contando el medidor; ni el ruido ni el pico cierran | Una lectura suelta que apaga el corte | host |
 | FR-MED-13 | Casa abierta, 200 gal al día durante 3 días | `solo_aviso`, como mucho uno cada 24 h; válvula y permiso sin cambio | Movimiento o corte; un aviso por cada ventana | host |

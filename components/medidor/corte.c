@@ -152,11 +152,9 @@ cor_accion_t cor_paso(corte_t *c, const cor_entrada_t *e)
     for (int i = 0; i < c->n; i++) gal += c->tr[i].gal;
     if (c->cfg.gal_por_cm > 0 && nivel_sirve(c, t)) {
         double dif = (double)c->cm - (double)c->tr[0].cm;
-        if (fabs(dif) > COR_ERROR_CM) {
-            gal -= dif * c->cfg.gal_por_cm;
-            limite += COR_ERROR_CM * c->cfg.gal_por_cm;
-            a.por_nivel = true;
-        }
+        gal -= dif * c->cfg.gal_por_cm;                  /* también los cambios pequeños: sin zona muerta no hay salto en 2 cm */
+        limite += COR_ERROR_CM * c->cfg.gal_por_cm;
+        a.por_nivel = fabs(dif) > COR_ERROR_CM;          /* solo dice la `fuente` del aviso */
     }
     a.gal = gal;
     if (!(gal > limite + EPS_GAL)) { c->episodio = false; return a; }

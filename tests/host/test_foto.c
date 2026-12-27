@@ -123,7 +123,7 @@ static bool arranque(bool por_wdt, uint32_t cuelga, uint32_t vuelve, uint32_t ha
     prot_config_t c; prot_config_fabrica(&c);
     c.casa_cerrada = !P.casa_abierta; if (P.p3) c.t_carrera_max_s = (uint32_t)P.p3;
     prot_persistente_t n = nvs_leer();
-    if (P.por_pulso) { c.cisterna_gal_por_cm = 5; s_mcfg.galones_por_pulso = P.por_pulso; }
+    if (P.por_pulso) { c.cisterna_gal_por_cm = 0.01;   /* sin margen que cuente */ s_mcfg.galones_por_pulso = P.por_pulso; }
     prot_iniciar(&s_prot, &c, &n, 0);
     corte_leer(0);
     s_cor_gal = 0; s_cor_permitido = false; s_nvs_pend = false;
