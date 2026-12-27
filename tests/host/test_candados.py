@@ -363,6 +363,8 @@ class Correr(Base):
         return p
 
     def test_corte_a_mitad_con_aviso(self):
+        # lanzada en segundo plano desde bash, SIGINT llega ignorada y el hijo la heredaría
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             with self.subTest(s.name):
                 (self.casa / "orden").unlink(missing_ok=True)

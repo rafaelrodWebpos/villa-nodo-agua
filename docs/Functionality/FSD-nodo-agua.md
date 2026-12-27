@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.47
+fsd_version: 0.8.48
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -421,6 +421,10 @@ change_history:
     + 2 cm × factor, y el balance cuenta todo cambio de nivel, también el de 2 cm o menos. Así un relleno normal no corta por el
     error del sensor. `consumo_corte_gal` sigue en 50. Cambia el firmware. FR-MED-16 aclara qué pasa con el nivel que baja con el
     nodo apagado, sin cambio.
+  - >-
+    0.8.48 (2026-12-26) [derived, H-119, por medio del PM]: PROPUESTA hasta que el PR se una. **Cambio de comportamiento** en
+    FR-VIG-10: el aviso de válvula trabada de HA sale la primera vez y después como mucho una vez por hora (una hora para «no abrió» y
+    otra para «no cerró»); el tope retrasa o agrupa y nunca calla una falla que sigue; el de fuga sigue saliendo siempre. Cambia HA y el hub; el firmware no. Modos de falla en §4.21.
 ```
 
 ## Convenciones de este documento
@@ -1259,6 +1263,15 @@ Las filas de la plantilla que no aparecen quedan como en §4.18 y §4.19.
 | 12 | La falla vuelve antes de 60 s y se queda | 60 s seguidos en falla | Igual que la primera vez | Otro evento a los 60 s; `fuga/<n>` y `visibilidad`, al momento | Arreglar la pieza | Sin cambio | FR-SON-02 / TC-SON-A6 | — |
 | 16 | La falla va y viene despacio: más de 60 s mal y menos de 60 s bien, sin red (AGU-MF-80) | — | La válvula cierra igual | **Límite conocido:** cada vuelta da un evento y el `ciego` sale de la cola (con dos sondas, 70 s mal y 5 s bien, a los 21 min); `valvula/state` y `visibilidad` quedan retenidos y lo dicen | Al volver la red | `eventos_perdidos` | FR-PUB-05 / — | — |
 | 16 | El publicador se para y no recibe los eventos | La cola de paso de 32 se llena | Nada cambia en la protección | `eventos_perdidos` del `status`; `bloqueo_fuga` sigue retenido | Al volver el publicador | Sin cambio | FR-PUB-05 / — | — |
+
+### 4.21 Modos de falla — ronda 0.8.48 (tope del aviso de válvula)
+
+Las filas de la plantilla que no aparecen quedan como en §4.20.
+
+| # | Modo | Cómo lo detecta | Qué hace solo (estado seguro) | Qué avisa y a quién | Cómo se recupera | Qué guarda la caja negra (A-32) | FR / TC que lo cubren | Procedimiento A-34 |
+|---|---|---|---|---|---|---|---|---|
+| 12 | Un final de carrera suelto: `falla` va y viene (AGU-MF-81) | `estado` entra y sale de `falla` | El nodo no cambia | Como mucho uno por hora de «no abrió» y otro de «no cerró»; lo que siga en falla sale al vencer la hora; la fuga, siempre | Arreglar el final de carrera | Sin cambio | FR-VIG-10 / TC-VIG-A11 | — |
+| 13 | La válvula se traba otra vez dentro de la hora | Otro `falla_valvula` | El nodo no cambia | No repite este aviso (**límite**); queda el estado en la tablet, y la frase de FR-VIG-09 solo si el cierre era por seguridad | Revisión en persona | Sin cambio | FR-VIG-09, FR-VIG-10 | — |
 
 ## 5. Protección de fugas y válvula general (A-11)
 
@@ -2764,7 +2777,7 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   consumo puede no actuar como debe». Con `casa_cerrada`=true y `corte_consumo`=`sin_factor` durante más de 10 min deberá avisar, una vez
   por episodio, que el corte por consumo solo avisa porque falta medir la cisterna.
 - **FR-VIG-10** [Must] [user, 2026-12-21] (P50): cada evento `fuga` y cada evento `falla_valvula` distinto del nodo deberá producir un
-  aviso de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
+  aviso (el de `falla_valvula`, con el tope del último párrafo) de HA al propietario por Telegram, con el texto de `ha/avisos_texto.yaml` y la hora de RD en que ocurrió, en **≤ 1 min**
   desde que HA lo recibe, también si llega de la cola con `edad_s` (FR-PUB-04). Es aparte de la frase de FR-VIG-09 y no depende
   del hub: con el hub caído, estos dos avisos salen igual. **El evento se puede perder** (el nodo se reinicia, o el cliente MQTT borra lo
   pendiente): si `valvula/state` trae `bloqueo_fuga`=true o `estado`=`falla` durante 30 s, también al arrancar HA o al volver a conectar,
@@ -2780,6 +2793,15 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   hora original (uno puede salir dos veces si el corte cae entre el envío y el borrado). Si falta `script.villa_mensaje` o no carga, el aviso queda como notificación de HA y sigue guardado: HA
   lo reintenta cada 10 min hasta que el canal vuelva; uno con más de 24 h sin salir, 1 vez al día (mediodía) y al arrancar HA, sin descartarlo nunca [user, 2026-12-22]. La lista guarda hasta 300; llena, conserva los más viejos, y los nuevos se mandan sin
   guardar, con un error en el registro de HA. Si además falta el canal, el nuevo queda solo como notificación de HA y no se reintenta. HA no manda ninguna orden por ellos.
+  [derived, H-119] **Tope de la válvula:** el aviso de `falla_valvula` (por evento o por estado) sale la primera vez y después como
+  mucho **una vez por hora**, aunque sea otro episodio, con **una hora para «no abrió»** (`cerrada_por`=`ninguno`) **y otra para «no
+  cerró»** (`cerrada_por` distinto de `ninguno`, o `bloqueo_fuga`). El tope **retrasa o agrupa, nunca calla una falla que sigue**: si
+  calló un aviso y la válvula sigue en `falla`, HA deberá mandarlo al vencer la hora (revisa cada 5 min). Lo callado que se arregla
+  antes de vencer la hora no se avisa. Un aviso de `fuga` sale siempre y reinicia las dos horas. Las horas se guardan aunque HA se
+  reinicie, y una hora guardada en el futuro (reloj que estuvo adelantado) no calla. Si el evento se pierde y el estado entra en
+  `falla` dos veces en 5 min sin durar 30 s, HA deberá avisar.
+  **Límite:** dentro de la hora, dos atascos del mismo sentido dan un solo aviso; y tras «puede estar abierta» y «ya puedo leer», un
+  segundo atasco en la hora que termina cerrando no vuelve a decir que cerró.
 
 **Frases por causa (A-19).** Fuente única de FR-VIG-09. «Casa cerrada» y «casa abierta» son el parámetro `casa_cerrada` (P22).
 
@@ -2856,7 +2878,7 @@ quedan los avisos `movimiento_manual` y `falla_valvula`.
 | FR-VIG-09 | Hub y HA con cada caso de la tabla de frases, uno por uno (publicar `valvula/state`, el evento o `nivel`/`bateria` que dice la columna 3 desde otro cliente MQTT) | La frase de la columna 4, igual en Telegram, en la tablet y en troubleshooting, en ≤ 1 min; sin códigos, sin `0x` ni voltios; una sola frase por episodio | Frases distintas por vía; la frase dos veces por el mismo episodio; un código en la frase; unidades que no sean galones | host (tabla del FSD = `ha/avisos_texto.yaml`) + field |
 | FR-VIG-09 | Hub: la referencia y el lector vuelven con la casa abierta y con la cerrada; `sin_dato` en medio de una falla; los retenidos en cualquier orden; nodo sin `visibilidad`; 0x4A caído con la referencia en falla; vuelve la lectura con el agua cerrada por `sondas`, sin ninguna sonda en falla y con una | La frase de la tabla; el fin sale solo; con el 0x4A caído, la 5 o la 6; con el agua cerrada, la 11, y la 2 si queda una sonda sin lectura | Terminar con `sin_dato`; una frase pegada tras `ok`; la 10 con la lectura de vuelta; la 11 con el agua abierta o sin `visibilidad` | host + field |
 | FR-VIG-09 | Hub, frases 10 y 11: `cerrada_por`=`sondas` y la lectura de vuelta con la válvula en `abierta` (palanca) y en `falla` (no llegó el final); dos sondas con un cable flojo, 25 s sin lectura y 10 s con lectura, durante 5 min; con `ok` retenido, un `falla_vref` sin `edad_s`, con 9 s y con 10 s | Ninguna de las dos con la válvula abierta o en `falla`; una sola frase 1 en los 5 min; la 3 con los dos primeros eventos y nada con el tercero | «Mantengo el agua cerrada» con la válvula sin cerrar; la 11 antes de 15 s seguidos | host |
-| FR-VIG-10 | HA con un `evento` `fuga` y uno `falla_valvula` del tópico del nodo: con `ts`, sin `ts`, con `edad_s`=3600 y los dos juntos; el mismo evento dos veces en 5 s; `valvula/state` retenido con `bloqueo_fuga`=true, y con `estado`=`falla`, al arrancar HA sin haber recibido el evento, y al arrancar otra vez; HA encendido, `valvula/state` pasa a `bloqueo_fuga`=true, o a `falla`, y el evento no llega nunca, llega a los 5 s, o llega 60 s después del aviso con su `ts`; el evento llega 0,2 s antes que el estado; el nodo vuelve a los 120 min con el estado y el evento en cola; la fuga se rearma y hay otra antes de 60 s, sin su evento; el evento `fuga` y luego `estado`=`falla` con su evento perdido; el broker se cae y vuelve con el mismo bloqueo; la sonda 1 y, 10 min después, la 3, con el mismo bloqueo; un evento viejo de la cola con `bloqueo_fuga`=false, y después una fuga nueva; sin hub | Un aviso por evento, con el texto del yaml y la hora de RD en que ocurrió; uno por el retenido, y ninguno al arrancar otra vez; sin el evento, uno en ≤ 1 min desde el cambio de estado, y ninguno más si llega después; uno con el evento 0,2 s antes, y uno a los 120 min; dos con la fuga rearmada; dos con `fuga` y `falla` sin evento; ninguno más al volver el broker; dos con las sondas 1 y 3; la fuga nueva avisa | Sin aviso; dos por el mismo evento; dos avisos por estado en un episodio; la hora de llegada en vez de la del evento; una orden al nodo | host + field |
+| FR-VIG-10 | HA con un `evento` `fuga` y uno `falla_valvula` del tópico del nodo: con `ts`, sin `ts`, con `edad_s`=3600 y los dos juntos; el mismo evento dos veces en 5 s; `valvula/state` retenido con `bloqueo_fuga`=true, y con `estado`=`falla`, al arrancar HA sin haber recibido el evento, y al arrancar otra vez; HA encendido, `valvula/state` pasa a `bloqueo_fuga`=true, o a `falla`, y el evento no llega nunca, llega a los 5 s, o llega 60 s después del aviso con su `ts`; el evento llega 0,2 s antes que el estado; el nodo vuelve a los 120 min con el estado y el evento en cola; la fuga se rearma y hay otra antes de 60 s, sin su evento; el evento `fuga` y luego `estado`=`falla` con su evento perdido; el broker se cae y vuelve con el mismo bloqueo; la sonda 1 y, 10 min después, la 3, con el mismo bloqueo; un evento viejo de la cola con `bloqueo_fuga`=false, y después una fuga nueva; sin hub | Un aviso por evento, con el texto del yaml y la hora de RD en que ocurrió; uno por el retenido, y ninguno al arrancar otra vez; sin el evento, uno en ≤ 1 min desde el cambio de estado, y ninguno más si llega después; uno con el evento 0,2 s antes, y uno a los 120 min; dos con la fuga rearmada; dos con `fuga` y `falla` sin evento; ninguno más al volver el broker; dos con las sondas 1 y 3; la fuga nueva avisa; `falla` yendo y viniendo cada 1, 13, 30 y 60 s, con evento o sin él, da un aviso por hora (0.8.48) | Sin aviso; dos por el mismo evento; dos avisos por estado en un episodio; la hora de llegada en vez de la del evento; una orden al nodo | host + field |
 | FR-VIG-09 | Hub, P50: fuga con cada una de las otras causas a la vez y con una sonda que alterna 5 s mal y 5 s bien; fuga y luego `cerrada_por`=`sondas`; cada fila de «Agua que puede estar abierta» con cada `estado` de la válvula; vuelve la luz con `cerrada_por`=`bateria`; `ciego`=true antes de `config/state` | Siempre la 7 con `bloqueo_fuga`; la frase de agua abierta en cada estado que no sea `cerrada` ni `cerrando`, y con el estado sin conocer; la 8 hasta que el nodo reabra; la 1, la 3 y la 5, y no la 2, la 4 ni la 6 | La fuga tapada; «mantengo el agua cerrada» con la válvula sin cerrar; la 10 mientras espera la batería | host |
 | FR-VIG-09 | Hub, P50: fuga con `cerrando` durante 8, 30 y 60 s, y luego `cerrada` o `falla`; cierre por batería, palanca a `abierta` y vuelve la luz; lo mismo con `falla` | Con 8 y 30 s, una sola frase, la del estado final, en ≤ 1 min desde `cerrada` o `falla`; con 60 s, la de agua abierta a los 45 s y después la del estado final; la 8 termina al volver la luz | «Mantengo el agua cerrada» en `cerrando`; la 8 pegada con la luz de vuelta y la válvula sin cerrar | host |
 | FR-VIG-09 | Hub y tablet, P55: fuga con cada una de las otras causas y con varias; una sonda que alterna 5 s mal y 5 s bien; la causa termina; la fuga termina con la causa puesta; la casa se abre o se cierra; el hub se reinicia; las mismas causas sin fuga | Con la 7, la lista con cada causa una vez y en orden, en ≤ 1 min; la causa sale a más de 15 s de terminar; ningún Telegram ni `episodio` nuevo por la lista | La lista con otra frase; una causa que parpadea; la 10 o la 11 en la lista; la lista vacía por un reinicio del hub | host |
