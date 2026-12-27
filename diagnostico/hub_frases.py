@@ -264,6 +264,8 @@ def _sin_buena_noticia(n, salida, previo):
     viejo = n["previo"]
     if salida is None or viejo is None:
         return salida, previo
+    if viejo["id"] is None and salida["id"] != 11 and not salida.get("aviso"):
+        return salida, previo            # sin frase puesta no hay nada que proteger: solo espera la buena noticia (B3)
     # las frases 1, 10, 11 y 13 dicen «agua cerrada»: sin ver la válvula no se pasa a «sigo vigilando» ni a
     # «solo aviso»; la causa nueva sale con la frase de agua cerrada (13 una sonda, 1 dos o más)
     if "valvula/state" not in n["vistos"] and viejo["id"] in (1, 10, 11, 13) and salida["id"] in (2, 12):

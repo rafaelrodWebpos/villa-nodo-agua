@@ -478,6 +478,34 @@ class LecturaBuena(unittest.TestCase):
         self.assertEqual(len(avisos()), 1)
 
 
+class NoticiaPendiente(unittest.TestCase):
+    """B3: con una buena noticia pendiente y un tema que no llega, solo se retiene la buena noticia."""
+    DATOS = {**dict(SECO), "visibilidad": {"vref": "ok", "lector": "ok", "ciego": False}}
+    PENDIENTE = ("hub/frase", {"id": None, "episodio": 5, "falla_sonada": True})
+
+    def test_las_frases_salen_aunque_falte_un_tema(self):
+        cierre = ("valvula/state", {"estado": "cerrada", "cerrada_por": "otra", "bloqueo_fuga": False})
+        referencia = ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": False})
+        abierta = ("config/state", {"casa_cerrada": False})
+        for falta, cambios, fila in (("bateria", (cierre,), 10), ("fuga/3", (cierre,), 10), ("config/state", (cierre,), 10),
+                                     ("config/state", (abierta, referencia), 4)):
+            with self.subTest(falta=falta, fila=fila):
+                datos = {**self.DATOS, **dict(cambios)}
+                del datos[falta]
+                b = Banco().arrancado(*datos.items(), self.PENDIENTE)
+                b.pasan(120)
+                self.assertEqual([o["id"] for _, o in b.salidas if o["frase"] and not o["callada"]], [fila])
+
+    def test_la_buena_noticia_si_espera_los_datos(self):
+        datos = dict(self.DATOS)
+        del datos["fuga/3"]
+        b = Banco().arrancado(*datos.items(), self.PENDIENTE)
+        for _ in range(20):
+            b.llega("nivel", {"valido": True})
+            b.pasan(60)
+        self.assertEqual([o for _, o in b.salidas if o.get("aviso") and not o["callada"]], [])
+
+
 class Disco(unittest.TestCase):
     def setUp(self):
         import tempfile
