@@ -2818,7 +2818,7 @@ tests:
     verifies: []
     needs: [hosted-ci]
     expect: >
-      la OTA sigue apagada: Kconfig NODO_OTA con default n, ningún sdkconfig*.defaults la activa y ningún fuente define CONFIG_NODO_OTA (decisión del PM, 2026-12-02: apagada hasta la auditoría de seguridad)
+      la OTA sigue apagada: Kconfig NODO_OTA con default n, ningún sdkconfig*.defaults la activa (salvo ota-banco y ota-mala) y ningún fuente define CONFIG_NODO_OTA (decisión del PM, 2026-12-02: apagada hasta la auditoría de seguridad). En la imagen construida (ota_candados.py): la OTA solo en esas variantes de banco, producción sin la descarga ni llaves de banco, sin llaves privadas en el repo
     impl: "tests/host/test_ota_apagada.py (ctest TC-OTA-A0)"
     status: not_run
   - id: TC-SEC-A3

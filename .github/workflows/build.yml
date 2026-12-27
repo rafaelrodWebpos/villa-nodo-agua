@@ -19,7 +19,8 @@ on:
   # (P-07 estuvo a punto de llegar sin compilar). Solo el job build; verify y release siguen solo con tags.
   pull_request:
     paths: ['components/**', 'main/**', 'CMakeLists.txt', 'sdkconfig*', 'partitions.csv', 'dependencies.lock',
-            'scripts/ci/build_checks.py', '.github/workflows/build.yml']
+            'scripts/ci/build_checks.py', 'scripts/ci/ota_candados.py', '**.pem', '**.der', '**.crt',
+            '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -109,6 +110,10 @@ jobs:
         run: |
           . $IDF_PATH/export.sh >/dev/null
           python3 scripts/ci/build_checks.py build "$APP_NAME"
+
+      - name: OTA locks on the built image   # A-50 PR 2
+        run: |
+          python3 scripts/ci/ota_candados.py build "$APP_NAME" "${{ steps.plan.outputs.variant }}"
 
       - name: Verify the image matches the variant asked for   # C-LOG-01
         if: env.MULTI_VARIANT == 'true'
