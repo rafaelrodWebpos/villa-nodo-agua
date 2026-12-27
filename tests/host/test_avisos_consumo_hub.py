@@ -62,6 +62,84 @@ def recortado(historial, t, ventana):
 
 
 class NivelBajaSinCausa(unittest.TestCase):
+    def _fuga(self, horas=80, cm_h=3):
+        """Fuga pareja y, después del primer aviso, (historial, hora del aviso, estado guardado)."""
+        h = niveles(lambda x: 400 - cm_h * x, horas)
+        a, estado = recorrer(h, T0, T0 + 3 * 3600, cada=300)
+        self.assertEqual(len(a), 1)
+        return h, a[0]["t"], estado
+
+    def test_reloj_adelantado_y_corregido_no_pierde_el_recordatorio(self):
+        h, _, estado = self._fuga()
+        for avisado in (T0 + 30 * 86400, float("nan")):            # aviso dado con el reloj 30 días adelante
+            guardado = {**estado, "nivel_baja_sin_causa": {**estado["nivel_baja_sin_causa"], "avisado": avisado}}
+            with self.subTest(avisado=avisado):
+                a, _ = recorrer(h, T0 + 4 * 3600, T0 + 30 * 3600, guardado, cada=300)
+                self.assertEqual([x["t"] for x in a], [T0 + 4 * 3600, T0 + 28 * 3600])
+
+    def test_un_salto_pequeno_del_reloj_hacia_atras_no_repite_el_aviso(self):
+        h, t1, estado = self._fuga()
+        ahora = t1 + 3600
+        guardado = {**estado, "nivel_baja_sin_causa": {**estado["nivel_baja_sin_causa"], "avisado": ahora + 120}}
+        hist = [x for x in h if x["t"] <= ahora]
+        self.assertIsNotNone(hub._baja(hist, ahora, hub.AJUSTES))          # sigue bajando: solo lo frena `avisado`
+        self.assertEqual(hub.evaluar(hist, ahora, guardado)[0], [])
+
+    def test_el_recordatorio_espera_si_el_nodo_acaba_de_hablar_y_no_se_da_por_dado(self):
+        h, t1, _ = self._fuga()
+        evento = t1 + 23 * 3600
+        a, _ = recorrer(h + [m(evento, "evento", "consumo_anormal")], T0, t1 + 30 * 3600, cada=300)
+        self.assertEqual(len(a), 2)
+        self.assertEqual(a[1]["t"], evento + 7200 + 300)           # al salir el evento de la ventana, no 24 h después
+
+    def test_recordatorio_ajustable(self):
+        h = niveles(lambda x: 300 - 3 * x, 20)
+        a, _ = recorrer(h, T0, T0 + 20 * 3600, cada=300, ajustes={"recordatorio_s": 6 * 3600})
+        self.assertEqual([y["t"] - x["t"] for x, y in zip(a, a[1:])], [6 * 3600] * 3)
+
+    def test_abrir_y_cerrar_la_casa_con_el_nodo_hablando_avisa_al_salir_el_evento(self):
+        h, t1, _ = self._fuga()
+        abre, cierra, evento = t1 + 3600, t1 + 7200, t1 + 7500
+        h += [m(abre, "casa_cerrada", False), m(cierra, "casa_cerrada", True), m(evento, "evento", "consumo_anormal")]
+        a, _ = recorrer(h, T0, t1 + 30 * 3600, cada=300)
+        self.assertEqual(a[1]["t"], evento + 7200 + 300)           # unas 2 h; no a las 24 h del primero
+
+    def test_el_episodio_cerrado_deja_el_estado_limpio(self):
+        h = niveles(lambda x: 200 - 6 * min(x, 1), 30)
+        _, estado = recorrer(h, T0, T0 + 30 * 3600, cada=300)
+        ep = estado["nivel_baja_sin_causa"]
+        self.assertEqual((ep["activo"], ep["libre_desde"]), (False, None))
+
+    def test_una_lectura_absurda_entre_varias_del_mismo_minuto_no_avisa(self):
+        h = [m(T0 - 60, "casa_cerrada", True)]                      # mediana 150; la media daría ~117
+        for i in range(121):
+            h += [m(T0 + i * 60 + s, "nivel_cm", 0.0 if s == 20 and i >= 60 else 150.0) for s in (0, 20, 40)]
+        self.assertEqual(recorrer(h, T0 + 50, T0 + 7250)[0], [])    # a los :50, con el minuto ya completo
+
+    def test_estado_guardado_danado_empieza_vacio_y_se_registra(self):
+        h = [x for x in nivel(8) if x["t"] <= T0 + 7200]
+        bueno = {"activo": True, "libre_desde": None, "avisado": T0 + 7000}
+        danados = ["texto", [1], {"nivel_baja_sin_causa": "texto"}, {"nivel_baja_sin_causa": None},
+                   {"consumo_nocturno": {}}, {"consumo_nocturno": {"noche": 5}}, {"consumo_nocturno": []}]
+        danados += [{"nivel_baja_sin_causa": {**bueno, clave: valor}} for clave, valor in
+                    (("avisado", "ayer"), ("avisado", float("nan")), ("libre_desde", "x"), ("activo", None),
+                     ("activo", "no"))]
+        danados += [{"nivel_baja_sin_causa": {k: v for k, v in bueno.items() if k != falta}}
+                    for falta in ("activo", "libre_desde")]
+        for estado in danados:
+            with self.subTest(estado=estado), self.assertLogs(level="WARNING"):
+                _, nuevo = hub.evaluar(h, T0 + 7200, estado)
+                json.dumps(nuevo, allow_nan=False)
+            with self.assertNoLogs(level="WARNING"):                  # se registra una vez, no cada minuto
+                hub.evaluar(h, T0 + 7260, nuevo)
+
+    def test_estado_sano_vacio_o_sin_avisado_no_se_registra(self):
+        h = [x for x in nivel(8) if x["t"] <= T0 + 7200]
+        sin_avisado = {"nivel_baja_sin_causa": {"activo": True, "libre_desde": None}}
+        for estado, avisos in ((None, 1), ({}, 1), (sin_avisado, 1)):
+            with self.subTest(estado=estado), self.assertNoLogs(level="WARNING"):
+                self.assertEqual(len(hub.evaluar(h, T0 + 7200, estado)[0]), avisos)
+
     def test_baja_6_cm_avisa_una_sola_vez(self):
         a = nivel_avisos(nivel(6) + [m(T0 + i * 60, "nivel_cm", 144.0) for i in range(121, 241)], 240)
         self.assertEqual([x["aviso"] for x in a], ["nivel_baja_sin_causa"])
@@ -201,6 +279,10 @@ def de_noche(historial, dia=10):
 
 
 class ConsumoNocturno(unittest.TestCase):
+    def test_recien_cerrada_la_casa_no_avisa_por_lo_que_entro_abierta(self):
+        h = [x for x in pulsos([((0, 30), (1, 45))]) if x["t"] <= rd(1, 45)] + [m(rd(1, 46), "casa_cerrada", True)]
+        self.assertEqual(hub.evaluar(h, rd(1, 50))[0], [])
+
     def test_de_0030_a_0145_avisa_una_vez(self):
         a = de_noche(pulsos([((0, 30), (1, 45))]))
         self.assertEqual([x["aviso"] for x in a], ["consumo_nocturno"])

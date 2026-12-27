@@ -5,6 +5,11 @@ Solo biblioteca estándar: sin red ni hardware; todavía no está conectado a la
 cada minuto con el historial de señales y devuelve los avisos nuevos y el estado, que el que llama guarda tal cual
 (solo números, textos y booleanos) y devuelve en la vuelta siguiente. Ninguno mueve la válvula ni la bomba.
 
+Estado guardado dañado (una regla que no es un diccionario, sin una clave o con un valor de otro tipo): esa regla
+empieza de cero y se registra con `logging`; cuesta, como mucho, un aviso repetido. Leer el archivo del disco (que no
+abra o no sea JSON) es del que llama: también empieza con estado vacío y lo registra. El que llama guarda el estado en
+cuanto sale un aviso, para no repetirlo al reiniciar.
+
 Historial: muestras {"t": segundos epoch, "senal": nombre, "valor": ...} como en motor.py:
   nivel_cm                  `nivel.v`, solo con valido=true
   medidor_gal               `medidor.total_gal`
@@ -33,6 +38,7 @@ consumo_nocturno (FR-VIG-12): casa abierta, entre las 00:00 y las 05:00 (hora de
   suelto del contador no es entrada; un reinicio a cero de verdad sigue contando desde cero.
 """
 import datetime
+import logging
 import os
 import statistics
 import sys
@@ -47,6 +53,35 @@ H, DIA = motor.H, motor.DIA
 # Umbrales de fábrica; el hub los puede cambiar por casa (`ajustes`)
 AJUSTES = {"baja_cm": 5.0, "ventana_s": 2 * H, "dato_viejo_s": 300, "episodio_fin_s": DIA, "recordatorio_s": DIA,
            "noche_desde_h": 0, "noche_hasta_h": 5, "seguido_s": H, "hueco_s": 900}
+
+
+def _hora(v):
+    return v is None or motor._es_numero(v)
+
+
+# Por regla: estado inicial y lo que debe cumplir cada clave guardada (`avisado` puede faltar)
+ESTADO = {
+    "nivel_baja_sin_causa": ({"activo": False, "libre_desde": None, "avisado": None},
+                             {"activo": lambda v: isinstance(v, bool), "libre_desde": _hora, "avisado": _hora}),
+    "consumo_nocturno": ({"noche": None}, {"noche": lambda v: v is None or isinstance(v, str)}),
+}
+
+
+def _cargar(estado):
+    """El estado guardado, comprobado: lo dañado se cambia por el inicial y se registra."""
+    if estado is not None and not isinstance(estado, dict):
+        logging.warning("avisos_consumo_hub: estado guardado dañado (%r); empieza vacío", estado)
+        estado = None
+    out = {}
+    for regla, (inicial, claves) in ESTADO.items():
+        guardado = (estado or {}).get(regla, inicial)
+        if isinstance(guardado, dict):
+            guardado = {**({"avisado": None} if "avisado" in claves else {}), **guardado}
+        if not isinstance(guardado, dict) or not all(k in guardado and ok(guardado[k]) for k, ok in claves.items()):
+            logging.warning("avisos_consumo_hub: estado guardado de %s dañado (%r); empieza vacío", regla, guardado)
+            guardado = inicial
+        out[regla] = dict(guardado)
+    return out
 
 
 def _verdad(v):
@@ -143,16 +178,18 @@ def _seguido(historial, ahora, a):
 def evaluar(historial, ahora, estado=None, ajustes=None):
     """(avisos, estado_nuevo). Un aviso es {aviso, t, evidencia}."""
     a = {**AJUSTES, **(ajustes or {})}
-    estado = {k: dict(v) for k, v in (estado or {}).items()}
+    estado = _cargar(estado)
     avisos = []
 
-    ep = estado.setdefault("nivel_baja_sin_causa", {"activo": False, "libre_desde": None, "avisado": None})
+    ep = estado["nivel_baja_sin_causa"]
     ev = _baja(historial, ahora, a)
     if motor.valor_en(_casa(historial), ahora) is False:
         ep["activo"], ep["libre_desde"] = False, None
     elif ev is not None:
         ep["libre_desde"] = None
-        toca = not ep["activo"] or ahora - (ep.get("avisado") or 0) >= a["recordatorio_s"]
+        # `abs`: un aviso dado con el reloj adelantado queda «en el futuro» y no debe callar los siguientes; un salto
+        # pequeño hacia atrás tampoco lo repite
+        toca = not ep["activo"] or ep["avisado"] is None or abs(ahora - ep["avisado"]) >= a["recordatorio_s"]
         # El episodio solo cuenta como avisado si el aviso sale: si el nodo ya habló, se vuelve a mirar cada minuto
         if toca and not _nodo_ya_aviso(historial, ahora - a["ventana_s"], ahora):
             ep["activo"], ep["avisado"] = True, ahora
@@ -163,7 +200,7 @@ def evaluar(historial, ahora, estado=None, ajustes=None):
         if ahora - ep["libre_desde"] >= a["episodio_fin_s"]:
             ep["activo"], ep["libre_desde"] = False, None
 
-    noche = estado.setdefault("consumo_nocturno", {"noche": None})
+    noche = estado["consumo_nocturno"]
     ev = _seguido(historial, ahora, a)
     if ev is not None and ev["noche"] != noche["noche"]:
         noche["noche"] = ev["noche"]
