@@ -8,9 +8,10 @@ ultima_pasada:
   fuente: test-results/protoboard/20261219T014255Z-final_perdido-4f05b4e.log
 descripcion:
   - "Nivel de riesgo: CRÍTICO · Regla que lo permite: 4.1."
-  - Un cable entre G e IO6 de la ES32-A hace de aviso de «válvula abierta». Sacarlo es perder ese aviso.
+  - Un cable de la columna 8 a IO6 de la ES32-A, con una resistencia de 1 kΩ a la línea «−», hace de aviso de «válvula abierta». Sacarlo es perder ese aviso.
   - Otro cable, de la placa roja a la Azul-1, le deja al programa poner las sondas en falla. No se quita la alimentación de ninguna placa.
-  - "Son 7 pasos (los 2 primeros solo de mirar) y al final 3 para dejar todo como estaba. Ningún paso tiene tiempo máximo."
+  - "Hace falta una resistencia de 1 kΩ del kit y un cable macho–hembra. La punta suelta queda unida a masa solo a través de la resistencia: si toca otro pin, no daña nada."
+  - "Son 10 pasos (los 3 primeros solo de mirar) y al final 5 para dejar todo como estaba. Ningún paso tiene tiempo máximo."
   - Si en un paso de mirar no ves lo que dice, escribe N y Enter. La prueba para ahí y no se mueve ningún cable.
   - El programa prueba el cable antes del último paso. Luego ve solo cuándo sale el de IO6, espera 10 segundos y pone las sondas en falla.
   - El motor debe seguir quieto hasta los 90 segundos y entonces cerrar. Dura unos 5 minutos después de sacar el cable, sin tocar nada.
@@ -38,6 +39,13 @@ secuencia:
       posicion: "columna 34 de la protoboard, el 7.º pin contando desde VDD (columna 28)"
       debes_ver: en la columna 34 hay un cable puesto y queda un agujero libre
   - paso:
+      id: mira-col8
+      verbo: mira
+      que: la columna 8 de la protoboard, sin tocar
+      pieza: Protoboard
+      posicion: "columna 8, mitad de arriba, contando desde el extremo del número 1"
+      debes_ver: en la columna 8 no hay ningún cable ni resistencia
+  - paso:
       id: cable-d
       verbo: mete
       que: una punta de otro cable suelto
@@ -64,28 +72,54 @@ secuencia:
         posicion: "columna 34 de la protoboard, debajo del pin impreso «A0»"
         debes_ver: en la columna 34 queda solo el cable que ya estaba
   - paso:
-      id: puente-g
+      id: res-linea
       verbo: mete
-      que: una punta de un cable suelto
-      pieza: ES32-A
-      posicion: "pin impreso «G», el 1.º contando desde el extremo del USB, en el borde que dice «5V · G»"
-      debes_ver: la punta queda firme en G y la otra punta sigue libre
+      que: una pata de una resistencia suelta de 1 kΩ (bandas marrón, negro, negro, marrón, marrón)
+      pieza: Protoboard
+      posicion: "línea «−» de la mitad de arriba, la misma donde entra el cable negro de la ES32-A, en un agujero libre cerca de la columna 8"
+      debes_ver: la pata queda firme en la línea «−» y la otra pata sigue al aire
       deshacer:
         verbo: saca
-        que: la punta del cable de prueba
-        pieza: ES32-A
-        posicion: "pin impreso «G», el 1.º contando desde el extremo del USB"
-        debes_ver: el pin G queda sin el cable de prueba
+        que: la pata de la resistencia de 1 kΩ que está en la línea «−»
+        pieza: Protoboard
+        posicion: "línea «−» de la mitad de arriba, cerca de la columna 8"
+        debes_ver: la resistencia queda suelta
+  - paso:
+      id: res-col8
+      verbo: mete
+      que: la otra pata de la resistencia
+      pieza: Protoboard
+      posicion: "columna 8 de la protoboard, mitad de arriba, en un agujero libre"
+      debes_ver: la resistencia une la columna 8 con la línea «−»
+      deshacer:
+        verbo: saca
+        que: la pata de la resistencia de 1 kΩ que está en la columna 8
+        pieza: Protoboard
+        posicion: "columna 8 de la protoboard, mitad de arriba"
+        debes_ver: la columna 8 queda sin la resistencia
+  - paso:
+      id: cable-col8
+      verbo: mete
+      que: la punta macho de un cable suelto macho–hembra
+      pieza: Protoboard
+      posicion: "columna 8 de la protoboard, mitad de arriba, en otro agujero libre de esa columna"
+      debes_ver: la punta macho queda firme en la columna 8 y la punta hembra sigue libre
+      deshacer:
+        verbo: saca
+        que: la punta macho del cable de prueba
+        pieza: Protoboard
+        posicion: "columna 8 de la protoboard, mitad de arriba"
+        debes_ver: la columna 8 queda sin el cable
   - paso:
       id: puente-6
       verbo: mete
-      que: la punta libre del mismo cable
+      que: la punta hembra del mismo cable
       pieza: ES32-A
       posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3 (3V3, 3V3, RST, IO4, IO5, IO6)"
-      debes_ver: el cable une G con IO6
+      debes_ver: el cable une la columna 8 con IO6
       deshacer: &saca6
         verbo: saca
-        que: la punta del cable que está en IO6
+        que: la punta hembra del cable que está en IO6
         pieza: ES32-A
         posicion: "columna derecha con el USB hacia abajo, 6.º pin desde el extremo de los dos 3V3"
         debes_ver: el pin IO6 queda libre
