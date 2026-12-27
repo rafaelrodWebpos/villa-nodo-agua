@@ -1,11 +1,11 @@
 # Estado de la sesión AGUA (para retomar)
 
-## 27-dic-2026, 6:40 p. m. (RD) — después del traslado: comprobación del banco abierta
+## 27-dic-2026, 6:55 p. m. (RD) — comprobación del traslado terminada: no concluyente
 
-- **Banco:** autodiagnóstico y guarda de la placa pasan; el paso 4 de la aceptación quedó **no concluyente** (1883 de la Pi). Detalle y causa: `notas-banco-27dic.md`, punto 3. AP y broker apagados, candado libre.
-- **Espera:** que Rafael cambie el permiso del 1883 y avise el PM. Entonces: `candados.py restaurar`, repetir el 4, seguir 5, 6 y 7, y comprobar el pin 26 al final.
-- **PR:** A-48 unido (#304). A-49 (#305) en revisión independiente, no tocar. #289 congelado hasta que #305 se una; al juntarlo, cambiar el número de su fila H10.
-- **Sin banco, en curso:** A-44 (código de FR-PUB-05, PR en borrador) y A-51 (que el banco diga la causa del pin 26 y del broker que no responde).
+- **Banco:** pasan 2, 3, 4 (2.ª corrida) y 6; el 5 no corrió (sin ficha) y el 7 no puede medir tras un reinicio. Detalle: `notas-banco-27dic.md`, punto 3. En reposo, candado libre.
+- **PR:** A-48 (#304) y A-49 (#305) unidos. A-44 (#307, borrador) y A-51 (#308) esperan al PM. #289 descongelado.
+- **Orden del PM:** #289 (juntar main y cerrar la revisión), luego A-44 y A-51. Después: A-52 (avisos con texto que ningún paquete envía).
+- **Pendiente de herramientas:** ficha o corrección de los pasos 5 y 7 de `aceptacion-banco-traslado.md`.
 
 ## 27-dic-2026, 12:20 p. m. (RD) — jornada de banco terminada; el banco se traslada
 
