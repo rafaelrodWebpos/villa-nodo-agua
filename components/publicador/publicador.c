@@ -74,13 +74,14 @@ static void ts(esc_t *e, pub_ts_t t)
     poner(e, "}");
 }
 
-int pub_valvula_json(char *buf, size_t cap, const char *estado, bool bloqueo_fuga, const char *cerrada_por,
+int pub_valvula_json(char *buf, size_t cap, const char *estado, bool bloqueo_fuga, bool bloqueo_consumo, bool solo_en_persona, const char *cerrada_por,
                      int32_t t_cierre_ms, int32_t t_apertura_ms, pub_ts_t t)
 {
     esc_t e = {buf, cap, 0, cap == 0};
     poner(&e, "{\"estado\":");
     cadena(&e, estado);
-    poner(&e, ",\"bloqueo_fuga\":%s,\"cerrada_por\":", bloqueo_fuga ? "true" : "false");
+    poner(&e, ",\"bloqueo_fuga\":%s,\"bloqueo_consumo\":%s,\"solo_en_persona\":%s,\"cerrada_por\":", bloqueo_fuga ? "true" : "false",
+          bloqueo_consumo ? "true" : "false", solo_en_persona ? "true" : "false");
     cadena(&e, cerrada_por);
     if (t_cierre_ms >= 0) poner(&e, ",\"t_cierre_ms\":%" PRId32, t_cierre_ms);
     if (t_apertura_ms >= 0) poner(&e, ",\"t_apertura_ms\":%" PRId32, t_apertura_ms);

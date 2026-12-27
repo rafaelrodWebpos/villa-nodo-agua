@@ -36,18 +36,20 @@ typedef struct {
     bool presion_valida; float presion_psi;
     float i_rms;
     int vis_vref, vis_lector; bool ciego;   /* A-22: prot_vis_estado_t y g_ciego */
+    bool bloqueo_consumo, solo_persona, modo_recibido; int corte;   /* §6.8; corte: cor_estado_t */
 } prot_foto_t;
 void proteccion_foto(prot_foto_t *f);
 
-/* Órdenes de valvula/set y bomba/set (PORD_*): se aplican en el siguiente paso de 10 ms */
+/* Órdenes de valvula/set y bomba/set, y rearmar_consumo de medidor/set (PORD_*): se aplican en el siguiente paso de 10 ms */
 bool proteccion_orden(int pord);
-typedef struct { bool bomba; int fila; const char *rechazo; } prot_resp_t;
+typedef struct { bool bomba, medidor; int fila; const char *rechazo; } prot_resp_t;
 bool proteccion_respuesta(prot_resp_t *r, uint32_t espera_ms);
 
 /* config/set (§16): la configuración de campo vigente, guardarla en NVS y aplicarla (FR-CFG-A1) */
 #include "configuracion.h"
 void config_actual(cfg_t *c);
 bool config_guardar_y_aplicar(const cfg_t *c);
+void config_modo_recibido(void);                     /* FR-MED-17: se aceptó un config/set de casa_cerrada, aunque sea el mismo valor */
 
 /* Parámetros del nodo del portal (§19, interfaz portal; FR-CFG-A3): vigentes desde el arranque */
 #include "portal_nodo.h"

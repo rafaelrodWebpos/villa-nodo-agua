@@ -202,7 +202,7 @@ endforeach()
 # A-22: main/publicador_tarea.c de verdad sobre un MQTT falso (tópico `visibilidad`: cuándo sale y en qué orden)
 file(GLOB COMP_INC LIST_DIRECTORIES true ${COMP}/*/include)
 add_executable(test_publicador_tarea test_publicador_tarea.c ${COMP}/publicador/publicador.c ${COMP}/ordenes/ordenes.c
-               ${COMP}/configuracion/configuracion.c ${COMP}/fugas/fugas.c ${COMP}/medidor/medidor.c ${COMP}/eventos/cola_eventos.c)
+               ${COMP}/configuracion/configuracion.c ${COMP}/fugas/fugas.c ${COMP}/medidor/medidor.c ${COMP}/medidor/corte.c ${COMP}/eventos/cola_eventos.c)
 target_include_directories(test_publicador_tarea PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs_publicador ${CMAKE_CURRENT_SOURCE_DIR}/stubs
                            ${CMAKE_CURRENT_SOURCE_DIR}/../../main ${COMP_INC})
 target_compile_definitions(test_publicador_tarea PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ})

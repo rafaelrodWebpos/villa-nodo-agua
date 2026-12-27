@@ -1,7 +1,7 @@
 /* L2 medidor — medidor testigo de agua (FSD §6.7, H-96): pulsos (FR-MED-01), total (FR-MED-02),
  * guardado en NVS (FR-MED-03), caudal (FR-MED-04), consumo con la casa cerrada (FR-MED-05/09),
  * periodo permitido (FR-MED-06) y su evento (FR-MED-10), medidor_falla (FR-MED-08).
- * Núcleo puro, sin ESP-IDF; lo compila tests/host. No toca la válvula ni la bomba (FR-MED-07). */
+ * Núcleo puro, sin ESP-IDF; lo compila tests/host. No toca la válvula ni la bomba (FR-MED-07); el corte por consumo (§6.8) está en corte.h. */
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -89,9 +89,9 @@ bool med_falla_nivel(med_falla_t *f, float nivel_cm);
 
 /* ---- `medidor/set` (FR-MED-06, FR-ORD-02, P15) ---- */
 #define MED_ORDEN_MAX 256              /* más bytes: rechazo `payload` */
-typedef enum { MORD_OK, MORD_PAYLOAD, MORD_ACCION } med_orden_t;
+typedef enum { MORD_OK, MORD_PAYLOAD, MORD_ACCION, MORD_REARMAR /* válida: rearmar_consumo */ } med_orden_t;
 /* {"accion":"permitir_consumo","min":<1–720>}: JSON no válido, campo de tipo incorrecto, `min`
- * ausente o fuera de rango → MORD_PAYLOAD; acción desconocida → MORD_ACCION (FR-ORD-02). */
+ * ausente o fuera de rango → MORD_PAYLOAD; {"accion":"rearmar_consumo"} → MORD_REARMAR (FR-MED-15); acción desconocida → MORD_ACCION (FR-ORD-02). */
 med_orden_t med_orden(const char *p, size_t n, int *min);
 const char *med_orden_motivo(med_orden_t r);    /* "payload" | "accion" | "" */
 

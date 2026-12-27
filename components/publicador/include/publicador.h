@@ -39,7 +39,7 @@ int pub_status_json(char *buf, size_t cap, const pub_status_t *s);
 /* ---- Payloads de §13.1 (FR-PUB-01/02/03). `ts` (época Unix) solo si ts_valido ---- */
 typedef struct { bool valido; uint32_t t; } pub_ts_t;
 /* valvula/state: estado en minúsculas; cerrada_por de §5.2; t_*_ms < 0 = sin medir */
-int pub_valvula_json(char *buf, size_t cap, const char *estado, bool bloqueo_fuga, const char *cerrada_por,
+int pub_valvula_json(char *buf, size_t cap, const char *estado, bool bloqueo_fuga, bool bloqueo_consumo, bool solo_en_persona, const char *cerrada_por,
                      int32_t t_cierre_ms, int32_t t_apertura_ms, pub_ts_t ts);
 /* bomba/state: permiso permitida | cortada | bloqueada; motivo NULL fuera de CORTADA */
 int pub_bomba_json(char *buf, size_t cap, const char *permiso, const char *motivo, int intentos_24h, bool calibrada, pub_ts_t ts);

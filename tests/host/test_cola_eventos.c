@@ -55,6 +55,7 @@ int main(void)
     }
     OK(fugas == 2 && ordenado, "fugas conservadas %d, orden %d", fugas, ordenado);
 
+    OK(cev_es_critico("consumo_anormal") && !cev_es_critico("corte_config"), "consumo_anormal es crítico (FR-PUB-04)");
     /* todos fuga: se descarta el fuga más antiguo */
     cev_iniciar(&c);
     for (int i = 0; i < CEV_CAP + 1; i++) { cev_t e = ev("fuga", i, 0); cev_poner(&c, &e); }

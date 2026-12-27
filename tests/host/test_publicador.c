@@ -61,10 +61,13 @@ static void estados(void)
 {
     char b[256];
     pub_ts_t sin = { false, 0 }, con = { true, 1800000000u };
-    pub_valvula_json(b, sizeof b, "cerrada", true, "fuga", 8200, 8100, con);
-    IGUAL(b, "{\"estado\":\"cerrada\",\"bloqueo_fuga\":true,\"cerrada_por\":\"fuga\",\"t_cierre_ms\":8200,\"t_apertura_ms\":8100,\"ts\":1800000000}");
-    pub_valvula_json(b, sizeof b, "abierta", false, "ninguno", -1, -1, sin);
-    IGUAL(b, "{\"estado\":\"abierta\",\"bloqueo_fuga\":false,\"cerrada_por\":\"ninguno\"}");
+    pub_valvula_json(b, sizeof b, "cerrada", true, false, false, "fuga", 8200, 8100, con);
+    IGUAL(b, "{\"estado\":\"cerrada\",\"bloqueo_fuga\":true,\"bloqueo_consumo\":false,\"solo_en_persona\":false,\"cerrada_por\":\"fuga\",\"t_cierre_ms\":8200,\"t_apertura_ms\":8100,\"ts\":1800000000}");
+    pub_valvula_json(b, sizeof b, "abierta", false, false, false, "ninguno", -1, -1, sin);
+    IGUAL(b, "{\"estado\":\"abierta\",\"bloqueo_fuga\":false,\"bloqueo_consumo\":false,\"solo_en_persona\":false,\"cerrada_por\":\"ninguno\"}");
+    pub_valvula_json(b, sizeof b, "cerrada", false, true, true, "consumo", -1, -1, sin);
+    IGUAL(b, "{\"estado\":\"cerrada\",\"bloqueo_fuga\":false,\"bloqueo_consumo\":true,\"solo_en_persona\":true,\"cerrada_por\":\"consumo\"}");
+    ESPERA(pub_valvula_json(b, 256, "desconocida", false, false, false, "ejercicio", INT32_MAX, INT32_MAX, (pub_ts_t){ true, UINT32_MAX }) > 0, "la más larga cabe en el búfer del nodo");
     pub_bomba_json(b, sizeof b, "cortada", "seco", 1, true, sin);
     IGUAL(b, "{\"permiso\":\"cortada\",\"motivo\":\"seco\",\"intentos_24h\":1,\"calibrada\":true}");
     pub_bomba_json(b, sizeof b, "permitida", NULL, 0, false, con);
@@ -85,7 +88,7 @@ static void estados(void)
     IGUAL(b, "{\"v\":4.10,\"u\":\"A\"}");
     pub_bateria_json(b, sizeof b, 12.9f, "ok", sin);
     IGUAL(b, "{\"v\":12.90,\"u\":\"V\",\"estado\":\"ok\"}");
-    ESPERA(pub_valvula_json(b, 20, "cerrada", true, "fuga", 1, 1, con) == -1 && b[0] == 0, "valvula que no cabe");
+    ESPERA(pub_valvula_json(b, 20, "cerrada", true, false, false, "fuga", 1, 1, con) == -1 && b[0] == 0, "valvula que no cabe");
 }
 
 int main(int argc, char **argv)

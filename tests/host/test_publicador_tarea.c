@@ -72,8 +72,10 @@ void proteccion_foto(prot_foto_t *f) { *f = g_foto; }
 bool proteccion_evento(cev_t *ev, uint32_t e) { (void)e; if (!g_nev) return false; *ev = g_ev[0]; memmove(g_ev, g_ev + 1, sizeof g_ev[0] * (size_t)--g_nev); return true; }
 static uint32_t g_ev_perdidos;
 uint32_t proteccion_ev_perdidos(void) { return g_ev_perdidos; }
-bool proteccion_respuesta(prot_resp_t *r, uint32_t e) { (void)r; (void)e; return false; }
-bool proteccion_orden(int o) { (void)o; return true; }
+static prot_resp_t g_resp; static bool g_hay_resp; static int g_ordenes, g_ult_orden, g_modos;
+bool proteccion_respuesta(prot_resp_t *r, uint32_t e) { (void)e; if (!g_hay_resp) return false; g_hay_resp = false; *r = g_resp; return true; }
+bool proteccion_orden(int o) { g_ordenes++; g_ult_orden = o; return true; }
+void config_modo_recibido(void) { g_modos++; g_foto.modo_recibido = true; }
 void medidor_lectura(med_lectura_t *l) { memset(l, 0, sizeof *l); }
 med_resultado_t medidor_permitir(int m, int *h) { (void)m; (void)h; return MED_EVENTO; }
 static cfg_t g_cfg;
@@ -100,12 +102,13 @@ static const char *retenido(const char *suf)
     return "";
 }
 #define VIS(v, l, c) "{\"vref\":\"" v "\",\"lector\":\"" l "\",\"ciego\":" c "}"
-static void config_set(const char *p)
+static void mandar(const char *t, const char *p)
 {
     esp_mqtt_event_t d; memset(&d, 0, sizeof d);
-    d.topic = (char *)"s/z/n/config/set"; d.topic_len = 16; d.data = (char *)p; d.data_len = d.total_data_len = (int)strlen(p);
+    d.topic = (char *)t; d.topic_len = (int)strlen(t); d.data = (char *)p; d.data_len = d.total_data_len = (int)strlen(p);
     publicador_mensaje(&d);
 }
+static void config_set(const char *p) { mandar("s/z/n/config/set", p); }
 static void evento(const char *tipo) { cev_t e = { .tipo = tipo }; g_ev[g_nev++] = e; }
 
 int main(void)
@@ -241,6 +244,55 @@ int main(void)
     /* U32-1: lo que no cupo en la cola del núcleo se suma a lo que perdió la del publicador */
     uint32_t antes = publicador_perdidos(); g_ev_perdidos = 3;
     OK(publicador_perdidos() == antes + 3, "perdidos: %u, antes %u", (unsigned)publicador_perdidos(), (unsigned)antes);
+    /* A-38 · §6.8: las marcas en valvula/state, el estado del corte en config/state, corte_config y rearmar_consumo */
+    pasos(20);
+    m = g_n; g_foto.bloqueo_consumo = true; g_foto.cerrada_por = VCP_CONSUMO; g_foto.val_estado = VAL_CERRANDO; g_foto.bom_estado = BOM_CORTADA; g_foto.bom_motivo = BMOT_CONSUMO; t0 = g_ms; pasos(10);
+    OK(strstr(retenido("valvula/state"), "\"bloqueo_fuga\":false,\"bloqueo_consumo\":true,\"solo_en_persona\":false,\"cerrada_por\":\"consumo\""), "%s", retenido("valvula/state"));
+    OK(strstr(retenido("bomba/state"), "\"permiso\":\"cortada\",\"motivo\":\"consumo\""), "%s", retenido("bomba/state"));
+    m = g_n; g_foto.solo_persona = true; pasos(10); OK(cuantos(m, "valvula/state") == 1 && strstr(retenido("valvula/state"), "\"solo_en_persona\":true"), "solo_en_persona");
+    m = g_n; g_foto.bloqueo_consumo = false; pasos(10); OK(cuantos(m, "valvula/state") == 1 && cuantos(m, "config/state") == 0, "fin de la marca");
+    static const char *const EC[] = { "sin_modo", "casa_abierta", "sin_factor", "rearme_en_persona", "activo" };
+    for (int k = COR_ACTIVO; k >= COR_SIN_MODO; k--) {
+        char q[80]; snprintf(q, sizeof q, ",\"corte_consumo\":\"%s\",\"modo_casa_recibido\":%s}", EC[k], k % 2 ? "true" : "false");
+        m = g_n; g_foto.corte = k; g_foto.modo_recibido = k % 2; t0 = g_ms; pasos(10); v = buscar(m, "config/state");
+        const char *r = retenido("config/state"); size_t lr = strlen(r), lq = strlen(q);
+        OK(v >= 0 && g_m[v].ms - t0 <= 1000 && cuantos(m, "config/state") == 1 && lr > lq && !strcmp(r + lr - lq, q), "corte %d: %s", k, r);
+    }
+    m = g_n; g_foto.modo_recibido = !g_foto.modo_recibido; pasos(10); OK(cuantos(m, "config/state") == 1, "solo cambia modo_casa_recibido");
+    for (int i = 0; i < CFG_N; i++) g_cfg.v[i] = CFG_PARAMS[i].tipo == CFG_BOOL ? 0 : CFG_PARAMS[i].max;   /* el config/state más largo cabe */
+    g_cfg.v[CFG_GALONES_POR_PULSO] = 0.123456; g_cfg.v[CFG_CISTERNA_GAL_POR_CM] = 123.456; g_cfg.v[CFG_P_MIN_PSI] = 12.3456;
+    m = g_n; g_foto.corte = COR_REARME_EN_PERSONA; pasos(10); OK(cuantos(m, "config/state") == 1 && strstr(retenido("config/state"), "\"corte_consumo\":\"rearme_en_persona\""), "el más largo no sale");
+    cfg_fabrica(&g_cfg);
+    static const struct { const char *p; const char *ev; } CC[] = {
+        { "{\"param\":\"consumo_corte_gal\",\"v\":80}", "\"motivo\":\"consumo_corte_gal\",\"v\":80,\"antes\":50" },
+        { "{\"param\":\"consumo_corte_gal\",\"v\":80}", NULL },
+        { "{\"param\":\"consumo_corte_ventana_min\",\"v\":1440}", "\"motivo\":\"consumo_corte_ventana_min\",\"v\":1440,\"antes\":120" },
+        { "{\"param\":\"cisterna_gal_por_cm\",\"v\":123.456}", "\"motivo\":\"cisterna_gal_por_cm\",\"v\":123.456,\"antes\":0" },
+        { "{\"param\":\"cisterna_gal_por_cm\",\"v\":0}", "\"motivo\":\"cisterna_gal_por_cm\",\"v\":0,\"antes\":123.456" },
+        { "{\"param\":\"galones_por_pulso\",\"v\":0.5}", "\"motivo\":\"galones_por_pulso\",\"v\":0.5,\"antes\":1" },
+        { "{\"param\":\"consumo_alerta_gal\",\"v\":6}", NULL },
+        { "{\"param\":\"consumo_corte_gal\",\"v\":0}", "orden_rechazada" },
+        { "{\"param\":\"consumo_corte_gal\",\"v\":1001}", "orden_rechazada" },
+        { "{\"param\":\"consumo_alerta_gal\",\"v\":80}", "orden_rechazada" },
+    };
+    for (size_t k = 0; k < sizeof CC / sizeof CC[0]; k++) {
+        pasos(110); m = g_n; t0 = g_ms; config_set(CC[k].p); pasos(10); v = buscar(m, "evento");
+        OK(CC[k].ev ? v >= 0 && cuantos(m, "evento") == 1 && strstr(g_m[v].d, CC[k].ev) && g_m[v].ms - t0 <= 1000 : v < 0, "corte_config %u: %s", (unsigned)k, v < 0 ? "nada" : g_m[v].d);
+        if (CC[k].ev && CC[k].ev[0] == '"') OK(v >= 0 && strstr(g_m[v].d, "\"tipo\":\"corte_config\""), "tipo del evento %u", (unsigned)k);
+    }
+    /* FR-MED-17: el modo cuenta como recibido también con el mismo valor; no si se rechaza ni con otro parámetro */
+    pasos(110); g_modos = 0; config_set("{\"param\":\"casa_cerrada\",\"v\":true}"); OK(g_modos == 1, "mismo valor");
+    config_set("{\"param\":\"casa_cerrada\",\"v\":true}"); OK(g_modos == 1, "un config/set rechazado cuenta como modo recibido");
+    pasos(110); config_set("{\"param\":\"t_seco_s\",\"v\":15}"); OK(g_modos == 1, "otro parámetro cuenta como modo");
+    /* rearmar_consumo: llega como una orden, con el límite de FR-ORD-05, y su rechazo dice medidor/set */
+    pasos(110); g_ordenes = 0; m = g_n; mandar("s/z/n/medidor/set", "{\"accion\":\"rearmar_consumo\"}"); pasos(5);
+    OK(g_ordenes == 1 && g_ult_orden == PORD_REARMAR_CONSUMO && cuantos(m, "evento") == 0, "rearmar_consumo: %d órdenes", g_ordenes);
+    mandar("s/z/n/medidor/set", "{\"accion\":\"rearmar_consumo\"}"); pasos(5); v = buscar(m, "evento");
+    OK(g_ordenes == 1 && v >= 0 && strstr(g_m[v].d, "\"orden\":\"medidor/set\",\"motivo\":\"ocupado\""), "dos seguidas");
+    m = g_n; g_resp = (prot_resp_t){ .medidor = true, .rechazo = "consumo" }; g_hay_resp = true; pasos(5); v = buscar(m, "evento");
+    OK(v >= 0 && strstr(g_m[v].d, "\"orden\":\"medidor/set\",\"motivo\":\"consumo\""), "rechazo: %s", v < 0 ? "nada" : g_m[v].d);
+    m = g_n; g_resp = (prot_resp_t){ .medidor = true }; g_hay_resp = true; pasos(5); OK(cuantos(m, "valvula/state") + cuantos(m, "bomba/state") + cuantos(m, "evento") == 0, "aceptada: publica de más");
+    m = g_n; mandar("s/z/n/medidor/set", "{\"accion\":\"permitir_consumo\",\"min\":30}"); pasos(5); OK(cuantos(m, "evento") == 1 && g_ordenes == 1, "permitir_consumo cambió");
     printf("publicador_tarea: %d fallos\n", fallos);
     return fallos != 0;
 }

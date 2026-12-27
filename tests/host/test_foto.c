@@ -23,13 +23,14 @@ TickType_t xTaskGetTickCount(void) { return 0; }
 
 /* Planta de la tarea de protección real: válvula con sus finales, medidas cada 250 ms, watchdog de 30 s y NVS */
 static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, abrir_ms, llegan_ms, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
-                int p3; char nvs[64]; size_t n_nvs; } P;
+                int p3; double por_pulso; int n_anormal; char anormal[100]; uint32_t rearme_ms; const char *resp; int n_resp;
+                struct { char k[16]; char v[1100]; size_t n; } nvs[12]; int n_claves; bool nvs_rota; const char *rota; int ven_motor; int escr[12]; char orden_nvs[200]; } P;
 enum { SALIO = 1, REINICIO };
 es_hw_digitales_t es_hw_digitales(void)
 {
     if (!P.bucle) abort();
     return (es_hw_digitales_t){ .fin_abierta = !P.trabada && P.pos >= 1, .fin_cerrada = !P.trabada && P.pos <= 0, .flotador_agua = true, .red_presente = true,
-                                .medidor = P.pulsos && s_t % 10000 < 5000 };
+                                .medidor = P.pulsos && (P.por_pulso ? s_t % 1000 < 500 : s_t % 10000 < 5000) };
 }
 void es_hw_salidas(bool in1, bool in2, bool rele, bool led_verde, bool led_rojo, bool zumbador)
 {
@@ -58,28 +59,41 @@ void vTaskDelayUntil(TickType_t *t, TickType_t n)
 esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h) { *h = !strcmp(e, NVS_ESPACIO); return ESP_OK; }
 esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *v, size_t *n)
 {
-    if (!h || !P.n_nvs) return -1;
-    memcpy(v, P.nvs, P.n_nvs); *n = P.n_nvs;
-    return ESP_OK;
+    for (int i = 0; h && i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) {
+        if (*n < P.nvs[i].n) return -1;
+        memcpy(v, P.nvs[i].v, P.nvs[i].n); *n = P.nvs[i].n;
+        return ESP_OK;
+    }
+    return ESP_ERR_NVS_NOT_FOUND;
 }
 esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
 {
-    if (h) { memcpy(P.nvs, v, n); P.n_nvs = n; }
+    if (!h) return ESP_OK;
+    P.ven_motor += P.motor && !strcmp(k, NVS_CLAVE_VENTANA);
+    if (P.nvs_rota || (P.rota && !strcmp(P.rota, k))) return -1;
+    if (n > sizeof P.nvs[0].v || strlen(k) > 15) abort();       /* la NVS no admite claves de más de 15 letras */
+    int i = 0; while (i < P.n_claves && strcmp(P.nvs[i].k, k)) i++;
+    if (i == P.n_claves) { if (++P.n_claves > 12) abort(); strcpy(P.nvs[i].k, k); }
+    memcpy(P.nvs[i].v, v, n); P.nvs[i].n = n; P.escr[i]++;
+    if (strlen(P.orden_nvs) < 180) { strcat(P.orden_nvs, k); strcat(P.orden_nvs, " "); }
     return ESP_OK;
 }
-esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { return -1; }
-esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v) { return ESP_OK; }
+esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { size_t n = 1; return nvs_get_blob(h, k, v, &n); }
+esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v) { return nvs_set_blob(h, k, &v, 1); }
 esp_err_t nvs_commit(nvs_handle_t h) { return ESP_OK; }
 void nvs_close(nvs_handle_t h) { }
 int xQueueReceive(QueueHandle_t q, void *d, TickType_t t)
 {
+    if (P.rearme_ms && s_t == P.rearme_ms) { *(int *)d = PORD_REARMAR_CONSUMO; return pdTRUE; }
     if (!P.abrir_ms || s_t != P.abrir_ms) return 0;
     *(int *)d = PORD_ABRIR;
     return pdTRUE;
 }
 int xQueueSend(QueueHandle_t q, const void *d, TickType_t t)
 {
+    if (q == s_q_resp) { P.resp = ((const prot_resp_t *)d)->rechazo; P.n_resp += ((const prot_resp_t *)d)->medidor; }
     if (q != s_q_med) return 1;
+    if (!strcmp(((const cev_t *)d)->tipo, "consumo_anormal")) { P.n_anormal++; strcpy(P.anormal, ((const cev_t *)d)->extra); }
     const char *x = ((const cev_t *)d)->tipo;
     P.fallas_val += !strcmp(x, "falla_valvula"); P.consumo += !strcmp(x, "consumo_casa_cerrada");
     return 1;
@@ -107,7 +121,10 @@ static bool arranque(bool por_wdt, uint32_t cuelga, uint32_t vuelve, uint32_t ha
     prot_config_t c; prot_config_fabrica(&c);
     c.casa_cerrada = !P.casa_abierta; if (P.p3) c.t_carrera_max_s = (uint32_t)P.p3;
     prot_persistente_t n = nvs_leer();
+    if (P.por_pulso) { c.cisterna_gal_por_cm = 5; s_mcfg.galones_por_pulso = P.por_pulso; }
     prot_iniciar(&s_prot, &c, &n, 0);
+    corte_leer(0);
+    s_cor_gal = 0; s_cor_permitido = false; s_nvs_pend = false;
     int r = setjmp(s_salir);
     if (!r) tarea_proteccion(NULL);
     P.bucle = false; P.motor = false;
@@ -166,6 +183,73 @@ static void reinicio_por_medidas(void)
     arranque(true, 1000, NUNCA, 120000); OK(P.consumo >= 1, "sin aviso de consumo: %d", P.consumo);
 }
 
+/* A-38 · TC-MED-C-tarea: el corte de punta a punta en la tarea de verdad, con la NVS por claves (FR-MED-11/15/16/17) */
+static const char *nvs_de(const char *k) { for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) return P.nvs[i].v; return NULL; }
+static int escrituras(const char *k) { for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) return P.escr[i]; return 0; }
+static void casa(double gal) { planta(3, 0); P.pulsos = true; P.por_pulso = gal; config_modo_recibido(); }
+static void corte_en_la_tarea(void)
+{
+    casa(1);                                                   /* 1 gal por segundo: el 51 llega a los 51 s */
+    OK(!arranque(false, NUNCA, NUNCA, 49900) && !s_prot.corte.bloqueo && P.pos >= 1 && s_prot.corte.modo_recibido, "corta antes de 50 gal, o no llegó el modo");
+    OK(escrituras(NVS_CLAVE_CONSUMO) == 1 && ((const prot_consumo_nvs_t *)nvs_de(NVS_CLAVE_CONSUMO))->modo == 1, "modo_casa_recibido sin guardar");
+    casa(1); arranque(false, NUNCA, NUNCA, 53500);
+    OK(s_prot.corte.bloqueo && s_prot.val.cerrada_por == VCP_CONSUMO && P.motor_ms > 0 && P.n_anormal == 1, "no corta: %d eventos", P.n_anormal);
+    OK(!strcmp(P.anormal, "\"motivo\":\"corte\",\"gal\":51.0,\"ventana_min\":120,\"fuente\":\"medidor\""), "%s", P.anormal);
+    prot_foto_t f; proteccion_foto(&f);
+    OK(f.bloqueo_consumo && !f.solo_persona && f.modo_recibido && f.corte == COR_ACTIVO && f.cerrada_por == VCP_CONSUMO && f.bom_motivo == BMOT_CONSUMO, "la foto del corte");
+    const char *o = strstr(P.orden_nvs, "estado cierre rearme_rem consumo "); OK(o && nvs_de("estado")[2] == VCP_ORDEN && nvs_de("estado")[4] == BMOT_ORDEN, "orden en la NVS: %s", P.orden_nvs);
+    arranque(false, NUNCA, NUNCA, 10000);                      /* reinicio con el cierre a medias: lo termina, y nada reabre */
+    OK(P.pos <= 0 && s_prot.val.estado == VAL_CERRADA && s_prot.corte.bloqueo && s_prot.bom.motivo == BMOT_CONSUMO && P.n_anormal == 1, "tras el reinicio");
+    /* a distancia con la NVS del rearme rota: ocupado y la marca sigue; sana: se borra, y un reinicio no la devuelve */
+    P.pulsos = false; P.rota = NVS_CLAVE_REARME; P.rearme_ms = 5000; arranque(false, NUNCA, NUNCA, 8000);
+    OK(P.n_resp == 1 && P.resp && !strcmp(P.resp, "ocupado") && s_prot.corte.bloqueo, "NVS rota: %s", P.resp ? P.resp : "ok");
+    P.rota = NULL; P.orden_nvs[0] = 0; arranque(false, NUNCA, NUNCA, 8000);
+    OK(P.n_resp == 2 && !P.resp && !s_prot.corte.bloqueo && strstr(P.orden_nvs, "rearme_rem estado cierre rearme_rem consumo "), "rearme: %s, %s", P.resp ? P.resp : "ok", P.orden_nvs);
+    P.rearme_ms = 0; P.motor_ms = 0; arranque(false, NUNCA, NUNCA, 8000);
+    OK(!s_prot.corte.bloqueo && cor_marcas(&s_prot.corte).remoto && P.pos <= 0 && !P.motor_ms && s_prot.bom.estado == BOM_CORTADA, "el rearme no quedó guardado, o movió algo");
+    int e0 = escrituras(NVS_CLAVE_REARME); P.rearme_ms = 5000; arranque(false, NUNCA, NUNCA, 8000); OK(P.resp && !strcmp(P.resp, "estado") && escrituras(NVS_CLAVE_REARME) == e0, "sin marca: %s", P.resp ? P.resp : "ok");
+    /* la ventana sobrevive al reinicio: 30 gal guardados, 18 más no llegan, y 25 más sí (solos, no llegarían) */
+    casa(0.25); arranque(false, NUNCA, NUNCA, 125000);
+    int v1 = escrituras(NVS_CLAVE_VENTANA); OK(v1 >= 2 && v1 <= 4, "ventana escrita %d veces en 2 min", v1);
+    arranque(false, NUNCA, NUNCA, 75000); OK(!s_prot.corte.bloqueo, "corta con menos de 50");
+    arranque(false, NUNCA, NUNCA, 100000); OK(s_prot.corte.bloqueo, "la ventana se perdió al reiniciar");
+    casa(0.25); P.rota = NVS_CLAVE_VENTANA; arranque(false, NUNCA, NUNCA, 210000); OK(s_prot.corte.bloqueo, "sin poder guardar la ventana no corta");
+    casa(0.86); arranque(false, NUNCA, NUNCA, 66000);          /* corta a los 59 s: el guardado de los 60 s espera a que pare el motor */
+    OK(s_prot.corte.bloqueo && P.pos <= 0 && !P.ven_motor && escrituras(NVS_CLAVE_VENTANA) == 2, "la ventana con el motor en marcha: %d, %d", P.ven_motor, escrituras(NVS_CLAVE_VENTANA));
+    /* sin gasto no se escribe la ventana */
+    casa(1); P.pulsos = false; arranque(false, NUNCA, NUNCA, 1800000); OK(escrituras(NVS_CLAVE_VENTANA) <= 1, "ventana escrita %d veces sin gasto", escrituras(NVS_CLAVE_VENTANA));
+    int v0 = escrituras(NVS_CLAVE_VENTANA); for (int i = 0; i < 5; i++) arranque(false, NUNCA, NUNCA, 90000);
+    OK(escrituras(NVS_CLAVE_VENTANA) - v0 <= 5, "sin gasto, más de una escritura de la ventana por arranque: %d", escrituras(NVS_CLAVE_VENTANA) - v0);
+    /* NVS que no escribe nada: cierra y corta igual; al volver, se guarda en ≤ 60 s */
+    casa(1); P.nvs_rota = true; arranque(false, NUNCA, NUNCA, 60000);
+    OK(P.pos <= 0 && s_prot.corte.bloqueo && s_prot.bom.estado == BOM_CORTADA && !P.n_claves, "con la NVS rota");
+    P.nvs_rota = false; int r = setjmp(s_salir); P.bucle = true; P.hasta = s_t + 62000; if (!r) tarea_proteccion(NULL); P.bucle = false;
+    OK(nvs_de(NVS_CLAVE_CONSUMO) && nvs_de(NVS_CLAVE_CONSUMO)[1] == 1 && nvs_de("estado"), "no reintenta guardar el corte");
+    /* un periodo permitido no cuenta; al nodo que se actualiza (sin la clave) le falta el modo y solo avisa */
+    casa(1); int hasta; memset(&s_periodo, 0, sizeof s_periodo); s_t = 0; medidor_permitir(1, &hasta); arranque(false, NUNCA, NUNCA, 110000); OK(!s_prot.corte.bloqueo && !P.n_anormal, "corta en un periodo permitido");
+    memset(&s_periodo, 0, sizeof s_periodo);
+    planta(3, 0); P.pulsos = true; P.por_pulso = 1; arranque(false, NUNCA, NUNCA, 60000);
+    OK(!s_prot.corte.bloqueo && P.pos >= 1 && P.n_anormal == 1 && strstr(P.anormal, "solo_aviso") && s_foto.corte == COR_SIN_MODO, "nodo que se actualiza: %s", P.anormal);
+    /* clave de la marca ilegible: marca puesta y solo en persona */
+    casa(1); P.n_claves = 1; strcpy(P.nvs[0].k, NVS_CLAVE_CONSUMO); P.nvs[0].v[0] = 1;   /* más corta o más larga, aunque lo que trae valga */
+    for (int k = 0; k < 2; k++) {
+        P.n_claves = 1; P.nvs[0].n = k ? 200 : 3; arranque(false, NUNCA, NUNCA, 3000);
+        OK(s_prot.corte.bloqueo && s_prot.corte.solo_persona && s_prot.bom.estado == BOM_CORTADA, "clave dañada %d", k);
+        P.nvs[0].v[0] = 1; P.nvs[0].v[1] = 0;
+    }
+    /* se corta la luz justo después de guardar el rearme: cuenta como hecho, con la marca puesta */
+    casa(1); arranque(false, NUNCA, NUNCA, 60000); P.pulsos = false; P.rota = "estado"; P.rearme_ms = 5000; arranque(false, NUNCA, NUNCA, 8000);
+    OK(((const prot_remoto_nvs_t *)nvs_de(NVS_CLAVE_REARME))->remoto == 1 && nvs_de(NVS_CLAVE_CONSUMO)[1] == 1, "el rearme no se guardó antes que la marca");
+    /* un cierre de la casa pone la cuenta en cero una sola vez */
+    casa(1); s_cerro = true; arranque(false, NUNCA, NUNCA, 60000); OK(s_prot.corte.bloqueo, "casa_cerrada sigue poniendo la cuenta en cero");
+    /* false y true antes de que la tarea lo vea: la cuenta empieza en cero */
+    cfg_t c; cfg_fabrica(&c); s_cerro = false; c.v[CFG_CASA_CERRADA] = 1; config_guardar_y_aplicar(&c); OK(!s_cerro, "repetir true cuenta como cierre");
+    c.v[CFG_CASA_CERRADA] = 0; config_guardar_y_aplicar(&c); OK(!s_cerro, "abrir cuenta como cierre"); c.v[CFG_CASA_CERRADA] = 1; config_guardar_y_aplicar(&c); OK(s_cerro, "se pierde un false → true");
+    s_cfg_nueva = s_cerro = false;
+    prot_config_t pc; prot_config_fabrica(&pc); c.v[CFG_CONSUMO_CORTE_GAL] = 77; c.v[CFG_CONSUMO_CORTE_VENTANA_MIN] = 33; c.v[CFG_CISTERNA_GAL_POR_CM] = 4.5; cfg_a_prot(&c, &pc);
+    OK(pc.corte_gal == 77 && pc.corte_ventana_s == 33 * 60 && pc.cisterna_gal_por_cm == 4.5, "parámetros del corte");
+}
+
 int main(void)
 {
     for (int mudo = 0; mudo < 2; mudo++) {                     /* la tarea de medidas de verdad, tres vueltas, con el bus bien y trabado */
@@ -176,6 +260,7 @@ int main(void)
     s_ciclos = -1;
     int altas = g_wdt_altas;
     reinicio_por_medidas();
+    corte_en_la_tarea();
     OK(g_wdt_altas > altas, "la tarea de protección no está en el watchdog");
     memset(&s_med, 0, sizeof s_med);
     static prot_t p;
