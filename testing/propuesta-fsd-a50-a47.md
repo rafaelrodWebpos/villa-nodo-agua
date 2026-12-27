@@ -20,13 +20,33 @@ Las órdenes que la exigen llevan el mismo campo: `{"accion":"abrir","motivo":"m
 - **FR-ORD-A1** [Must] [derived] (A-47, decisión del propietario 27-dic): el nodo deberá publicar `orden/llave` al conectar y
   cambiarla cada **10 s** de su reloj monótono, haya broker o no. Valen la actual y la anterior (edad máxima: 20 s). En cada
   arranque nace una nueva.
-- **FR-ORD-A2** [Must] [derived]: estas órdenes deberán ejecutarse solo con una `llave` vigente: `valvula/set` `abrir` y
-  `ejercicio`; `bomba/set` `permitir` y `rearmar`; `medidor/set` `permitir_consumo` y `rearmar_consumo`; todo `config/set`;
-  `cmd/ota`. Sin `llave`, con una vencida o con una mal formada: sin efecto y evento `orden_rechazada` con
-  `"motivo":"vieja"`.
-- **FR-ORD-A3** [Must] [derived]: tras aceptar una orden con `llave`, el nodo deberá publicar una nueva e invalidar la usada
-  y la anterior. Así una orden repetida no se ejecuta dos veces.
-- **FR-ORD-A4** [Must] [user]: `cerrar`, `cortar` y `posponer_ejercicio` no deberán rechazarse nunca por la `llave` (ausente,
+- **FR-ORD-A2** [Must] [user] (decisión del propietario, 27-dic 7:02 p. m.: abrir, permitir la bomba y rearmar):
+  `valvula/set` `abrir` y `bomba/set` `permitir` y `rearmar` deberán ejecutarse solo con una `llave` vigente. `cmd/ota` también
+  la exigirá (OTA PR 4). Sin `llave`, con una vencida o mal formada: sin efecto y evento `orden_rechazada` con
+  `"motivo":"vieja"`; `vieja` se suma a la lista de motivos de FR-ORD-01.
+- **FR-ORD-A3** [Must] [derived]: toda orden que llegue con una `llave` vigente la gasta, se ejecute o la rechace después
+  otra regla (`ocupado`, `fuga_activa`…): el nodo publica una nueva e invalida la usada y la anterior. Así una orden repetida
+  no se ejecuta más tarde. Quien manda lee la nueva y repite.
+- **Orden de las comprobaciones con FR-ORD-05 y FR-ORD-06:** primero la `llave`, después el límite. Una orden `vieja` no
+  gasta cupo ni escribe en NVS.
+
+**Por decidir (ampliación propuesta; no está en la decisión del propietario):**
+
+| Orden | Propuesta | Por qué |
+|---|---|---|
+| `valvula/set` `ejercicio` | Pide llave | Mueve la válvula |
+| `medidor/set` `permitir_consumo` y `rearmar_consumo` | Piden llave | Relajan el corte por consumo |
+| `config/set` `casa_cerrada` = `true` | **Pasa siempre** | Aumenta la protección; rechazarla dejaría la casa sin el corte |
+| `config/set` `casa_cerrada` = `false` | Pide llave | La relaja |
+| Los demás `config/set` | Piden llave | Cambian umbrales o sondas; separar subir de bajar por parámetro es fácil de equivocar, y hoy Home Assistant solo manda `casa_cerrada` (comprobarlo al pasarlo al FSD) |
+
+Límite conocido: un `casa_cerrada` = `true` viejo puede llegar después de «Preparar llegada» y volver a activar el modo de casa
+cerrada. Queda del lado seguro y Home Assistant lo corrige en 1 min (FR-MED-18).
+
+**Historial de Home Assistant:** `orden/llave` cambia unas 8 640 veces al día. La entidad que la lee se excluye del historial
+(`recorder: exclude:`) y del registro. Hoy `ha/` no tiene `recorder`; entra en el PR de `ha/`, sumado al que tenga la casa.
+
+- **FR-ORD-A4** [Must] [user]: `cerrar` y `cortar` no deberán rechazarse nunca por la `llave` (ausente,
   vencida o mala).
 - **FR-DIS-A?** [Must] [derived]: Discovery no deberá publicar controles de `abrir`, `permitir` ni `rearmar`: tienen texto
   fijo y no pueden llevar la `llave`. Esas acciones van por guiones de `ha/` y por el Panel Villa, que la leen al momento.
@@ -35,7 +55,7 @@ Las órdenes que la exigen llevan el mismo campo: `{"accion":"abrir","motivo":"m
 |---|---|---|---|---|
 | FR-ORD-A1 | 60 s de reloj simulado; reinicio | 6 llaves distintas; otra al arrancar | Se repite la anterior | host |
 | FR-ORD-A2 | `abrir` con llave de 19 s, de 21 s, sin llave, `"llave":5` | Solo la de 19 s abre; las otras, `orden_rechazada` `vieja` | Movimiento con una llave vencida | host y bench |
-| FR-ORD-A3 | La misma orden dos veces | La segunda, `vieja` | Segundo movimiento | host |
+| FR-ORD-A3 | La misma orden dos veces; `abrir` rechazada `ocupado` y repetida a los 11 s con la misma llave | La segunda, `vieja` | Segundo movimiento; apertura tardía | host |
 | FR-ORD-A4 | `cerrar` y `cortar` sin llave y con llave vencida | Se ejecutan | Cualquier rechazo | host |
 
 **Modos de falla a sumar:** orden retenida por un broker colgado (sale vieja: se rechaza); el que manda tiene una llave
@@ -54,8 +74,24 @@ momento de pulsar, no guardarla.
   llave de producción para todos los nodos; cada nodo deberá rechazar una imagen que no sea de su tipo (`error:imagen`).
 - La cadena de firma se prueba primero en la ES32-A. La imagen de partida se graba por cable, firmada.
 - El nodo de agua baja la imagen de GitHub (sin cambio en §11).
-- **FR-SEC-A4, cambio:** la placa de producción se instala con imagen firmada y **sin quemar eFuses**; Secure Boot v2 y el
-  cifrado de flash se deciden al cerrar el mes de ajuste (regla del 26-dic; decisión del propietario, 27-dic).
+#### FR-SEC-A4 sin quemar eFuses (decisión del propietario, 27-dic; regla del 26-dic)
+
+- **FR-SEC-A4, texto:** la placa de producción deberá instalarse con imagen firmada con la llave del propietario y **sin quemar
+  eFuses**. Secure Boot v2 y el cifrado de flash en modo release se deciden al cerrar el mes de ajuste.
+- **Línea 2566 (§ de seguridad, «Integridad del firmware»):** «En la placa de producción: imagen firmada, verificada al recibirla
+  por OTA; Secure Boot v2 y cifrado de flash, solo si el propietario decide quemarlos al cerrar el mes de ajuste (P14, FR-SEC-A4).»
+- **Párrafo de §22:** «Hay dos variantes de build (P14): **desarrollo/banco** (sin Secure Boot ni cifrado, C-SEC-A3) y
+  **producción** (firmada; sin Secure Boot ni cifrado hasta que el propietario decida quemar los eFuses).»
+- **Filas de prueba** (sustituyen a la de la línea 2637):
+
+| ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
+|---|---|---|---|---|
+| FR-SEC-A4 | Puerta S2: `espefuse summary` y lectura de la imagen de la placa de producción; una OTA sin firma y otra con la llave de banco | eFuses de Secure Boot y cifrado en 0; la imagen verifica con la llave de producción; las dos OTA, `error:firma` | Arrancar una imagen recibida por OTA sin la firma de producción | field (S2) |
+| FR-SEC-A4 (solo si se queman) | Tras el quemado: `espefuse summary`; grabar por USB una imagen sin firmar | Secure Boot v2 y cifrado activos; no arranca | Placa sin protección | field |
+
+**Riesgo que queda hasta cerrar el mes de ajuste:** quien tenga la placa en la mano puede grabar por USB cualquier imagen
+(incluido otro bootloader) y leer la flash sin cifrar, con las claves de Wi-Fi y MQTT. La firma solo protege lo que llega por
+la red.
 
 ### B.2 · Para §11 (confirmar y volver atrás)
 
@@ -76,7 +112,7 @@ momento de pulsar, no guardarla.
 
 ### B.4 · Reglas que el FSD no tiene y que hay que decidir
 
-Ninguna se programa sin decidirla.
+Las tres esperan decisión del propietario (se las lleva el PM). El PR 3 no programa ninguna.
 
 1. **Vuelta atrás con la válvula en movimiento.** El reinicio de los 300 s podría cortar un cierre. Propuesta: esperar a que la
    válvula termine (tope 5 min) y entonces reiniciar. Una sonda mojada no frena la vuelta atrás: los bloqueos se guardan.
