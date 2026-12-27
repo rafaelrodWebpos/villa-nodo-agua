@@ -72,8 +72,8 @@ def main(argv):
         try:
             with open(argv[3], encoding="utf-8") as f:
                 retenidos = json.load(f)
-        except (OSError, ValueError):
-            pass                                              # sin retenidos se decide solo con el registro
+        except (OSError, ValueError):                         # sin retenidos se decide solo con el registro, y se dice
+            print("Aviso: lo leído del broker no se entiende; se decide solo con el registro.")
     with open(argv[0], encoding="utf-8") as f:
         codigo, motivo = decidir(f.read(), float(argv[1]), float(argv[2]), retenidos)
     print(f"sondas quietas: {['PASA', 'NO PASA', 'NO CONCLUYENTE'][codigo]} — {motivo}")
