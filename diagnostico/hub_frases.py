@@ -29,6 +29,8 @@ import socket
 import sys
 import time
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from diagnostico import frases_visibilidad as fv  # noqa: E402
 
@@ -42,6 +44,7 @@ _TEMAS = {s[len("+/+/+/"):] for s in SUSCRIPCIONES} - {"fuga/+"}
 PRUEBA = frozenset(["config/state", "valvula/state", "bateria", "red"] + [f"fuga/{n}" for n in range(1, 9)])
 AVISO_FALTAN_S = 60         # después de esto sin datos completos, se dice en el registro (y cada hora)
 MAX_PENDIENTES = 200        # eventos del arranque que se guardan en disco
+SILENCIO_S = 180            # sin `nivel` (cada 60 s) en este rato no se sabe si lee bien: los 10 min de la 11 empiezan de nuevo
 REPEDIR_S = 60              # tras oír al nodo: ya volvió a publicar sus estados (FR-PUB-06 pide ≤ 5 s)
 _NO_ES_AVERIA = (None, 10, 11)      # fin y avisos de «ya pasó»: no salen sin datos
 
@@ -61,8 +64,10 @@ def partir(topico):
 class Hub:
     """La lógica, sin red: recibe mensajes y relojes, y llama a `publicar(topico, texto)`."""
 
-    def __init__(self, publicar, pared=time.time, mono=time.monotonic, disco=None, repedir=lambda: None):
+    def __init__(self, publicar, pared=time.time, mono=time.monotonic, disco=None, repedir=lambda: None,
+                 espera_buena=fv.LECTURA_AVISO_S):
         self.publicar, self.pared, self.mono, self.disco, self.repedir = publicar, pared, mono, disco, repedir
+        self.espera_buena = espera_buena
         self.nodos = {}             # base → {"estado", "previo", "ultima", "vistos", "por_probar", "avisar"}
         self.guardado = self._leer()
         self.pendientes = self.guardado["pendientes"]       # eventos confirmados al broker y aún sin reflejar
@@ -84,6 +89,10 @@ class Hub:
         if self.conectado and self.listo:       # al volver, el broker puede traer retenidos viejos
             for n in self.nodos.values():
                 _sospechar(n)
+        for n in self.nodos.values():
+            n["oido"] = None
+            if n["previo"]:
+                n["previo"] = {**n["previo"], "lee_desde": None}
         self.conectado = False
         if not self.listo:
             self.fin_arranque = None            # la ventana empieza de nuevo; lo juntado se conserva
@@ -128,7 +137,7 @@ class Hub:
     def _nodo(self, base):
         return self.nodos.setdefault(base, {"estado": fv.vacio(), "previo": None, "ultima": None,
                                             "vistos": set(), "por_probar": False, "avisar": None,
-                                            "rancio": False, "vivo": None})
+                                            "rancio": False, "vivo": None, "oido": None})
 
     def _olvidar(self, base):
         self.nodos.pop(base, None)
@@ -168,8 +177,9 @@ class Hub:
             n["estado"] = fv.aplicar(n["estado"], tema, dato)
             if not (retenido and n["rancio"]):
                 n["vistos"].add(tema)
-            if tema == "nivel" and not retenido and n["vivo"] is None:     # QoS 0: nunca viene de la cola
-                n["vivo"] = self.mono()
+            if tema == "nivel" and not retenido:     # QoS 0: nunca viene de la cola
+                n["oido"] = self.mono()
+                n["vivo"] = n["oido"] if n["vivo"] is None else n["vivo"]
         except Exception as e:                  # un mensaje raro no puede tumbar los avisos
             log(f"mensaje ignorado en {tema}: {type(e).__name__}")
 
@@ -177,7 +187,9 @@ class Hub:
         n = self.nodos.get(base)
         if n is None:
             return
-        salida, previo = fv.evaluar(n["estado"], n["previo"], self.pared(), mono=self.mono())
+        if n["previo"] and (n["oido"] is None or self.mono() - n["oido"] > SILENCIO_S):
+            n["previo"] = {**n["previo"], "lee_desde": None}
+        salida, previo = fv.evaluar(n["estado"], n["previo"], self.pared(), mono=self.mono(), espera_buena=self.espera_buena)
         if n["por_probar"]:
             faltan = PRUEBA - n["vistos"]
             if not faltan:
@@ -234,8 +246,8 @@ class Hub:
 
 
 def _sospechar(n):
-    """Tras arrancar o perder el broker: con una causa puesta, lo visto y lo retenido dejan de ser prueba."""
-    if n["previo"] and n["previo"]["id"] is not None:
+    """Tras arrancar o perder el broker: con una causa puesta o una buena noticia pendiente, lo visto y lo retenido dejan de ser prueba."""
+    if n["previo"] and (n["previo"]["id"] is not None or n["previo"].get("falla_sonada")):
         n.update(por_probar=True, rancio=True, vivo=None, vistos=set())
 
 
@@ -254,6 +266,8 @@ def _sin_buena_noticia(n, salida, previo):
     viejo = n["previo"]
     if salida is None or viejo is None:
         return salida, previo
+    if viejo["id"] is None and salida["id"] != 11 and not salida.get("aviso"):
+        return salida, previo            # sin frase puesta no hay nada que proteger: solo espera la buena noticia (B3)
     # las frases 1, 10, 11 y 13 dicen «agua cerrada»: sin ver la válvula no se pasa a «sigo vigilando» ni a
     # «solo aviso»; la causa nueva sale con la frase de agua cerrada (13 una sonda, 1 dos o más)
     if "valvula/state" not in n["vistos"] and viejo["id"] in (1, 10, 11, 13) and salida["id"] in (2, 12):
@@ -261,11 +275,18 @@ def _sin_buena_noticia(n, salida, previo):
         if sal == anterior["id"]:
             salida = {**anterior, "activas": salida["activas"], "tapadas": salida["tapadas"]}
             previo = {**previo, "id": sal, "abierta": False, "episodio": anterior["episodio"],
-                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde") if k in viejo}}
+                      **{k: viejo[k] for k in ("callada", "sonda_avisada", "sonda", "otra_desde", "avisadas", "falla_sonada", "aviso",
+                                               "bat_sonada", "bat_cierre_sonado",
+                                               "bat_falla_sonada", "diez_sonada",
+                                               "desde_frase", "sonada") if k in viejo}}
             return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo
         x = fv.frases()[sal]
         salida = {**salida, "id": sal, "causa": x["causa"], "frase": x["frase"], "agua_abierta": False, "callada": False}
-        previo = {**previo, "id": sal, "abierta": False, "callada": False}
+        k = "1" if sal == 1 else f"13:{salida['sonda']}" if salida.get("sonda") else None      # la que sonó es esta, no la 2 ni la 12
+        avisadas = fv.anotar(viejo.get("avisadas", {}), k, salida["episodio"]) if k else viejo.get("avisadas", {})
+        salida["avisadas"], salida["falla_sonada"], salida["sonada"] = avisadas, True, salida["episodio"]
+        previo = {**previo, "id": sal, "abierta": False, "callada": False, "avisadas": avisadas, "falla_sonada": True,
+                  "sonada": salida["episodio"]}
     nueva = salida["id"] != viejo["id"] and salida["id"] not in _NO_ES_AVERIA
     mas_grave = nueva and fv._GRAVEDAD.index(salida["id"]) < fv._GRAVEDAD.index(viejo["id"])
     # sin ver la válvula y la casa, «casa abierta» sería solo falta de datos, no una avería nueva
@@ -277,7 +298,9 @@ def _sin_buena_noticia(n, salida, previo):
     anterior = n["ultima"]
     tapadas = list(dict.fromkeys([*viejo["tapadas"], *salida["tapadas"]]))
     cambia_agua = salida["agua_abierta"] != viejo["abierta"] and "valvula/state" not in n["vistos"]
-    if salida["id"] == viejo["id"] and not cambia_agua:
+    # una buena noticia nueva por Telegram (la 11 o `aviso`): solo con todo visto
+    buena = (salida["id"] == 11 or salida.get("aviso")) and not salida["callada"] and salida["episodio"] != viejo["episodio"]
+    if salida["id"] == viejo["id"] and not cambia_agua and not buena:
         salida, previo = {**salida, "tapadas": tapadas}, {**previo, "tapadas": tapadas}
         return (salida if _sin_hora(salida) != _sin_hora(anterior) else None), previo      # `t` cambia cada segundo
     # la frase se queda como estaba; si hay causas nuevas en eventos, se guardan en ella (U18-4)
@@ -285,6 +308,21 @@ def _sin_buena_noticia(n, salida, previo):
     if activas == anterior.get("activas"):
         return None, viejo
     return {**anterior, "activas": activas}, {**viejo, "activas": activas}
+
+
+def comprobar_textos(ruta=None):
+    """Al arrancar: el yaml trae las 13 frases y la buena noticia; si no, el hub no arranca y dice qué falta (B4)."""
+    try:
+        faltan = [str(i) for i in sorted(set(range(1, 14)) - set(fv.frases(ruta)))]
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, yaml.YAMLError) as e:
+        raise SystemExit(f"avisos_texto.yaml no se puede leer ({type(e).__name__}): copiar el de esta versión del repo")
+    try:
+        if not isinstance(fv.buena_noticia(ruta), str):
+            faltan.append("buena_noticia")
+    except (KeyError, TypeError):
+        faltan.append("buena_noticia")
+    if faltan:
+        raise SystemExit(f"avisos_texto.yaml está viejo o incompleto, faltan: {', '.join(faltan)}. Copiar el de esta versión del repo")
 
 
 def avisar_systemd(texto):
@@ -306,6 +344,16 @@ def archivo_estado(entorno):
     return entorno.get("HUB_ESTADO") or (os.path.join(carpeta, "estado.json") if carpeta else None)
 
 
+def espera_buena(entorno):
+    """Segundos sin falla antes de mandar la 11 por Telegram; un valor raro o fuera de 1 min a 1 h no cuenta."""
+    texto = entorno.get("HUB_LECTURA_BUENA_S") or ""
+    if texto.isascii() and texto.isdigit() and 60 <= int(texto) <= 3600:
+        return int(texto)
+    if texto:
+        log(f"HUB_LECTURA_BUENA_S no vale (de 60 a 3600): uso {fv.LECTURA_AVISO_S}")
+    return fv.LECTURA_AVISO_S
+
+
 def cliente_mqtt(hub_publicar_en, entorno):
     """Cliente paho (1.6 o 2.x) con sesión persistente; devuelve (cliente, hub)."""
     import paho.mqtt.client as mqtt
@@ -320,7 +368,7 @@ def cliente_mqtt(hub_publicar_en, entorno):
         c.tls_set(ca_certs=entorno["HUB_MQTT_CA"])
     todo = [(s, 1) for s in SUSCRIPCIONES]
     hub = hub_publicar_en(lambda t, m: c.publish(t, m, qos=1, retain=True), disco=archivo_estado(entorno),
-                          repedir=lambda: c.subscribe(todo))
+                          repedir=lambda: c.subscribe(todo), espera_buena=espera_buena(entorno))
     if not hub.disco:
         log("sin STATE_DIRECTORY: no se guarda nada en disco")
 
@@ -347,6 +395,7 @@ def cliente_mqtt(hub_publicar_en, entorno):
 
 
 def main(entorno=os.environ):
+    comprobar_textos()
     cliente, hub = cliente_mqtt(Hub, entorno)
     host, puerto = entorno.get("HUB_MQTT_HOST") or "127.0.0.1", int(entorno.get("HUB_MQTT_PUERTO") or 1883)
     seguir = [True]

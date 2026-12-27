@@ -975,10 +975,11 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "desde", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "sonada", "bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar", "lector_visto", "declarada",
-                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "once_sono", "otra_desde", "cierre_sonado"})
+                                     "tapadas", "sembrar", "lector_visto", "declarada", "floja", "desde_frase", "sonada",
+                                     "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
+                                     "avisadas", "bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
 
 
@@ -1400,7 +1401,7 @@ class Decisiones22Dic(unittest.TestCase):
         s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "abierta")), p, 160, 200)
         self.assertEqual((s[-1]["id"], s[-1]["callada"]), (1, False))
         s, p = self.corre(estado(CERRADA, sonda(3, "abierta"), sonda(4, "seca")), p, 200, 240)
-        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, False))     # venía de otra frase, no de un fin
+        self.assertEqual((s[-1]["id"], s[-1]["callada"]), (2, True))      # una vez por hora: la 1 no reinicia la hora de la 2
 
     MALA = (CERRADA, sonda(3, "abierta"), sonda(5, "seca"))
 
@@ -1452,7 +1453,7 @@ class Decisiones22Dic(unittest.TestCase):
         for k in range(8):
             s, p = self.corre(mala if k % 2 == 0 else bien, p, 100 + k * 30, 130 + k * 30)
             suenan += [x["id"] for x in s if not x["callada"]]
-        self.assertEqual(suenan, [13, 11])
+        self.assertEqual(suenan, [13])                            # la 11 espera 10 min seguidos (Rafael, 26-dic)
 
     VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
 
@@ -1499,6 +1500,630 @@ class Decisiones22Dic(unittest.TestCase):
         s, _ = self.corre(estado(*base, vis("sin_dato")), p, 30, 120)     # si dura más, sale la 10
         self.assertEqual(s[-1]["id"], 10)
 
+
+class ParpadeoLento(unittest.TestCase):
+    """H-113: una falla que va y viene despacio no llena el teléfono; lo que es noticia sigue sonando."""
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+    CIERRE = (CERRADA, valv("cerrada", "sondas"), VIS)
+    DOS = (sonda(2, "abierta"), sonda(7, "abierta"))
+    BIEN = (sonda(2, "seca"), sonda(7, "seca"))
+
+    def tramos(self, *tramos, previo=None, t=100):
+        """Corre [(estado, segundos)…]; devuelve ([(id, agua_abierta, t) de lo que suena], previo, t)."""
+        suena = []
+        for e, dura in tramos:
+            for t in range(t, t + dura):
+                o, previo = fv.evaluar(e, previo, t)
+                if o and o["id"] and not o["callada"] and o["episodio"] == int(t * 1000):
+                    suena.append((o["id"], o["agua_abierta"], t))
+            t += 1
+        return suena, previo, t
+
+    def test_ninguna_pareja_suena_mas_de_unas_pocas_veces_por_hora(self):
+        ref = ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})
+        lec = ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})
+        una = (sonda(2, "abierta"), sonda(7, "seca"))
+        parejas = {
+            "1 y 11": ((*self.CIERRE, *self.DOS), (*self.CIERRE, *self.BIEN)),
+            "3 y 11": ((*self.CIERRE, *self.BIEN, ref), (*self.CIERRE, *self.BIEN)),
+            "5 y 11": ((*self.CIERRE, *self.BIEN, lec), (*self.CIERRE, *self.BIEN)),
+            "3 y 5": ((*self.CIERRE, *self.BIEN, ref), (*self.CIERRE, *self.BIEN, lec)),
+            "1 y 13": ((*self.CIERRE, *self.DOS), (*self.CIERRE, *una)),
+            "1 y fin, cerrada por orden": ((CERRADA, valv("cerrada", "orden"), *self.DOS), (CERRADA, valv("cerrada", "orden"), *self.BIEN)),
+            "1 y fin, abierta con la palanca": ((CERRADA, valv("abierta", "ninguno"), *self.DOS), (CERRADA, valv("abierta", "ninguno"), *self.BIEN)),
+            "1 y 2, abierta con la palanca": ((CERRADA, valv("abierta", "ninguno"), *self.DOS), (CERRADA, valv("abierta", "ninguno"), *una)),
+            "1 y 2, válvula trabada": ((CERRADA, valv("falla", "sondas"), *self.DOS), (CERRADA, valv("falla", "sondas"), *una)),
+            "12 y 2": ((ABIERTA, *self.DOS), (ABIERTA, *una)),
+            "12 y fin": ((ABIERTA, *self.DOS), (ABIERTA, *self.BIEN)),
+            "4 y fin": ((ABIERTA, *self.BIEN, ref), (ABIERTA, *self.BIEN, self.VIS)),
+            "9 y fin": ((ABIERTA, ("nivel_invalido", {"v": True})), (ABIERTA, ("nivel_invalido", {"v": False}))),
+        }
+        for nombre, (mal, bien) in parejas.items():
+            for a, b in ((15, 20), (30, 30), (30, 90), (300, 300)):
+                with self.subTest(nombre, mal=a, bien=b):
+                    suena, _, _ = self.tramos(*[(estado(*mal), a), (estado(*bien), b)] * (3 * 3600 // (a + b)))
+                    self.assertTrue(suena)
+                    for t0 in {t for _, _, t in suena}:
+                        self.assertLessEqual(sum(t0 <= t < t0 + 3600 for _, _, t in suena), 4, suena)
+
+    def test_tres_causas_que_se_turnan_tampoco_llenan_el_telefono(self):
+        ref = ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})
+        for valvula in (valv("cerrada", "sondas"), valv("cerrada", "orden"), valv("abierta", "ninguno"), valv("falla", "sondas")):
+            base = (CERRADA, valvula, self.VIS)
+            vuelta = [estado(*base, *self.DOS), estado(*base, sonda(2, "abierta"), sonda(7, "seca")), estado(*base, *self.BIEN, ref),
+                      estado(*base, *self.BIEN)]
+            suena, _, _ = self.tramos(*[(e, 30) for e in vuelta] * 90)
+            for i in {(i, ab) for i, ab, _ in suena}:             # cada frase, dos veces por hora como mucho
+                ts = [t for *x, t in suena if tuple(x) == i]
+                self.assertLessEqual(max(sum(a <= b < a + 3600 for b in ts) for a in ts), 2, (valvula, i))
+
+    def test_dos_sondas_flojas_que_se_turnan(self):
+        a, b, nada = (estado(ABIERTA, sonda(2, x), sonda(7, y)) for x, y in (("abierta", "seca"), ("seca", "abierta"), ("seca", "seca")))
+        suena, _, _ = self.tramos(*[(a, 30), (nada, 30), (b, 30), (nada, 30)] * 29)
+        self.assertEqual([i for i, _, _ in suena], [2, 2])        # una vez por cada sonda
+
+    def test_dos_sondas_que_se_turnan_sin_pausa_y_una_tercera_nueva_si_suena(self):
+        def una(n):
+            return estado(ABIERTA, *(sonda(i, "abierta" if i == n else "seca") for i in (2, 5, 7)))
+        nada = una(0)
+        ida = [(una(2), 30), (nada, 30), (una(7), 30), (nada, 30)]
+        suena, p, t = self.tramos(*ida, *[(una(2), 30), (una(7), 30)] * 25)
+        self.assertEqual([i for i, _, _ in suena], [2, 2])
+        suena, _, _ = self.tramos((una(2), 30), (una(5), 30), previo=p, t=t)
+        self.assertEqual([i for i, _, _ in suena], [2])
+
+    def test_callada_que_se_queda_suena_al_cumplirse_la_hora(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        suena, _, _ = self.tramos((mal, 30), (bien, 30), (mal, 4000))
+        self.assertEqual([i for i, _, _ in suena], [1, 1])
+        self.assertEqual(suena[1][2] - suena[0][2], 3600)
+
+    def test_un_cierre_nuevo_suena_aunque_no_haya_pasado_la_hora(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        reabrio = estado(CERRADA, valv("abierta", "ninguno"), self.VIS, *self.BIEN)
+        suena, _, _ = self.tramos((mal, 30), (bien, 30), (mal, 30), (bien, 30), (reabrio, 60), (mal, 30), (bien, 30))
+        self.assertEqual([i for i, _, _ in suena], [1, 1])
+
+    def test_una_mas_grave_suena_y_despues_la_menor_espera_su_hora(self):
+        una = estado(ABIERTA, sonda(2, "abierta"), sonda(7, "seca"))
+        suena, _, _ = self.tramos((una, 30), (estado(ABIERTA, *self.DOS), 30), (una, 30))
+        self.assertEqual([i for i, _, _ in suena], [2, 12])
+
+    def test_como_mucho_una_vez_en_la_hora_aunque_suene_una_mas_grave(self):
+        ref = estado(*self.CIERRE, *self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True}))
+        una = estado(*self.CIERRE, sonda(2, "abierta"), sonda(7, "seca"))
+        suena, _, _ = self.tramos((ref, 30), (una, 30), (ref, 30), (estado(*self.CIERRE, *self.DOS), 30), (ref, 30))
+        self.assertEqual([i for i, _, _ in suena], [3, 13, 1])
+
+    def test_despues_de_la_fuga_todo_vuelve_a_ser_noticia(self):
+        dos = estado(ABIERTA, *self.DOS)
+        fuga = estado(ABIERTA, valv("cerrada", "fuga", bloqueo_fuga=True), *self.DOS)
+        self.assertEqual([i for i, _, _ in self.tramos((dos, 30), (fuga, 30), (dos, 30))[0]], [12, 7, 12])
+
+    def test_otro_cierre_sin_causa_conocida_suena(self):
+        cierre, abierta = estado(CERRADA, valv("cerrada", "otra")), estado(CERRADA, valv("abierta", "ninguno"))
+        self.assertEqual([i for i, _, _ in self.tramos((cierre, 30), (abierta, 30), (cierre, 30))[0]], [10, 10])
+
+    def test_la_fuga_nunca_se_calla_y_lo_de_despues_es_noticia(self):
+        mal = estado(*self.CIERRE, *self.DOS)
+        fuga = estado(CERRADA, valv("cerrada", "fuga", bloqueo_fuga=True), self.VIS, *self.DOS)
+        suena, _, _ = self.tramos((mal, 30), (fuga, 30), (mal, 30), (fuga, 30))
+        self.assertEqual([i for i, _, _ in suena], [1, 7, 1, 7])
+
+    def test_agua_abierta_suena_si_no_es_lo_ultimo_que_oyo_el_dueno(self):
+        cerrada, trabada = estado(*self.CIERRE, *self.DOS), estado(CERRADA, valv("falla", "sondas"), self.VIS, *self.DOS)
+        suena, _, _ = self.tramos((trabada, 30), (cerrada, 30), (trabada, 30))
+        self.assertEqual([(i, ab) for i, ab, _ in suena], [(1, True), (1, False), (1, True)])
+
+    def test_un_reinicio_del_hub_no_olvida_lo_que_sono(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        _, p, t = self.tramos((mal, 30), (bien, 30))
+        retenido = json.loads(json.dumps(fv._salida(p, p["activas"], TABLA, t)))
+        suena, _, _ = self.tramos((mal, 60), (bien, 60), previo=fv.previo_desde_retenido(retenido), t=t)
+        self.assertEqual(suena, [])
+
+    def test_un_retenido_sin_avisadas_o_roto_suena(self):
+        for malo in (None, [], "x", {"1": "ayer"}, {"zz": [5]}, {"1": [True]}, {"1": []}, {"1": 5},
+                     {"99": [5]}, {"1": [10 ** 15]}, {"1": [1, 2, 3]}):
+            p = fv.previo_desde_retenido({"id": None, "episodio": 50_000, "cierre_sonado": True, "avisadas": malo})
+            suena, _, _ = self.tramos((estado(*self.CIERRE, *self.DOS), 30), previo=p)
+            self.assertEqual([i for i, _, _ in suena], [1], malo)
+
+    def test_si_el_reloj_retrocede_suena(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        _, p, _ = self.tramos((mal, 30), (bien, 30), t=9000)
+        o = None
+        for m in range(30):                                       # la hora de pared salta 2 h atrás; el reloj de la ventana, no
+            x, p = fv.evaluar(mal, p, 1800 + m, mono=9100 + m)
+            o = x or o
+        self.assertEqual((o["id"], o["callada"]), (1, False))
+
+
+class LecturaBuena(unittest.TestCase):
+    """Rafael, 26-dic: «ya puedo leer las sondas» va al teléfono tras 10 min seguidos sin falla, una vez por hora como mucho."""
+    tramos = ParpadeoLento.tramos
+    MAL = estado(*ParpadeoLento.CIERRE, *ParpadeoLento.DOS)
+    BIEN = estado(*ParpadeoLento.CIERRE, *ParpadeoLento.BIEN)
+
+    def ids(self, *tramos, **k):
+        suena, p, t = self.tramos(*tramos, **k)
+        return [i for i, _, _ in suena], suena, p, t
+
+    def test_sale_a_los_10_min_justos_y_la_tablet_la_ve_antes(self):
+        _, p, t = self.tramos((self.MAL, 30))
+        tablet = suena = None
+        for s in range(700):
+            o, p = fv.evaluar(self.BIEN, p, t + s)
+            if o and o["id"] == 11:
+                tablet = s if tablet is None else tablet
+                suena = s if not o["callada"] else suena
+        self.assertEqual((tablet, suena), (fv.LECTURA_S, fv.LECTURA_AVISO_S))
+
+    def test_30_s_y_30_s_durante_3_h(self):
+        ids, suena, _, _ = self.ids(*[(self.MAL, 30), (self.BIEN, 30)] * 180)
+        self.assertEqual(ids, [1, 1, 1])
+        self.assertGreaterEqual(min(b[2] - a[2] for a, b in zip(suena, suena[1:])), 3600)
+
+    def test_vuelve_a_los_9_min_50_s_y_la_cuenta_empieza_de_cero(self):
+        ids, suena, _, _ = self.ids((self.MAL, 30), (self.BIEN, 590), (self.MAL, 30), (self.BIEN, 595), (self.BIEN, 100))
+        self.assertEqual(ids, [1, 11])
+        self.assertEqual(suena[1][2], 100 + 30 + 590 + 30 + 600)
+
+    def test_un_parpadeo_de_1_s_tambien_empieza_la_cuenta_de_cero(self):
+        ids, _, _, _ = self.ids((self.MAL, 30), (self.BIEN, 590), (self.MAL, 1), (self.BIEN, 595))
+        self.assertEqual(ids, [1])
+
+    def test_vuelve_a_los_10_min_10_s_y_se_queda_suena_enseguida(self):
+        ids, suena, _, _ = self.ids((self.MAL, 30), (self.BIEN, 610), (self.MAL, 1200))
+        self.assertEqual(ids, [1, 11, 1])
+        self.assertLess(suena[2][2] - (100 + 30 + 610), 60)
+
+    def test_tras_la_11_tambien_suena_una_sola_sonda(self):
+        una = estado(*ParpadeoLento.CIERRE, sonda(2, "abierta"), sonda(7, "seca"))
+        self.assertEqual(self.ids((una, 30), (self.BIEN, 610), (una, 100))[0], [13, 11, 13])
+
+    def test_el_peor_ritmo_vuelve_justo_pasados_los_10_min_durante_3_h(self):
+        for mal, bien in ((13, 601), (15, 610), (30, 610), (60, 605)):
+            with self.subTest(mal=mal, bien=bien):
+                ids, suena, _, _ = self.ids(*[(self.MAL, mal), (self.BIEN, bien)] * (3 * 3600 // (mal + bien)))
+                ts = [t for *_, t in suena]
+                self.assertLessEqual(max(sum(a <= b < a + 3600 for b in ts) for a in ts), 4, suena)
+                onces = [t for i, _, t in suena if i == 11]
+                self.assertGreaterEqual(min(b - a for a, b in zip(onces, onces[1:])), 3600)
+
+    def test_la_11_que_espera_la_hora_sale_al_cumplirse(self):
+        ids, suena, _, _ = self.ids((self.MAL, 30), (self.BIEN, 610), (self.MAL, 30), (self.BIEN, 4000))
+        self.assertEqual(ids, [1, 11, 1, 11])
+        self.assertEqual(suena[3][2] - suena[1][2], 3600)
+
+    def test_no_se_repite_si_nada_sono_despues(self):
+        self.assertEqual(self.ids((self.MAL, 30), (self.BIEN, 9000))[0], [1, 11])
+
+    def test_reinicio_del_hub_a_mitad_de_los_10_min_empieza_de_cero_y_sale(self):
+        _, _, p, t = self.ids((self.MAL, 30), (self.BIEN, 300))
+        retenido = json.loads(json.dumps(fv._salida(p, p["activas"], TABLA, t)))
+        ids, suena, _, _ = self.ids((self.BIEN, 700), previo=fv.previo_desde_retenido(retenido), t=t)
+        self.assertEqual((ids, suena[0][2] - t), ([11], 600))
+
+    def test_el_reloj_que_retrocede_o_salta_no_cambia_los_10_min(self):
+        for salto in (-7200, 7200):
+            _, _, p, t = self.ids((self.MAL, 30), (self.BIEN, 300), t=9000)
+            suena = []
+            for s in range(700):
+                o, p = fv.evaluar(self.BIEN, p, t + s + salto, mono=t + s)
+                suena += [s] if o and o["id"] == 11 and not o["callada"] else []
+            self.assertEqual(suena, [300], salto)
+
+    def test_una_fuga_a_mitad_suena_y_la_cuenta_empieza_de_nuevo(self):
+        fuga = estado(CERRADA, valv("cerrada", "fuga", bloqueo_fuga=True), ParpadeoLento.VIS, *ParpadeoLento.BIEN)
+        ids, suena, _, _ = self.ids((self.MAL, 30), (self.BIEN, 300), (fuga, 400), (self.BIEN, 590))
+        self.assertEqual([i for i in ids if i != 11 or suena[-1][2] >= 100 + 30 + 300 + 400 + 600], [1, 7])
+
+    def test_la_fuga_no_borra_la_hora_de_la_11(self):
+        fuga = estado(CERRADA, valv("cerrada", "sondas", bloqueo_fuga=True), ParpadeoLento.VIS, *ParpadeoLento.BIEN)
+        ids, suena, _, _ = self.ids((self.MAL, 30), (self.BIEN, 610), (fuga, 30), (self.BIEN, 4000))
+        self.assertEqual(ids, [1, 11, 7, 11])
+        self.assertEqual(suena[3][2] - suena[1][2], 3600)
+
+    def test_un_cierre_por_una_falla_muy_corta_no_se_queda_callado(self):
+        """La falla dura 6 s: no llega a tener frase y la 11 es el único aviso de que el agua se cerró."""
+        ids, suena, _, _ = self.ids((self.MAL, 6), (self.BIEN, 100))
+        self.assertEqual(ids, [11])
+        self.assertLess(suena[0][2] - 100, 60)
+
+    def test_la_espera_se_puede_ajustar(self):
+        _, p, t = self.tramos((self.MAL, 30))
+        suena = []
+        for s in range(400):
+            o, p = fv.evaluar(self.BIEN, p, t + s, espera_buena=120)
+            suena += [s] if o and o["id"] == 11 and not o["callada"] else []
+        self.assertEqual(suena, [120])
+
+
+class SondasLeenBien(unittest.TestCase):
+    """«Las sondas de agua ya se leen bien.»: la falla sonó en el teléfono y termina sin que aplique la 11 (Rafael, 26-dic)."""
+    ABIERTA = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+    ORDEN = (CERRADA, valv("cerrada", "orden"), ParpadeoLento.VIS)
+    DOS, BIEN = ParpadeoLento.DOS, ParpadeoLento.BIEN
+    FUGA = (CERRADA, valv("cerrada", "fuga", bloqueo_fuga=True), ParpadeoLento.VIS)
+
+    def oye(self, *tramos, previo=None, t=100, **k):
+        """Lo que oye el teléfono, como lo reenvía HA: [(id o "bien", segundo)]."""
+        p, oido, ult = previo, [], None
+        for est, dura in tramos:
+            for _ in range(dura):
+                o, p = fv.evaluar(est, p, t, **k)
+                if o and (o["frase"] or o["aviso"]) and not o["callada"] and o["episodio"] != ult:
+                    ult = o["episodio"]
+                    self.assertFalse(o["frase"] and o["aviso"])
+                    oido.append((o["id"] or "bien", t))
+                t += 1
+        self.p, self.t = p, t
+        return oido
+
+    def test_casa_abierta_y_agua_cerrada_por_una_orden(self):
+        for casa, falla in ((self.ABIERTA, 12), (self.ORDEN, 1)):
+            oido = self.oye((estado(*casa, *self.DOS), 30), (estado(*casa, *self.BIEN), 9000))
+            self.assertEqual([i for i, _ in oido], [falla, "bien"])
+            self.assertEqual(oido[1][1], 100 + 30 + 600)
+
+    def test_en_la_tablet_el_episodio_termina_como_siempre(self):
+        self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN), 599))
+        o, _ = fv.evaluar(estado(*self.ABIERTA, *self.BIEN), self.p, self.t + 1)
+        self.assertEqual((o["id"], o["frase"], o["aviso"], o["callada"]), (None, "", "Las sondas de agua ya se leen bien.", False))
+
+    def test_una_falla_que_nunca_sono_no_da_buena_noticia(self):
+        self.assertEqual(self.oye((estado(*self.ABIERTA, *self.DOS), 8), (estado(*self.ABIERTA, *self.BIEN), 5000)), [])
+        self.assertEqual(self.oye((estado(*self.ABIERTA, *self.BIEN), 5000)), [])
+
+    def test_solo_el_nivel_de_la_cisterna_no_habla_de_las_sondas(self):
+        oido = self.oye((estado(*self.ABIERTA, *self.BIEN, ("nivel_invalido", {"v": True})), 30), (estado(*self.ABIERTA, *self.BIEN), 5000))
+        self.assertEqual([i for i, _ in oido], [9])
+
+    def test_una_fuga_durante_la_espera(self):
+        bien = estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (bien, 300), (estado(*self.FUGA, *self.BIEN), 5000), (bien, 700))
+        self.assertEqual([i for i, _ in oido], [12, 7, "bien"])
+        self.assertEqual(oido[2][1], 100 + 30 + 300 + 5000 + 600)
+
+    def test_nunca_con_bateria_critica_u_otra_falla_activa(self):
+        otras = ((("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"})), (("nivel_invalido", {"v": True}),),
+                 (sonda(5, "corto"),), (("visibilidad", {"vref": "falla", "lector": "ok", "ciego": False}),),
+                 (("visibilidad", {"vref": "ok", "lector": "falla", "ciego": False}),),
+                 (("visibilidad", {"vref": "sin_dato", "lector": "sin_dato", "ciego": False}),))
+        for otra in otras:
+            with self.subTest(otra=otra):
+                oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN, *otra), 5000))
+                self.assertNotIn("bien", [i for i, _ in oido])
+
+    def test_de_casa_abierta_a_cerrada_por_las_sondas_durante_la_espera(self):
+        cierre = estado(*ParpadeoLento.CIERRE, *self.BIEN)
+        for falla in (0, 30):
+            oido = self.oye((estado(*self.ABIERTA, *self.DOS), 30), (estado(*self.ABIERTA, *self.BIEN), 300),
+                            *([(estado(*ParpadeoLento.CIERRE, *self.DOS), falla)] if falla else []), (cierre, 9000))
+            self.assertEqual([i for i, _ in oido], [12, 1, 11] if falla else [12, 11])
+
+    def test_de_cerrada_por_las_sondas_a_abierta_durante_la_espera(self):
+        mal, cierre = estado(*ParpadeoLento.CIERRE, *self.DOS), estado(*ParpadeoLento.CIERRE, *self.BIEN)
+        for antes, espera in ((300, ["bien"]), (700, [11])):
+            oido = self.oye((mal, 30), (cierre, antes), (estado(*self.ABIERTA, *self.BIEN), 9000))
+            self.assertEqual([i for i, _ in oido], [1, *espera])
+
+    def test_30_s_y_30_s_y_el_peor_ritmo_con_la_casa_abierta_durante_3_h(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        self.assertEqual([i for i, _ in self.oye(*[(mal, 30), (bien, 30)] * 180)], [12] * 3)
+        for m, b in ((13, 601), (30, 610)):
+            ts = [t for _, t in self.oye(*[(mal, m), (bien, b)] * (10800 // (m + b)))]
+            self.assertLessEqual(max(sum(a <= x < a + 3600 for x in ts) for a in ts), 4)
+
+    def test_tras_la_buena_noticia_la_falla_vuelve_a_sonar(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((mal, 30), (bien, 610), (mal, 1200))
+        self.assertEqual([i for i, _ in oido], [12, "bien", 12])
+        self.assertLess(oido[2][1] - (100 + 30 + 610), 60)
+
+    def test_un_reinicio_del_hub_no_la_pierde_ni_la_repite(self):
+        mal, bien = estado(*self.ABIERTA, *self.DOS), estado(*self.ABIERTA, *self.BIEN)
+        self.oye((mal, 30), (bien, 300))
+        for espera in (["bien"], []):                             # a mitad de la espera; y cuando ya salió
+            ret = json.loads(json.dumps(fv._salida(self.p, self.p["activas"], TABLA, self.t)))
+            self.assertEqual([i for i, _ in self.oye((bien, 5000), previo=fv.previo_desde_retenido(ret), t=self.t)], espera)
+
+    def test_el_texto_no_dice_como_esta_el_agua(self):
+        t = fv.buena_noticia()
+        self.assertNotRegex(t, r"(?i)abiert|cerrad|cierr|abr|\d|_|\{")
+        self.assertTrue(t.endswith(".") and t.count(".") == 1 and len(t) <= 260)
+
+
+class Revision276(unittest.TestCase):
+    """Los hallazgos de la revisión independiente del #276 (26-dic)."""
+    DOS, BIEN, CIERRE = ParpadeoLento.DOS, ParpadeoLento.BIEN, ParpadeoLento.CIERRE
+    ABIERTA = (CERRADA, valv("abierta", "ninguno"), ParpadeoLento.VIS)
+
+    def causas_de_cierre(self):
+        return {1: (self.DOS, ParpadeoLento.VIS),
+                3: (self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})),
+                5: (self.BIEN, ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})),
+                13: ((sonda(2, "abierta"), sonda(7, "seca")), ParpadeoLento.VIS)}
+
+    def test_A1_un_cierre_nuevo_suena_aunque_la_valvula_tarde_en_cerrar(self):
+        for fila, (sondas, vis) in self.causas_de_cierre().items():
+            for tarda in (8, 20, 30):
+                with self.subTest(fila=fila, tarda=tarda):
+                    cerrado = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                    bien = estado(*self.ABIERTA, *self.BIEN)
+                    self.oye((cerrado, 60), (bien, 300))
+                    oido = self.oye((estado(CERRADA, valv("cerrando", "sondas"), vis, *sondas), tarda), (cerrado, 120),
+                                    previo=self.p, t=self.t)
+                    self.assertTrue([x for x in oido if not x[2] and x[1] <= self.t - 120 + 20], oido)
+
+    def oye(self, *tramos, previo=None, t=100):
+        p, oido, ult = previo, [], None
+        for est, dura in tramos:
+            for _ in range(dura):
+                o, p = fv.evaluar(est, p, t)
+                if o and (o["frase"] or o.get("aviso")) and not o["callada"] and o["episodio"] != ult:
+                    ult = o["episodio"]
+                    oido.append((o["id"] or "bien", t, o["agua_abierta"]))
+                t += 1
+        self.p, self.t = p, t
+        return oido
+
+    def causas_de_cierre(self):
+        return {1: (self.DOS, ParpadeoLento.VIS),
+                3: (self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})),
+                5: (self.BIEN, ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})),
+                13: ((sonda(2, "abierta"), sonda(7, "seca")), ParpadeoLento.VIS)}
+
+    def test_A1_un_cierre_nuevo_suena_aunque_la_valvula_tarde_en_cerrar(self):
+        for fila, (sondas, vis) in self.causas_de_cierre().items():
+            for tarda in (8, 20, 30):
+                with self.subTest(fila=fila, tarda=tarda):
+                    cerrado = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                    bien = estado(*self.ABIERTA, *self.BIEN)
+                    self.oye((cerrado, 60), (bien, 300))
+                    oido = self.oye((estado(CERRADA, valv("cerrando", "sondas"), vis, *sondas), tarda), (cerrado, 120),
+                                    previo=self.p, t=self.t)
+                    self.assertTrue([x for x in oido if not x[2] and x[1] <= self.t - 120 + 20], oido)
+
+    def test_una_vez_por_hora_es_estricta_aunque_suene_una_mas_grave(self):
+        abierta = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+        dos, una = estado(*abierta, *self.DOS), estado(*abierta, sonda(2, "abierta"), sonda(7, "seca"))
+        bien = estado(*abierta, *self.BIEN)
+        oido = self.oye((una, 30), (dos, 30), (una, 30), (bien, 30), (dos, 30), (una, 30))
+        self.assertEqual([i for i, *_ in oido], [2, 12], oido)
+
+    def test_A2_la_bateria_critica_con_una_falla_que_parpadea(self):
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        mal, bien = estado(*self.ABIERTA, *bat, *self.DOS), estado(*self.ABIERTA, *bat, *self.BIEN)
+        oido = self.oye(*[(mal, 30), (bien, 30)] * 60)
+        self.assertLessEqual(len(oido), 2, oido)
+        sana = estado(*self.ABIERTA, *self.BIEN)
+        oido = self.oye((sana, 120), (bien, 120), previo=self.p, t=self.t)        # crítica otra vez: nunca se calla
+        self.assertEqual([i for i, *_ in oido], [8])
+
+    def test_A2_un_cierre_nuevo_por_bateria_suena(self):
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        oido = self.oye((estado(*self.ABIERTA, *self.BIEN, *bat), 100),
+                        (estado(CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN, *bat), 100))
+        self.assertEqual([i for i, *_ in oido], [8, 8])
+
+
+    def test_A2_la_bateria_no_borra_la_memoria_de_las_otras(self):
+        abierta = (("config/state", {"casa_cerrada": False}), valv("abierta", "ninguno"), ParpadeoLento.VIS)
+        bat = (("bateria", {"estado": "critica"}), ("red", {"estado": "ausente"}))
+        dos = estado(*abierta, *self.DOS)
+        oido = self.oye((dos, 30), (estado(*abierta, *self.BIEN, *bat), 30), (dos, 30))     # la 12, la 8 y otra vez la 12
+        self.assertEqual([i for i, *_ in oido], [12, 8], oido)
+
+    def test_M1_una_sonda_que_parpadea_rapido_y_descansa(self):
+        mal, bien = estado(*self.ABIERTA, sonda(2, "abierta"), sonda(7, "seca")), estado(*self.ABIERTA, *self.BIEN)
+        for pausa in (13, 20, 60):
+            with self.subTest(pausa=pausa):
+                ciclo = [(mal, 5), (bien, 5)] * 6 + [(bien, pausa)]
+                oido = self.oye(*ciclo * (3600 // (60 + pausa)))
+                self.assertLessEqual(sum(i == 2 for i, *_ in oido), 1, oido[:10])
+
+    def test_B1_la_hora_desde_no_cambia_porque_suene_mas_tarde(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        self.oye((mal, 30))
+        p, t, vistos = self.p, self.t, {}
+        for k in range(700):
+            o, p = fv.evaluar(bien, p, t + k)
+            if o and o["id"] == 11:
+                vistos.setdefault(o["callada"], o["desde"])
+        self.assertEqual(set(vistos), {True, False})
+        self.assertEqual(vistos[True], vistos[False])
+        self.assertEqual(vistos[True], (t + fv.LECTURA_S) * 1000)
+
+
+    def test_la_10_tambien_tiene_limite(self):
+        causa = estado(*self.ABIERTA[:1], valv("cerrada", "sondas"), ParpadeoLento.VIS, *self.DOS)
+        muda = estado(CERRADA, valv("cerrada", "sondas"), ("visibilidad", {"vref": "sin_dato", "lector": "sin_dato", "ciego": False}), *self.BIEN)
+        oido = self.oye((causa, 30), *[(muda, 120), (causa, 30)] * 5)
+        self.assertEqual([i for i, *_ in oido].count(10), 1, oido)
+
+    def test_la_buena_noticia_limpia_la_sonda_floja(self):
+        una = estado(*self.ABIERTA, sonda(2, "abierta"), sonda(7, "seca"))
+        oido = self.oye((una, 30), (estado(*self.ABIERTA, *self.BIEN), 700), (una, 30))
+        self.assertEqual([i for i, *_ in oido], [2, "bien", 2], oido)
+
+    def test_cada_falla_de_sondas_que_sono_tiene_su_buena_noticia(self):
+        casa_abierta = ("config/state", {"casa_cerrada": False})
+        lector = ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})
+        una = (sonda(2, "abierta"), sonda(7, "seca"))
+        casos = {2: estado(*self.ABIERTA, *una), 13: estado(CERRADA, valv("cerrada", "sondas"), ParpadeoLento.VIS, *una),
+                 5: estado(CERRADA, valv("cerrada", "sondas"), lector, *self.BIEN),
+                 6: estado(casa_abierta, valv("abierta", "ninguno"), ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": False}), *self.BIEN)}
+        for fila, falla in casos.items():
+            with self.subTest(fila=fila):
+                oido = self.oye((falla, 30), (estado(*self.ABIERTA, *self.BIEN), 700))
+                self.assertEqual([i for i, *_ in oido], [fila, "bien"], oido)
+
+    def test_la_11_no_se_repite_si_el_telefono_no_oyo_otra_cosa(self):
+        ms = 10_000_000
+        self.assertFalse(fv._toca_la_11({"avisadas": {"11": [ms - 3_700_000]}}, ms))
+        self.assertTrue(fv._toca_la_11({"avisadas": {"11": [ms - 3_700_000], "2:3": [ms - 60_000]}}, ms))
+
+    def test_el_agua_otra_vez_abierta_es_noticia_si_lo_ultimo_fue_cerrada(self):
+        for fila, campo in ((3, "vref"), (5, "lector")):
+            with self.subTest(fila=fila):
+                vis = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False, campo: "falla"})
+                abierta, cerrada = [estado(CERRADA, valv(v, por), vis, *self.BIEN) for v, por in (("abierta", "ninguno"), ("cerrada", "orden"))]
+                oido = self.oye((abierta, 30), (cerrada, 30), (abierta, 30))
+                self.assertEqual([(i, a) for i, _, a in oido], [(fila, True), (fila, False), (fila, True)])
+
+    def ochos(self, *tramos, **k):
+        t0 = k.get("t", 100)
+        return [t - t0 for i, t, _ in self.oye(*tramos, **k) if i == 8]
+
+    def luz(self, hay, *mas):
+        return estado(*(mas or (*self.ABIERTA, *self.BIEN)), ("bateria", {"estado": "critica"}),
+                      ("red", {"estado": "presente" if hay else "ausente"}))
+
+    def test_corte_nuevo_pasada_la_hora_suena_enseguida(self):
+        self.assertEqual(self.ochos((self.luz(False), 60), (self.luz(True), 3700), (self.luz(False), 60)), [12, 3772])
+
+    def test_corte_nuevo_dentro_de_la_hora_suena_al_cumplirse_si_sigue_el_riesgo(self):
+        dentro = ((self.luz(False), 60), (self.luz(True), 540), (self.luz(False), 3600))
+        self.assertEqual(self.ochos(*dentro), [12, 3612])
+        volvio = ((self.luz(False), 60), (self.luz(True), 540), (self.luz(False), 600), (self.luz(True), 3600))
+        self.assertEqual(self.ochos(*volvio), [12])
+
+    def test_luz_que_va_y_viene_cada_minuto_una_por_hora(self):
+        oido = self.ochos(*[(self.luz(False), 60), (self.luz(True), 60)] * 90)
+        self.assertEqual(len([t for t in oido if t < 3600]), 1, oido)
+        self.assertEqual(len(oido), 3, oido)
+        self.assertTrue(all(b - a >= 3600 for a, b in zip(oido, oido[1:])), oido)
+
+    def test_un_cierre_por_bateria_dentro_de_la_hora_suena(self):
+        cerrado = self.luz(False, CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN)
+        self.assertEqual(self.ochos((self.luz(False), 60), (self.luz(True), 540), (cerrado, 60)), [12, 612])
+
+    def test_un_corte_nuevo_con_la_8_puesta_tambien_suena(self):
+        cerrada = (CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN)
+        oido = self.ochos((self.luz(False, *cerrada), 60), (self.luz(True, *cerrada), 3700), (self.luz(False, *cerrada), 60))
+        self.assertEqual(len(oido), 2, oido)
+
+
+class SegundaRevision276(unittest.TestCase):
+    """Segunda revisión del #276 (26-dic): M3, B5, B6 y B8."""
+    ABIERTA, DOS, BIEN = Revision276.ABIERTA, ParpadeoLento.DOS, ParpadeoLento.BIEN
+    oye, luz = Revision276.oye, Revision276.luz
+
+    def valvula(self, v, por, *sondas, vis=ParpadeoLento.VIS, casa=CERRADA):
+        return estado(casa, valv(v, por), vis, *(sondas or self.BIEN))
+
+    def bat(self, v, por="bateria"):
+        return self.luz(False, CERRADA, valv(v, por), ParpadeoLento.VIS, *self.BIEN)
+
+    def test_M3_la_valvula_en_falla_con_bateria_critica_suena_siempre(self):
+        abierta = lambda oido: [a for i, _, a in oido if i == 8 and a]
+        for antes in (((self.bat("cerrando"), 30),), ((self.bat("cerrando"), 5),), ((self.bat("abierta", "ninguno"), 30),)):
+            with self.subTest(antes=antes[0][1], v=antes[0][0]["valvula"]):
+                self.assertTrue(abierta(self.oye(*antes, (self.bat("falla"), 120))[-1:]))
+        oido = self.oye((self.bat("cerrando"), 30), (self.bat("falla"), 120), (self.bat("cerrando"), 30), (self.bat("falla"), 7200))
+        self.assertEqual(len(abierta(oido)), 2, oido)                  # una por cada vez que entra en falla
+
+    def test_B5_el_segundo_cierre_que_pasa_por_falla_suena_al_cerrar(self):
+        dos = lambda v: self.valvula(v, "sondas", *self.DOS)
+        sana = self.valvula("abierta", "ninguno")
+        self.oye((dos("cerrada"), 30), (sana, 60))
+        oido = self.oye((dos("cerrando"), 5), (dos("falla"), 60), (dos("cerrada"), 60), previo=self.p, t=self.t)
+        self.assertIn((1, False), [(i, a) for i, _, a in oido], oido)
+
+    def test_B5_si_sono_cerrando_y_fallo_el_cierre_logrado_suena(self):
+        sondas, vis = Revision276.causas_de_cierre(self)[5]             # la 5 no espera a que la válvula termine
+        lector = lambda v: self.valvula(v, "sondas", *sondas, vis=vis)
+        oido = self.oye((lector("cerrando"), 30), (lector("falla"), 60), (lector("cerrada"), 60))
+        self.assertEqual(oido[-1][::2], (5, False), oido)                  # lo último que oye: el agua está cerrada
+
+    def test_B6_la_10_por_otra_causa_tambien_una_vez_por_hora(self):
+        ciego = lambda e: {**self.valvula("cerrada", "orden", sonda(2, e), sonda(7, "seca")), "ciego": True}
+        oido = self.oye(*[(ciego("seca"), 30), (ciego("abierta"), 30)] * 60)
+        self.assertEqual([i for i, *_ in oido].count(10), 1, oido)
+        cierre, abierta = self.valvula("cerrada", "otra"), self.valvula("abierta", "ninguno")
+        self.assertEqual([i for i, *_ in self.oye((cierre, 30), (abierta, 30), (cierre, 30))], [10, 10])
+
+    def test_B8_un_cierre_nuevo_reinicia_la_hora(self):
+        casa = ("config/state", {"casa_cerrada": False})
+        otra = self.valvula("abierta", "ninguno", *self.DOS, casa=casa)                # la 12
+        sana = self.valvula("abierta", "ninguno", casa=casa)
+        for fila, (sondas, vis) in Revision276.causas_de_cierre(self).items():
+            with self.subTest(fila=fila):
+                cierre = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                oido = self.oye((otra, 30), (sana, 30), (cierre, 30), (sana, 30), (otra, 30))
+                self.assertEqual([i for i, *_ in oido].count(12), 2, oido)
+                self.assertEqual(oido[-1][0], 12, oido)
+
+    def test_B8_un_cierre_por_bateria_reinicia_la_hora_y_el_siguiente_tambien_suena(self):
+        casa = ("config/state", {"casa_cerrada": False})
+        otra = self.valvula("abierta", "ninguno", *self.DOS, casa=casa)
+        oido = self.oye((otra, 30), (self.bat("cerrada"), 30), (otra, 30), (self.bat("cerrada"), 30), (otra, 30))
+        self.assertEqual([i for i, *_ in oido], [12, 8, 12, 8, 12], oido)
+
+    def test_B8_el_mismo_corte_no_vuelve_a_sonar_al_reaparecer_pasada_la_hora(self):
+        bien, dos = self.luz(False), self.luz(False, *self.ABIERTA, *self.DOS)     # casa cerrada: la 1
+        oido = self.oye((bien, 30), (dos, 3700), (bien, 60))
+        self.assertEqual([i for i, *_ in oido], [8, 1], oido)
+
+    def test_B8_lo_avisado_de_bateria_valvula_y_cierre_sobrevive_al_reinicio(self):
+        o = None
+        p = None
+        for t, e in enumerate([self.bat("cerrando")] * 30 + [self.bat("falla")] * 60, 100):
+            s, p = fv.evaluar(e, p, t)
+            o = s or o
+        r = fv.previo_desde_retenido(json.loads(json.dumps(o)))
+        for campo in ("bat_sonada", "bat_cierre_sonado", "bat_falla_sonada", "diez_sonada", "sonada", "cierre_sonado"):
+            self.assertEqual(r[campo], p[campo], campo)
+        self.assertTrue(r["bat_sonada"] and r["bat_falla_sonada"] and r["sonada"])
+
+
+class Vaiven276(unittest.TestCase):
+    """M4 (26-dic): la válvula que vibra con la falla no llena el teléfono."""
+    ABIERTA, DOS, BIEN, VIS = SegundaRevision276.ABIERTA, ParpadeoLento.DOS, ParpadeoLento.BIEN, ParpadeoLento.VIS
+    oye, luz, valvula, bat = Revision276.oye, Revision276.luz, SegundaRevision276.valvula, SegundaRevision276.bat
+
+    def en_una_hora(self, a, b, periodo):
+        return self.oye(*[(a, periodo), (b, periodo)] * (3600 // (2 * periodo)))
+
+    def test_M4_vaiven_con_bateria_critica(self):
+        for otro, por in (("abierta", "ninguno"), ("cerrando", "bateria")):
+            for periodo in (1, 13, 30, 60):
+                with self.subTest(otro=otro, periodo=periodo):
+                    oido = self.en_una_hora(self.bat("falla"), self.bat(otro, por), periodo)
+                    if (otro, periodo) != ("cerrando", 1):       # ahí la falla no dura para ponerse de frase (igual que main)
+                        self.assertTrue([1 for i, _, a in oido if i == 8 and a], oido)   # M3: la falla suena
+                    self.assertLessEqual(len(oido), 3, oido[:8])
+
+    def test_M4_la_primera_falla_suena_aunque_la_8_ya_sono_y_la_8_siga_puesta(self):
+        abierta = self.bat("abierta", "ninguno")                  # la 8 puesta ya dice «puede estar abierta»
+        oido = self.oye((abierta, 30), (self.bat("falla"), 30))
+        self.assertEqual([(i, a) for i, _, a in oido], [(8, True), (8, True)], oido)
+
+    def test_M4_el_tope_sobrevive_al_reinicio_y_un_cierre_o_una_fuga_nuevos_lo_reinician(self):
+        abierta, falla = self.bat("abierta", "ninguno"), self.bat("falla")
+        self.oye((abierta, 30), (falla, 30), (abierta, 30))
+        antes, t = self.p, self.t
+        salida = fv._salida(antes, fv.activas(falla), fv.frases(), t)
+        self.assertEqual(fv.previo_desde_retenido(json.loads(json.dumps(salida)))["avisadas"], antes["avisadas"])
+        self.assertEqual(self.oye((falla, 60), previo=antes, t=t), [])
+        fuga = {**self.bat("cerrada", "fuga"), "bloqueo_fuga": True}
+        cierre = self.valvula("cerrada", "sondas", *self.DOS)
+        for nombre, nuevo in (("fuga", fuga), ("cierre", cierre)):
+            with self.subTest(nuevo=nombre):
+                oido = self.oye((nuevo, 30), (abierta, 30), (falla, 30), previo=antes, t=t)
+                self.assertEqual((oido[-1][0], oido[-1][2]), (8, True), oido)
+
+    def test_M4_vaiven_de_un_cierre_por_sondas_y_por_otra_causa(self):
+        casos = {f: (self.valvula("falla", "sondas", *son, vis=vis), self.valvula("cerrada", "sondas", *son, vis=vis))
+                 for f, (son, vis) in Revision276.causas_de_cierre(self).items()}
+        casos[10] = (self.valvula("falla", "otra"), self.valvula("cerrada", "otra"))
+        for fila, (falla, cerrada) in casos.items():
+            for periodo in (13, 30, 60):
+                with self.subTest(fila=fila, periodo=periodo):
+                    oido = self.en_una_hora(falla, cerrada, periodo)
+                    self.assertLessEqual(len(oido), 5, oido[:8])     # cerrado, abierta, y una recuperación («c»)
 
 if __name__ == "__main__":
     unittest.main()
