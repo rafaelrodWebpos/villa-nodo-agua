@@ -86,6 +86,14 @@ no mira `NODO_OTA`. El PR 2 agrega, sobre la imagen ya construida:
 
 TC-OTA-A0 cambia en ese PR para admitir solo los dos archivos de variante. En el PR 7 se cambia a sabiendas.
 
+**Pendientes de los candados (revisión del PM a #311, 27-dic):**
+- **PR 5:** el candado de la llave de banco la busca como PEM o DER. Puede no ver una imagen de producción **firmada** con la
+  llave de banco si el bloque de firma guarda la llave pública en otro formato (por comprobar en la documentación de ESP-IDF).
+  El PR 5 comprueba con `espsecure` con qué llave está firmada cada imagen, con su negativa.
+- **PR que agregue las llaves:** los candados dependen de que el nombre diga `banco`/`bench` o `produccion`/`production`; la
+  CI falla si hay un `.pem`, `.der` o `.crt` cuyo nombre no lo diga.
+- **Antes del PR 7:** la negativa en la CI real (producción con la OTA encendida a propósito).
+
 ## 4. Pruebas de banco
 
 **Nivel de riesgo:** CRÍTICO · **Regla que lo permite:** 4.1. Placa: ES32-A (SLOT2), si se acepta la pregunta 1. Las instrucciones salen solo en
