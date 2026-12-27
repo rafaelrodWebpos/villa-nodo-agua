@@ -1,5 +1,12 @@
 # Estado de la sesión AGUA (para retomar)
 
+## 27-dic-2026, 6:40 p. m. (RD) — después del traslado: comprobación del banco abierta
+
+- **Banco:** autodiagnóstico y guarda de la placa pasan; el paso 4 de la aceptación quedó **no concluyente** (1883 de la Pi). Detalle y causa: `notas-banco-27dic.md`, punto 3. AP y broker apagados, candado libre.
+- **Espera:** que Rafael cambie el permiso del 1883 y avise el PM. Entonces: `candados.py restaurar`, repetir el 4, seguir 5, 6 y 7, y comprobar el pin 26 al final.
+- **PR:** A-48 unido (#304). A-49 (#305) en revisión independiente, no tocar. #289 congelado hasta que #305 se una; al juntarlo, cambiar el número de su fila H10.
+- **Sin banco, en curso:** A-44 (código de FR-PUB-05, PR en borrador) y A-51 (que el banco diga la causa del pin 26 y del broker que no responde).
+
 ## 27-dic-2026, 12:20 p. m. (RD) — jornada de banco terminada; el banco se traslada
 
 - **Pasan** (firmware 0.0.0-ddc93aa-bench): regresión corta (TC-HA-A1 sin correr), las tres partes de TC-VAL-B2 (batería, sondas y lógica de la palanca; el test sigue `not_run` por la palanca de verdad), TC-DIAG-B1.NIV-04, TC-MED-C15 y TC-PUB-A7. Evidencia en #299.

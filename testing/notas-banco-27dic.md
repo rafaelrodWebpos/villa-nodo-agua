@@ -1,4 +1,6 @@
-# Dos cosas que quedaron de la jornada de banco del 27-dic (propuestas, sin hacer)
+# Notas del banco del 27-dic
+
+Los puntos 1 y 2 son propuestas, sin hacer. El 3 es el traslado, **todavía abierto**.
 
 ## 1. El margen de la causa «batería» es corto
 
@@ -12,3 +14,19 @@
 - **Riesgo:** solo en el banco. La prueba siguiente podría arrancar con el flotador «con agua».
 - **Ahora, a mano:** `scripts/bench/protoboard.sh salidas` lo suelta.
 - **Propuesta:** un modo `reposo` en `protoboard.sh` que solo suelte los pines, y ponerlo en la restauración de TC-MED-C15.
+
+## 3. Comprobación después del traslado (27-dic, 6:26–6:29 p. m.) — **ABIERTA**
+
+Hoja: `aceptacion-banco-traslado.md`, sin grabar. **Nivel de riesgo:** IMPORTANTE · **Regla:** 4.1 y 4.11.
+
+| Paso | Resultado |
+|---|---|
+| 2 · autodiagnóstico `--rapido` | **Pasa:** código 0, 10 de 10, igual que antes del viaje (`test-results/banco/20261227T222624Z-autodiagnostico.json`, sin subir) |
+| 3 · guarda de la placa | **Pasa:** `ES32-A: COINCIDE` |
+| 4 · `dejar_operativo.sh` | **No concluyente:** el nodo pasó la espera de OPERATIVO, pero la laptop no pudo conectar con el broker del banco (puerto 1883) |
+| 5, 6 y 7 | Sin correr |
+| Pin 26 de la Pi | Sin comprobar (estaba en «pd» desde el arranque; debe estar en «pn») |
+
+- **Causa (leída en el código del fork del banco, `ap_egress.py`):** por la red de la casa, al 1883 de la Pi solo entra la dirección de la laptop que la Pi tiene anotada. En otra red la laptop cambia de dirección y el 1883 queda sin respuesta, aunque el resto del banco contesta. Cambiar ese permiso lo hace Rafael.
+- El paso 4 dejó el estado «BANCO SIN RESTAURAR»; se quita con `scripts/bench/candados.py restaurar` antes de repetirlo. La repetición se anota como segunda corrida.
+- `dejar_operativo.sh` no toca los pines de la Pi, así que no corrige el pin 26; `protoboard.sh` sí lo deja en «pn» al terminar las pruebas que usan pines.
