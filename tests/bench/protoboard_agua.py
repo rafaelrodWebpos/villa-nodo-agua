@@ -1465,6 +1465,21 @@ def _rearmar_consumo(b):
     return _esperar(b, 20, lambda: True if _retenido(b, "valvula/state").get("bloqueo_consumo") is False else None) is True
 
 
+def _bomba_permitida(b):
+    """Flotador simulado «con agua» y la bomba permitida (rearme a distancia, B12: sin él tardaría t_rearme_min).
+    None si quedó permitida; si no, el motivo."""
+    estado = lambda: _retenido(b, "bomba/state")
+    permitida = lambda: True if estado().get("permiso") == "permitida" else None
+    b.nota("flotador CON agua (BCM 26 bajo)")
+    b.pines.flotador(True)
+    if _esperar(b, ORDEN_ESPACIO_S, permitida):          # de paso cubre el antirrebote del flotador y FR-ORD-05
+        return None
+    b.orden("bomba/set", json.dumps({"accion": "rearmar"}))
+    if _esperar(b, 20, permitida):
+        return None
+    return f"la bomba no quedó permitida con el flotador con agua: {estado()}"
+
+
 def prueba_consumo_nivel(b):
     """FR-MED-11/12: con la casa cerrada y el factor puesto, una bajada corta del nivel simulado no corta y una sostenida sí.
     Deja el corte puesto: lo comprueba consumo_despues tras reiniciar. Sin manos. (None, [motivo]) si no se pudo medir."""
@@ -1484,6 +1499,9 @@ def prueba_consumo_nivel(b):
         return None, ["el nodo no da el nivel por válido con el canal de nivel puesto"]
     hecho = False
     try:
+        mal = _bomba_permitida(b)          # sin esto la bomba ya está cortada por flotador y el motivo nunca dirá «consumo» (B18)
+        if mal:
+            return None, [mal]
         for param, v in CON_CONFIG:
             if not _poner_config(b, param, v):
                 return None, [f"config/set {param}={v} sin confirmar"]
@@ -1520,6 +1538,7 @@ def prueba_consumo_nivel(b):
         return True, f
     finally:
         if not hecho:                                             # no dejar el banco cortado ni con la configuración cambiada
+            b.pines.reposo()                                      # flotador en reposo; si pasa, queda «con agua» para consumo_despues
             if valvula().get("bloqueo_consumo"):
                 b.nota(f"rearme de limpieza: {'hecho' if _rearmar_consumo(b) else 'NO se pudo'}")
             for param, v in CON_FABRICA:
@@ -1534,6 +1553,7 @@ def prueba_consumo_despues(b, retenidos=retenidos_ahora):
     up = lambda: _retenido(b, "status").get("uptime_s")
     if _esperar_viva(b, CON_ARRANQUE_S, lambda: True if (up() is not None and up() < CON_ARRANQUE_S) else None) is None:
         return None, ["no se vio el arranque nuevo de la ES32-A en `status`"]
+    b.pines.flotador(True)                  # sigue «con agua» tras el reinicio; el reposo final lo suelta
     _esperar_viva(b, 10, lambda: None)
     ret = retenidos(b)
     v = ret.get("valvula/state", {})
