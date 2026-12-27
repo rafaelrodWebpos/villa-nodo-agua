@@ -223,11 +223,11 @@ def test_la_tablet_muestra_el_sensor_del_paquete():
     assert "episodio" in PLANTILLA["sensor"][0]["attributes"]          # la tablet muestra desde cuándo (edad de la causa)
 
 
-def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3, tapadas=None, declarada=None):
+def _tablet(frase, ahora, episodio=1_800_000_000_123, fila=3, tapadas=None, declarada=None, desde=None):
     vista = cargar(RAIZ / "ha/vistas/agua.yaml")
     (md,) = [d for d in recorrer(vista) if d.get("type") == "markdown" and "sensor.agua_frase_visibilidad" in str(d.get("content"))]
     env = _env_ha()
-    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "fila": fila, "tapadas": tapadas, "declarada": declarada}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
+    env.globals["state_attr"] = lambda e, a: {"episodio": episodio, "desde": desde, "fila": fila, "tapadas": tapadas, "declarada": declarada}[a]                 # 2027-01-15 08:00 UTC = 4:00 a. m. en hora de RD
     env.globals["now"] = lambda: ahora
     env.globals["as_timestamp"] = lambda x: x
     return env.from_string(md["content"]).render(states=lambda e: frase).strip()
@@ -242,6 +242,8 @@ def test_la_tablet_muestra_desde_cuando_en_hora_de_rd_de_12_horas():            
     assert _tablet(F, T0 + 86400) == F + " (desde el 15/01 a las 4:00 a. m.)"       # otro día: con la fecha
     assert "p. m." in _tablet(F, T0 + 60, episodio=(T0 + 3600 * 12) * 1000)         # 4:00 p. m.
     assert "12:" in _tablet(F, T0 + 60, episodio=(T0 + 3600 * 8) * 1000)            # 12:00 p. m. (mediodía), no «0:00»
+    # B1: la frase que suena más tarde trae otro `episodio`, pero la tablet sigue diciendo desde cuándo está puesta
+    assert _tablet(F, T0 + 700, episodio=(T0 + 600) * 1000, desde=1_800_000_000_123) == F + " (desde las 4:00 a. m.)"
 
 
 DIA = 86400
