@@ -10,6 +10,7 @@ typedef enum {
     CFG_P_MIN_PSI, CFG_T_SECO_S, CFG_CICLADO_MAX, CFG_CICLADO_VENTANA_MIN, CFG_GALONES_POR_PULSO,
     CFG_CONSUMO_ALERTA_GAL, CFG_CONSUMO_VENTANA_MIN, CFG_CONSUMO_MARGEN_MIN, CFG_CONSUMO_DIARIO_GAL,
     CFG_NIVEL_FLOTADOR_PCT,     /* FSD 0.8.24 (P39): siempre al final, ver cfg_cargar */
+    CFG_CONSUMO_CORTE_GAL, CFG_CONSUMO_CORTE_VENTANA_MIN, CFG_CISTERNA_GAL_POR_CM,   /* FSD 0.8.45 (P58), también al final */
     CFG_N
 } cfg_id_t;
 
@@ -25,7 +26,8 @@ bool cfg_es_del_portal(const char *nombre);
 
 typedef enum { CFG_OK, CFG_DESCONOCIDO, CFG_PORTAL, CFG_TIPO, CFG_RANGO } cfg_res_t;
 /* FR-CFG-A1/A2: valida y, si vale, aplica; *id y *antes dicen qué cambió. Un entero debe ser
- * entero; un bool, true/false. nivel_rearme_pct ≥ nivel_critico_pct + 10 en los dos sentidos. */
+ * entero; un bool, true/false. nivel_rearme_pct ≥ nivel_critico_pct + 10 y consumo_corte_gal > consumo_alerta_gal,
+ * en los dos sentidos. */
 cfg_res_t cfg_aplicar(cfg_t *c, const char *nombre, bool es_bool, bool b, double num, cfg_id_t *id, double *antes);
 /* config/state completo (§13.1): {"t_carrera_max_s":30,…}; -1 si no cabe */
 int cfg_json(char *buf, size_t cap, const cfg_t *c);
@@ -40,6 +42,7 @@ bool cfg_migrar_v2(cfg_t *c);
 /* Lo guardado en NVS: `n` valores (de la versión `ver`) en el orden del enum. Una configuración
  * de antes de un parámetro nuevo (n entre CFG_N_MIN y CFG_N) conserva sus valores y toma los de
  * fábrica en los que faltan (P41: un nodo ya configurado conserva los suyos). false = no sirve:
- * se queda con los de fábrica. */
+ * se queda con los de fábrica. Si el aviso guardado (hasta 250 gal) no queda por debajo del corte de fábrica,
+ * el corte que faltaba toma el valor siguiente al aviso: se conserva lo que puso el propietario (P58). */
 #define CFG_N_MIN 19                 /* los de la versión 0.8.23 */
 bool cfg_cargar(cfg_t *c, int ver, int n, const double *v);

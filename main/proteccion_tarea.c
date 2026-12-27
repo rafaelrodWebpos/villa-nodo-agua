@@ -47,7 +47,7 @@ static uint32_t s_escrituras;
 
 static uint32_t seg(void);
 
-/* ---- Medidor testigo (§6.7): no toca la válvula ni la bomba (FR-MED-07) ---- */
+/* ---- Medidor testigo (§6.7): no toca la válvula ni la bomba (FR-MED-07); el corte por consumo (§6.8) lo decide corte.c ---- */
 #define MED_ESPACIO "medidor"
 #define MED_CLAVE   "total"
 /* ver 1: total en la unidad anterior (antes de P-07); ver 2: total en galones. Se lee cualquiera, se escribe la 2. */
@@ -67,6 +67,8 @@ static QueueHandle_t s_q_ord, s_q_resp;         /* órdenes de §13.1 y sus resp
 static prot_foto_t s_foto;                      /* bajo s_mux */
 static cfg_t s_cfg;                             /* parámetros de campo vigentes (§19), bajo s_mux */
 static volatile bool s_cfg_nueva;               /* la tarea de protección la aplica en su paso */
+static bool s_modo_rx, s_cerro;                 /* §6.8, bajo s_mux: llegó casa_cerrada; pasó de false a true */
+static double s_cor_gal; static bool s_cor_permitido;   /* del medidor al paso siguiente de la protección (misma tarea) */
 #define CFG_ESPACIO "config"
 #define CFG_CLAVE   "valores"
 #define CFG_VER 3                               /* 2: p_min_psi (antes p_min_bar, versión 1); 3: consumos en galones (P-07 fase 2; la 1 y la 2 en la unidad anterior) */
@@ -89,6 +91,9 @@ static void cfg_a_prot(const cfg_t *c, prot_config_t *pc)
     pc->ciclado_max = (int)c->v[CFG_CICLADO_MAX];
     pc->ciclado_ventana_s = (uint32_t)c->v[CFG_CICLADO_VENTANA_MIN] * 60u;
     pc->nivel_flotador_pct = (int)c->v[CFG_NIVEL_FLOTADOR_PCT];
+    pc->corte_gal = c->v[CFG_CONSUMO_CORTE_GAL];
+    pc->corte_ventana_s = (uint32_t)c->v[CFG_CONSUMO_CORTE_VENTANA_MIN] * 60u;
+    pc->cisterna_gal_por_cm = c->v[CFG_CISTERNA_GAL_POR_CM];
 }
 
 /* ---- Parámetros del nodo del portal (§19) ---- */
@@ -185,10 +190,18 @@ bool config_guardar_y_aplicar(const cfg_t *c)
     nvs_close(h);
     if (!ok) { nvs_escritura_fallida(); return false; }   /* FR-CFG-A2: sin NVS no se aplica; FR-PER-04 */
     xSemaphoreTake(s_mux, portMAX_DELAY);
+    if (c->v[CFG_CASA_CERRADA] != 0 && s_cfg.v[CFG_CASA_CERRADA] == 0) s_cerro = true;   /* aunque vuelva a cambiar antes del paso */
     s_cfg = *c;
     s_cfg_nueva = true;
     xSemaphoreGive(s_mux);
     return true;
+}
+
+void config_modo_recibido(void)
+{
+    xSemaphoreTake(s_mux, portMAX_DELAY);
+    s_modo_rx = true;
+    xSemaphoreGive(s_mux);
 }
 static double s_caudal;                         /* último caudal de A8 */
 
@@ -252,6 +265,8 @@ static void foto(prot_t *p)                     /* en la tarea de protección, t
     f.nivel_valido = p->nivel_valido; f.nivel_cm = p->nivel_cm; f.nivel_pct = p->nivel_pct;
     f.presion_valida = p->presion_valida; f.presion_psi = p->presion_psi; f.i_rms = p->i_rms;
     f.vis_vref = p->vis_vref.estado; f.vis_lector = p->vis_lector.estado; f.ciego = p->ciego_activo;
+    f.bloqueo_consumo = p->corte.bloqueo; f.solo_persona = p->corte.solo_persona;
+    f.modo_recibido = p->corte.modo_recibido; f.corte = cor_estado(&p->corte);
     xSemaphoreTake(s_mux, portMAX_DELAY);
     s_foto = f;
     xSemaphoreGive(s_mux);
@@ -307,7 +322,9 @@ static void med_paso(uint32_t t_ms, uint32_t t_s, bool cerrado, bool evaluar, bo
         double gal = med_sumar(&s_mt, s_mcfg.galones_por_pulso);                /* FR-MED-02 */
         med_consumo_pulso(&s_mc, t_s, gal, !med_dentro(&s_periodo, t_s));
         med_falla_pulso(&s_mf);
+        s_cor_gal += gal;                                                     /* §6.8: lo cuenta el paso siguiente */
     }
+    s_cor_permitido = med_dentro(&s_periodo, t_s);
     if (evaluar) {
         med_aviso_t a = med_consumo_evaluar(&s_mc, t_s, p->cfg.casa_cerrada, s_mcfg.ventana_min, s_mcfg.alerta_gal, s_mcfg.diario_gal);
         if (a.hora) {                                                         /* A9, FR-MED-05 */
@@ -348,11 +365,26 @@ static uint32_t seg(void) { return (uint32_t)(esp_timer_get_time() / 1000000); }
 typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme; } nvs_blob_t;
 /* V31: en clave aparte, para que un firmware anterior (rollback) siga leyendo los bloqueos */
 #define NVS_CLAVE_CIERRE "cierre"
+/* §6.8 (AGU-MF-76): también aparte; en `estado` queda `orden`, que un firmware anterior conoce */
+#define NVS_CLAVE_CONSUMO "consumo"
+#define NVS_CLAVE_REARME  "rearme_rem"
+#define NVS_CLAVE_VENTANA "cor_ventana"
+#define NVS_CLAVE_RELOJ   "cor_reloj"
+#define NVS_REINTENTO_S 60u
 #define NVS_BLOB_V1 6   /* tamaño de la versión 1, sin `rearme` */
+
+/* true si la clave existe; *ok: se leyó entera */
+static bool nvs_clave(nvs_handle_t h, const char *clave, void *v, size_t tam, bool *ok)
+{
+    size_t n = tam;
+    esp_err_t r = nvs_get_blob(h, clave, v, &n);
+    *ok = r == ESP_OK && n == tam;
+    return r != ESP_ERR_NVS_NOT_FOUND;
+}
 
 static prot_persistente_t nvs_leer(void)
 {
-    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0 };
+    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0, { 0 }, false };
     nvs_handle_t h;
     nvs_blob_t b;
     size_t n = sizeof b;
@@ -360,25 +392,82 @@ static prot_persistente_t nvs_leer(void)
     if (nvs_get_blob(h, NVS_CLAVE, &b, &n) == ESP_OK &&
         ((n == sizeof b && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
         p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
-                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0, 0 };
+                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0, 0, { 0 }, false };
     uint8_t c = 0;
     if (nvs_get_u8(h, NVS_CLAVE_CIERRE, &c) == ESP_OK) p.cierre = c;
+    prot_consumo_nvs_t co = { 0 }; prot_remoto_nvs_t re = { 0 }; bool co_ok, re_ok;
+    const bool hay_co = nvs_clave(h, NVS_CLAVE_CONSUMO, &co, sizeof co, &co_ok), hay_re = nvs_clave(h, NVS_CLAVE_REARME, &re, sizeof re, &re_ok);
     nvs_close(h);
     if (prot_persistente_sanear(&p)) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
+    prot_de_nvs(&p, hay_co ? &co : NULL, co_ok, hay_re ? &re : NULL, re_ok);
     return p;
 }
 
-static void nvs_escribir(const prot_persistente_t *p)
+/* El orden importa (proteccion.h): primero lo de FR-PER-01 y el cierre, luego el rearme y al final la marca */
+static bool nvs_escribir(prot_persistente_t pv)
 {
+    prot_consumo_nvs_t co; prot_remoto_nvs_t re;
+    prot_a_nvs(&pv, &co, &re);
+    const prot_persistente_t *p = &pv;
+    bool ok = false;
     nvs_blob_t b = { 2, p->bloqueo_fuga, (uint8_t)p->cerrada_por, (uint8_t)p->bomba, (uint8_t)p->motivo,
                      (uint8_t)p->n_cortes, p->rearme_reciente };
     nvs_handle_t h;
-    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return; }
+    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }
     if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_set_u8(h, NVS_CLAVE_CIERRE, p->cierre) == ESP_OK &&
-        nvs_commit(h) == ESP_OK)
+        nvs_set_blob(h, NVS_CLAVE_REARME, &re, sizeof re) == ESP_OK && nvs_set_blob(h, NVS_CLAVE_CONSUMO, &co, sizeof co) == ESP_OK &&
+        nvs_commit(h) == ESP_OK) {
+        ok = true;
         ESP_LOGI(TAG, "nvs: bloqueos escritos (%lu)", (unsigned long)++s_escrituras);   /* A5 */
-    else nvs_escritura_fallida();                                                          /* FR-PER-04 */
+    } else nvs_escritura_fallida();                                                        /* FR-PER-04 */
     nvs_close(h);
+    return ok;
+}
+
+static bool s_nvs_pend; static uint32_t s_nvs_t;    /* los bloqueos no se pudieron guardar: se reintenta */
+static void persistir(uint32_t t_s) { s_nvs_pend = !nvs_escribir(prot_persistente(&s_prot)); s_nvs_t = t_s; }
+
+static bool clave_escribir(const char *clave, const void *v, size_t n)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }
+    bool ok = nvs_set_blob(h, clave, v, n) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (!ok) nvs_escritura_fallida();
+    return ok;
+}
+
+/* FR-MED-15: el rearme a distancia, guardado antes de borrar la marca */
+static bool rearme_guardar(void)
+{
+    prot_persistente_t p = prot_persistente(&s_prot); prot_consumo_nvs_t co; prot_remoto_nvs_t re;
+    p.consumo.remoto = true;
+    prot_a_nvs(&p, &co, &re);
+    return clave_escribir(NVS_CLAVE_REARME, &re, sizeof re);
+}
+
+/* FR-MED-16: la ventana (≈ 1 kB, como mucho cada 60 s y solo si cambió) y su reloj. Solo la tarea de protección */
+static cor_ventana_nvs_t s_ventana;
+static void corte_guardar(uint32_t t_s, bool ya)
+{
+    if (ya || cor_toca_ventana(&s_prot.corte, t_s)) {
+        size_t n = cor_exportar(&s_prot.corte, t_s, &s_ventana);
+        cor_guardada(&s_prot.corte, t_s, clave_escribir(NVS_CLAVE_VENTANA, &s_ventana, n));
+    }
+    if (ya || cor_toca_reloj(&s_prot.corte, t_s)) {
+        cor_reloj_nvs_t r = cor_exportar_reloj(&s_prot.corte, t_s);
+        cor_reloj_guardado(&s_prot.corte, t_s, clave_escribir(NVS_CLAVE_RELOJ, &r, sizeof r));
+    }
+}
+
+static void corte_leer(uint32_t t_s)              /* tras prot_iniciar */
+{
+    nvs_handle_t h; cor_reloj_nvs_t r; size_t n = sizeof s_ventana; bool r_ok;
+    if (nvs_open(NVS_ESPACIO, NVS_READONLY, &h) != ESP_OK) return;
+    bool v_ok = nvs_get_blob(h, NVS_CLAVE_VENTANA, &s_ventana, &n) == ESP_OK;
+    nvs_clave(h, NVS_CLAVE_RELOJ, &r, sizeof r, &r_ok);
+    nvs_close(h);
+    cor_restaurar(&s_prot.corte, v_ok ? &s_ventana : NULL, n, r_ok ? &r : NULL, t_s);
 }
 
 /* ---- Tarea de medidas: 3 ADS1115 cada 250 ms ---- */
@@ -451,9 +540,9 @@ static void tarea_pinza(void *arg)
 
 /* ---- Log de los eventos (A1–A3 y avisos) ---- */
 static const char *NOMBRE_BOM[] = { "PERMITIDA", "CORTADA", "BLOQUEADA" };
-static const char *EV_BOM[] = { "seco", "flotador_sin_agua", "nivel", "cortar", "rearme", "rearmar", "permitir", "pulsacion" };
+static const char *EV_BOM[] = { "seco", "flotador_sin_agua", "nivel", "cortar", "rearme", "rearmar", "permitir", "pulsacion", "consumo" };
 static const char *NOMBRE_BAT[] = { "ok", "baja", "critica" };
-static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas" };
+static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas", "consumo" };
 
 static void registrar(const prot_evento_t *e)
 {
@@ -498,7 +587,7 @@ static void registrar(const prot_evento_t *e)
     case PEV_RECHAZO:
         ESP_LOGW(TAG, "loc: pulsacion_larga rechazada (%s)",
                  e->a == 1 ? "fuga_activa" : e->a == 3 ? "sondas_en_falla" : e->a == 4 ? "nivel_bajo" :
-                 e->a == 5 ? "bateria_critica" : e->a == 6 ? "estado" : "sin_agua");
+                 e->a == 5 ? "bateria_critica" : e->a == 6 ? "estado" : e->a == 7 ? "consumo" : "sin_agua");
         break;
     case PEV_FLOTADOR_FALLA:
         if (e->a) { ESP_LOGW(TAG, "eve: flotador_falla"); ev_prot("flotador_falla", ""); }
@@ -513,6 +602,14 @@ static void registrar(const prot_evento_t *e)
     case PEV_ESTADO:                                                                     /* A11 */
         ESP_LOGI(TAG, "est: cerrada_por=%s bloqueo_fuga=%d intentos=%d", NOMBRE_CP[e->a], e->b, e->c);
         break;
+    case PEV_CONSUMO:                                                                    /* FR-MED-11/13 */
+        ESP_LOGW(TAG, "eve: consumo_anormal motivo=%s gal=%.1f ventana_min=%d fuente=%s", e->a ? "corte" : "solo_aviso",
+                 e->b / 10.0, e->c, e->d ? "nivel" : "medidor");
+        snprintf(x, sizeof x, "\"motivo\":\"%s\",\"gal\":%.1f,\"ventana_min\":%d,\"fuente\":\"%s\"", e->a ? "corte" : "solo_aviso",
+                 e->b / 10.0, e->c, e->d ? "nivel" : "medidor");
+        ev_prot("consumo_anormal", x);
+        break;
+    case PEV_REARME_CONSUMO: ESP_LOGW(TAG, "med: corte por consumo rearmado %s", e->a ? "en persona" : "a distancia"); break;
     case PEV_CIEGO:                                                                      /* FR-SON-06 */
         if (e->a) { ESP_LOGW(TAG, "eve: ciego"); ev_prot("ciego", ""); }
         else ESP_LOGI(TAG, "son: sin ciego");
@@ -575,8 +672,14 @@ static void tarea_proteccion(void *arg)
         e.fin_abierta = d.fin_abierta; e.fin_cerrada = d.fin_cerrada; e.flotador_agua = d.flotador_agua;
         e.red_presente = d.red_presente; e.boton = d.boton;
         bool med_cerrado = d.medidor;
+        static bool s_rearme, s_rearme_ok;                                /* FR-MED-15: su NVS se escribió al final del paso anterior */
         int ord;
-        if (xQueueReceive(s_q_ord, &ord, 0) == pdTRUE) e.orden = ord;     /* FR-ORD-01: una por paso */
+        if (s_rearme) { s_rearme = false; e.orden = PORD_REARMAR_CONSUMO; e.rearme_guardado = s_rearme_ok; }
+        else if (xQueueReceive(s_q_ord, &ord, 0) == pdTRUE) {             /* FR-ORD-01: una por paso */
+            if (ord == PORD_REARMAR_CONSUMO && s_prot.arrancado && cor_remoto_puede(&s_prot.corte) == CREA_OK) s_rearme = true;
+            else e.orden = ord;
+        }
+        e.consumo_gal = s_cor_gal; s_cor_gal = 0; e.consumo_permitido = s_cor_permitido;
         if (s_cfg_nueva) {                                                /* FR-CFG-A1: efecto inmediato */
             xSemaphoreTake(s_mux, portMAX_DELAY);
             cfg_t c = s_cfg; s_cfg_nueva = false;
@@ -592,6 +695,7 @@ static void tarea_proteccion(void *arg)
         }
         xSemaphoreTake(s_mux, portMAX_DELAY);
         tomar_medidas(&e, &seq_med);
+        e.modo_recibido = s_modo_rx; e.casa_cerro = s_cerro; s_modo_rx = s_cerro = false;
         if (s_pin.seq != seq_pin) { seq_pin = s_pin.seq; e.hay_corriente = true; e.i_rms = s_pin.i_rms; }
         xSemaphoreGive(s_mux);
         if (e.hay_medidas) e.hora_valida = s_g.hora && s_g.hora(&e.hora_local, &e.ahora_s);
@@ -610,10 +714,10 @@ static void tarea_proteccion(void *arg)
                 if (s_prot.nivel_valido) ESP_LOGI(TAG, "%s", nl); else ESP_LOGW(TAG, "%s", nl);
             }
         }
-        if (s.persistir_antes) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
+        if (s.persistir_antes) persistir(e.t_s);
         es_hw_salidas(s.in1, s.in2, s.rele, s.led_verde, s.led_rojo, s.zumbador);
         if (s.hay_resp) {
-            prot_resp_t r = { s.resp_bomba, s.resp_fila, s.resp_rechazo };
+            prot_resp_t r = { s.resp_bomba, s.resp_medidor, s.resp_fila, s.resp_rechazo };
             xQueueSend(s_q_resp, &r, 0);
         }
         foto(&s_prot);
@@ -629,9 +733,11 @@ static void tarea_proteccion(void *arg)
             s_ev_descartados += (uint32_t)s.n_ev_perdidos;
             ESP_LOGW(TAG, "eve: descartados=%d total=%u", s.n_ev_perdidos, (unsigned)s_ev_descartados);
         }
-        if (s.persistir && !s.persistir_antes) { prot_persistente_t p = prot_persistente(&s_prot); nvs_escribir(&p); }
+        if ((s.persistir && !s.persistir_antes) || (s_nvs_pend && e.t_s - s_nvs_t >= NVS_REINTENTO_S)) persistir(e.t_s);
+        if (s_rearme) s_rearme_ok = rearme_guardar();          /* con las salidas ya puestas: no retrasa una fuga (FR-MED-20) */
+        else if (!s.in1 && !s.in2) corte_guardar(e.t_s, false);
         for (int i = 0; i < s.n_ev; i++)                       /* FR-LOC-06, tras guardar FR-PER-01 */
-            if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); s_g.reentrada_portal(); }
+            if (s.ev[i].tipo == PEV_PORTAL && s_g.reentrada_portal) { medidor_guardar_ya(); corte_guardar(e.t_s, true); s_g.reentrada_portal(); }
         if (e.t_ms - ultimo_ana >= ANA_MS) { ultimo_ana = e.t_ms; log_ana(&s_prot); log_med(e.t_s); }
         if (s_prot.arrancado) autoprueba(&s_prot, e.t_ms, t0_tarea);
         bool alimentar = vigia_paso(&s_vigia, e.t_ms, s_vueltas_med, !s.in1 && !s.in2, s_prot.cfg.casa_cerrada);
@@ -671,6 +777,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
         ev_prot("falla_nvs", ex);
     }
     prot_iniciar(&s_prot, &cfg, &nvs, seg());
+    corte_leer(seg());                                         /* FR-MED-16 */
     es_hw_salidas(false, false, prot_persistente(&s_prot).bomba != BOM_PERMITIDA, false, false, false);   /* FR-BOM-02 */
     esp_log_level_set("i2c.master", ESP_LOG_NONE);             /* un ADS ausente se informa con falla_adc */
     char ack[32];

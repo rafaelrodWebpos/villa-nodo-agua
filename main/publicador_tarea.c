@@ -43,9 +43,9 @@ static volatile bool s_forzar_conf;            /* config/set aceptado: lo pone l
 static volatile bool s_descarte;               /* el cliente borró un mensaje sin confirmar */
 
 static const char *NOMBRE_VAL[] = { "arranque", "desconocida", "abierta", "cerrada", "cerrando", "abriendo", "falla" };
-static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas" };
+static const char *NOMBRE_CP[] = { "ninguno", "fuga", "orden", "bateria", "ejercicio", "sondas", "consumo" };
 static const char *NOMBRE_PERMISO[] = { "permitida", "cortada", "bloqueada" };
-static const char *NOMBRE_MOTIVO[] = { NULL, "seco", "nivel", "flotador", "orden" };
+static const char *NOMBRE_MOTIVO[] = { NULL, "seco", "nivel", "flotador", "orden", "consumo" };
 static const char *NOMBRE_BAT[] = { "ok", "baja", "critica" };
 static const char *NOMBRE_VIS[] = { "sin_dato", "ok", "falla" };
 
@@ -97,8 +97,8 @@ static pub_ts_t ts(void) { pub_ts_t t = { false, 0 }; t.valido = s_g.hora && s_g
 
 static void pub_valvula(const prot_foto_t *f)
 {
-    char j[200];
-    if (pub_valvula_json(j, sizeof j, NOMBRE_VAL[f->val_estado], f->bloqueo_fuga, NOMBRE_CP[f->cerrada_por],
+    char j[256];
+    if (pub_valvula_json(j, sizeof j, NOMBRE_VAL[f->val_estado], f->bloqueo_fuga, f->bloqueo_consumo, f->solo_persona, NOMBRE_CP[f->cerrada_por],
                          f->t_cierre_ms, f->t_apertura_ms, ts()) > 0) publicar_estado(T_VAL, "valvula/state", j);
 }
 
@@ -157,12 +157,16 @@ static void pub_medidas(const prot_foto_t *f, bool bateria)   /* FR-PUB-03; al e
     if (med_json(j, sizeof j, &ml) > 0) publicar("medidor", j, 0, true);
 }
 
-static void pub_config(void)                     /* config/state completo, retain (§13.1) */
+static void pub_config(const prot_foto_t *f)     /* config/state completo, retain (§13.1), con lo de §6.8 */
 {
     cfg_t c;
     config_actual(&c);
-    char j[720];
-    if (cfg_json(j, sizeof j, &c) > 0) publicar_estado(T_CONF, "config/state", j);
+    char j[960];
+    int n = cfg_json(j, sizeof j, &c);
+    if (n <= 0) return;
+    int m = snprintf(j + n - 1, sizeof j - (size_t)n + 1, ",\"corte_consumo\":\"%s\",\"modo_casa_recibido\":%s}",
+                     cor_nombre_estado((cor_estado_t)f->corte), f->modo_recibido ? "true" : "false");
+    if (m > 0 && (size_t)m < sizeof j - (size_t)n + 1) publicar_estado(T_CONF, "config/state", j);
 }
 
 static void pub_uno(const prot_foto_t *f, int i)
@@ -174,7 +178,7 @@ static void pub_uno(const prot_foto_t *f, int i)
     else if (i == T_RED) pub_digital(T_RED, "red", f->red_presente ? "presente" : "ausente");
     else if (i == T_BAT) pub_bateria(f);
     else if (i == T_VIS) pub_visibilidad(f);
-    else pub_config();
+    else pub_config(f);
 }
 
 /* FR-PUB-01: los tópicos que cambiaron desde lo último publicado */
@@ -182,6 +186,7 @@ static uint32_t cambios(const prot_foto_t *f, const prot_foto_t *a)
 {
     uint32_t m = 0;
     if (s_forzar_val || f->val_estado != a->val_estado || f->bloqueo_fuga != a->bloqueo_fuga ||
+        f->bloqueo_consumo != a->bloqueo_consumo || f->solo_persona != a->solo_persona ||
         f->cerrada_por != a->cerrada_por || f->t_cierre_ms != a->t_cierre_ms || f->t_apertura_ms != a->t_apertura_ms) m |= 1u << T_VAL;
     if (s_forzar_bom || f->bom_estado != a->bom_estado || f->bom_motivo != a->bom_motivo ||
         f->intentos != a->intentos || f->calibrada != a->calibrada) m |= 1u << T_BOM;
@@ -190,6 +195,7 @@ static uint32_t cambios(const prot_foto_t *f, const prot_foto_t *a)
     if (f->red_presente != a->red_presente) m |= 1u << T_RED;
     if (f->bateria_conocida && (f->bateria != a->bateria || !a->bateria_conocida)) m |= 1u << T_BAT;
     if (f->vis_vref != a->vis_vref || f->vis_lector != a->vis_lector || f->ciego != a->ciego) m |= 1u << T_VIS;
+    if (f->corte != a->corte || f->modo_recibido != a->modo_recibido) m |= 1u << T_CONF;   /* §6.8: sin config/set, p. ej. al acabar las 24 h */
     return m;
 }
 
@@ -235,11 +241,20 @@ static void orden_config(const char *p, size_t n)
     if (!config_guardar_y_aplicar(&c)) { rechazo("config/set", param, "payload"); return; }
     ESP_LOGI(TAG, "ord: config/set %s -> ok", param);                                     /* A6 */
     s_forzar_conf = true;                                         /* FR-PUB-06: lo publica la tarea, en ≤ 100 ms */
+    if (id == CFG_CASA_CERRADA) config_modo_recibido();                                   /* FR-MED-17: también con el mismo valor */
     if (id == CFG_CASA_CERRADA && c.v[id] != antes) {                                     /* FR-CFG-A5 */
         cev_t ev = { .tipo = "casa_cerrada", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };
         ev.ts_valido = s_g.hora && s_g.hora(&ev.ts);
         snprintf(ev.extra, sizeof ev.extra, "\"v\":%s,\"antes\":%s", c.v[id] ? "true" : "false", antes ? "true" : "false");
         ESP_LOGW(TAG, "eve: casa_cerrada v=%d antes=%d", c.v[id] != 0, antes != 0);      /* A9 */
+        pub_evento(&ev);
+    }
+    if ((id == CFG_CONSUMO_CORTE_GAL || id == CFG_CONSUMO_CORTE_VENTANA_MIN || id == CFG_CISTERNA_GAL_POR_CM ||
+         id == CFG_GALONES_POR_PULSO) && c.v[id] != antes) {                              /* FR-MED-19 */
+        cev_t ev = { .tipo = "corte_config", .t_ms = (uint32_t)(esp_timer_get_time() / 1000) };
+        ev.ts_valido = s_g.hora && s_g.hora(&ev.ts);
+        snprintf(ev.extra, sizeof ev.extra, "\"motivo\":\"%s\",\"v\":%.6g,\"antes\":%.6g", param, c.v[id], antes);
+        ESP_LOGW(TAG, "eve: corte_config %s v=%.6g antes=%.6g", param, c.v[id], antes);   /* A9 */
         pub_evento(&ev);
     }
 }
@@ -288,10 +303,11 @@ static void tarea(void *arg)
         }
         prot_resp_t r;                                               /* FR-ORD-01 */
         while (proteccion_respuesta(&r, 0)) {
-            const char *orden = r.bomba ? "bomba/set" : "valvula/set", *acc = r.bomba ? s_accion_bom : s_accion_val;
+            const char *orden = r.medidor ? "medidor/set" : r.bomba ? "bomba/set" : "valvula/set";
+            const char *acc = r.medidor ? "rearmar_consumo" : r.bomba ? s_accion_bom : s_accion_val;
             if (r.rechazo) { if (op) rechazo(orden, acc, r.rechazo); continue; }
             ESP_LOGI(TAG, "ord: %s %s -> ok", orden, acc);                                   /* A6 */
-            if (r.fila == 0) { if (r.bomba) s_forzar_bom = true; else s_forzar_val = true; }
+            if (r.fila == 0 && !r.medidor) { if (r.bomba) s_forzar_bom = true; else s_forzar_val = true; }
         }
     }
 }
@@ -316,6 +332,10 @@ void publicador_mensaje(const esp_mqtt_event_t *d)
     if (orden[0] == 'm') {                                          /* FR-MED-06/10 */
         int min = 0;
         med_orden_t r = troceado ? MORD_PAYLOAD : med_orden(d->data, n, &min);
+        if (r == MORD_REARMAR) {                                    /* FR-MED-15; con el límite de FR-ORD-05 */
+            if (!ord_limite_admitir(&s_lim, ORDL_LIMITADA, seg_ahora()) || !proteccion_orden(PORD_REARMAR_CONSUMO)) rechazo(orden, "rearmar_consumo", "ocupado");
+            return;
+        }
         if (r != MORD_OK) { rechazo(orden, "permitir_consumo", med_orden_motivo(r)); return; }
         int hasta = 0;
         med_resultado_t m = medidor_permitir(min, &hasta);

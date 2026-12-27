@@ -13,7 +13,7 @@
 
 project: villa-nodo-agua
 fsd: docs/Functionality/FSD-nodo-agua.md
-fsd_version: 0.8.46
+fsd_version: 0.8.47
 fsd_inherits: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.9 @ ddf80167e0ed1a0ef72e2783d02265e1eac7e5aa   # clima:<ID>
 fsd_inherits_e13: villa-nodo-clima-piloto docs/Functionality/FSD-nodo-clima.md 0.9.10 @ 32027b0a8329e1eadfa57d99f377afbb9a1e0694   # solo clima:E13 (E13-USJ), FSD §20
 banco_con_la_compra:   # qué se prueba en el banco cuando llegue la compra (agenda 2–5); el firmware ya lo tiene (2026-11-15)
@@ -2385,6 +2385,45 @@ tests:
       motor reinicia el nodo, 3 reintentos y falla_valvula; la OTA se rechaza con la válvula cerrando o una sonda retenida
     impl: "tests/host/test_proteccion.c (ctest TC-VAL-A3)"
     status: implemented
+  - id: TC-MED-C1
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-12, FR-MED-13, FR-MED-15, FR-MED-16, FR-MED-17]
+    needs: [hosted-ci]
+    expect: >
+      A-38 (P58): lógica pura del corte por consumo: 49, 50 y 51 gal en 119 y 121 min, cuenta en cero, balance con el nivel, su margen de error y sus huecos, solo_aviso, rearme en persona con sus 24 h, rearme a distancia una vez cada 24 h, ventana que sobrevive a los reinicios y modo recibido
+    impl: "tests/host/test_corte.c (ctest TC-MED-C1 a TC-MED-C12 y TC-MED-C17)"
+    status: implemented
+  - id: TC-MED-C13
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-14, FR-MED-15, FR-MED-20]
+    needs: [hosted-ci]
+    expect: >
+      A-38: sobre la planta simulada, corte desde cada estado de la válvula y de la bomba (V33 a V36, B17 a B19): cierra y corta una vez y nada reabre, tampoco tras reiniciar; la pulsación solo rearma con todo seco y sin ciego ni batería crítica; los mensajes de red no cambian ni retrasan otra protección; lo guardado lo entiende un firmware anterior (AGU-MF-76)
+    impl: "tests/host/test_proteccion.c (ctest TC-MED-C-consumo_*), test_tablas.c (TC-VAL-A1, TC-BOM-A1)"
+    status: implemented
+  - id: TC-MED-C14
+    shape: workflow
+    kind: standard
+    wave: 2
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-MED-11, FR-MED-15, FR-MED-16, FR-MED-17, FR-MED-19]
+    needs: [hosted-ci]
+    expect: >
+      A-38: la tarea de protección real con una NVS falsa por claves: corte de punta a punta, reinicio a mitad, claves dañadas, escrituras que fallan y su reintento, el rearme guardado antes que la marca; y el publicador real: valvula/state, config/state, corte_config y rearmar_consumo con su límite (FR-ORD-05)
+    impl: "tests/host/test_foto.c (ctest TC-PUB-A5-foto), tests/host/test_publicador_tarea.c (TC-PUB-A1-tarea), test_configuracion.c"
+    status: implemented
   - id: TC-EJE-A1
     shape: atomic
     kind: standard
@@ -3389,7 +3428,7 @@ tests:
     needs: [bench-driver, bench-flash, bench-wifi-ap, bench-mqtt-broker, bench-pulsos-medidor, bench-serial-monitor, dut-board]
     salvedad: bench-pulsos-medidor es CR-TB-27, todavía sin implementar; hasta que exista queda bloqueada, no fallida
     expect: >
-      casa_cerrada=true, consumo_alerta_gal=250, consumo_diario_gal=3; 4 pulsos (4 gal a 1,0 gal por pulso) → un consumo_casa_cerrada
+      casa_cerrada=true, consumo_corte_gal=1000 (tiene que ser mayor que el aviso, P58), consumo_alerta_gal=250, consumo_diario_gal=3; 4 pulsos (4 gal a 1,0 gal por pulso) → un consumo_casa_cerrada
       con motivo=diario, ninguno con motivo=hora
     impl: tests/bench/test_med_pulsos.py::test_tc_med_a8_aviso_diario
     status: not_run
@@ -3836,7 +3875,12 @@ fsd_pending:   # para la próxima ronda del FSD; lo nuevo que no bloquea
   - {date: 2026-12-26, origen: "auditoría U-32 del PR 270, U32-1 (cola A-40)", nota: "Sin red, falla_sonda se repite con cada ida y vuelta de una sonda floja y llena la cola de 32: con dos sondas que alternan 6 s mal y 5 s bien, el único ciego del episodio sale de la cola entre los 3 y los 4 min, y también se desplazan otros críticos que no son fuga (FR-PUB-04/05, FR-SON-06). La válvula cierra igual y al volver la red quedan valvula/state y visibilidad retenidos. HECHO en host (A-40, FSD 0.8.46, P59), también para falla_vref y falla_adc; falta la auditoría. Queda abierto: con más de 60 s mal y menos de 60 s bien, cada vuelta da un evento y el ciego sale de la cola (2 sondas, 70 s y 5 s: a los 21 min; antes, 20); lo resolvería que la cola llena quite primero un evento repetido (cambia FR-PUB-05)"}
   - {date: 2026-12-26, origen: "auditoría de #279 (A-40), B2", nota: "El límite conocido de la cola de 32 es más ancho que lo que dicen FSD §4.20 y la nota de U32-1: con fallas de 70 s mal / 5 s bien en los tres lectores, o en todo a la vez, el único ciego sale de la cola a los 288 s; con el 0x48 solo, a los 588 s; y con la válvula trabada y dos sondas a 6/5, falla_valvula lo saca a los 1149 s. La frase de §4.18 fila 16 que dice que las fallas repetidas «no entran» vale solo para las que vuelven antes de 60 s. Corregir las dos en la próxima ronda del FSD; la propuesta de la cola es A-44."}
   - {date: 2026-12-26, origen: "auditoría de #279 (A-40), B4", nota: "Dos pérdidas de eventos que no suman en eventos_perdidos (0 casos en las corridas): si la cola hacia el publicador no se pudo crear por falta de memoria al arrancar (med_encolar), y lo que no cabe en los 32 eventos de un paso del núcleo, que solo sale en el registro (proteccion_tarea.c). Se arregla con el próximo cambio de ese archivo."}
-  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
+  - {date: 2026-12-26, origen: "FSD 0.8.45, corte por consumo (A-38, P58)", nota: "Los casos de prueba de FR-MED-11 a FR-MED-20, FR-VIG-11 a FR-VIG-14, V33 a V36 y B17 a B19 entran al plan con el PR del firmware y con el de HA. HECHO en host lo del nodo (TC-MED-C1, C13 y C14); faltan FR-MED-18 y FR-VIG-11 a FR-VIG-14 (PR de HA) y los dos casos de banco de FR-MED-11/15 y FR-MED-12, que van en la pasada única con el firmware candidato. P58 f a h quedaron decididas por el propietario el 26-dic (1A, 2A y 3A). La medida de cisterna_gal_por_cm ya está en la puesta en marcha (C7 de testing/condiciones-instalar-agua.md): sin ella el corte solo avisa. La frase de FR-VIG-09 para cerrada_por=consumo no existe todavía: hasta tenerla, el hub no debe decir otra causa para ese cierre"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B1 y B5", nota: "No se cambiaron porque FR-MED-11 dice exactamente cuándo empieza la cuenta de cero y no incluye estos dos pasos. B1: la primera vez que el nodo recibe casa_cerrada=true, si ya lo tenía de fábrica, no pone la cuenta en cero (repetir el mismo valor no la toca), así que puede cortar con agua gastada antes; pasa una vez por nodo. B5: al alargar consumo_corte_ventana_min, un relleno viejo puede quedar partido y cortar en falso; ponerla en cero dejaría que un mensaje de red retrasara el corte. Decidir los dos en la próxima ronda del FSD"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B2", nota: "Con la marca puesta y la válvula abierta (por ejemplo, tras pasar por un firmware anterior) la bomba queda cortada, pero no se vuelve a cerrar por consumo. No se agrega un cierre al arrancar: podría cerrar una válvula que alguien abrió con la palanca"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), B3", nota: "Si se corta la luz entre las 4 escrituras del corte (milisegundos) puede perderse la marca bloqueo_consumo: la bomba queda cortada, nada abre solo, pero un abrir normal basta y no gasta el rearme de 24 h"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), para el PR de Home Assistant", nota: "Tras un corte, rearmar a distancia son tres órdenes: rearmar_consumo, abrir y rearmar, con 10 s o más entre una y otra (FR-ORD-05). El límite real para mostrar es consumo_corte_gal + 2 × cisterna_gal_por_cm, los dos ya en config/state"}
+  - {date: 2026-12-26, origen: "auditoría de #281 (A-38), nivel no válido en un relleno", nota: "Con el factor medido y el sensor de nivel caído más de 5 min, el nodo compara solo el medidor contra consumo_corte_gal, sin margen: un relleno de más de 50 gal con la casa cerrada corta. Es lo que dice FR-MED-12 (P58 b). Pendiente de confirmar por el propietario"}
 gate_verdicts:   # [{gate, verdict, date, commit}] — los escribe el checker
   - {gate: 01-load-defined, verdict: OPEN, date: 2026-11-14, commit: c3e5053}
   - {gate: 02-ai-harnessed, verdict: OPEN, date: 2026-11-14, commit: c3e5053, note: "observación menor: JRN-03.* a bench+ (corregido después)"}

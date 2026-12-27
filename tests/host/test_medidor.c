@@ -188,6 +188,12 @@ static void orden(void)
         OK(med_orden(C[k].p, strlen(C[k].p), &m) == C[k].r, "«%s»: %d (esperado %d)", C[k].p, med_orden(C[k].p, strlen(C[k].p), &m), C[k].r);
     static char largo[301]; memset(largo, ' ', 300); memcpy(largo, ok, strlen(ok));
     OK(med_orden(largo, 300, &m) == MORD_PAYLOAD, "300 bytes aceptados");
+    static const struct { const char *p; med_orden_t r; } RE[] = {                     /* FR-MED-15 */
+        { "{\"accion\":\"rearmar_consumo\"}", MORD_REARMAR }, { " { \"accion\" : \"rearmar_consumo\" } ", MORD_REARMAR },
+        { "{\"accion\":\"rearmar_consum\"}", MORD_ACCION }, { "{\"accion\":\"rearmar_consumo\"", MORD_PAYLOAD },
+        { "{\"accion\":\"rearmar_consumo\",\"min\":\"x\"}", MORD_PAYLOAD }, { "{\"accion\":\"rearmar\"}", MORD_ACCION },
+    };
+    for (size_t i = 0; i < sizeof RE / sizeof RE[0]; i++) OK(med_orden(RE[i].p, strlen(RE[i].p), &m) == RE[i].r, "rearmar_consumo %u", (unsigned)i);
     OK(!strcmp(med_orden_motivo(MORD_PAYLOAD), "payload") && !strcmp(med_orden_motivo(MORD_ACCION), "accion"), "motivos");
     {   /* P-07: la NVS vieja (unidad anterior) se lee como galones; la nueva tal cual; lo raro se rechaza */
         med_total_t t = {0, 0};

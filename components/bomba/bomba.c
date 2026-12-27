@@ -103,14 +103,22 @@ bom_accion_t bom_evento(bom_t *b, const bom_entrada_t *e)
             return nivel_bajo ? cortar(b, 3, BMOT_NIVEL) : ignorar;
         case BEV_CORTAR:
             return cortar(b, 4, BMOT_ORDEN);
+        case BEV_CONSUMO:
+            return cortar(b, 17, BMOT_CONSUMO);                          /* intentos sin cambio */
         default:
             return ignorar;
         }
     }
     /* CORTADA o BLOQUEADA */
+    if (e->evento == BEV_CONSUMO) return (bom_accion_t){ .fila = 18 };    /* conserva el motivo */
+    if (e->g_consumo) switch (e->evento) {                               /* B19 gana a B05–B14 y B16 */
+    case BEV_REARME_CUMPLIDO: return (bom_accion_t){ .fila = 19 };
+    case BEV_PULSACION: case BEV_REARMAR: case BEV_PERMITIR: return rechazar(19, BRECH_CONSUMO);
+    default: return ignorar;
+    }
     switch (e->evento) {
     case BEV_REARME_CUMPLIDO:
-        if (b->estado != BOM_CORTADA || b->motivo == BMOT_ORDEN) return ignorar;
+        if (b->estado != BOM_CORTADA || b->motivo == BMOT_ORDEN || b->motivo == BMOT_CONSUMO) return ignorar;
         /* B05: los cortes por nivel o flotador no cuentan como intentos y rearman siempre */
         if (b->motivo != BMOT_SECO || bom_intentos_24h(b, e->t_s) < b->intentos_max) return permitir(b, 5, true, e->t_s);
         return bloquear(b, 6);

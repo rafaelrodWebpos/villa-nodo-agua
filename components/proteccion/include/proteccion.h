@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "bomba.h"
+#include "corte.h"
 #include "energia.h"
 #include "es.h"
 #include "fugas.h"
@@ -48,6 +49,8 @@ typedef struct {
     bool zumbador_activo;
     uint32_t zumbador_min;
     bool casa_cerrada;                       /* FR-SON-05 (P22): de fábrica true */
+    double corte_gal, cisterna_gal_por_cm;   /* §6.8 (P58); factor 0 = sin medir */
+    uint32_t corte_ventana_s;
 } prot_config_t;
 void prot_config_fabrica(prot_config_t *c);
 
@@ -60,7 +63,19 @@ typedef struct {
     int n_cortes;          /* cortes por seco de las últimas 24 h */
     bool rearme_reciente;  /* rearme de hace 10 min o menos (P20; FR-PER-01, Q-06) */
     uint8_t cierre;        /* cierre de la válvula a medias (val_t.cierre, V31) */
+    cor_marcas_t consumo;  /* §6.8: `bloqueo_consumo`, `solo_en_persona`, rearme a distancia y `modo_casa_recibido` */
+    bool remoto_dudoso;    /* solo al leer: el dato del rearme a distancia falta o está dañado */
 } prot_persistente_t;
+
+/* AGU-MF-76: el corte por consumo va en dos claves aparte, y en las de FR-PER-01 queda un valor que un firmware
+ * anterior conoce (`orden`): con él, la válvula sigue cerrada y la bomba cortada. En la NVS se escribe primero lo de
+ * FR-PER-01, luego el rearme y al final la marca: un corte de luz a mitad deja un cierre normal, nunca una marca sin cierre. */
+typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cruce, modo; } prot_consumo_nvs_t;   /* cruce: bit 0, cerrada_por; bit 1, motivo */
+typedef struct __attribute__((packed)) { uint8_t ver, solo_persona, remoto; } prot_remoto_nvs_t;
+void prot_a_nvs(prot_persistente_t *p, prot_consumo_nvs_t *c, prot_remoto_nvs_t *r);
+/* Tras prot_persistente_sanear. NULL: la clave no está (nodo nuevo o que se actualiza: sin marcas). `ok` false: está pero
+ * no se puede leer, y vale el lado seguro (`bloqueo_consumo` puesto y rearme solo en persona) */
+void prot_de_nvs(prot_persistente_t *p, const prot_consumo_nvs_t *c, bool c_ok, const prot_remoto_nvs_t *r, bool r_ok);
 
 /* S1-04: deja cada campo leído de NVS dentro de su rango. Un valor fuera de rango (NVS
  * corrupta o manipulada) se sustituye por el conservador: `cerrada_por` = fuga si hay
@@ -97,7 +112,13 @@ typedef struct {
     bool nvs_falla;                     /* FR-LOC-07: hubo un falla_nvs en este arranque */
     /* orden MQTT ya validada en su forma (FR-ORD-02), como mucho una por paso */
     enum { PORD_NINGUNA, PORD_CERRAR, PORD_ABRIR, PORD_EJERCICIO, PORD_POSPONER,
-           PORD_CORTAR, PORD_PERMITIR, PORD_REARMAR } orden;
+           PORD_CORTAR, PORD_PERMITIR, PORD_REARMAR, PORD_REARMAR_CONSUMO /* medidor/set, FR-MED-15 */ } orden;
+    bool rearme_guardado;               /* con PORD_REARMAR_CONSUMO: el rearme ya está en la NVS */
+    /* corte por consumo (§6.8) */
+    double consumo_gal;                 /* galones de los pulsos llegados desde el paso anterior */
+    bool consumo_permitido;             /* periodo permitido o su margen (FR-MED-06) */
+    bool modo_recibido;                 /* llegó un config/set de casa_cerrada (FR-MED-17) */
+    bool casa_cerro;                    /* casa_cerrada pasó de false a true, aunque ya haya vuelto a cambiar */
 } prot_entrada_t;
 
 typedef enum {
@@ -112,13 +133,15 @@ typedef enum {
     PEV_CICLADO,         /* a = arranques, b = válvula abierta */
     PEV_BATERIA,         /* a = estado (ene_estado_t) */
     PEV_FALLA_ADC,       /* a = índice del ADS (0…2) */
-    PEV_RECHAZO,         /* a = 1 válvula (fuga_activa) / 2 bomba (sin_agua) / 3 válvula (sondas_en_falla, V25) / 4 bomba (nivel_bajo, B16) / 5 válvula (bateria_critica, V26) / 6 válvula (estado, V28) por pulsación larga */
+    PEV_RECHAZO,         /* a = 1 válvula (fuga_activa) / 2 bomba (sin_agua) / 3 válvula (sondas_en_falla, V25) / 4 bomba (nivel_bajo, B16) / 5 válvula (bateria_critica, V26) / 6 válvula (estado, V28) / 7 la marca del corte por consumo (V36, B19) por pulsación larga */
     PEV_FLOTADOR_FALLA,  /* a = 1 declarada (FR-BOM-10), 0 terminada */
     PEV_FLOTADOR_PEGADO, /* a = 1 declarado (FR-BOM-11), 0 terminado */
     PEV_VREF,            /* a = 1 se usa la referencia nominal, 0 vuelve la medida */
     PEV_FALLA_VREF,      /* a = 1 referencia en falla 5 s (evento falla_vref, FR-SON-04), 0 terminada */
     PEV_PORTAL,          /* FR-LOC-06 aceptada: línea A10, borrar Wi-Fi/MQTT/zona/sitio y reiniciar */
     PEV_ESTADO,          /* línea A11: a = cerrada_por, b = bloqueo_fuga, c = intentos (Q-06) */
+    PEV_CONSUMO,         /* §6.8: a = 1 corte, 0 solo aviso; b = décimas de galón, c = ventana en min, d = 1 si se restó el nivel */
+    PEV_REARME_CONSUMO,  /* a = 1 en persona, 0 a distancia */
     PEV_CIEGO,           /* a = 1 empieza un episodio (evento `ciego`, FR-SON-06), 0 termina (60 s sin g_ciego); independiente de la válvula */
 } prot_ev_tipo_t;
 
@@ -138,9 +161,10 @@ typedef struct {
      * (se responde con el `…/state` actual) o la fila ejecutada (sale su `…/state`) */
     bool hay_resp;
     bool resp_bomba;         /* la orden era de bomba/set */
+    bool resp_medidor;       /* la orden era de medidor/set */
     int resp_fila;
     const char *resp_rechazo;   /* NULL o fuga_activa | ocupado | sondas_en_falla | bateria_critica | estado |
-                                 * sin_agua | nivel_bajo | bloqueada */
+                                 * sin_agua | nivel_bajo | bloqueada | consumo */
 } prot_salida_t;
 
 /* A-22: lo que se publica de la referencia y del lector. SIN_DATO: desde el arranque hasta poder decidir */
@@ -164,6 +188,7 @@ typedef struct {
     prot_config_t cfg;
     val_t val;
     bom_t bom;
+    corte_t corte;                      /* §6.8: su `bloqueo` es g_consumo */
     es_motor_t motor;
     bool arrancado, t0_fijado;
     uint32_t t0_ms;

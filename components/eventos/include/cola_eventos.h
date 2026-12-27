@@ -9,7 +9,7 @@
 #include <stdint.h>
 
 #define CEV_CAP 32                 /* P23 */
-#define CEV_EXTRA_LEN 64
+#define CEV_EXTRA_LEN 96           /* el más largo: consumo_anormal, unos 80 */
 
 typedef struct {
     const char *tipo;              /* nombre de §13.1 (cadena estática) */

@@ -25,6 +25,9 @@ const cfg_param_t CFG_PARAMS[CFG_N] = {
     [CFG_CONSUMO_MARGEN_MIN]  = { "consumo_margen_min",  CFG_ENTERO,  120, 0,   720 },
     [CFG_CONSUMO_DIARIO_GAL]  = { "consumo_diario_gal",  CFG_ENTERO,  13,  3,   500 },    /* P-07 fase 2: antes 13,2 gal, 2,6–528 gal (equivalente del valor viejo) */
     [CFG_NIVEL_FLOTADOR_PCT]  = { "nivel_flotador_pct",  CFG_ENTERO,  20,  15,  90 },   /* P39 */
+    [CFG_CONSUMO_CORTE_GAL]   = { "consumo_corte_gal",   CFG_ENTERO,  50,  20,  1000 },   /* P58, y > consumo_alerta_gal */
+    [CFG_CONSUMO_CORTE_VENTANA_MIN] = { "consumo_corte_ventana_min", CFG_ENTERO, 120, 30, 1440 },
+    [CFG_CISTERNA_GAL_POR_CM] = { "cisterna_gal_por_cm", CFG_DECIMAL, 0,   0,   500 },    /* 0: sin medir, el corte solo avisa */
 };
 
 void cfg_fabrica(cfg_t *c)
@@ -47,6 +50,8 @@ static bool en_rango(const cfg_t *c, int i, double x)
     const cfg_param_t *p = &CFG_PARAMS[i];
     if (x < p->min || x > p->max) return false;
     if (i == CFG_NIVEL_REARME_PCT && x < c->v[CFG_NIVEL_CRITICO_PCT] + 10) return false;
+    if (i == CFG_CONSUMO_CORTE_GAL && x <= c->v[CFG_CONSUMO_ALERTA_GAL]) return false;     /* FR-MED-19 */
+    if (i == CFG_CONSUMO_ALERTA_GAL && c->v[CFG_CONSUMO_CORTE_GAL] <= x) return false;
     if (i == CFG_NIVEL_CRITICO_PCT && c->v[CFG_NIVEL_REARME_PCT] < x + 10) return false;
     return true;
 }
@@ -134,6 +139,8 @@ bool cfg_cargar(cfg_t *c, int ver, int n, const double *v)
     for (int i = 0; i < n; i++) t.v[i] = v[i];
     if (ver == 1) cfg_migrar_v1(&t);                 /* versión 1: p_min en bar */
     if (ver <= 2 && !cfg_migrar_v2(&t)) return false;   /* versiones 1 y 2: consumos en la unidad anterior (P-07 fase 2) */
+    if ((n <= CFG_CONSUMO_CORTE_GAL || ver <= 2) && t.v[CFG_CONSUMO_ALERTA_GAL] >= t.v[CFG_CONSUMO_CORTE_GAL])
+        t.v[CFG_CONSUMO_CORTE_GAL] = t.v[CFG_CONSUMO_ALERTA_GAL] + 1;
     if (!cfg_valido(&t)) return false;
     *c = t;
     return true;

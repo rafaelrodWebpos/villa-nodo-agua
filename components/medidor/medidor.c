@@ -185,6 +185,7 @@ fin:
     blancos(&l);
     if (l.p != l.fin) return MORD_PAYLOAD;
     if (!hay_accion || !accion_texto) return MORD_PAYLOAD;
+    if (!strcmp(accion, "rearmar_consumo")) return MORD_REARMAR;
     if (strcmp(accion, "permitir_consumo")) return MORD_ACCION;
     if (!hay_min || m < 1 || m > MED_MIN_MAX) return MORD_PAYLOAD;
     *min = (int)m;

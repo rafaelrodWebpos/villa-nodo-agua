@@ -44,6 +44,7 @@ int main(void)
         const cfg_param_t *p = &CFG_PARAMS[i];
         if (p->tipo == CFG_BOOL || i == CFG_NIVEL_CRITICO_PCT || i == CFG_NIVEL_REARME_PCT) continue;
         cfg_t d; cfg_fabrica(&d);
+        if (i == CFG_CONSUMO_ALERTA_GAL) d.v[CFG_CONSUMO_CORTE_GAL] = 1000;
         OK(cfg_aplicar(&d, p->nombre, false, false, p->min, &id, &antes) == CFG_OK, "%s=min", p->nombre);
         OK(cfg_aplicar(&d, p->nombre, false, false, p->max, &id, &antes) == CFG_OK, "%s=max", p->nombre);
         double paso = p->tipo == CFG_ENTERO ? 1 : 0.01;
@@ -53,7 +54,8 @@ int main(void)
     char b[700];
     cfg_fabrica(&c);
     OK(cfg_json(b, sizeof b, &c) > 0 && strstr(b, "{\"t_carrera_max_s\":30,") == b && strstr(b, "\"casa_cerrada\":true")
-       && strstr(b, "\"p_min_psi\":7") && strstr(b, "\"consumo_diario_gal\":13,") && strstr(b, "\"nivel_flotador_pct\":20}"), "config/state: %s", b);
+       && strstr(b, "\"p_min_psi\":7") && strstr(b, "\"consumo_diario_gal\":13,") && strstr(b, "\"nivel_flotador_pct\":20,")
+       && strstr(b, "\"consumo_corte_gal\":50,\"consumo_corte_ventana_min\":120,\"cisterna_gal_por_cm\":0}"), "config/state: %s", b);
     OK(cfg_json(b, 40, &c) == -1 && !b[0], "config/state que no cabe");
     /* cfg_cargar (FSD 0.8.24): un blob de 19 valores (antes de nivel_flotador_pct) conserva los suyos */
     {
@@ -106,6 +108,27 @@ int main(void)
         v[CFG_CONSUMO_ALERTA_GAL] = 20; v[CFG_CONSUMO_DIARIO_GAL] = 50;                    /* versión 3: tal cual, sin convertir */
         OK(cfg_cargar(&g, 3, CFG_N, v) && g.v[CFG_CONSUMO_ALERTA_GAL] == 20 && g.v[CFG_CONSUMO_DIARIO_GAL] == 50, "versión 3: se guarda tal cual (no se convierte dos veces)");
         OK(cfg_aplicar(&g, "consumo_alerta_l", false, false, 20, &(cfg_id_t){0}, &(double){0}) == CFG_DESCONOCIDO, "el nombre viejo consumo_alerta_l ya no existe");
+    }
+    /* P58, FR-MED-19: consumo_corte_gal > consumo_alerta_gal en los dos sentidos, y sin 0 */
+    {
+        cfg_t g; cfg_fabrica(&g);
+        OK(g.v[CFG_CONSUMO_CORTE_GAL] == 50 && g.v[CFG_CONSUMO_CORTE_VENTANA_MIN] == 120 && g.v[CFG_CISTERNA_GAL_POR_CM] == 0, "fábrica del corte");
+        OK(cfg_aplicar(&g, "consumo_corte_gal", false, false, 0, &id, &antes) == CFG_RANGO, "corte 0");
+        OK(cfg_aplicar(&g, "consumo_alerta_gal", false, false, 50, &id, &antes) == CFG_RANGO, "aviso 50 con corte 50");
+        OK(cfg_aplicar(&g, "consumo_alerta_gal", false, false, 49, &id, &antes) == CFG_OK, "aviso 49 con corte 50");
+        OK(cfg_aplicar(&g, "consumo_corte_gal", false, false, 49, &id, &antes) == CFG_RANGO, "corte 49 con aviso 49");
+        OK(cfg_aplicar(&g, "consumo_corte_gal", false, false, 50, &id, &antes) == CFG_OK && antes == 50, "corte 50 con aviso 49");
+        OK(cfg_aplicar(&g, "cisterna_gal_por_cm", false, false, 0, &id, &antes) == CFG_OK, "factor 0: se acepta");
+        /* un nodo de antes (20 valores) conserva los suyos, también con el aviso por encima del corte de fábrica */
+        static const int AV[][2] = { { 5, 50 }, { 49, 50 }, { 50, 51 }, { 250, 251 } };
+        cfg_t f; cfg_fabrica(&f); double v[CFG_N]; for (int i = 0; i < CFG_N; i++) v[i] = f.v[i];
+        v[CFG_EJERCICIO_DIAS] = 60;
+        for (size_t k = 0; k < 4; k++) for (int n = CFG_N_MIN; n <= CFG_CONSUMO_CORTE_GAL; n++) {
+            v[CFG_CONSUMO_ALERTA_GAL] = AV[k][0];
+            OK(cfg_cargar(&g, 3, n, v) && g.v[CFG_EJERCICIO_DIAS] == 60 && g.v[CFG_CONSUMO_ALERTA_GAL] == AV[k][0]
+               && g.v[CFG_CONSUMO_CORTE_GAL] == AV[k][1], "blob de %d con aviso %d: corte %g", n, AV[k][0], g.v[CFG_CONSUMO_CORTE_GAL]);
+        }
+        OK(!cfg_cargar(&g, 3, CFG_N, v), "blob completo con el corte por debajo del aviso: dañado");
     }
     c.v[CFG_T_SECO_S] = 0;
     OK(!cfg_valido(&c), "NVS fuera de rango aceptada");

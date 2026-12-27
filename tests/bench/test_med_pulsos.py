@@ -242,14 +242,15 @@ def test_tc_med_a8_aviso_diario(testbench, dut_slot, dut_mac, firmware, run_dir,
         with _suscribir(tb, nodo) as sub:
             t0, reg = _a_operativo(tb, dut_slot, banco, c)
             time.sleep(5)
-            for p, v in (("casa_cerrada", True), ("consumo_alerta_gal", 250), ("consumo_diario_gal", 3)):
+            for p, v in (("casa_cerrada", True), ("consumo_corte_gal", 1000), ("consumo_alerta_gal", 250), ("consumo_diario_gal", 3)):
                 _config(sub, base, p, v)
             t_p = time.time()
             pulsos(tb, 4, 100, 2000)
             time.sleep(70)
             msgs = sub.mensajes()
-            c.step("Restaurar consumo_alerta_gal y consumo_diario_gal de fábrica")
-            _config(sub, base, "consumo_alerta_gal", 5)
+            c.step("Restaurar consumo_alerta_gal, consumo_corte_gal y consumo_diario_gal de fábrica")
+            _config(sub, base, "consumo_alerta_gal", 5)       # antes que el corte: siempre alerta < corte (P58)
+            _config(sub, base, "consumo_corte_gal", 50)
             _config(sub, base, "consumo_diario_gal", 13)
         ent = _ultimo_arranque(reg)
         _guardar(c, ent, msgs, t0)
