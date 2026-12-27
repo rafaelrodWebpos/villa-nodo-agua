@@ -23,6 +23,8 @@ Los avisos de «nivel inválido», «presión inválida», «nivel atascado» y 
 | 🔴 **batería crítica** | Batería crítica. Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. | Ahorre agua; se abre sola cuando vuelva la corriente. | Llame si pasa con luz de la red. |
 | 🔴 **consumo con la casa cerrada** | Sale agua con la casa cerrada: los galones que dice el aviso en los minutos que dice el aviso, con el motivo que dice el aviso. | Confirme que nadie dejó una llave, la piscina o el riego en marcha. Si nadie, cierre el agua desde el panel. | Llame si sigue o se repite: puede ser una fuga lenta. |
 | 🔴 **consumo de agua anormal** | Consumo de agua anormal: los galones que dice el aviso en los minutos que dice el aviso, resultado el que dice el aviso. | Si el resultado es «corte», el nodo mandó cerrar el agua y parar la bomba: mire en el panel si la válvula llegó a cerrar. Revise llaves, inodoros, riego y piscina. | Llame si no encuentra la causa o si se repite. |
+| 🔴 **el nivel baja sin causa** | El nivel de la cisterna bajó con la casa cerrada, sin riego ni llenado de piscina. | Pida a alguien que mire la cisterna, la bomba y las llaves. Este aviso no cierra el agua ni apaga la bomba. | Llame si nadie usó agua: puede haber una fuga. |
+| 🔴 **agua de madrugada** | Lleva más de una hora entrando agua a la cisterna de madrugada. | Si nadie está usando agua, revise los inodoros, las llaves y la piscina. Este aviso no cierra el agua. | Llame si nadie usó agua: puede haber una fuga. |
 
 ## Avisos para la próxima visita
 

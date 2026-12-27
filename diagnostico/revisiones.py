@@ -23,7 +23,8 @@ import yaml
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
 HOJA = RAIZ / "diagnostico" / "historico_fallas.yaml"
 # Avisos que salen de una lectura (`valido=false`, deriva…) y no son un evento del FSD §13.1.
-AVISOS_DE_LECTURA = {"nivel_invalido", "presion_invalida", "nivel_atascado", "nivel_deriva"}
+AVISOS_DE_LECTURA = {"nivel_invalido", "presion_invalida", "nivel_atascado", "nivel_deriva",
+                     "nivel_baja_sin_causa", "consumo_nocturno"}
 OPS = ("<", "<=", ">", ">=", "==", "!=", "en", "fuera")
 
 
