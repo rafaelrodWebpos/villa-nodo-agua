@@ -93,6 +93,7 @@ jobs:
           python3 tests/host/test_revisiones.py
           python3 tests/host/test_lecturas_motor.py
           python3 tests/host/test_avisos_lectura.py
+          python3 tests/host/test_avisos_consumo_hub.py
           python3 tests/host/test_frases_visibilidad.py
           python3 tests/host/test_hub_frases.py
       - name: A-34 textos de las fallas — propietario (2 líneas) y técnico por cada falla de la hoja

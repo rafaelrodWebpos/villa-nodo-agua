@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.48
+fsd_version: 0.8.49
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -425,6 +425,12 @@ change_history:
     0.8.48 (2026-12-26) [derived, H-119, por medio del PM]: PROPUESTA hasta que el PR se una. **Cambio de comportamiento** en
     FR-VIG-10: el aviso de válvula trabada de HA sale la primera vez y después como mucho una vez por hora (una hora para «no abrió» y
     otra para «no cerró»); el tope retrasa o agrupa y nunca calla una falla que sigue; el de fuga sigue saliendo siempre. Cambia HA y el hub; el firmware no. Modos de falla en §4.21.
+  - >-
+    0.8.49 (2026-12-27) [derived, A-45, por medio del PM]: PROPUESTA hasta que el PR se una. Los avisos del hub FR-VIG-11
+    (`nivel_baja_sin_causa`) y FR-VIG-12 (`consumo_nocturno`) quedan escritos como reglas probadas en la laptop: dos filas en
+    la tabla «Avisos de lectura» de §13.1, con lo que no ven y el orden inverso. FR-VIG-11 suma un recordatorio cada 24 h mientras el nivel siga bajando, y los textos de los
+    dos avisos quedan aprobados por el propietario (decisiones del 27-dic, por medio del PM). Todavía nada las llama en la Pi. El nodo y su
+    firmware no cambian.
 ```
 
 ## Convenciones de este documento
@@ -2150,6 +2156,8 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
 | `presion_invalida` | HA | `presion`, campo `valido` | dos publicaciones seguidas con `valido`=false | FR-VIG-07 |
 | `nivel_atascado` | hub (Pi), `diagnostico/motor.py`, regla `atascada` | `nivel` (`v`) y `medidor` (`total_gal`) | el nivel válido cambia ≤ 2 cm en 24 h y el medidor cuenta ≥ 50 gal de **entrada** a la cisterna (§6.7), contando solo los tramos con `casa_cerrada`=true o con el permiso de la bomba `cortada` (campo `permiso` de `bomba/state`) y **fuera de un periodo permitido de consumo** (evento `consumo_permitido`, FR-MED-10) | FR-VIG-08 |
 | `nivel_deriva` | hub (Pi), `diagnostico/motor.py`, regla `deriva` | `nivel` (`v`) y `medidor` (`total_gal`) | el nivel baja ≥ 0,5 cm por cada 24 h sin entrada en el medidor, todas las semanas de los últimos 14 días (ventana móvil); un llenado a mitad no lo quita (la regla `deriva` salta ese tramo); cuenta solo los tramos sin consumo de la casa (como `nivel_atascado`: `casa_cerrada`=true o bomba `cortada`, fuera de un periodo permitido) y exige ≥ 24 h así por semana | FR-VIG-08 |
+| `nivel_baja_sin_causa` | hub (Pi), `diagnostico/avisos_consumo_hub.py` | `nivel` (`v`), `casa_cerrada`, los eventos `consumo_permitido` y `consumo_anormal` | con la casa cerrada y fuera de un periodo permitido, el nivel válido baja ≥ 5 cm en 2 h (medianas de 60 s, dos seguidas); si el nodo ya publicó `consumo_anormal` en esas 2 h, no sale (lo dice HA); si el nivel sigue bajando cuando ese evento ya tiene más de 2 h, sale; mientras siga bajando, recordatorio cada 24 h. **Orden inverso:** si el hub avisa primero y el nodo publica `consumo_anormal` después, salen los dos avisos. **Lo que no ve:** una bajada lenta, de menos de 5 cm en 2 h (p. ej. 2 cm por hora, aunque dure días); lo que baja dentro de un hueco de más de 2 h sin lecturas del nivel; y una fuga pequeña que la boya repone, porque el nivel no baja (esa la ve el medidor: `consumo_casa_cerrada`). **Condición para encenderlo:** medir antes en la casa el ruido real del nivel (como H9 de `testing/condiciones-instalar-agua.md` para `nivel_deriva`), porque un oleaje de ±3 cm o un pico de 3 min pueden dar un aviso falso | FR-VIG-11 |
+| `consumo_nocturno` | hub (Pi), `diagnostico/avisos_consumo_hub.py` | `medidor` (`total_gal`), `casa_cerrada`, los eventos `consumo_permitido` y `consumo_anormal` | con la casa abierta, entre las 00:00 y las 05:00 (hora de RD), el medidor sube durante más de 60 min sin un hueco mayor de 15 min, sin contar periodos permitidos; una vez por noche; si el nodo ya publicó `consumo_anormal` en ese rato, no sale; si el hub avisa primero y el nodo después, salen los dos. Un cero suelto del contador no cuenta como entrada. **Lo que no ve:** una entrada con huecos de más de 15 min entre subidas del medidor, ni la que no llega a 60 min seguidos. **Límite conocido:** el medidor cuenta lo que entra a la cisterna (§6.7), así que un relleno normal de la boya que sigue más de una hora después de medianoche (cena y baños tarde) también lo dispara; se ajusta en el mes de ajuste con datos reales | FR-VIG-12 |
 
 ### 13.2 Requisitos
 
@@ -2764,7 +2772,8 @@ casa. Se verifican en la puesta en marcha (§3.5) y entran en la auditoría S2.
   `callada`=true: sale en las tablets y no por Telegram. Una causa más grave nunca se calla. La 13 solo se calla si el aviso de ese mismo cierre ya sonó. Con dos o más sondas sin lectura, la 12 sale solo si se sabe que la casa está abierta (sin saberlo, la 2) y, con el agua cerrada por las sondas, sale la 1. Desde las frases de agua cerrada (1, 10, 11 y 13), sin ver `valvula/state` el hub no pasa a la 2 ni a la 12: publica la 13 o la 1. (n) Con la 11 puesta, un `sin_dato` de menos
   de 1 min no la cambia.
 - **FR-VIG-11** [Should] [derived] A-37: con `casa_cerrada`=true y fuera de un periodo permitido, si el nivel válido baja ≥ 5 cm en
-  2 h (medianas de 60 s; ajustable), el hub deberá avisar `nivel_baja_sin_causa` una vez por episodio. Sin nivel válido no avisa.
+  2 h (medianas de 60 s; ajustable), el hub deberá avisar `nivel_baja_sin_causa` una vez por episodio y, mientras el nivel siga bajando, recordarlo cada 24 h
+  (ajustable). Sin nivel válido no avisa.
 - **FR-VIG-12** [Should] [derived] A-37: con `casa_cerrada`=false, si entre las 00:00 y las 05:00 (hora de RD) entran pulsos durante más
   de 60 min sin un hueco mayor de 15 min (ajustable), el hub deberá avisar `consumo_nocturno`, una vez por noche.
 - **FR-VIG-13** [Must] [derived] (P58): cada evento `consumo_anormal` y `corte_config` deberá producir un aviso de HA al propietario por Telegram,

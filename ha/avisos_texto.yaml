@@ -128,7 +128,7 @@ eventos:
     mantenimiento: "No hace falta."
 
 # Avisos de lectura (FSD §13.1, A-03): no son eventos del nodo; los calcula HA (nivel_invalido, presion_invalida)
-# o el hub (nivel_atascado, nivel_deriva). Mismos campos que los eventos. Los dos primeros dicen que se mire
+# o el hub (nivel_atascado, nivel_deriva, nivel_baja_sin_causa, consumo_nocturno). Mismos campos que los eventos. Los dos primeros dicen que se mire
 # también el aviso del convertidor (falla_adc), que es el importante cuando fallan a la vez.
 avisos_lectura:
   nivel_invalido:
@@ -151,6 +151,16 @@ avisos_lectura:
     texto: "El nivel de la cisterna baja poco a poco sin que entre agua ({hora})."
     que_hacer: "Revise las paredes y la tubería de la cisterna por humedad. Es un aviso de mantenimiento: no corta nada."
     mantenimiento: "Llame si ve humedad o si el aviso se repite; puede ser una fuga lenta."
+  nivel_baja_sin_causa:
+    urgencia: hoy
+    texto: "El nivel de la cisterna bajó con la casa cerrada, sin un riego ni un llenado de piscina anunciado ({hora})."
+    que_hacer: "Pida a alguien que mire la cisterna, la bomba y las llaves. Este aviso no cierra el agua ni apaga la bomba."
+    mantenimiento: "Llame si nadie usó agua: puede haber una fuga."
+  consumo_nocturno:
+    urgencia: hoy
+    texto: "Hace más de una hora que entra agua a la cisterna de madrugada ({hora})."
+    que_hacer: "Si nadie está usando agua, revise los inodoros, las llaves y la piscina. Este aviso no cierra el agua."
+    mantenimiento: "Llame si nadie usó agua: puede haber una fuga."
 
 # Una frase por causa cuando el sistema pierde visibilidad (A-19, P46, FR-VIG-09). Es la ÚNICA fuente de esas frases para
 # Telegram, las tablets y el troubleshooting; la tabla de 10 causas del FSD (§25) y esta lista deben ser iguales

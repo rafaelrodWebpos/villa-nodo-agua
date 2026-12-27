@@ -28,6 +28,7 @@ NOMBRES = {
     "consumo_casa_cerrada": "consumo con la casa cerrada", "sondas_config": "sondas de fuga inactivas",
     "consumo_permitido": "consumo permitido", "consumo_anormal": "consumo de agua anormal", "corte_config": "ajuste del corte por consumo",
     "nivel_invalido": "nivel inválido", "presion_invalida": "presión inválida", "nivel_atascado": "nivel atascado",
+    "nivel_baja_sin_causa": "el nivel baja sin causa", "consumo_nocturno": "agua de madrugada",
     "nivel_deriva": "nivel con deriva",
 }
 MARCAS = [("motivo {motivo}", "con el motivo que dice el aviso"), ("{gal} gal", "los galones que dice el aviso"),

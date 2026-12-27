@@ -22,7 +22,8 @@ Pruebas: `tests/ha/test_vistas.py`, `tests/ha/test_mantenimiento.py`, `tests/ha/
    `python3 scripts/casa/ha_agua.py <casa.yaml> packages/agua_casa.yaml` (sondas y ventana).
    **`paquetes/avisos_consumo.yaml` no se copia** hasta que el tablero (H-120) tenga las tres cosas: la orden «rearmar el
    corte» en el panel, el envío del modo de la casa al nodo (FR-MED-18) y el aviso cuando el modo «no coincide»
-   (FR-VIG-14). Además, los avisos del hub FR-VIG-11 y FR-VIG-12 todavía no existen.
+   (FR-VIG-14). Además, las reglas del hub de FR-VIG-11 y FR-VIG-12 (`diagnostico/avisos_consumo_hub.py`) existen, pero
+   en la Pi todavía nada las llama: esos dos avisos no llegan al teléfono.
 2. Vistas: en un panel en modo YAML, `views: [!include vistas/agua.yaml, !include vistas/tiempo.yaml]`;
    o pegar cada archivo en «Editar panel → Editor de configuración en bruto».
 3. IDs de las entidades del nodo de agua: el firmware anuncia `default_entity_id` =
