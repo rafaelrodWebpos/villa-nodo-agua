@@ -15,6 +15,8 @@ secuencia:
   - programa: [scripts/bench/protoboard.sh, vbat_fija, --vbat-dac, B]      # la ES32-A arranca con la batería bien
     espera: "vbat_fija: PASA"
   - programa: [scripts/bench/dejar_operativo.sh]
+  - programa: [scripts/bench/protoboard.sh, vbat_leida, --vbat-dac, B]     # la ES32-A lee bien la batería, o no se piden manos
+    espera: "vbat_leida: PASA"
   - firmware: true
   - paso:
       id: mira-col8

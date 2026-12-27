@@ -2,6 +2,7 @@
 MCP4728 y del ADS1115, lectura de pinctrl, MQTT mínimo, conversiones de nivel y del divisor, y los
 veredictos de las tres pruebas (salidas, rearme, fase2) con un nodo bueno y con nodos que fallan.
 No toca el banco."""
+import re
 import json
 import pathlib
 import sys
@@ -492,6 +493,46 @@ class _PinesFP:
         return {pa.PIN_IN1: in1, pa.PIN_IN2: 0, pa.PIN_RELE: 0}
 
 
+# Lo que el nodo real rechaza (components/ordenes, configuracion.c, FR-ORD-05): ningún nodo de mentira lo acepta.
+_CFG_C = (pathlib.Path(__file__).resolve().parents[2] / "components/configuracion/configuracion.c").read_text()
+_PARAMS = {n: (tipo, float(lo), float(hi)) for n, tipo, lo, hi in re.findall(
+    r'\{ "(\w+)",\s+CFG_(\w+),\s*[\d.]+,\s*([\d.]+),\s*([\d.]+) \}', _CFG_C)}
+_ACCIONES = {"valvula/set": ("cerrar", "abrir", "ejercicio", "posponer_ejercicio"), "medidor/set": ("rearmar_consumo",)}
+RECHAZADAS = []
+
+
+def rechazo_nodo(nodo, topic, payload):
+    """True si el nodo real no la ejecutaría; queda anotada en RECHAZADAS."""
+    sub, d = "/".join(topic.split("/")[-2:]), json.loads(payload)
+    motivo, limitada = None, False
+    if sub == "config/set":
+        tipo, lo, hi = _PARAMS.get(d.get("param"), (None, 0, 0))
+        v = d.get("v")
+        if set(d) != {"param", "v"} or isinstance(v, str):
+            motivo = "payload"
+        elif tipo is None:
+            motivo = "desconocido"
+        elif isinstance(v, bool) != (tipo == "BOOL") or (tipo == "ENTERO" and v != int(v)):
+            motivo = "tipo"
+        elif not lo <= v <= hi:
+            motivo = "rango"
+        limitada = True
+    elif sub in _ACCIONES:
+        if d.get("accion") not in _ACCIONES[sub] or set(d) - {"accion", "motivo"}:
+            motivo = "accion"
+        limitada = d.get("accion") in ("abrir", "ejercicio", "rearmar_consumo")
+    else:
+        motivo = "tópico"
+    if not motivo and limitada:
+        if nodo.reloj.ahora - getattr(nodo, "t_admitida", -1e9) < 10:
+            motivo = "ocupado"
+        else:
+            nodo.t_admitida = nodo.reloj.ahora
+    if motivo:
+        RECHAZADAS.append((sub, payload, motivo))
+    return motivo is not None
+
+
 class _MqttFP:
     """Nodo falso detrás del broker: la batería y las sondas salen de lo que la Pi puso en los canales B y D del DAC.
     `mano_s` = cuándo saca el operador el cable de IO6, contado desde LISTO. `cable_d` False = el cable de D no hace contacto;
@@ -555,9 +596,11 @@ class _MqttFP:
                     self._pub(sub, obj, sub != "evento")
 
     def publicar(self, topic, payload):
+        if rechazo_nodo(self, topic, payload):
+            return
         d = json.loads(payload)
         if topic.endswith("config/set"):
-            self.config[d["param"]] = bool(d["v"])
+            self.config[d["param"]] = d["v"]
             self.t_config.append((self.reloj.ahora, d["v"]))
             self._pub("config/state", dict(self.config), True)
 
@@ -619,6 +662,21 @@ _mq = _MqttFP(Reloj())
 _mq._pub("status", {"estado": "online", "fw": "1.2.3"}, True)
 pa.anotar_firmware(types.SimpleNamespace(mqtt=_mq, base=_mq.base, nota=_notas.append))
 check("1.2.3" in _notas[-1], f"no anotó la versión del status: {_notas}")
+
+# vbat_leida: antes de pedir manos, el nodo lee la batería que el banco pone (con un desfase de cable flojo, no pasa)
+for _lee, _pasa in ((12.81, True), (16.01, False), (12.4, False)):
+    _rel = Reloj()
+    _mq = _MqttFP(_rel)
+    _viejo, pa.time = pa.time, types.SimpleNamespace(monotonic=_rel.monotonic, sleep=_rel.sleep)
+    try:
+        _mq.bombear = lambda espera=0.0, _r=_rel, _m=_mq, _v=_lee: (_r.sleep(espera or 0.5), _m._pub("bateria", {"v": _v}, True))
+        _b = pa.Banco(types.SimpleNamespace(base=_mq.base, vbat_dac="B", vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
+                                            i2c="/dev/i2c-1"), None, _BusFP(), _mq)
+        _b.bus.reloj = _rel
+        _t, _f = pa.prueba_vbat_leida(_b)
+    finally:
+        pa.time = _viejo
+    check(_t is True and (_f == []) is _pasa, f"vbat_leida con {_lee} V: {_t} {_f}")
 
 for _c in ("bateria", "sondas"):
     (_r, _f), _m, _bus, _out = _correr_fp(_c)
@@ -687,6 +745,8 @@ class _MqttPal(_MqttFP):
 
     def publicar(self, topic, payload):
         if topic.endswith("valvula/set"):
+            if rechazo_nodo(self, topic, payload):
+                return
             self.ordenes.append((self.reloj.ahora, payload))
             self.in1 = 1
             return
@@ -1238,6 +1298,8 @@ class _NodoCon:
         self.estado_todo()
 
     def publicar(self, topic, payload):
+        if rechazo_nodo(self, topic, payload):
+            return
         sub, j = topic[len(self.base) + 1:], json.loads(payload)
         if sub == "config/set":
             self.cfg[j["param"]] = j["v"]
@@ -1369,6 +1431,9 @@ for _extra in ("ssh pi ls", "scp a b", "curl x", "mosquitto_pub -t a", "esptool 
 for _modo in ("poner", "quitar"):
     _r = subprocess.run(["/bin/bash", _CINTA, _modo], input="\n\n", capture_output=True, text=True, timeout=20, env={"PATH": "/nada"})
     check(_r.returncode == 0 and _r.stderr == "", f"cinta {_modo} sin PATH: {_r.returncode} {_r.stderr!r}")
+
+check(_PARAMS.get("casa_cerrada", ("",))[0] == "BOOL" and "consumo_corte_gal" in _PARAMS, f"no leyó la tabla de configuracion.c: {len(_PARAMS)}")
+check(not RECHAZADAS, f"órdenes que el nodo real rechazaría: {RECHAZADAS[:6]}")
 
 if fallos:
     print("FALLA test_protoboard_agua:")
