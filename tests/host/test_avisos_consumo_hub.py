@@ -143,6 +143,14 @@ class ConsumoNocturno(unittest.TestCase):
              for x in h]
         self.assertEqual(de_noche(h), [])
 
+    def test_limite_conocido_un_relleno_tardio_de_la_boya_tambien_avisa(self):
+        # cena y baños tarde: la boya sigue llenando de 23:00 a 01:30 sin que haya una fuga (FSD §13.1, mes de ajuste)
+        h = pulsos([((0, 0), (1, 30))])
+        h = [x if x["t"] >= rd(0) or x["senal"] != "medidor_gal" else {**x, "valor": 40.0 + (x["t"] - rd(23, 0, 9)) / 60}
+             for x in h]
+        self.assertEqual(len(de_noche(h)), 1)
+        self.assertEqual(de_noche(pulsos([((0, 0), (0, 50))])), [])       # si termina antes de la hora, no
+
     def test_un_riego_declarado_no_cuenta(self):
         h = pulsos([((0, 30), (1, 45))]) + [m(rd(0, 20), "consumo_permitido_hasta", rd(2, 0))]
         self.assertEqual(de_noche(h), [])

@@ -158,7 +158,7 @@ avisos_lectura:
     mantenimiento: "Llame si nadie usó agua: puede haber una fuga."
   consumo_nocturno:
     urgencia: hoy
-    texto: "Lleva más de una hora entrando agua a la cisterna de madrugada ({hora})."
+    texto: "Hace más de una hora que entra agua a la cisterna de madrugada ({hora})."
     que_hacer: "Si nadie está usando agua, revise los inodoros, las llaves y la piscina. Este aviso no cierra el agua."
     mantenimiento: "Llame si nadie usó agua: puede haber una fuga."
 
