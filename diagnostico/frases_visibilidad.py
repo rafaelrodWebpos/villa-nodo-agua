@@ -47,7 +47,8 @@ Reglas (FR-VIG-09):
     Si una falla de lectura que sonó termina sin que aplique la 11 (casa abierta, o agua cerrada por una orden), el teléfono recibe
     `buena_noticia` del yaml en el campo `aviso`, con el mismo trato que la 11 y compartiendo su hora. Para la tablet el episodio
     ya terminó: `id` null y `frase` vacía, como siempre.
-    La 7 nunca se calla. La 8 suena al entrar la batería en crítico o con un cierre nuevo por batería, no al reaparecer.
+    La 7 nunca se calla. La 8 suena en cada corte de luz nuevo con la batería crítica, como mucho una vez por hora (si falta,
+    al cumplirse, si sigue sin luz y crítica), y siempre con un cierre nuevo por batería; no al reaparecer en el mismo corte.
     La hora de cada una va en `avisadas` de `hub/frase`, para los reinicios. `desde` (ms) es desde cuándo está puesta la frase
     (la tablet) y `sonada` (ms) cuándo sonó de verdad (HA la manda si estaba caído).
   - La 11 se mantiene mientras `visibilidad` diga `sin_dato` menos de SIN_DATO_S (un reinicio del nodo no la repite).
@@ -553,11 +554,14 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     if estado["cerrada_por"] != "sondas":
         prev["cierre_sonado"] = False
     cierre_bat = estado["cerrada_por"] == "bateria" and estado["valvula"] in ("cerrada", "cerrando")
-    if estado["bateria"] != "critica" and not cierre_bat:
-        prev["bat_sonada"] = False       # la batería se repuso: la próxima vez es otra
+    corte = estado["bateria"] == "critica" and estado["red"] == "ausente"
+    if not corte:
+        prev["bat_sonada"] = False       # volvió la luz (o se repuso la batería): el próximo corte es otro
     if estado["cerrada_por"] != "bateria" or estado["valvula"] == "abierta":
         prev["bat_cierre_sonado"] = False
     cierre_bat_nuevo = cierre_bat and not prev["bat_cierre_sonado"]
+    # la 8: un cierre por batería suena siempre; un corte nuevo, como mucho una vez por hora (si falta, al cumplirse)
+    bat_noticia = cierre_bat_nuevo or (corte and not prev["bat_sonada"] and not _de_la_hora(prev["avisadas"], "8", ms))
     if prev["callada"] and prev["id"] in _UNA_SONDA and sin - {prev["sonda"]}:     # ya no es solo la sonda floja
         prev["otra_desde"] = reloj if prev["otra_desde"] is None else prev["otra_desde"]
     else:
@@ -577,7 +581,9 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     if prev["id"] in _CIERRES and _cerrada_por_sondas(estado) and not prev["cierre_sonado"]:
         otra_vez = True                  # salió callada mientras cerraba: el aviso de ESTE cierre todavía no ha sonado (A1)
     if prev["id"] == 8:
-        otra_vez = cierre_bat_nuevo or not prev["bat_sonada"]
+        otra_vez = bat_noticia
+        if sale == "-" and bat_noticia and (fila, ab) == (8, prev["abierta"]):
+            sale = 8                     # otro corte con la 8 todavía puesta
     if sale == "-" and prev["callada"] and otra_vez and (fila, ab) == (prev["id"], prev["abierta"]):
         sale = fila                      # sigue ahí al cumplirse la hora, o ya son otras sondas: ahora sí suena
     if (sale == "-" and fila is None and prev["id"] is None and bien and prev["falla_sonada"]
@@ -605,7 +611,7 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     if sale == 11:
         prev["callada"] = not buena
     elif sale == 8:                      # al entrar en crítico o con un cierre nuevo por batería, no al reaparecer (A2)
-        prev["callada"] = prev["bat_sonada"] and not cierre_bat_nuevo
+        prev["callada"] = not bat_noticia
     else:
         prev["callada"] = (en_la_hora and vuelve) or (k is not None and _repetida(prev, k, ms, estado))
     if sale is not None and not prev["callada"]:

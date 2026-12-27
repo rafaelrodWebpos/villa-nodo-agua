@@ -1973,5 +1973,37 @@ class Revision276(unittest.TestCase):
                 oido = self.oye((abierta, 30), (cerrada, 30), (abierta, 30))
                 self.assertEqual([(i, a) for i, _, a in oido], [(fila, True), (fila, False), (fila, True)])
 
+    def ochos(self, *tramos, **k):
+        t0 = k.get("t", 100)
+        return [t - t0 for i, t, _ in self.oye(*tramos, **k) if i == 8]
+
+    def luz(self, hay, *mas):
+        return estado(*(mas or (*self.ABIERTA, *self.BIEN)), ("bateria", {"estado": "critica"}),
+                      ("red", {"estado": "presente" if hay else "ausente"}))
+
+    def test_corte_nuevo_pasada_la_hora_suena_enseguida(self):
+        self.assertEqual(self.ochos((self.luz(False), 60), (self.luz(True), 3700), (self.luz(False), 60)), [12, 3772])
+
+    def test_corte_nuevo_dentro_de_la_hora_suena_al_cumplirse_si_sigue_el_riesgo(self):
+        dentro = ((self.luz(False), 60), (self.luz(True), 540), (self.luz(False), 3600))
+        self.assertEqual(self.ochos(*dentro), [12, 3612])
+        volvio = ((self.luz(False), 60), (self.luz(True), 540), (self.luz(False), 600), (self.luz(True), 3600))
+        self.assertEqual(self.ochos(*volvio), [12])
+
+    def test_luz_que_va_y_viene_cada_minuto_una_por_hora(self):
+        oido = self.ochos(*[(self.luz(False), 60), (self.luz(True), 60)] * 90)
+        self.assertEqual(len([t for t in oido if t < 3600]), 1, oido)
+        self.assertEqual(len(oido), 3, oido)
+        self.assertTrue(all(b - a >= 3600 for a, b in zip(oido, oido[1:])), oido)
+
+    def test_un_cierre_por_bateria_dentro_de_la_hora_suena(self):
+        cerrado = self.luz(False, CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN)
+        self.assertEqual(self.ochos((self.luz(False), 60), (self.luz(True), 540), (cerrado, 60)), [12, 612])
+
+    def test_un_corte_nuevo_con_la_8_puesta_tambien_suena(self):
+        cerrada = (CERRADA, valv("cerrada", "bateria"), ParpadeoLento.VIS, *self.BIEN)
+        oido = self.ochos((self.luz(False, *cerrada), 60), (self.luz(True, *cerrada), 3700), (self.luz(False, *cerrada), 60))
+        self.assertEqual(len(oido), 2, oido)
+
 if __name__ == "__main__":
     unittest.main()
