@@ -18,9 +18,9 @@ El banco **pasa** si salen bien los pasos 1 a 6 y la ventana del paso 7 tiene **
 | 2 | Autodiagnóstico (runbook del viaje, B1–B6) | `bash scripts/bench/autodiagnostico_banco.sh --rapido; echo "código: $?"` | `Banco sano…` y `código: 0` |
 | 3 | Placa correcta, **antes** de configurarla | La guarda de `pasos-banco-niv-22dic.md`, A.2 | `ES32-A: COINCIDE` |
 | 4 | Dejarla operativa (borra la configuración; sin `--grabar`) | `scripts/bench/dejar_operativo.sh` | `1 passed` |
-| 5 | Nivel (≈ 3 min). Antes: el nivel debe llevar 2 min válido | `scripts/bench/protoboard.sh nivel_fijo`, esperar 2 min y `scripts/bench/diagnostico.sh TB-DIAG-NIV-01` | `PASA TB-DIAG-NIV-01: …` |
+| 5 | Nivel (≈ 8 min). **Se corre antes del paso 4**: la ficha deja el AP y el broker apagados | `scripts/bench/candados.py abrir TC-DIAG-B1.NIV-01` (se abre una ventana; no pide manos) | La ventana termina sin fallas y el banco queda restaurado |
 | 6 | Salidas (≈ 1 min). Va **después** del paso 5 porque deja el canal A en 0 V | `scripts/bench/protoboard.sh salidas` | `salidas: PASA` |
-| 7 | Sondas quietas, 10 min. Nadie toca el banco. Anota la hora de inicio y la de fin | `scripts/bench/sondas_quietas.sh` | `sondas quietas: PASA`. `NO CONCLUYENTE` es «no se pudo medir» |
+| 7 | Sondas quietas, 10 min. Nadie toca el banco. Anota la hora de inicio y la de fin. Necesita el broker del paso 4 encendido | `scripts/bench/sondas_quietas.sh` | `sondas quietas: PASA`. `NO CONCLUYENTE` es «no se pudo medir» |
 
 ## Qué cuenta como qué
 
@@ -29,6 +29,10 @@ El banco **pasa** si salen bien los pasos 1 a 6 y la ventana del paso 7 tiene **
 - **No concluyente:** no se pudo medir (`NO SE PUDO MEDIR`, llave vencida, candado tomado, disco temporal lleno, registro sin líneas del nodo). No cuenta como pasa ni como falla: se arregla la causa y se repite el paso.
 
 ## Cuándo se repite
+
+- **Orden:** 1, 2, 3, 5, 4, 6, 7.
+- **Paso 5:** si la ventana no abre porque la ficha ya pasó con este código, la repetición la pide Rafael: `scripts/bench/candados.py abrir TC-DIAG-B1.NIV-01 --pedida-por-propietario "aceptación del banco tras un traslado"`.
+- **Paso 7:** el estado de s1–s8 sale de los mensajes retenidos del broker (`leer_sondas.py`), con el nodo en línea; el registro dice además que nada cambió en la ventana. No prueba que una sonda detecte agua.
 
 - **Paso 5:** una sola vez, y solo si falló porque había un «inválido» guardado de antes (así pasó el 22 y el 23-dic).
 - **Paso 7:** una sola ronda más. La primera queda anotada aunque la segunda salga limpia.

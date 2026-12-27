@@ -273,6 +273,13 @@ class Reinicios(unittest.TestCase):
         self.assertEqual(len(pi.avisos_nuevos()), 1)
 
 
+class NumerosEnormes(unittest.TestCase):
+    def test_un_entero_enorme_no_es_un_numero(self):
+        for v in (10 ** 400, -10 ** 400, float("inf"), float("nan"), True, "1"):
+            self.assertFalse(ah._num(v), repr(v)[:20])
+        self.assertTrue(ah._num(10 ** 20))
+
+
 class LaHora(unittest.TestCase):
     def test_saltos_sin_fallas_no_inventan(self):
         for salto in (-40 * ah.DIA, -10 * H, -H, H, 10 * H, 40 * ah.DIA):

@@ -2,7 +2,7 @@
 
 ```yaml
 document_status: vigente — Load defined (2026-11-14)
-fsd_version: 0.8.49
+fsd_version: 0.8.50
 repository: villa-nodo-agua (público)
 baseline_commit: c3e5053 (Load defined, 2026-11-14); cada versión, el commit que la introduce
 applicable_firmware_version: ninguna todavía
@@ -431,6 +431,11 @@ change_history:
     la tabla «Avisos de lectura» de §13.1, con lo que no ven y el orden inverso. FR-VIG-11 suma un recordatorio cada 24 h mientras el nivel siga bajando, y los textos de los
     dos avisos quedan aprobados por el propietario (decisiones del 27-dic, por medio del PM). Todavía nada las llama en la Pi. El nodo y su
     firmware no cambian.
+  - >-
+    0.8.50 (2026-12-27) [derived, A-44, por medio del PM]: PROPUESTA hasta que el PR se una. **Cambio de comportamiento** en
+    FR-PUB-05: con la cola llena sale primero una repetición (nunca un `fuga`), así queda la primera vez de cada evento; antes
+    salía el más antiguo que no fuera `fuga` y una falla que iba y venía sacaba el único `ciego` (U32-1). Cambia el firmware; no
+    cambian tópicos, formato, detección ni válvula. Fila 16 de §4.20.
 ```
 
 ## Convenciones de este documento
@@ -811,7 +816,7 @@ reforzada de nodo crítico (S4, D14). Después, la puesta en marcha en el sitio
 | P20 | Bloqueo `bomba_bloqueada` también al rearmar en seco dentro de los 10 min siguientes a un rearme | aceptado [user] | FR-BOM-07 |
 | H-93 | Cola de eventos críticos; vigilante externo con T = 15 min y canal que no depende de la Pi; `falla_vref` + LED; cierre preventivo con la casa cerrada y N = 2 sondas en falla o falla de la referencia (con la casa ocupada, solo aviso); UPS de la cadena de red y broker por IPv4 con reservas DHCP como requisitos de instalación | aceptado [user] 2026-11-20 | FR-PUB-04, FR-SON-04/05, §25 |
 | P22 | `casa_cerrada` es un parámetro de §19 que fijan las escenas de HA (`Casa cerrada` → true; `Preparar llegada` y llegada → false); se guarda en NVS; **valor de fábrica `true`** (sin configurar, gana la protección) | aceptado [user] H-95; riesgo de (b′) aceptado con la condición de FR-CFG-A5 y FR-VIG-02 (2026-11-21) | FR-SON-05 |
-| P23 | Cola de eventos críticos en RAM con **32** entradas; llena, se descarta el evento más antiguo que no sea `fuga` y se cuenta en `eventos_perdidos` | aceptado [user] H-95 | FR-PUB-04 |
+| P23 | Cola de eventos críticos en RAM con **32** entradas; llena, se descarta primero una repetición y, sin repetidos, el evento más antiguo que no sea `fuga` (FR-PUB-05), y se cuenta en `eventos_perdidos` | aceptado [user] H-95 | FR-PUB-04 |
 | P24 | Asociado al AP sin dirección IP durante **60 s** (o `IP_LOST` en CONECTANDO_BROKER u OPERATIVO, los estados con IP; en los demás se ignora [user, 2026-11-23]) → se trata como `wifi_down` | aceptado [user] H-95 (H1 del análisis del piloto) | FR-CON-A1 |
 | P25 | Con el Wi-Fi asociado y el broker inalcanzable durante **10 min**, una reasociación del Wi-Fi, sin reiniciar; como mucho una vez por cada periodo de 10 min | aceptado [user] H-95 (H2 del análisis del piloto) | FR-CON-A2 |
 | P26 | Bucle de reinicios: k = **3** reinicios en **10 min** | aceptado [user] H-93; el requisito va en la próxima ronda | próxima ronda |
@@ -1267,7 +1272,7 @@ Las filas de la plantilla que no aparecen quedan como en §4.18 y §4.19.
 |---|---|---|---|---|---|---|---|---|
 | 12 | Una sonda, la referencia o un lector va y viene durante horas, sin red (AGU-MF-79) | Falla declarada varias veces con menos de 60 s entre una y otra | La válvula cierra como siempre (V24) | Un evento por falla y un `ciego`, que siguen en la cola | Sola, a los 60 s sin falla | Sin cambio | FR-SON-02, FR-SON-04, FR-IO-06 / TC-SON-A6 | — |
 | 12 | La falla vuelve antes de 60 s y se queda | 60 s seguidos en falla | Igual que la primera vez | Otro evento a los 60 s; `fuga/<n>` y `visibilidad`, al momento | Arreglar la pieza | Sin cambio | FR-SON-02 / TC-SON-A6 | — |
-| 16 | La falla va y viene despacio: más de 60 s mal y menos de 60 s bien, sin red (AGU-MF-80) | — | La válvula cierra igual | **Límite conocido:** cada vuelta da un evento y el `ciego` sale de la cola (con dos sondas, 70 s mal y 5 s bien, a los 21 min); `valvula/state` y `visibilidad` quedan retenidos y lo dicen | Al volver la red | `eventos_perdidos` | FR-PUB-05 / — | — |
+| 16 | La falla va y viene despacio: más de 60 s mal y menos de 60 s bien, sin red (AGU-MF-80) | — | La válvula cierra igual | Cada vuelta da un evento; con la cola llena salen las repeticiones y quedan la primera falla de cada una y el `ciego` (FR-PUB-05, 0.8.50). Se pierden las horas intermedias; `valvula/state` y `visibilidad` van retenidos | Al volver la red | `eventos_perdidos` | FR-PUB-05 / — | — |
 | 16 | El publicador se para y no recibe los eventos | La cola de paso de 32 se llena | Nada cambia en la protección | `eventos_perdidos` del `status`; `bloqueo_fuga` sigue retenido | Al volver el publicador | Sin cambio | FR-PUB-05 / — | — |
 
 ### 4.21 Modos de falla — ronda 0.8.48 (tope del aviso de válvula)
@@ -2187,8 +2192,10 @@ Solo avisan: no mueven la válvula ni cambian el permiso de la bomba.
   que ocurrió, con `edad_s` (segundos del reloj monótono desde que ocurrió) y con `ts` solo
   si la hora era válida al ocurrir. La cola no sobrevive a un reinicio: tras un reinicio,
   lo que se pierde lo reconstruyen los estados con retain y FR-PER-03.
-- **FR-PUB-05** [Must] [derived] H-93 (P23): con la cola llena, el nodo deberá descartar el
-  evento más antiguo que no sea `fuga` (si todos son `fuga`, el `fuga` más antiguo) y
+- **FR-PUB-05** [Must] [derived] H-93 (P23): con la cola llena, contando el evento que llega, el nodo deberá
+  descartar primero una repetición (un evento que no sea `fuga`, con el mismo tipo y los mismos campos que otro más
+  antiguo; si hay varias, la más antigua), de modo que quede la primera vez de cada uno con su hora; sin repetidos, el
+  evento más antiguo que no sea `fuga` (si todos son `fuga`, el `fuga` más antiguo). Y deberá
   publicar el número de
   descartados en `status` como `eventos_perdidos`. Ese número incluye los eventos que no quepan en el paso de la protección al publicador.
 - **FR-ORD-01** [Must] [user] regla de confirmación: cada orden de válvula o bomba deberá

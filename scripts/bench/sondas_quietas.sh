@@ -13,8 +13,13 @@ echo "Empieza: $(TZ=America/Santo_Domingo date '+%I:%M:%S %p') (RD). Dura 10 min
 sleep 600
 FIN="$(date +%s)"
 echo "Terminó: $(TZ=America/Santo_Domingo date '+%I:%M:%S %p') (RD). Bajando el registro…"
+RET="$(mktemp)"; trap 'rm -f "$RET"' EXIT
+( set -a; . ./.env; set +a
+  docker run --rm --network host -v "$PWD":/p:ro -w /p -u "$(id -u):$(id -g)" -e HOME=/tmp -e TESTBENCH_URL \
+    nodo-clima-piloto-dev:latest /opt/bench-venv/bin/python -B scripts/bench/leer_sondas.py ) > "$RET" \
+  || echo "Aviso: no se leyó el estado de las sondas en el broker; se decide solo con el registro."
 SALIDA="$(scripts/bench/leer_udplog.sh --todo)" || { echo "sondas quietas: NO CONCLUYENTE — no se pudo leer el registro"; exit 2; }
 ARCHIVO="$(printf '%s\n' "$SALIDA" | sed -n 's/^Guardado: \(.*\) ([0-9]* líneas)$/\1/p')"
 [ -f "$ARCHIVO" ] || { echo "sondas quietas: NO CONCLUYENTE — no se encontró el registro guardado"; exit 2; }
 echo "Registro: $ARCHIVO"
-python3 -I scripts/bench/sondas_quietas.py "$ARCHIVO" "$INI" "$FIN"
+python3 -I scripts/bench/sondas_quietas.py "$ARCHIVO" "$INI" "$FIN" "$RET"

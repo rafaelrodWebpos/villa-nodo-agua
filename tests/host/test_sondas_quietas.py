@@ -5,6 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "bench"))
+import leer_sondas as ls  # noqa: E402
 import sondas_quietas as sq  # noqa: E402
 
 BASE = datetime.datetime(2026, 1, 1, 12, 0, 0, tzinfo=sq.RD).timestamp()
@@ -56,6 +57,26 @@ class Ventana(unittest.TestCase):
 
     def test_lo_posterior_a_la_ventana_no_cuenta(self):
         self.assertEqual(self.c(SECAS + LATIDO + [(605, "nodo: son: s1 mojada")]), sq.PASA)
+
+    def r(self, entradas, sondas, online=True):
+        return sq.decidir(log(entradas), INI, FIN, {"online": online, "sondas": sondas})[0]
+
+    def test_tras_un_reinicio_los_retenidos_dan_el_estado(self):
+        secas = {str(n): "seca" for n in range(1, 9)}
+        self.assertEqual(self.r(LATIDO, secas), sq.PASA)
+        self.assertEqual(self.r(LATIDO, {**secas, "3": "mojada"}), sq.NO_PASA)
+        self.assertEqual(self.r(LATIDO, {k: v for k, v in secas.items() if k != "8"}), sq.NO_CONCLUYENTE)
+        self.assertEqual(self.r(LATIDO, secas, online=False), sq.NO_CONCLUYENTE)
+        self.assertEqual(self.r(LATIDO + [(100, "nodo: son: s1 mojada")], secas), sq.NO_PASA)
+
+    def test_resumir_los_retenidos(self):
+        base = "a/b/n1"
+        msgs = [(f"{base}/status", '{"estado":"online"}'), (f"{base}/fuga/1", '{"estado":"seca"}'),
+                (f"{base}/fuga/9", '{"estado":"seca"}'), (f"{base}/fuga/2", "no es json")]
+        self.assertEqual(ls.resumir(msgs), {"online": True, "sondas": {"1": "seca"}})
+        self.assertFalse(ls.resumir([(f"{base}/status", '{"estado":"offline"}')])["online"])
+        self.assertIsNone(ls.resumir(msgs + [("a/b/n2/status", '{"estado":"online"}')]))
+        self.assertIsNone(ls.resumir([]))
 
 
 if __name__ == "__main__":
