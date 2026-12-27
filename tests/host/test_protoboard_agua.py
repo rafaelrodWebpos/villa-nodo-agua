@@ -1256,6 +1256,30 @@ for _kw, _que in (({"olvida": True}, "no quedó el corte"), ({"abre": True}, "mo
     _r1, _r2, _ = _correr_con(**_kw)
     check(_r2 is not None and any(_que in x for x in _r2[1]), f"consumo {_kw}: {_r2}")
 
+# ----------------------------------------------------------------- cinta_5v.sh: un paso, un Enter; un cable detiene
+import subprocess  # noqa: E402
+
+_CINTA = str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "bench" / "cinta_5v.sh")
+
+
+def _cinta(modo, teclas):
+    r = subprocess.run(["bash", _CINTA] + ([modo] if modo else []), input=teclas, capture_output=True, text=True, timeout=20)
+    return r.returncode, r.stdout
+
+
+for _modo, _teclas, _rc, _dice, _no_dice in (
+        ("poner", "\n\n", 0, "Listo: los 5 V", "cable no está"),
+        ("poner", "", 2, "Paso 1 de 2", "Paso 2"),                       # sin Enter no avanza
+        ("poner", "\n", 2, "Paso 2 de 2", "Listo"),
+        ("poner", "si\n", 2, "Responde solo con Enter", "Paso 2"),       # otra respuesta no vale por un Enter
+        ("poner", "cable\n\n", 3, "La pasada NO empieza", "Paso 2"),
+        ("poner", "\nCABLE\n", 3, "La pasada NO empieza", "Listo"),
+        ("quitar", "\n\n", 0, "cinta quitada", "cable"),
+        ("quitar", "cable\n\n\n", 0, "cinta quitada", "La pasada"),
+        ("", "\n", 2, "", "Paso")):
+    _c, _o = _cinta(_modo, _teclas)
+    check(_c == _rc and _dice in _o and _no_dice not in _o, f"cinta {_modo} {_teclas!r}: {_c} {_o[-200:]!r}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:

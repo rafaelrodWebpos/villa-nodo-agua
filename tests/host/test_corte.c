@@ -73,11 +73,11 @@ static void limite(void)
     nuevo(POCO); agua(200, 1); OK(N.cortes == 1 && N.c.bloqueo, "con la marca puesta no hay otro: %d", N.cortes);
     nuevo(POCO); for (int i = 0; i < 500; i++) paso(0.1);
     esperar(5); OK(N.cortes == 0, "50,0 gal en pulsos de 0,1 no es más de 50");
+    paso(0.1); esperar(2); OK(N.cortes == 1, "50,1 gal sí");
     /* igual con el nivel no válido: ahí no hay margen que tape el redondeo */
     nuevo(POCO); N.cm = SIN; esperar(400); for (int i = 0; i < 500; i++) { paso(0.1); esperar(5); }   /* 10 por tramo: la suma da 50,000006 */
     esperar(5); OK(N.cortes == 0, "50,0 gal sin nivel no es más de 50");
     paso(0.1); OK(N.cortes == 1, "50,1 gal sin nivel no cortó");
-    paso(0.1); esperar(2); OK(N.cortes == 1, "50,1 gal sí");
     static const double P[] = { 0.2, 0.4, 0.7, 0.3, 0.05, 1.3 };
     for (size_t i = 0; i < sizeof P / sizeof P[0]; i++) {
         nuevo(POCO); N.cfg.corte_gal = 1000 * P[i]; cor_config(&N.c, &N.cfg, false, N.t);
