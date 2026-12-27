@@ -12,8 +12,14 @@ void prot_config_fabrica(prot_config_t *c)
         .i_marcha_a = 0.5f, .i_seco_a = 0.0f, .p_min_psi = 7.0f, .t_seco_s = 10,
         .ciclado_max = 6, .ciclado_ventana_s = 60 * 60,
         .zumbador_activo = true, .zumbador_min = 5, .casa_cerrada = true,
+        .corte_gal = 50, .corte_ventana_s = 120 * 60, .cisterna_gal_por_cm = 0,   /* P58 */
     };
     for (int i = 0; i < PROT_N_SONDAS; i++) c->sonda_activa[i] = true;
+}
+
+static cor_cfg_t cor_de(const prot_config_t *c)
+{
+    return (cor_cfg_t){ c->casa_cerrada, c->corte_gal, c->corte_ventana_s, c->cisterna_gal_por_cm };
 }
 
 void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t *nvs, uint32_t t_s)
@@ -25,6 +31,9 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
     p->val.cierre = nvs->cierre;
     p->bom.estado = nvs->bomba;
     p->bom.motivo = nvs->bomba == BOM_CORTADA ? nvs->motivo : BMOT_NINGUNO;
+    const cor_cfg_t cc = cor_de(cfg);
+    cor_iniciar(&p->corte, &cc, &nvs->consumo, nvs->remoto_dudoso, t_s);
+    if (p->corte.bloqueo && p->bom.estado == BOM_PERMITIDA) { p->bom.estado = BOM_CORTADA; p->bom.motivo = BMOT_CONSUMO; }
     /* Los instantes de antes del reinicio no se conocen en este reloj: se cuentan como
      * ocurridos ahora, que es lo más conservador (siguen contando 24 h más). */
     for (int i = 0; i < nvs->n_cortes && i < BOM_MAX_CORTES; i++) p->bom.cortes[p->bom.n_cortes++] = t_s;
@@ -47,6 +56,8 @@ void prot_reconfigurar(prot_t *p, const prot_config_t *c)
     p->val.t_carrera_max_ms = c->t_carrera_max_s * 1000u;
     p->bom.intentos_max = c->intentos_max;
     p->bom.nivel_critico_pct = c->nivel_critico_pct;
+    const cor_cfg_t cc = cor_de(c);
+    cor_config(&p->corte, &cc, false, p->t_s);
 }
 
 bool prot_persistente_sanear(prot_persistente_t *p)
@@ -68,6 +79,32 @@ bool prot_persistente_sanear(prot_persistente_t *p)
     return cambio;
 }
 
+#define CONSUMO_VER 1
+void prot_a_nvs(prot_persistente_t *p, prot_consumo_nvs_t *c, prot_remoto_nvs_t *r)
+{
+    const bool vc = p->cerrada_por == VCP_CONSUMO, bc = p->motivo == BMOT_CONSUMO;
+    *c = (prot_consumo_nvs_t){ CONSUMO_VER, p->consumo.bloqueo, (uint8_t)(vc | bc << 1), p->consumo.modo_recibido };
+    *r = (prot_remoto_nvs_t){ CONSUMO_VER, p->consumo.solo_persona, p->consumo.remoto };
+    if (vc) p->cerrada_por = VCP_ORDEN;
+    if (bc) p->motivo = BMOT_ORDEN;
+}
+
+void prot_de_nvs(prot_persistente_t *p, const prot_consumo_nvs_t *c, bool c_ok, const prot_remoto_nvs_t *r, bool r_ok)
+{
+    p->consumo = (cor_marcas_t){ 0 };
+    p->remoto_dudoso = false;
+    if (!c) return;
+    c_ok = c_ok && c->ver == CONSUMO_VER && c->bloqueo <= 1 && c->cruce <= 3 && c->modo <= 1;
+    r_ok = r && r_ok && r->ver == CONSUMO_VER && r->solo_persona <= 1 && r->remoto <= 1;
+    p->consumo.bloqueo = !c_ok || c->bloqueo;
+    p->consumo.modo_recibido = c_ok && c->modo;
+    p->consumo.solo_persona = r_ok && r->solo_persona;
+    p->consumo.remoto = !r_ok || r->remoto;
+    p->remoto_dudoso = !r_ok || !c_ok;
+    if (c_ok && (c->cruce & 1) && p->cerrada_por == VCP_ORDEN) p->cerrada_por = VCP_CONSUMO;
+    if (c_ok && (c->cruce & 2) && p->bomba == BOM_CORTADA && p->motivo == BMOT_ORDEN) p->motivo = BMOT_CONSUMO;
+}
+
 const char *prot_arranque_nvs(prot_persistente_t *p, prot_nvs_t e)
 {
     if (e == PNVS_OK) return NULL;
@@ -87,7 +124,7 @@ prot_persistente_t prot_persistente(const prot_t *p)
 {
     return (prot_persistente_t){ p->val.bloqueo_fuga, p->val.cerrada_por, p->bom.estado,
                                  p->bom.estado == BOM_CORTADA ? p->bom.motivo : BMOT_NINGUNO, p->bom.n_cortes,
-                                 bom_rearme_reciente(&p->bom, p->t_s), p->val.cierre };
+                                 bom_rearme_reciente(&p->bom, p->t_s), p->val.cierre, cor_marcas(&p->corte), false };
 }
 
 bool prot_sonda_mojada(const prot_t *p)
@@ -123,7 +160,7 @@ static void rechazo(prot_t *p, uint32_t t_ms) { p->rechazo_hasta_ms = t_ms + 200
 static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t ev, prot_salida_t *s)
 {
     val_estado_t desde = p->val.estado;
-    val_entrada_t ve = { ev, p->finales, !prot_sonda_mojada(p), e->t_ms, prot_g_ciego(p), prot_g_bateria(p) };
+    val_entrada_t ve = { ev, p->finales, !prot_sonda_mojada(p), e->t_ms, prot_g_ciego(p), prot_g_bateria(p), p->corte.bloqueo };
     val_accion_t a = val_evento(&p->val, &ve);
     if (a.fila == 0) return a;
     emitir(s, PEV_VAL, a.fila, desde, p->val.estado, ev);
@@ -135,7 +172,7 @@ static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t
     if (a.patron_rechazo) {
         rechazo(p, e->t_ms);
         emitir(s, PEV_RECHAZO, a.rechazo == VRECH_SONDAS_EN_FALLA ? 3 : a.rechazo == VRECH_BATERIA_CRITICA ? 5
-                               : a.rechazo == VRECH_ESTADO ? 6 : 1, 0, 0, 0);
+                               : a.rechazo == VRECH_ESTADO ? 6 : a.rechazo == VRECH_CONSUMO ? 7 : 1, 0, 0, 0);
     }
     if (a.fila == 6 || a.fila == 12) p->ultimo_mov_s = e->t_s;          /* movimiento completo (FR-TIME-A5) */
     if (a.fila == 14 || a.fila == 30) p->pospuesto = false;             /* ejercicio completado (FR-EJE-04) */
@@ -147,14 +184,14 @@ static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t
 static bom_accion_t aplicar_bom(prot_t *p, const prot_entrada_t *e, bom_evento_t ev, prot_salida_t *s)
 {
     bom_estado_t desde = p->bom.estado;
-    bom_entrada_t be = { ev, p->flotador_agua, p->nivel_valido, p->nivel_pct, e->t_s };
+    bom_entrada_t be = { ev, p->flotador_agua, p->nivel_valido, p->nivel_pct, e->t_s, p->corte.bloqueo };
     bom_accion_t a = bom_evento(&p->bom, &be);
     if (a.fila == 0) return a;
     emitir(s, PEV_BOM, a.fila, desde, p->bom.estado, ev);
     if (a.evento_bloqueada) emitir(s, PEV_BOMBA_BLOQUEADA, 0, 0, 0, 0);
-    if (a.rechazo != BRECH_NINGUNO && ev == BEV_PULSACION) {     /* patrón de rechazo (§8): B08, B16 */
+    if (a.rechazo != BRECH_NINGUNO && ev == BEV_PULSACION) {     /* patrón de rechazo (§8): B08, B16, B19 */
         rechazo(p, e->t_ms);
-        emitir(s, PEV_RECHAZO, a.rechazo == BRECH_NIVEL_BAJO ? 4 : 2, 0, 0, 0);
+        emitir(s, PEV_RECHAZO, a.rechazo == BRECH_NIVEL_BAJO ? 4 : a.rechazo == BRECH_CONSUMO ? 7 : 2, 0, 0, 0);
     }
     return a;
 }
@@ -410,19 +447,27 @@ static const char *val_rechazo_nombre(val_rechazo_t r)
     case VRECH_SONDAS_EN_FALLA: return "sondas_en_falla";
     case VRECH_BATERIA_CRITICA: return "bateria_critica";
     case VRECH_ESTADO: return "estado";
+    case VRECH_CONSUMO: return "consumo";
     default: return NULL;
     }
 }
 
 static const char *bom_rechazo_nombre(bom_rechazo_t r)
 {
-    return r == BRECH_SIN_AGUA ? "sin_agua" : r == BRECH_NIVEL_BAJO ? "nivel_bajo" : r == BRECH_BLOQUEADA ? "bloqueada" : NULL;
+    return r == BRECH_SIN_AGUA ? "sin_agua" : r == BRECH_NIVEL_BAJO ? "nivel_bajo" : r == BRECH_BLOQUEADA ? "bloqueada" : r == BRECH_CONSUMO ? "consumo" : NULL;
 }
 
 /* FR-ORD-01: aplica la orden del paso y deja la respuesta en la salida */
 static void orden(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     s->hay_resp = true;
+    if (e->orden == PORD_REARMAR_CONSUMO) {                              /* FR-MED-15: borra la marca y no mueve nada */
+        s->resp_medidor = true;
+        cor_rearme_t r = cor_remoto_puede(&p->corte);
+        if (r == CREA_OK && e->rearme_guardado) { cor_rearmar_remoto(&p->corte, e->t_s); emitir(s, PEV_REARME_CONSUMO, 0, 0, 0, 0); }
+        else s->resp_rechazo = r == CREA_ESTADO ? "estado" : r == CREA_CONSUMO ? "consumo" : "ocupado";
+        return;
+    }
     s->resp_bomba = e->orden >= PORD_CORTAR;
     if (e->orden == PORD_POSPONER) {                                    /* FR-EJE-04 (R-11) */
         if (p->pospuesto) { s->resp_fila = 0; s->resp_rechazo = "estado"; return; }
@@ -474,14 +519,29 @@ static void vigilar_medidas(prot_t *p, const prot_entrada_t *e, prot_salida_t *s
     medidas(p, &f, s);
 }
 
+/* §6.8: después de las medidas, para que una fuga del mismo paso vaya antes (FR-MED-20) */
+static void consumo(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
+{
+    const cor_entrada_t ce = { e->t_s, e->consumo_gal, e->consumo_permitido, p->nivel_valido, p->nivel_cm };
+    cor_accion_t a = cor_paso(&p->corte, &ce);
+    if (!a.cortar && !a.solo_aviso) return;
+    if (a.cortar) {                                             /* FR-MED-11: la marca ya está puesta */
+        aplicar_val(p, e, VEV_CONSUMO, s);                      /* V33–V35 */
+        aplicar_bom(p, e, BEV_CONSUMO, s);                      /* B17/B18 */
+    }
+    emitir(s, PEV_CONSUMO, a.cortar, (int)(a.gal * 10.0 + 0.5), a.ventana_min, a.por_nivel);
+}
+
 void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
 {
     s->n_ev = 0;
     s->n_ev_perdidos = 0;
     s->persistir = false;
     s->persistir_antes = false;
-    s->hay_resp = false; s->resp_bomba = false; s->resp_fila = 0; s->resp_rechazo = NULL;
+    s->hay_resp = false; s->resp_bomba = s->resp_medidor = false; s->resp_fila = 0; s->resp_rechazo = NULL;
     p->t_s = e->t_s;
+    if (e->modo_recibido) p->corte.modo_recibido = true;        /* FR-MED-17 */
+    if (e->casa_cerro) { const cor_cfg_t cc = p->corte.cfg; cor_config(&p->corte, &cc, true, e->t_s); }
     /* Entradas digitales con antirrebote (FR-IO-05) */
     bool fa = es_antirrebote(&p->ar_abierta, e->t_ms, e->fin_abierta);
     bool fc = es_antirrebote(&p->ar_cerrada, e->t_ms, e->fin_cerrada);
@@ -507,12 +567,15 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         p->val.estado != VAL_CERRANDO && p->val.estado != VAL_ABRIENDO)
         emitir(s, PEV_PORTAL, 0, 0, 0, 0);
     if (b == ES_BOTON_LARGA) {                                  /* FR-LOC-03: V10/V11 y B07/B08/B16 */
+        if (p->arrancado && !prot_sonda_mojada(p) && !prot_g_ciego(p) && !prot_g_bateria(p) &&
+            cor_rearmar_persona(&p->corte, e->t_s)) emitir(s, PEV_REARME_CONSUMO, 1, 0, 0, 0);     /* FR-MED-15 */
         aplicar_val(p, e, VEV_PULSACION_LARGA, s);
         aplicar_bom(p, e, BEV_PULSACION, s);
     }
     if (e->orden != PORD_NINGUNA && p->arrancado) orden(p, e, s);    /* FR-ORD-01 */
     vigilar_medidas(p, e, s);
     if (e->hay_corriente) corriente(p, e, s);
+    consumo(p, e, s);
     aplicar_val(p, e, VEV_TICK, s);                             /* V07 */
     if (p->arrancado) {                                         /* A11: al arrancar y en cada cambio */
         int cp = p->val.cerrada_por, bl = p->val.bloqueo_fuga, n = bom_intentos_24h(&p->bom, e->t_s);
@@ -525,8 +588,11 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     prot_persistente_t ahora = prot_persistente(p);             /* FR-PER-01: solo en los cambios */
     const prot_persistente_t *g = &p->guardado;
     if (ahora.bloqueo_fuga != g->bloqueo_fuga || ahora.cerrada_por != g->cerrada_por || ahora.bomba != g->bomba ||
-        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre) {
-        s->persistir_antes = ahora.cierre > 0 && ahora.cierre != g->cierre;   /* todo cierre nuevo o retomado */
+        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre ||
+        ahora.consumo.bloqueo != g->consumo.bloqueo || ahora.consumo.solo_persona != g->consumo.solo_persona ||
+        ahora.consumo.remoto != g->consumo.remoto || ahora.consumo.modo_recibido != g->consumo.modo_recibido) {
+        s->persistir_antes = (ahora.cierre > 0 && ahora.cierre != g->cierre) ||   /* todo cierre nuevo o retomado */
+                             (ahora.consumo.bloqueo && !g->consumo.bloqueo);      /* y la marca del corte (FR-MED-11) */
         p->guardado = ahora; s->persistir = true;
     }
 }

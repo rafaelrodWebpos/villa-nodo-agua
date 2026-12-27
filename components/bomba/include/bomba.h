@@ -29,7 +29,7 @@ bool cic_arranque(cic_t *c, uint32_t t_s, uint32_t ventana_s, int max, int *n);
 
 /* ---- Permiso de la bomba (FSD §6.1–§6.2, B01–B16) ------------------------------------ */
 typedef enum { BOM_PERMITIDA, BOM_CORTADA, BOM_BLOQUEADA } bom_estado_t;
-typedef enum { BMOT_NINGUNO, BMOT_SECO, BMOT_NIVEL, BMOT_FLOTADOR, BMOT_ORDEN } bom_motivo_t;
+typedef enum { BMOT_NINGUNO, BMOT_SECO, BMOT_NIVEL, BMOT_FLOTADOR, BMOT_ORDEN, BMOT_CONSUMO /* B17 */ } bom_motivo_t;
 typedef enum {
     BEV_SECO,               /* trabajo en seco declarado (FR-BOM-03, sec_muestra) */
     BEV_FLOTADOR_SIN_AGUA,  /* el flotador pasa a «sin agua» */
@@ -39,6 +39,7 @@ typedef enum {
     BEV_REARMAR,            /* orden `rearmar` (B08, B12–B14, B16) */
     BEV_PERMITIR,           /* orden `permitir` */
     BEV_PULSACION,          /* pulsación larga (B07, B08, B16; FR-LOC-03) */
+    BEV_CONSUMO,            /* corte por consumo anormal (FR-MED-11, B17/B18) */
     BEV_N_EVENTOS
 } bom_evento_t;
 
@@ -48,6 +49,7 @@ typedef struct {
     bool nivel_valido;      /* transductor sin falla (FR-NIV-02) */
     float nivel_pct;
     uint32_t t_s;           /* reloj monótono, s */
+    bool g_consumo;         /* `bloqueo_consumo` puesto (B19): no se rearma ni se permite */
 } bom_entrada_t;
 
 #define BOM_MAX_CORTES 8    /* intentos_max ≤ 5 (§19) */
@@ -64,9 +66,9 @@ typedef struct {
 
 #define BOM_P20_S 600u              /* P20: un seco a 10 min o menos de un rearme bloquea (B15) */
 
-typedef enum { BRECH_NINGUNO, BRECH_SIN_AGUA, BRECH_NIVEL_BAJO, BRECH_BLOQUEADA } bom_rechazo_t;
+typedef enum { BRECH_NINGUNO, BRECH_SIN_AGUA, BRECH_NIVEL_BAJO, BRECH_BLOQUEADA, BRECH_CONSUMO /* B19 */ } bom_rechazo_t;
 typedef struct {
-    int fila;                       /* 1…16 = B01…B16 (FSD 0.8.9); 0 = par ignorado */
+    int fila;                       /* 1…19 = B01…B19; 0 = par ignorado */
     bom_rechazo_t rechazo;
     bool evento_bloqueada;          /* B06, B13, B15: publicar `bomba_bloqueada` */
 } bom_accion_t;

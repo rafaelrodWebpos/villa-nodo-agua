@@ -75,17 +75,17 @@ static const vcaso_t VC[] = {
 /* Filas que la tabla de §5.3 admite para cada (estado × evento); 0 = no listado */
 static bool val_admitida(val_estado_t s, val_evento_t e, int fila)
 {
-    static const int M[VAL_N_ESTADOS][VEV_N_EVENTOS][5] = {
-        /*              finales        fuga  cerrar abrir         larga          ejercicio tick bat_cierre bat_reap ciego ciclo */
-        [VAL_ARRANQUE]    = {{1,2,3,31,32},{0},  {0},  {0},          {0},           {0},  {0},  {0},  {0},  {0},  {0}},
-        [VAL_DESCONOCIDA] = {{15},        {4},  {5},  {28},         {28},          {0},  {0},  {22}, {0},  {24}, {0}},
-        [VAL_ABIERTA]     = {{15},        {4},  {5},  {0},          {0},           {13}, {0},  {22}, {0},  {24}, {0}},
-        [VAL_CERRADA]     = {{14,15,27,29},{17},{0},  {8,9,25,26},  {10,11,25,26}, {0},  {0},  {0},  {23}, {0},  {30}},
-        [VAL_CERRANDO]    = {{6},         {21}, {19}, {19},         {0},           {0},  {7},  {0},  {0},  {0},  {0}},
-        [VAL_ABRIENDO]    = {{12},        {18}, {19}, {19},         {0},           {0},  {7},  {0},  {0},  {0},  {0}},
-        [VAL_FALLA]       = {{15},        {20}, {16}, {16},         {16},          {0},  {0},  {22}, {0},  {24}, {0}},
+    static const int M[VAL_N_ESTADOS][VEV_N_EVENTOS][6] = {
+        /*              finales        fuga  cerrar abrir         larga          ejercicio tick bat_cierre bat_reap ciego ciclo consumo */
+        [VAL_ARRANQUE]    = {{1,2,3,31,32},{0},  {0},  {0},          {0},           {0},  {0},  {0},  {0},  {0},  {0}, {0}},
+        [VAL_DESCONOCIDA] = {{15},        {4},  {5},  {28},         {28},          {0},  {0},  {22}, {0},  {24}, {0}, {33}},
+        [VAL_ABIERTA]     = {{15},        {4},  {5},  {0},          {0},           {13}, {0},  {22}, {0},  {24}, {0}, {33}},
+        [VAL_CERRADA]     = {{14,15,27,29},{17},{0},  {8,9,25,26,36}, {10,11,25,26,36}, {0},  {0},  {0},  {23}, {0},  {30}, {34}},
+        [VAL_CERRANDO]    = {{6},         {21}, {19}, {19},         {0},           {0},  {7},  {0},  {0},  {0},  {0}, {34}},
+        [VAL_ABRIENDO]    = {{12},        {18}, {19}, {19},         {0},           {0},  {7},  {0},  {0},  {0},  {0}, {33}},
+        [VAL_FALLA]       = {{15},        {20}, {16}, {16,36},      {16,36},          {0},  {0},  {22}, {0},  {24}, {0}, {35}},
     };
-    for (int i = 0; i < 5; i++) if (M[s][e][i] == fila && fila) return true;
+    for (int i = 0; i < 6; i++) if (M[s][e][i] == fila && fila) return true;
     return false;
 }
 
@@ -338,13 +338,13 @@ static void val(void)
     /* completitud: cada (estado × evento × finales × g_seco) da una fila admitida o se ignora sin efecto */
     int pares = 0, ignorados = 0;
     for (int s = 0; s < VAL_N_ESTADOS; s++) for (int ev = 0; ev < VEV_N_EVENTOS; ev++)
-    for (int fin = 0; fin < 4; fin++) for (int seco = 0; seco < 2; seco++) for (int cp = 0; cp <= VCP_SONDAS; cp++)
+    for (int fin = 0; fin < 4; fin++) for (int seco = 0; seco < 2; seco++) for (int cp = 0; cp <= VCP_CONSUMO; cp++)
     for (int bl = 0; bl < 2; bl++) for (int ci = 0; ci < 2; ci++) for (int pa = 0; pa < 2; pa++)
-    for (int bt = 0; bt < 2; bt++) for (int ep = 0; ep < 2; ep++) {
+    for (int bt = 0; bt < 2; bt++) for (int ep = 0; ep < 2; ep++) for (int co = 0; co < 2; co++) {
         val_iniciar(&v, bl, (val_cerrada_por_t)cp, T_MAX_S);
         v.estado = (val_estado_t)s; v.t_inicio_ms = 0; v.palanca = pa; v.epi_bat = v.epi_ciego = ep;
         val_t antes = v;
-        val_entrada_t e = { (val_evento_t)ev, (uint8_t)fin, seco, ev == VEV_TICK ? 30001u : 100u, ci, bt };
+        val_entrada_t e = { (val_evento_t)ev, (uint8_t)fin, seco, ev == VEV_TICK ? 30001u : 100u, ci, bt, co };
         val_accion_t a = val_evento(&v, &e);
         pares++;
         if (a.fila == 0) {
@@ -360,6 +360,24 @@ static void val(void)
         if (bt && ev != VEV_BATERIA_REAPERTURA && a.motor == VMOT_ABRIR) OK(false, "abre con g_bateria: %s × %s → V%02d", val_nombre_estado(s), val_nombre_evento(ev), a.fila);
         /* FR-VAL-10 (U-02): tras la palanca, ni la batería ni g_ciego mueven el motor */
         if (pa && (ev == VEV_BATERIA_CIERRE || ev == VEV_CIEGO)) OK(a.motor == VMOT_SIN_CAMBIO, "mueve tras la palanca: %s × %s", val_nombre_estado(s), val_nombre_evento(ev));
+        /* P58, g_consumo: ninguna fila abre ni empieza un ejercicio, y las que cierran son las mismas que sin la marca */
+        val_t w = antes; val_entrada_t e0 = e; e0.g_consumo = false;
+        val_accion_t a0 = val_evento(&w, &e0);
+        if (co) {
+            OK(a.motor != VMOT_ABRIR && a.fila != 13, "con g_consumo mueve: %s × %s → V%02d", val_nombre_estado(s), val_nombre_evento(ev), a.fila);
+            if (a0.motor == VMOT_CERRAR && a0.fila != 13) OK(a.motor == VMOT_CERRAR && a.fila == a0.fila && v.bloqueo_fuga == w.bloqueo_fuga,
+                "g_consumo quita un cierre: %s × %s → V%02d", val_nombre_estado(s), val_nombre_evento(ev), a.fila);
+            if (v.cerrada_por == VCP_BATERIA) OK(cp == VCP_BATERIA || a.fila == 27 || a.fila == 30, "V22 deja bateria con la marca: V23 abriría sola");
+        }
+        /* V33–V35: el corte siempre acaba cerrando o cerrada, sin tocar bloqueo_fuga; no borra «fuga» salvo desde V33 */
+        if (ev == VEV_CONSUMO && s != VAL_ARRANQUE) {
+            OK((v.estado == VAL_CERRANDO || v.estado == VAL_CERRADA) && v.bloqueo_fuga == antes.bloqueo_fuga && a.rechazo == VRECH_NINGUNO, "corte desde %s", val_nombre_estado(s));
+            OK(v.cerrada_por == (cp == VCP_FUGA && a.fila != 33 ? VCP_FUGA : VCP_CONSUMO), "corte desde %s con cp %d: %d", val_nombre_estado(s), cp, v.cerrada_por);
+            OK((a.motor == VMOT_CERRAR) == (s != VAL_CERRADA && s != VAL_CERRANDO), "motor del corte desde %s", val_nombre_estado(s));
+        }
+        if (a.fila == 36) OK(a.rechazo == VRECH_CONSUMO && a.patron_rechazo == (ev == VEV_PULSACION_LARGA) && seco && !ci && !bt && !memcmp(&antes, &v, sizeof v),
+            "V36 fuera de sitio: %s × %s", val_nombre_estado(s), val_nombre_evento(ev));
+        if (co && (s == VAL_CERRADA || s == VAL_FALLA) && ev == VEV_ABRIR && seco && !ci && !bt) OK(a.fila == 36, "abrir con la marca: V%02d", a.fila);
         /* S-01: V15 a CERRADA deja cerrada_por = ninguno */
         if (a.fila == 15 && v.estado == VAL_CERRADA) OK(v.cerrada_por == VCP_NINGUNO, "V15 a CERRADA con cerrada_por %d", v.cerrada_por);
     }
@@ -422,6 +440,13 @@ typedef struct {
     bom_estado_t hacia; bom_motivo_t m; bom_rechazo_t rech; bool bloq_ev; int intentos;
 } bcaso_t;
 static const bcaso_t BC[] = {
+    {17, BOM_PERMITIDA, BMOT_NINGUNO,  2, BEV_CONSUMO,            true,  true,  50, BOM_CORTADA,   BMOT_CONSUMO,  BRECH_NINGUNO, false, 2 },
+    {18, BOM_CORTADA,   BMOT_SECO,     1, BEV_CONSUMO,            true,  true,  50, BOM_CORTADA,   BMOT_SECO,     BRECH_NINGUNO, false, 1 },
+    {18, BOM_BLOQUEADA, BMOT_NINGUNO,  3, BEV_CONSUMO,            true,  true,  50, BOM_BLOQUEADA, BMOT_NINGUNO,  BRECH_NINGUNO, false, 3 },
+    { 0, BOM_CORTADA,   BMOT_CONSUMO,  0, BEV_REARME_CUMPLIDO,    true,  true,  50, BOM_CORTADA,   BMOT_CONSUMO,  BRECH_NINGUNO, false, 0 },
+    { 0, BOM_CORTADA,   BMOT_CONSUMO,  0, BEV_PERMITIR,           true,  true,  50, BOM_CORTADA,   BMOT_CONSUMO,  BRECH_NINGUNO, false, 0 },
+    {12, BOM_CORTADA,   BMOT_CONSUMO,  3, BEV_REARMAR,            true,  true,  50, BOM_PERMITIDA, BMOT_NINGUNO,  BRECH_NINGUNO, false, 3 },
+    { 7, BOM_CORTADA,   BMOT_CONSUMO,  2, BEV_PULSACION,          true,  true,  50, BOM_PERMITIDA, BMOT_NINGUNO,  BRECH_NINGUNO, false, 0 },
     /* fila desde          m0            cortes evento                  agua   nv     pct   hacia          motivo        rechazo          ev     intentos */
     { 1, BOM_PERMITIDA, BMOT_NINGUNO,  0, BEV_SECO,               true,  true,  50, BOM_CORTADA,   BMOT_SECO,     BRECH_NINGUNO, false, 1 },
     { 2, BOM_PERMITIDA, BMOT_NINGUNO,  0, BEV_FLOTADOR_SIN_AGUA,  false, true,  80, BOM_CORTADA,   BMOT_FLOTADOR, BRECH_NINGUNO, false, 0 },
@@ -462,13 +487,14 @@ static const bcaso_t BC[] = {
 
 static bool bom_admitida(bom_estado_t s, bom_motivo_t m, bom_evento_t e, int fila)
 {
+    if (e == BEV_CONSUMO) return fila == (s == BOM_PERMITIDA ? 17 : 18);
     if (s == BOM_PERMITIDA && e == BEV_SECO && fila == 1) return true;
     if (s == BOM_PERMITIDA && e != BEV_SECO) return (e == BEV_FLOTADOR_SIN_AGUA && fila == 2) ||
                                    (e == BEV_NIVEL && fila == 3) || (e == BEV_CORTAR && fila == 4);
     if (s == BOM_PERMITIDA && e == BEV_SECO) return fila == 15;
     if (e == BEV_PULSACION) return fila == 7 || fila == 8 || fila == 16;
     if (e == BEV_REARMAR) return fila == 8 || fila == 16 || (s == BOM_BLOQUEADA ? fila == 14 : fila == 12 || (fila == 13 && m == BMOT_SECO));
-    if (s == BOM_CORTADA && e == BEV_REARME_CUMPLIDO && m != BMOT_ORDEN) return fila == 5 || (fila == 6 && m == BMOT_SECO);
+    if (s == BOM_CORTADA && e == BEV_REARME_CUMPLIDO && m != BMOT_ORDEN && m != BMOT_CONSUMO) return fila == 5 || (fila == 6 && m == BMOT_SECO);
     if (s == BOM_CORTADA && m == BMOT_ORDEN && e == BEV_PERMITIR) return fila == 9 || fila == 10 || fila == 11;
     return false;
 }
@@ -490,7 +516,7 @@ static void bom(void)
     }
     /* completitud */
     int pares = 0;
-    for (int s = 0; s <= BOM_BLOQUEADA; s++) for (int m = 0; m <= BMOT_ORDEN; m++) for (int ev = 0; ev < BEV_N_EVENTOS; ev++)
+    for (int s = 0; s <= BOM_BLOQUEADA; s++) for (int m = 0; m <= BMOT_CONSUMO; m++) for (int ev = 0; ev < BEV_N_EVENTOS; ev++)
     for (int agua = 0; agua < 2; agua++) for (int nv = 0; nv < 2; nv++) for (int pct = 0; pct <= 100; pct += 5)
     for (int c = 0; c <= 3; c++) {
         if ((s == BOM_CORTADA) != (m != BMOT_NINGUNO)) continue;     /* motivo solo en CORTADA */
@@ -503,6 +529,18 @@ static void bom(void)
         if (a.fila == 0) OK(!memcmp(&antes, &b, sizeof b) && a.rechazo == BRECH_NINGUNO && !a.evento_bloqueada,
                             "par ignorado con efecto: estado %d motivo %d evento %d", s, m, ev);
         else OK(bom_admitida(s, m, ev, a.fila), "transición no listada: estado %d motivo %d evento %d → B%02d", s, m, ev, a.fila);
+        /* B19: con la marca no se sale de CORTADA ni de BLOQUEADA, y una orden o la pulsación dicen por qué */
+        if (s != BOM_PERMITIDA) {
+            bom_t q = antes; bom_entrada_t eq = e; eq.g_consumo = true;
+            bom_accion_t aq = bom_evento(&q, &eq);
+            bool pide = ev == BEV_REARMAR || ev == BEV_PERMITIR || ev == BEV_PULSACION;
+            OK(!memcmp(&antes, &q, sizeof q) && !aq.evento_bloqueada && aq.rechazo == (pide ? BRECH_CONSUMO : BRECH_NINGUNO) &&
+               aq.fila == (ev == BEV_CONSUMO ? 18 : pide || ev == BEV_REARME_CUMPLIDO ? 19 : 0), "B19: estado %d motivo %d evento %d → B%02d", s, m, ev, aq.fila);
+        } else {                                                     /* PERMITIDA: B01–B04 y B15 cortan igual */
+            bom_t q = antes; bom_entrada_t eq = e; eq.g_consumo = true;
+            bom_accion_t aq = bom_evento(&q, &eq);
+            OK(aq.fila == a.fila && !memcmp(&q, &b, sizeof q), "la marca cambia un corte: evento %d", ev);
+        }
         /* FR-BOM-08: nunca PERMITIDA con el flotador sin agua por una orden */
         if (!agua && (ev == BEV_REARMAR || ev == BEV_PERMITIR || ev == BEV_PULSACION)) OK(b.estado != BOM_PERMITIDA || s == BOM_PERMITIDA, "orden a PERMITIDA sin agua");
         /* R-01: ni orden ni pulsación a PERMITIDA con nivel crítico y transductor válido */

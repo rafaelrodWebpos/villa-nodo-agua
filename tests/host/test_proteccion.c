@@ -48,6 +48,9 @@ typedef struct {
     int n_log;
     uint32_t motor_movido_ms;   /* primera vez con el motor en marcha (o 0) */
     int orden;                  /* orden para el próximo paso (PORD_*) */
+    /* corte por consumo (§6.8) */
+    double gal;                 /* pulsos para el próximo paso */
+    bool permitido, modo, cerro, no_guarda;   /* no_guarda: la NVS no aceptó el rearme a distancia */
 } sim_t;
 
 static void sim_iniciar(sim_t *x, const prot_persistente_t *nvs, double pos)
@@ -73,8 +76,9 @@ static void paso(sim_t *x)
                          .flotador_agua = pl->flotador_agua, .red_presente = pl->red, .boton = pl->boton,
                          .conectado = true, .hora_valida = pl->hora_valida, .hora_local = (pl->hora_local + dh + 24) % 24,
                          .ahora_s = pl->ahora_s + (uint32_t)(dh * 3600),
-                         .orden = x->orden, .nvs_falla = pl->nvs_falla };
-    x->orden = PORD_NINGUNA;
+                         .orden = x->orden, .nvs_falla = pl->nvs_falla, .rearme_guardado = !x->no_guarda,
+                         .consumo_gal = x->gal, .consumo_permitido = x->permitido, .modo_recibido = x->modo, .casa_cerro = x->cerro };
+    x->orden = PORD_NINGUNA; x->gal = 0; x->modo = x->cerro = false;
     if (x->t % 250 == 0 && !pl->sin_medidas) {
         e.hay_medidas = true;
         for (int k = 0; k < 3; k++) { e.ads_ok[k] = pl->ads_ok[k]; e.ads_fresca[k] = pl->ads_ok[k] || pl->fresca[k]; }
@@ -1774,6 +1778,273 @@ static void visibilidad(void)
     }
 }
 
+/* ---- A-38 · corte por consumo (§6.8) sobre la planta ---- */
+static void con_corte(sim_t *x)                            /* casa cerrada, factor 5 gal/cm, modo recibido */
+{
+    prot_config_t c = x->p.cfg; c.cisterna_gal_por_cm = 5; prot_reconfigurar(&x->p, &c);
+    x->modo = true;
+}
+static void casa(sim_t *x, bool cerrada) { prot_config_t c = x->p.cfg; c.casa_cerrada = cerrada; prot_reconfigurar(&x->p, &c); x->modo = true; }
+static void pasar(sim_t *x, uint32_t ms) { correr(x, x->t + ms); }
+static uint32_t gastar(sim_t *x, int gal) { uint32_t t = x->t; x->gal = gal; paso(x); pasar(x, 2000); return t; }
+static void pulsar(sim_t *x) { x->pl.boton = true; pasar(x, 3500); x->pl.boton = false; pasar(x, 500); }
+static const char *pedir(sim_t *x, int o) { prot_salida_t s = ordenar(x, o); return s.hay_resp ? s.resp_rechazo : "sin respuesta"; }
+#define DICE(r, m) ((r) && !strcmp((r), (m)))
+/* Reinicio con lo que quedó en la NVS, por las mismas funciones que usa la tarea */
+static void reiniciar(sim_t *x)
+{
+    prot_persistente_t p = prot_persistente(&x->p);
+    prot_consumo_nvs_t c; prot_remoto_nvs_t r;
+    prot_a_nvs(&p, &c, &r);
+    OK(p.cerrada_por <= VCP_SONDAS && p.motivo <= BMOT_ORDEN, "AGU-MF-76: valor que un firmware anterior no conoce");
+    prot_persistente_t q = p; q.consumo = (cor_marcas_t){ 0 };
+    OK(!prot_persistente_sanear(&q), "lo guardado no es sano");
+    prot_de_nvs(&q, &c, true, &r, true);
+    prot_config_t cfg = x->p.cfg; double pos = x->pl.pos; planta_t pl = x->pl;
+    sim_iniciar(x, &q, pos); x->pl = pl; x->pl.pos = pos;
+    prot_iniciar(&x->p, &cfg, &q, 0);
+}
+
+/* V33–V35 y B17/B18 desde cada estado; el evento sale una vez, la marca se guarda antes de mover y nada reabre */
+static void consumo_corte(void)
+{
+    enum { E_ABIERTA, E_DESCONOCIDA, E_ABRIENDO, E_CERRANDO, E_CERRADA, E_FALLA, E_EJERCICIO, E_BATERIA, E_FUGA, N_E };
+    enum { B_PERMITIDA, B_ORDEN, B_NIVEL, B_BLOQUEADA, N_B };
+    for (int ev = 0; ev < N_E; ev++) for (int bo = 0; bo < N_B; bo++) {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, ev == E_CERRADA || ev == E_ABRIENDO ? 0.0 : 1.0); con_corte(&x);
+        correr(&x, 5000);
+        if (bo == B_ORDEN) pedir(&x, PORD_CORTAR);
+        if (bo == B_NIVEL) { x.pl.nivel_pct_real = 5; pasar(&x, 1500); }
+        if (bo == B_BLOQUEADA) { x.p.bom.estado = BOM_BLOQUEADA; x.p.bom.motivo = BMOT_NINGUNO; }
+        if (ev == E_DESCONOCIDA) { x.pl.pos = 0.5; pasar(&x, 500); }
+        if (ev == E_ABRIENDO) { ordenar(&x, PORD_ABRIR); pasar(&x, 500); }
+        if (ev == E_CERRANDO) { ordenar(&x, PORD_CERRAR); pasar(&x, 500); }
+        if (ev == E_FALLA) { x.pl.carrera_ms = 1e9; ordenar(&x, PORD_CERRAR); pasar(&x, 32000); x.pl.carrera_ms = 3000; OK(x.p.val.estado == VAL_FALLA, "no llegó a FALLA"); }
+        if (ev == E_EJERCICIO) { ordenar(&x, PORD_EJERCICIO); pasar(&x, 500); }
+        if (ev == E_BATERIA) { x.pl.red = false; x.pl.vbat = 11.0f; pasar(&x, 6000); OK(x.p.val.cerrada_por == VCP_BATERIA, "no cerró por batería"); }
+        if (ev == E_FUGA) { x.pl.sonda[2] = MOJADA; pasar(&x, 6000); x.pl.sonda[2] = SECA; pasar(&x, 2000); }
+        bom_estado_t b0 = x.p.bom.estado; bom_motivo_t m0 = x.p.bom.motivo;
+        val_estado_t v0 = x.p.val.estado;
+        uint32_t t0 = x.t; bool antes = false;
+        x.gal = 51; for (int k = 0; k < 200 && !x.p.corte.bloqueo; k++) paso(&x);
+        antes = x.s.persistir_antes;
+        OK(x.p.corte.bloqueo && x.t - t0 <= 1500 && antes, "%d/%d: marca en %u ms, guardada antes %d", ev, bo, x.t - t0, antes);
+        OK(x.s.in1 || v0 == VAL_CERRADA, "%d/%d: el motor no arranca en el mismo paso", ev, bo);
+        pasar(&x, 5000);
+        OK(x.p.val.estado == VAL_CERRADA && x.pl.pos <= 0 && x.p.val.cerrada_por == (ev == E_FUGA ? VCP_FUGA : VCP_CONSUMO), "%d/%d: %s por %d", ev, bo, val_nombre_estado(x.p.val.estado), x.p.val.cerrada_por);
+        OK(b0 == BOM_PERMITIDA ? x.p.bom.estado == BOM_CORTADA && x.p.bom.motivo == BMOT_CONSUMO : x.p.bom.estado == b0 && x.p.bom.motivo == m0, "%d/%d: bomba", ev, bo);
+        OK(x.s.rele && x.p.val.bloqueo_fuga == (ev == E_FUGA), "%d/%d: relé o bloqueo_fuga", ev, bo);
+        /* nada reabre: luz y batería de vuelta, nivel y flotador, más gasto, ejercicio, casa abierta, reinicio */
+        x.pl.red = true; x.pl.vbat = 13.4f; x.pl.nivel_pct_real = 60; x.gal = 60;
+        const char *ab = pedir(&x, PORD_ABRIR), *pe = pedir(&x, PORD_PERMITIR), *re = pedir(&x, PORD_REARMAR);
+        if (ev != E_BATERIA) OK(DICE(ab, "consumo"), "%d/%d: abrir → %s", ev, bo, ab ? ab : "ok");
+        OK(DICE(pe, "consumo") && DICE(re, "consumo"), "%d/%d: permitir → %s, rearmar → %s", ev, bo, pe ? pe : "ok", re ? re : "ok");
+        pedir(&x, PORD_EJERCICIO);
+        x.pl.flotador_agua = false; pasar(&x, 1000); x.pl.flotador_agua = true;
+        pasar(&x, 400000); dormir(&x, 700); pasar(&x, 2000); dormir(&x, 700); casa(&x, false); pasar(&x, 5000); casa(&x, true); pasar(&x, 5000);
+        x.pl.hora_valida = true; x.pl.hora_local = 3; dormir(&x, 40 * 86400u); pasar(&x, 5000);
+        OK(x.p.val.estado == VAL_CERRADA && x.p.bom.estado != BOM_PERMITIDA && x.p.corte.bloqueo && cuantos(&x, PEV_CONSUMO, 1) == 1 && cuantos(&x, PEV_CONSUMO, 0) == 0,
+           "%d/%d: reabre o repite: %s, bomba %d, cortes %d", ev, bo, val_nombre_estado(x.p.val.estado), x.p.bom.estado, cuantos(&x, PEV_CONSUMO, 1));
+        reiniciar(&x); pasar(&x, 8000);
+        OK(x.p.corte.bloqueo && x.p.val.estado == VAL_CERRADA && x.p.bom.estado != BOM_PERMITIDA && x.s.rele && !x.motor_movido_ms, "%d/%d: el reinicio cambió algo", ev, bo);
+        OK(x.p.val.cerrada_por == (ev == E_FUGA ? VCP_FUGA : VCP_CONSUMO) && (b0 != BOM_PERMITIDA || x.p.bom.motivo == BMOT_CONSUMO), "%d/%d: causas tras el reinicio", ev, bo);
+        OK(!x.ambos, "IN1 e IN2 a la vez");
+    }
+    /* la palanca abre después del corte: no se vuelve a cerrar y la bomba sigue cortada; una fuga sí cierra */
+    static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); gastar(&y, 51); pasar(&y, 5000);
+    y.pl.pos = 1.0; pasar(&y, 2000); gastar(&y, 80); pasar(&y, 5000);
+    OK(y.p.val.estado == VAL_ABIERTA && y.p.bom.motivo == BMOT_CONSUMO && cuantos(&y, PEV_CONSUMO, 1) == 1, "palanca tras el corte: %s", val_nombre_estado(y.p.val.estado));
+    y.pl.sonda[0] = MOJADA; pasar(&y, 6000);
+    OK(y.p.val.estado == VAL_CERRADA && y.p.val.cerrada_por == VCP_FUGA && y.p.corte.bloqueo, "fuga tras la palanca");
+    /* V22 desde FALLA con la marca, rearme a distancia y vuelve la luz: V23 no abre sola */
+    sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); y.pl.carrera_ms = 1e9; gastar(&y, 51); pasar(&y, 32000);
+    OK(y.p.val.estado == VAL_FALLA, "motor trabado"); y.pl.carrera_ms = 3000; y.pl.red = false; y.pl.vbat = 11.0f; pasar(&y, 8000);
+    OK(y.p.val.estado == VAL_CERRADA, "V22 desde FALLA"); y.pl.red = true; y.pl.vbat = 13.4f; pasar(&y, 1000);
+    OK(!pedir(&y, PORD_REARMAR_CONSUMO), "rearme"); pasar(&y, 400000);
+    OK(y.p.val.estado == VAL_CERRADA && y.p.bom.estado == BOM_CORTADA, "tras el rearme a distancia abre sola: %s", val_nombre_estado(y.p.val.estado));
+    /* sin cumplir las condiciones solo avisa y no mueve nada */
+    for (int k = 0; k < 3; k++) {
+        sim_iniciar(&y, &LIMPIO, 1.0); if (k != 0) con_corte(&y);
+        if (k == 0) { prot_config_t c = y.p.cfg; c.cisterna_gal_por_cm = 5; prot_reconfigurar(&y.p, &c); }     /* sin_modo */
+        if (k == 1) { prot_config_t c = y.p.cfg; c.cisterna_gal_por_cm = 0; prot_reconfigurar(&y.p, &c); }     /* sin_factor */
+        if (k == 2) casa(&y, false);
+        correr(&y, 5000); gastar(&y, 200); pasar(&y, 5000);
+        OK(y.p.val.estado == VAL_ABIERTA && y.p.bom.estado == BOM_PERMITIDA && !y.motor_movido_ms && cuantos(&y, PEV_CONSUMO, 0) == 1 && !cuantos(&y, PEV_CONSUMO, 1), "solo_aviso %d", k);
+    }
+    /* un periodo permitido no corta; false y true en el mismo paso ponen la cuenta en cero */
+    sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); y.permitido = true; gastar(&y, 200); y.permitido = false; pasar(&y, 5000);
+    OK(!y.p.corte.bloqueo, "corta dentro del periodo permitido");
+    gastar(&y, 40); y.cerro = true; gastar(&y, 40); OK(!y.p.corte.bloqueo, "casa_cerro no puso la cuenta en cero"); gastar(&y, 11); OK(y.p.corte.bloqueo, "y no volvió a contar");
+}
+
+static void consumo_rearme(void)
+{
+    /* pulsación larga: 0 todo bien; 1 sonda mojada; 2 ciego; 3 batería; 4 sin agua; 5 palanca abierta y sonda mojada */
+    for (int k = 0; k < 6; k++) {
+        static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0); con_corte(&x); correr(&x, 5000); gastar(&x, 51); pasar(&x, 5000);
+        if (k == 5) { x.pl.pos = 1.0; pasar(&x, 500); }
+        if (k == 1 || k == 5) { x.pl.sonda[0] = MOJADA; if (k == 5) pasar(&x, 500); else pasar(&x, 3000); }
+        if (k == 2) { x.pl.sonda[0] = x.pl.sonda[1] = ABIERTA; pasar(&x, 7000); }
+        if (k == 3) { x.pl.red = false; x.pl.vbat = 11.0f; pasar(&x, 3000); }
+        if (k == 4) { x.pl.flotador_agua = false; pasar(&x, 1000); }
+        uint32_t t0 = x.t; int rec = cuantos(&x, PEV_RECHAZO, -1);
+        pulsar(&x); pasar(&x, 5000);
+        bool pasa = k == 0 || k == 4;
+        OK(x.p.corte.bloqueo == !pasa, "pulsación %d: marca %d", k, x.p.corte.bloqueo);
+        OK(x.p.val.estado == (pasa ? VAL_ABIERTA : VAL_CERRADA), "pulsación %d: %s", k, val_nombre_estado(x.p.val.estado));
+        OK((x.p.bom.estado == BOM_PERMITIDA) == (k == 0), "pulsación %d: bomba %d", k, x.p.bom.estado);
+        OK((cuantos(&x, PEV_RECHAZO, -1) > rec) == (k != 0), "pulsación %d: patrón de rechazo", k);
+        if (pasa) {
+            OK(cor_estado(&x.p.corte) == COR_REARME_EN_PERSONA && cuando(&x, PEV_REARME_CONSUMO, 1, t0) != UINT32_MAX, "24 h de solo aviso");
+            gastar(&x, 60); OK(!x.p.corte.bloqueo && cuantos(&x, PEV_CONSUMO, 0) == 1 && x.p.val.estado == VAL_ABIERTA, "dentro de las 24 h corta");
+            /* y las demás protecciones siguen igual dentro de esas 24 h */
+            for (int q = 0; q < 4; q++) {
+                static sim_t z; z = x; z.pl.flotador_agua = true; pasar(&z, 1000);
+                if (q == 0) z.pl.sonda[3] = MOJADA;
+                if (q == 1) z.pl.sonda[0] = z.pl.sonda[1] = ABIERTA;
+                if (q == 2) { z.pl.red = false; z.pl.vbat = 11.0f; }
+                if (q == 3) { z.pl.flotador_agua = false; }
+                pasar(&z, 12000);
+                OK(q == 3 ? z.p.bom.estado != BOM_PERMITIDA : z.p.val.estado == VAL_CERRADA, "24 h, protección %d", q);
+            }
+        }
+    }
+    /* a distancia: sin marca, con marca, sin poder guardarlo, y otra vez antes de 24 h */
+    static sim_t y; sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000);
+    const char *r = pedir(&y, PORD_REARMAR_CONSUMO); OK(DICE(r, "estado") && y.s.resp_medidor && !y.s.resp_bomba, "sin marca: %s", r ? r : "ok");
+    gastar(&y, 51); pasar(&y, 5000);
+    y.no_guarda = true; r = pedir(&y, PORD_REARMAR_CONSUMO); OK(DICE(r, "ocupado") && y.p.corte.bloqueo, "NVS que no guarda: %s", r ? r : "ok"); y.no_guarda = false;
+    y.motor_movido_ms = 0; int cam = cuantos(&y, PEV_BOM, -1);
+    r = pedir(&y, PORD_REARMAR_CONSUMO); pasar(&y, 5000);
+    OK(!r && !y.p.corte.bloqueo && !y.motor_movido_ms && y.p.val.estado == VAL_CERRADA && y.p.bom.estado == BOM_CORTADA && cuantos(&y, PEV_BOM, -1) == cam, "a distancia movió algo");
+    r = pedir(&y, PORD_PERMITIR); OK(!r && y.p.bom.estado == BOM_CORTADA, "permitir no saca de CORTADA(consumo)");
+    OK(!pedir(&y, PORD_ABRIR) && !pedir(&y, PORD_REARMAR), "después valen abrir y rearmar"); pasar(&y, 5000);
+    OK(y.p.val.estado == VAL_ABIERTA && y.p.bom.estado == BOM_PERMITIDA && cor_estado(&y.p.corte) == COR_ACTIVO, "tras abrir y rearmar");
+    gastar(&y, 51); pasar(&y, 5000); OK(y.p.corte.solo_persona, "segundo corte en 24 h");
+    r = pedir(&y, PORD_REARMAR_CONSUMO); OK(DICE(r, "consumo"), "segundo rearme: %s", r ? r : "ok");
+    reiniciar(&y); pasar(&y, 3000); dormir(&y, 30 * 3600u); pasar(&y, 1000);
+    r = pedir(&y, PORD_REARMAR_CONSUMO); OK(DICE(r, "consumo"), "tras reinicio y 30 h: %s", r ? r : "ok");
+    pulsar(&y); pasar(&y, 5000); OK(!y.p.corte.bloqueo && !y.p.corte.solo_persona && y.p.val.estado == VAL_ABIERTA, "en persona siempre");
+    /* no toca bloqueo_fuga, ni da por seca una sonda, ni saca de BLOQUEADA */
+    sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); y.pl.sonda[0] = MOJADA; pasar(&y, 5000); y.p.bom.estado = BOM_BLOQUEADA; y.p.bom.motivo = BMOT_NINGUNO;
+    gastar(&y, 51); OK(!pedir(&y, PORD_REARMAR_CONSUMO) && y.p.val.bloqueo_fuga && prot_sonda_mojada(&y.p) && y.p.bom.estado == BOM_BLOQUEADA, "a distancia tocó otra protección");
+    r = pedir(&y, PORD_ABRIR); OK(DICE(r, "fuga_activa"), "abrir con sonda mojada: %s", r ? r : "ok");
+    r = pedir(&y, PORD_REARMAR); OK(DICE(r, "bloqueada"), "rearmar bloqueada: %s", r ? r : "ok");
+}
+
+/* Lo guardado: cada campo dañado, y la marca con la bomba en PERMITIDA (un firmware anterior la rearmó) */
+static void consumo_nvs(void)
+{
+    const prot_persistente_t base = { false, VCP_ORDEN, BOM_CORTADA, BMOT_ORDEN, 0, false, 0, { 0 }, false };
+    prot_persistente_t p = base;
+    prot_de_nvs(&p, NULL, true, NULL, true);
+    OK(!p.consumo.bloqueo && !p.consumo.modo_recibido && !p.remoto_dudoso && p.cerrada_por == VCP_ORDEN && p.motivo == BMOT_ORDEN, "nodo que se actualiza: sin marcas");
+    const prot_consumo_nvs_t c0 = { 1, 1, 3, 1 }; const prot_remoto_nvs_t r0 = { 1, 0, 0 };
+    p = base; prot_de_nvs(&p, &c0, true, &r0, true);
+    OK(p.consumo.bloqueo && p.consumo.modo_recibido && !p.consumo.solo_persona && !p.consumo.remoto && !p.remoto_dudoso && p.cerrada_por == VCP_CONSUMO && p.motivo == BMOT_CONSUMO, "lectura buena");
+    for (int k = 0; k < 7; k++) {
+        prot_consumo_nvs_t c = c0; prot_remoto_nvs_t r = r0; bool co = true, ro = true;
+        if (k == 0) c.ver = 7;
+        if (k == 1) c.bloqueo = 9;
+        if (k == 2) c.cruce = 200;
+        if (k == 3) c.modo = 3;
+        if (k == 4) co = false;
+        if (k == 5) r.ver = 0;
+        if (k == 6) ro = false;
+        p = base; prot_de_nvs(&p, &c, co, &r, ro);
+        static sim_t x; sim_iniciar(&x, &p, 0.0); con_corte(&x); correr(&x, 3000);
+        OK(x.p.corte.bloqueo && x.p.corte.solo_persona && (k >= 5) == p.consumo.modo_recibido, "daño %d", k);
+        const char *m = pedir(&x, PORD_REARMAR_CONSUMO); OK(DICE(m, "consumo"), "daño %d: rearme %s", k, m ? m : "ok");
+        pulsar(&x); pasar(&x, 5000); OK(!x.p.corte.bloqueo && x.p.val.estado == VAL_ABIERTA && x.p.bom.estado == BOM_PERMITIDA, "daño %d: sin salida en persona", k);
+    }
+    p = base; prot_de_nvs(&p, &c0, true, NULL, true); OK(p.remoto_dudoso, "falta la clave del rearme");
+    for (int b = 0; b <= BOM_BLOQUEADA; b++) for (int m = 0; m <= BMOT_ORDEN; m++) for (int cp = 0; cp <= VCP_SONDAS; cp++) {
+        p = (prot_persistente_t){ false, cp, b, m, 0, false, 0, { 0 }, false }; prot_de_nvs(&p, &c0, true, &r0, true);
+        OK((int)p.bomba == b && (p.cerrada_por == VCP_CONSUMO) == (cp == VCP_ORDEN) && (p.motivo == BMOT_CONSUMO) == (b == BOM_CORTADA && m == BMOT_ORDEN), "cruce %d %d %d", b, m, cp);
+    }
+    static sim_t y; p = base; p.bomba = BOM_PERMITIDA; p.motivo = BMOT_NINGUNO; p.cerrada_por = VCP_NINGUNO; prot_de_nvs(&p, &c0, true, &r0, true);
+    sim_iniciar(&y, &p, 1.0); paso(&y); OK(y.s.rele, "relé suelto en el primer paso"); con_corte(&y); correr(&y, 5000);
+    OK(y.p.bom.estado == BOM_CORTADA && y.p.bom.motivo == BMOT_CONSUMO && y.p.val.estado == VAL_ABIERTA && !y.motor_movido_ms, "marca con la bomba PERMITIDA");
+    /* reinicio a mitad del cierre: lo termina (V31), con la causa de antes */
+    sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); gastar(&y, 51); OK(y.p.val.estado == VAL_CERRANDO, "a mitad"); reiniciar(&y); pasar(&y, 6000);
+    OK(y.p.val.estado == VAL_CERRADA && y.p.val.cerrada_por == VCP_CONSUMO && y.p.corte.bloqueo, "V31 tras el corte: %s", val_nombre_estado(y.p.val.estado));
+    /* se corta la luz después de FR-PER-01 y antes de la marca: cerrada y cortada */
+    sim_iniciar(&y, &LIMPIO, 1.0); con_corte(&y); correr(&y, 5000); gastar(&y, 51);
+    p = prot_persistente(&y.p); prot_consumo_nvs_t c; prot_remoto_nvs_t r; prot_a_nvs(&p, &c, &r); p.consumo = (cor_marcas_t){ 0 };
+    sim_iniciar(&y, &p, 0.5); correr(&y, 8000); OK(y.p.val.estado == VAL_CERRADA && y.p.bom.estado == BOM_CORTADA, "escritura a medias");
+}
+
+/* Lo que sale hacia la tarea: datos del evento, código de los rechazos y cuándo se guarda cada marca */
+static void consumo_salida(void)
+{
+    static sim_t x; sim_iniciar(&x, &LIMPIO, 1.0); correr(&x, 5000);
+    int n = x.n_persistir; con_corte(&x); paso(&x); OK(x.n_persistir == n + 1 && !x.s.persistir_antes, "modo_casa_recibido no se guarda");
+    prot_config_t c = x.p.cfg; c.corte_ventana_s = 90 * 60; prot_reconfigurar(&x.p, &c);
+    x.gal = 51.3; pasar(&x, 6000);
+    const prot_evento_t *e = NULL; for (int i = 0; i < x.n_log; i++) if (x.log[i].tipo == PEV_CONSUMO) e = &x.log[i];
+    OK(e && e->a == 1 && e->b == 513 && e->c == 90 && e->d == 0, "evento por el medidor: %d %d %d %d", e ? e->a : -1, e ? e->b : -1, e ? e->c : -1, e ? e->d : -1);
+    n = x.n_persistir; OK(!pedir(&x, PORD_REARMAR_CONSUMO), "rearme");
+    OK(cuantos(&x, PEV_REARME_CONSUMO, 0) == 1 && x.n_persistir == n + 1 && !x.s.persistir_antes, "evento del rearme a distancia o sin guardar");
+    /* pasadas 24 h el rearme a distancia vuelve a valer: ese cambio también se guarda */
+    n = x.n_persistir; dormir(&x, 24 * 3600u + 60); pasar(&x, 2000); OK(!cor_marcas(&x.p.corte).remoto && x.n_persistir == n + 1, "fin de las 24 h sin guardar: remoto %d, %d", cor_marcas(&x.p.corte).remoto, x.n_persistir - n);
+    /* `solo_en_persona` cambia sin que cambie `bloqueo`: también se guarda */
+    gastar(&x, 60); pasar(&x, 5000); n = x.n_persistir; x.p.corte.solo_persona = !x.p.corte.solo_persona; paso(&x); OK(x.n_persistir == n + 1, "solo_en_persona sin guardar");
+    /* patrón de rechazo de la pulsación con la marca que no se puede borrar (ciego): lo dice con el código de su causa */
+    static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0); con_corte(&w); correr(&w, 5000); gastar(&w, 51); pasar(&w, 5000);
+    w.pl.sonda[0] = w.pl.sonda[1] = ABIERTA; pasar(&w, 7000); pulsar(&w);
+    OK(w.p.corte.bloqueo && cuantos(&w, PEV_RECHAZO, 3) == 1 && cuantos(&w, PEV_RECHAZO, 7) == 1, "patrón con la marca puesta: %d y %d", cuantos(&w, PEV_RECHAZO, 3), cuantos(&w, PEV_RECHAZO, 7));
+    /* por el nivel: mismo gasto sin pulsos, 60 % → 50 % son 20 cm × 5 gal/cm */
+    sim_iniciar(&x, &LIMPIO, 1.0); x.pl.nivel_pct_real = 60; con_corte(&x); correr(&x, 120000);
+    for (int k = 0; k < 40 && !x.p.corte.bloqueo; k++) { x.pl.nivel_pct_real -= 0.5f; pasar(&x, 60000); }
+    e = NULL; for (int i = 0; i < x.n_log; i++) if (x.log[i].tipo == PEV_CONSUMO) e = &x.log[i];
+    OK(e && e->a == 1 && e->d == 1 && e->b > 500 && e->b < 800 && e->c == 120, "evento por el nivel: %d %d %d %d", e ? e->a : -1, e ? e->b : -1, e ? e->c : -1, e ? e->d : -1);
+    /* antes de tener medidas (sin arrancar) la pulsación no borra la marca */
+    prot_persistente_t p = LIMPIO; p.consumo.bloqueo = true; p.bomba = BOM_CORTADA; p.motivo = BMOT_CONSUMO; p.cerrada_por = VCP_CONSUMO;
+    sim_iniciar(&w, &p, 0.0); w.pl.sin_medidas = true; w.pl.boton = true;
+    while (w.t < 9000 && !w.p.arrancado) { if (w.t == 3500) w.pl.boton = false; paso(&w); OK(w.p.arrancado || w.p.corte.bloqueo, "borra la marca sin haber arrancado, en %u", w.t); }
+}
+
+/* FR-MED-20: los mensajes de §6.8, uno por paso y mezclados, no cambian ni retrasan ninguna otra protección */
+static void consumo_red(void)
+{
+    for (int st = 0; st < 5; st++) for (int marca = 0; marca < 2; marca++) for (int est = 0; est < 3; est++) {
+        static sim_t s[2];
+        for (int m = 0; m < 2; m++) {
+            sim_t *x = &s[m]; sim_iniciar(x, &LIMPIO, est == 1 ? 0.0 : 1.0); con_corte(x); correr(x, 5000);
+            if (marca) { gastar(x, 51); pasar(x, 5000); if (est == 0) { x->pl.pos = 1.0; pasar(x, 1000); } }
+            if (est == 2 && !marca) { ordenar(x, PORD_CERRAR); pasar(x, 300); }
+            uint32_t t0 = x->t;
+            x->pl.i_a = st == 1 ? 3.0f : 0.0f;
+            if (st == 1) { prot_config_t c = x->p.cfg; c.i_seco_a = 5; prot_reconfigurar(&x->p, &c); x->pl.presion_psi = 0; }
+            if (st == 0) x->pl.sonda[4] = MOJADA;
+            if (st == 2) x->pl.flotador_agua = false;
+            if (st == 3) x->pl.nivel_pct_real = 5;
+            if (st == 4) x->pl.boton = true;
+            while (x->t < t0 + 20000) {
+                if (st == 4 && x->t >= t0 + 3500) x->pl.boton = false;
+                if (m) {
+                    uint32_t k = x->t / 10;
+                    prot_config_t c = x->p.cfg; c.corte_gal = 20 + k % 900; c.corte_ventana_s = 1800 + k % 7200; c.cisterna_gal_por_cm = k % 5; prot_reconfigurar(&x->p, &c);
+                    x->modo = k % 2; x->cerro = k % 7 == 0; x->permitido = k % 3 == 0;
+                    if (!marca) x->orden = PORD_REARMAR_CONSUMO;         /* con la marca puesta, rearmarla sí cambia algo: su caso es otro */
+                }
+                paso(x);
+            }
+        }
+        int a = 0, b = 0;                                        /* mismas transiciones en el mismo momento */
+        for (;;) {
+#define ES(e) ((e).tipo == PEV_VAL || (e).tipo == PEV_BOM || (e).tipo == PEV_FUGA || (e).tipo == PEV_RECHAZO)
+            while (a < s[0].n_log && !ES(s[0].log[a])) a++;
+            while (b < s[1].n_log && !ES(s[1].log[b])) b++;
+            if (a >= s[0].n_log || b >= s[1].n_log) break;
+            OK(!memcmp(&s[0].log[a], &s[1].log[b], sizeof s[0].log[a]) && s[0].t_log[a] == s[1].t_log[b], "estímulo %d marca %d estado %d: difiere en %u", st, marca, est, s[0].t_log[a]);
+            a++; b++;
+        }
+        OK(a >= s[0].n_log && b >= s[1].n_log && s[0].n_log > 0 && s[0].p.val.estado == s[1].p.val.estado && s[0].p.bom.estado == s[1].p.bom.estado, "estímulo %d marca %d estado %d: otro final", st, marca, est);
+        if (st == 0) OK(s[1].p.val.estado == VAL_CERRADA && s[1].p.val.bloqueo_fuga, "la fuga no cerró");
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -1815,6 +2086,11 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "lector_caido")) lector_caido();
     else if (!strcmp(c, "sin_medidas")) sin_medidas();
     else if (!strcmp(c, "cierre_a_medias")) cierre_a_medias();
+    else if (!strcmp(c, "consumo_corte")) consumo_corte();
+    else if (!strcmp(c, "consumo_rearme")) consumo_rearme();
+    else if (!strcmp(c, "consumo_nvs")) consumo_nvs();
+    else if (!strcmp(c, "consumo_red")) consumo_red();
+    else if (!strcmp(c, "consumo_salida")) consumo_salida();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;
