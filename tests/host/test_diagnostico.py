@@ -217,6 +217,28 @@ class Mqtt(unittest.TestCase):
         vieja = desde_mqtt([{"t": 1, "topic": "medidor", "payload": {"total_l": 37.8541}}], 500)
         self.assertAlmostEqual(vieja[0]["valor"], 10.0, places=4)
 
+    def test_convertidor_que_va_y_viene_es_niv04(self):
+        # A-40/P59: el aviso falla_adc sale una sola vez; cada caída se ve en visibilidad.lector, que vuelve a ok tras 15 s buenos
+        for fuera, dentro in ((40, 15), (20, 20), (45, 30)):
+            m = [{"t": 0, "topic": "visibilidad", "payload": {"lector": "ok"}},
+                 {"t": 100, "topic": "evento", "payload": {"tipo": "falla_adc", "ads": "0x4a"}}]
+            t = 100
+            while t < 7200:
+                m += [{"t": t, "topic": "visibilidad", "payload": {"lector": "falla"}},
+                      {"t": t, "topic": "nivel", "payload": {"valido": False}},
+                      {"t": t + fuera, "topic": "nivel", "payload": {"v": 250, "valido": True}}]
+                if dentro > 15:
+                    m.append({"t": t + fuera + 15, "topic": "visibilidad", "payload": {"lector": "ok"}})
+                t += fuera + dentro
+            h = desde_mqtt(m, 500)
+            for ahora in (t, t - 2):          # con el convertidor dentro y en el último tramo
+                self.assertEqual([d["codigo"] for d in diagnosticar(h, PROCS, ahora)], ["AGU-NIV-04"], (fuera, dentro, ahora))
+
+    def test_con_visibilidad_un_nivel_valido_no_da_por_sano_el_convertidor(self):
+        h = desde_mqtt([{"t": 0, "topic": "visibilidad", "payload": {"lector": "falla"}},
+                        {"t": 5, "topic": "nivel", "payload": {"v": 250, "valido": True}}], 500)
+        self.assertEqual([x["valor"] for x in h if x["senal"] == "adc_0x4a"], ["falla"])
+
     def test_falla_adc_de_otro_ads_no_cuenta(self):
         h = desde_mqtt([{"t": 0, "topic": "evento", "payload": {"tipo": "falla_adc", "ads": "0x49"}}], 500)
         self.assertEqual(h, [])

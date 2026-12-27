@@ -17,6 +17,7 @@ import urllib.request
 LIMITE_S = 2.0
 MANO_MIN_S = 0.15            # menos que esto: el cable se soltó antes del Enter
 ESPERA_S = 15.0
+ENTRE_RONDAS_S = 75            # A-40 (P59): el aviso se repite solo tras 60 s sin falla; se deja holgura
 CONCLUYENTES_MIN = 3
 URL = os.environ["TESTBENCH_URL"] + "/api/udplog?slot=SLOT2&limit=100000"
 
@@ -57,6 +58,9 @@ def main(rondas):
     n = 0
     while sum(r["valida"] for r in res) < rondas and n < rondas + 3:
         n += 1
+        if n > 1:
+            print(f"  Espera {ENTRE_RONDAS_S} s: antes de eso el nodo no repite el aviso (P59). No toques nada.")
+            time.sleep(ENTRE_RONDAS_S)
         desde = ultimo_ts()
         input(f"\nRonda {n}. Agarra el cable SDA de la Azul-3 (columna 55). "
               "Pulsa Enter y SÁCALO EN ESE MISMO INSTANTE (no antes): ")
@@ -82,7 +86,6 @@ def main(rondas):
         print("  nivel válido otra vez." if t2 else "  AVISO: no vi el nivel válido; revisa el cable antes de seguir.")
         if t2 is None:
             break
-        time.sleep(5)
     veredicto, buenas, lentas = veredicto_de(res)
     ruta = "test-results/tiempos/%s-falla_adc-0x4a.json" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
