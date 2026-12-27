@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -29,6 +30,11 @@ exit 0
 """
 
 
+SSH_ADD = """#!/bin/bash
+exit "${FAKE_SSH_ADD_RC:-0}"
+"""
+
+
 class DiagnosticoSh(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -44,9 +50,12 @@ class DiagnosticoSh(unittest.TestCase):
         (self.tmp / "tests/bench/protoboard_agua.py").write_text("")
         (self.tmp / "tests/bench/diagnostico_banco.py").write_text("")
         (self.tmp / ".env").write_text("TESTBENCH_URL=http://banco.invalido:8080\nBENCH_BASE=sitio1/zona1/nodo\n")
-        for n, c in (("ssh", SSH), ("scp", SCP)):
+        for n, c in (("ssh", SSH), ("scp", SCP), ("ssh-add", SSH_ADD)):
             (self.tmp / "bin" / n).write_text(c)
             (self.tmp / "bin" / n).chmod(0o755)
+        (self.tmp / "home/.ssh").mkdir()
+        with socket.socket(socket.AF_UNIX) as s:
+            s.bind(str(self.tmp / "home/.ssh/agent.sock"))
         g = lambda *a: subprocess.run(["git", "-C", str(self.tmp), *a], check=True, capture_output=True)
         g("init", "-q")
         g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")

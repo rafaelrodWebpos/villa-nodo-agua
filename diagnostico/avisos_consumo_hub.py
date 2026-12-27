@@ -26,7 +26,8 @@ sigue bajando cuando ese evento ya salió de la ventana, el hub sí avisa: el ag
 nivel_baja_sin_causa (FR-VIG-11): casa cerrada, sin periodo permitido, y el nivel sostenido baja ≥ 5 cm en 2 h.
   Cada punto es la mediana de 60 s; «sostenido» son dos puntos seguidos, para que un dato suelto (alto o bajo) no
   cuente. Solo entran medidas posteriores al cierre de la casa y al fin del último periodo permitido, y la última no
-  puede tener más de 5 min. Un aviso por episodio: termina al abrir la casa o tras 24 h sin la condición.
+  puede tener más de 5 min. Un aviso por episodio y un recordatorio cada 24 h mientras siga bajando;
+  el episodio termina al abrir la casa o tras 24 h sin la condición.
 consumo_nocturno (FR-VIG-12): casa abierta, entre las 00:00 y las 05:00 (hora de RD), el medidor sube durante más
   de 60 min sin un hueco mayor de 15 min. Lo que entra en un periodo permitido no cuenta. Un aviso por noche. Un cero
   suelto del contador no es entrada; un reinicio a cero de verdad sigue contando desde cero.
@@ -44,7 +45,7 @@ import motor  # noqa: E402
 RD = ZoneInfo("America/Santo_Domingo")
 H, DIA = motor.H, motor.DIA
 # Umbrales de fábrica; el hub los puede cambiar por casa (`ajustes`)
-AJUSTES = {"baja_cm": 5.0, "ventana_s": 2 * H, "dato_viejo_s": 300, "episodio_fin_s": DIA,
+AJUSTES = {"baja_cm": 5.0, "ventana_s": 2 * H, "dato_viejo_s": 300, "episodio_fin_s": DIA, "recordatorio_s": DIA,
            "noche_desde_h": 0, "noche_hasta_h": 5, "seguido_s": H, "hueco_s": 900}
 
 
@@ -151,7 +152,7 @@ def evaluar(historial, ahora, estado=None, ajustes=None):
         ep["activo"], ep["libre_desde"] = False, None
     elif ev is not None:
         ep["libre_desde"] = None
-        toca = not ep["activo"]                      # un recordatorio se añadiría aquí, con `avisado`
+        toca = not ep["activo"] or ahora - (ep.get("avisado") or 0) >= a["recordatorio_s"]
         # El episodio solo cuenta como avisado si el aviso sale: si el nodo ya habló, se vuelve a mirar cada minuto
         if toca and not _nodo_ya_aviso(historial, ahora - a["ventana_s"], ahora):
             ep["activo"], ep["avisado"] = True, ahora

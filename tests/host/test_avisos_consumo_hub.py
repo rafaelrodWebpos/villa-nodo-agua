@@ -106,9 +106,19 @@ class NivelBajaSinCausa(unittest.TestCase):
     def test_si_sigue_bajando_despues_de_que_hablo_el_nodo_el_hub_avisa_una_vez(self):
         h = niveles(lambda x: 200 - 3 * x, 48) + [m(T0 + 1800, "evento", "consumo_anormal")]
         a, _ = recorrer(h, T0, T0 + 48 * 3600, cada=300)
-        self.assertEqual(len(a), 1)
+        self.assertEqual(len(a), 2)                              # el primero y el recordatorio
         self.assertGreater(a[0]["t"], T0 + 1800 + 7200)          # cuando el evento sale de la ventana de 2 h
         self.assertLess(a[0]["t"], T0 + 3 * 3600)
+
+    def test_recordatorio_cada_24_h_mientras_siga_bajando(self):
+        a = recorrer(niveles(lambda x: 300 - 3 * x, 60), T0, T0 + 60 * 3600, cada=300)[0]
+        self.assertEqual([x["aviso"] for x in a], ["nivel_baja_sin_causa"] * 3)
+        for antes, despues in zip(a, a[1:]):
+            self.assertEqual(despues["t"] - antes["t"], 24 * 3600)
+
+    def test_sin_recordatorio_cuando_deja_de_bajar(self):
+        h = niveles(lambda x: 200 - 3 * min(x, 6), 60)
+        self.assertEqual(len(recorrer(h, T0, T0 + 60 * 3600, cada=300)[0]), 1)
 
     def test_si_el_corte_funciono_el_hub_no_agrega_nada(self):
         for cm_h, corte_h in ((3, 0.5), (3, 1.5), (8, 0.5), (6, 0.75)):
@@ -134,9 +144,12 @@ class NivelBajaSinCausa(unittest.TestCase):
             self.assertEqual(len(a), avisos, segunda_h)
 
     def test_otra_bajada_dentro_de_las_24_h_vuelve_a_contar_la_calma(self):
-        # bajadas a las 0, 20 y 35 h: nunca hay 24 h seguidas de calma, así que es un solo episodio
+        # bajadas a las 0, 20 y 35 h: nunca hay 24 h seguidas de calma, así que es un solo episodio (el aviso y,
+        # a las 35 h, el recordatorio; si fuera otro episodio, la de las 20 h también avisaría)
         h = niveles(lambda x: 200 - sum(6 * min(max(x - i, 0), 1) for i in (0, 20, 35)), 39)
-        self.assertEqual(len(recorrer(h, T0, T0 + 39 * 3600, cada=300)[0]), 1)
+        a = recorrer(h, T0, T0 + 39 * 3600, cada=300)[0]
+        self.assertEqual(len(a), 2)
+        self.assertGreater(a[1]["t"], T0 + 35 * 3600)
 
     def test_un_dato_no_numerico_no_cuenta_ni_rompe(self):
         for raro in (None, "invalido", float("nan"), True):
@@ -152,8 +165,9 @@ class NivelBajaSinCausa(unittest.TestCase):
             for t in range(int(T0), int(T0 + 96 * 3600) + 1, 900):
                 nuevos, estado = hub.evaluar(recortado(h, t, ventana_h * 3600), t, estado)
                 avisos += nuevos
-            self.assertEqual(len(avisos), 1, ventana_h)
+            self.assertEqual(len(avisos), 2, ventana_h)          # el aviso y, 24 h después, el recordatorio
             self.assertTrue(60 < (avisos[0]["t"] - T0) / 3600 < 62)
+            self.assertEqual(avisos[1]["t"] - avisos[0]["t"], 24 * 3600)
 
     def test_historial_recortado_un_periodo_permitido_vigente_sigue_contando(self):
         h = niveles(lambda x: 300 - 6 * max(x - 6, 0), 12) + [m(T0, "consumo_permitido_hasta", T0 + 12 * 3600)]

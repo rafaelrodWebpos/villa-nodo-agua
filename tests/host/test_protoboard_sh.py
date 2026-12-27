@@ -4,6 +4,7 @@ el registro si no se puede traer el de la Pi. No toca el banco."""
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 
 SSH = """#!/bin/bash
 echo "$@" >> "$FAKE_DIR/ssh_args"
+echo "${SSH_AUTH_SOCK:-}" >> "$FAKE_DIR/ssh_agente"
 case " $* " in *" -O exit "*) exit 0;; esac
 echo "linea 1 de la prueba"; echo "linea 2 de la prueba"
 exit "${FAKE_SSH_RC:-0}"
@@ -30,6 +32,17 @@ exit 0
 """
 
 
+SSH_ADD = """#!/bin/bash
+exit "${FAKE_SSH_ADD_RC:-0}"
+"""
+
+
+def poner_agente(home):
+    (home / ".ssh").mkdir(parents=True)
+    with socket.socket(socket.AF_UNIX) as s:      # el archivo del socket queda; quien «responde» es el ssh-add falso
+        s.bind(str(home / ".ssh/agent.sock"))
+
+
 class ProtoboardSh(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -46,10 +59,11 @@ class ProtoboardSh(unittest.TestCase):
         (self.tmp / ".env").write_text("TESTBENCH_URL=http://banco.invalido:8080\n")
         bin_ = self.tmp / "bin"
         bin_.mkdir()
-        for n, c in (("ssh", SSH), ("scp", SCP)):
+        for n, c in (("ssh", SSH), ("scp", SCP), ("ssh-add", SSH_ADD)):
             (bin_ / n).write_text(c)
             (bin_ / n).chmod(0o755)
         (self.tmp / "home/villa").mkdir(parents=True)
+        poner_agente(self.tmp / "home")
         g = lambda *a: subprocess.run(["git", "-C", str(self.tmp), *a], check=True, capture_output=True)
         g("init", "-q")
         g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
@@ -65,6 +79,24 @@ class ProtoboardSh(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         d = self.tmp / "test-results/protoboard"
         return r, sorted(d.glob("*-vivo.log")), sorted(p for p in d.glob("*.log") if not p.name.endswith("-vivo.log"))
+
+    def test_la_ventana_sin_llave_usa_el_agente_del_banco(self):
+        self.correr(SSH_AUTH_SOCK="")
+        self.assertEqual({str(self.tmp / "home/.ssh/agent.sock")}, set((self.tmp / "ssh_agente").read_text().split()))
+        self.assertIn("BatchMode=yes", (self.tmp / "ssh_args").read_text())      # nunca pide la clave de la Pi
+
+    def test_agente_que_no_responde_o_sin_llave_no_lanza(self):
+        for rc in ("1", "2"):
+            r, *_ = self.correr(FAKE_SSH_ADD_RC=rc)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("agente de la llave", r.stderr)
+        self.assertFalse((self.tmp / "ssh_args").exists() or (self.tmp / "scp_args").exists())
+
+    def test_sin_agente_no_lanza(self):
+        (self.tmp / "home/.ssh/agent.sock").unlink()
+        r, *_ = self.correr(SSH_AUTH_SOCK="/otro/agente")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertFalse((self.tmp / "ssh_args").exists() or (self.tmp / "scp_args").exists())
 
     def test_ssh_lleva_serveralive(self):
         self.correr()

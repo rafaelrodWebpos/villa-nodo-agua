@@ -13,6 +13,13 @@ fallo() { echo "NO SE PUDO MEDIR: $*" >&2; exit 2; }
 [ "${1:-}" = "--rapido" ] || fallo "falta --rapido (en esta versión es la única forma)"
 shift
 set -a; . ./.env; set +a
+# Llave del banco: solo se usa el agente que el propietario ya abrió (también desde la ventana de candados.py,
+# que no hereda SSH_AUTH_SOCK). Aquí no se lee ni se guarda la llave; si el agente no sirve, no se lanza.
+AGENTE="$HOME/.ssh/agent.sock"
+if ! { [ -S "$AGENTE" ] && [ -O "$AGENTE" ] && SSH_AUTH_SOCK="$AGENTE" timeout 10 ssh-add -l >/dev/null 2>&1; }; then
+  fallo "el agente de la llave del banco no responde o no tiene la llave: se carga una vez con ssh-add y se repite"
+fi
+export SSH_AUTH_SOCK="$AGENTE"
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
 DESTINO="${BENCH_SSH:-rafael@$HOST}"
@@ -29,7 +36,7 @@ DIR="test-results/banco"; mkdir -p "$DIR"
 LOCAL="$DIR/$(date -u +%Y%m%dT%H%M%SZ)-autodiagnostico.json"
 CTL="${TMPDIR:-/tmp}/autodiag-ssh-%C"
 # -q y LogLevel=QUIET: sin el aviso «Shared connection to <IP> closed» (A-21 §6.3: no mostrar la IP del banco)
-SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+SSHO=(-q -o BatchMode=yes -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=60 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
 scp -q "${SSHO[@]}" tests/bench/protoboard_agua.py tests/bench/autodiagnostico_banco.py "$DESTINO:/tmp/" \
   || fallo "la Pi no responde por ssh (¿llave sin cargar? ssh-add -t 8h) — software/reintento, sin acción en cables"
