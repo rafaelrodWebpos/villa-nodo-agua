@@ -8,10 +8,12 @@ Las piezas del banco (aprovisionar, esperar_lineas, suscriptor) se inyectan: tes
 corre esto con un banco falso, sin hardware.
 """
 import json
+import os
 import time
 
 BROKER_BANCO = "192.168.4.1"   # el broker mosquitto del banco visto desde su AP (igual que JRN-01.2)
 T11_ESPERA_S = 90              # desde el reset hasta OPERATIVO: el peor caso medido (60 s) × 1,5
+LINEA_T08 = "con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)"
 LINEA_T11 = "con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)"
 
 
@@ -26,9 +28,14 @@ def dejar_operativo(tb, slot, nodo, c, tmp_dir, aprovisionar, esperar_lineas, su
         t0 = ahora()
         tb.serial_reset(slot)
         tb.ap_start(ssid, clave, channel=1); ap_on = True
-        vistas = esperar_lineas(tb, slot, t0, [LINEA_T11], timeout=T11_ESPERA_S)
-        if not any(LINEA_T11 in e.get("text", "") for e in vistas):
-            raise AssertionError(f"sin «{LINEA_T11}» en {T11_ESPERA_S} s")
+        puente = os.environ.get("BANCO_MQTT_PORT", "1883") != "1883"      # TC-PUB-A7: el puente lo abre después la prueba
+        linea = LINEA_T08 if puente else LINEA_T11
+        vistas = esperar_lineas(tb, slot, t0, [linea], timeout=T11_ESPERA_S)
+        if not any(linea in e.get("text", "") for e in vistas):
+            raise AssertionError(f"sin «{linea}» en {T11_ESPERA_S} s")
+        if puente:
+            c.note("- ES32-A con red y apuntando al puente de TC-PUB-A7; AP y broker del banco ENCENDIDOS", "")
+            return nodo
         c.step("Comprobar el status retenido del nodo en el broker (online)")
         with suscriptor(tb, [f"{base}/status"]) as sub:
             time.sleep(3)

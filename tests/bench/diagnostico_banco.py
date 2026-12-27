@@ -62,6 +62,28 @@ class Grabacion:
         while time.monotonic() < fin:
             self.mqtt.bombear(0.5)
 
+    def hasta_evento(self, tipo, **campos):
+        """Avisa que ya se puede hacer el paso y espera SIN tope el evento que lo prueba. El latido hace que el programa
+        muera si se corta la conexión con la laptop."""
+        print("LISTO-PARA-LAS-MANOS", flush=True)
+        visto = len(self.mqtt.msgs)
+        latido = time.monotonic()
+        while True:
+            self.mqtt.bombear(0.5)
+            for m in self.mqtt.msgs[visto:]:
+                if m["topic"] == self.base + "/evento":
+                    try:
+                        p = json.loads(m["payload"])
+                    except ValueError:
+                        continue
+                    if p.get("tipo") == tipo and all(p.get(k) == v for k, v in campos.items()):
+                        self.nota(f"detectado: {tipo}")
+                        return
+            visto = len(self.mqtt.msgs)
+            if time.monotonic() - latido >= 5:
+                latido = time.monotonic()
+                print(".", flush=True)
+
     def guiado(self, total_s, pasos, cada_s=10):
         """A-21 §6.2: después del Enter de Rafael, durante `total_s` s: dice cada paso a su hora (`pasos` =
         [(segundo desde el Enter, texto)]) y pone en pantalla «t = mm:ss desde tu Enter» cada `cada_s` s.
@@ -155,8 +177,7 @@ def caso_03(g):
 
 def caso_04(g):
     g.lazo(MA_NORMAL); g.esperar(60)
-    g.operador("Suelta SOLO el cable SDA que llega a la ADS1115 0x4A (la del nivel). "
-               "Qué debes ver: en la consola del nodo, «eve: falla_adc 0x4a» en ≤ 2 s.")
+    g.hasta_evento("falla_adc", ads="0x4a")      # el paso lo da la ficha TC-DIAG-B1.NIV-04; aquí se detecta
     g.esperar(60)
 
 
@@ -187,8 +208,7 @@ def caso_06(g):
 
 CASOS = {"TB-DIAG-NIV-01": caso_01, "TB-DIAG-NIV-02": caso_02, "TB-DIAG-NIV-03": caso_03,
          "TB-DIAG-NIV-04": caso_04, "TB-DIAG-NIV-05": caso_05, "TB-DIAG-NIV-06": caso_06}
-DESHACER = {"TB-DIAG-NIV-04": "Vuelve a poner el cable SDA de la ADS1115 0x4A. Qué debes ver: el nivel válido otra vez.",
-            "TB-DIAG-NIV-05": "PASO 5 de 5: pulsa Enter para terminar. Qué debes ver: la esfera quieta (ya pasaron los 10 minutos)."}
+DESHACER = {"TB-DIAG-NIV-05": "PASO 5 de 5: pulsa Enter para terminar. Qué debes ver: la esfera quieta (ya pasaron los 10 minutos)."}
 
 
 def correr(caso, args):

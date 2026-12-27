@@ -284,7 +284,7 @@ def aprovisionar(tb, slot, ssid_portal, c, tmp_dir, mqtt_host="broker.local", mq
     boot = _after_last_reset(_boot_capture(tb, slot, "con: ARRANQUE -> PORTAL"))
     if not any("con: ARRANQUE -> PORTAL" in ln for ln in boot):
         pytest.skip("not done: el DUT no arrancó en PORTAL tras P-NVS-ERASE")
-    form = {"wifi_ssid": ap_ssid, "wifi_pass": ap_clave, "mqtt_host": mqtt_host, "mqtt_port": "1883",
+    form = {"wifi_ssid": ap_ssid, "wifi_pass": ap_clave, "mqtt_host": mqtt_host, "mqtt_port": os.environ.get("BANCO_MQTT_PORT", "1883"),
             "mqtt_user": mqtt_user, "mqtt_pass": mqtt_pass, "sitio": "sitio1", "zona": "zona1"}
     form.update({k: str(v) for k, v in (portal or {}).items()})
     if mqtt_pass:

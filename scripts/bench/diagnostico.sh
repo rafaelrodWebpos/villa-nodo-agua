@@ -7,7 +7,7 @@
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-01      # lazo abierto fijo          (~3 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-02      # intermitente               (~12 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-03      # 21 mA                      (~3 min)
-#   scripts/bench/diagnostico.sh TB-DIAG-NIV-04      # SDA del 0x4A suelto (físico) (~2 min)
+#   scripts/bench/diagnostico.sh TB-DIAG-NIV-04      # solo desde su ficha: candados.py abrir TC-DIAG-B1.NIV-04
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-05      # nivel fijo + 5 gal por el DAE (físico) (~11 min)
 #   scripts/bench/diagnostico.sh TB-DIAG-NIV-06      # deriva a escala            (~31 min)
 #   scripts/bench/diagnostico.sh todo

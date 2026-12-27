@@ -4,6 +4,7 @@
 # Aprovisiona por el portal (como JRN-01.2) con un AP desechable, sube el broker y el AP, y espera T11.
 #   scripts/bench/dejar_operativo.sh            # la ES32-A ya tiene la imagen de banco: aprovisiona y deja OPERATIVO (~3 min)
 #   scripts/bench/dejar_operativo.sh --grabar   # antes graba la imagen de .fw-run (JRN-01.0)
+#   scripts/bench/dejar_operativo.sh --puente   # TC-PUB-A7: la ES32-A queda apuntando al puente que abre protoboard.sh pub_a7
 #   scripts/bench/dejar_operativo.sh --check    # solo comprueba, no toca el banco
 #   scripts/bench/dejar_operativo.sh --apagar   # al terminar el día: apaga el AP y el broker del banco
 # Mismas precondiciones que tc_diag_a2.sh (candado libre, nadie en el panel, AP y broker apagados, SLOT2 idle).
@@ -15,7 +16,7 @@ IMAGEN="nodo-clima-piloto-dev:latest"
 SALIDA="${SALIDA:-${TMPDIR:-/tmp}/dejar_operativo.log}"
 MODO="${1:-}"
 fallo() { echo "NO SE LANZA: $*" >&2; exit 1; }
-case "$MODO" in ""|--grabar|--check|--apagar) ;; *) fallo "opción desconocida: $MODO" ;; esac
+case "$MODO" in ""|--grabar|--check|--apagar|--puente) ;; *) fallo "opción desconocida: $MODO" ;; esac
 
 set -a; . ./.env; set +a
 [ -n "${TESTBENCH_URL:-}" ] && [ -n "${TESTBENCH_TOKEN:-}" ] || fallo ".env sin TESTBENCH_URL o TESTBENCH_TOKEN"
@@ -51,15 +52,19 @@ fi
 PRUEBAS=(tests/bench/test_operativo.py::test_dejar_operativo)
 [ "$MODO" = "--grabar" ] && PRUEBAS=(tests/bench/test_jrn01.py::test_jrn_01_0_flash_ci_image "${PRUEBAS[@]}")
 [ "$MODO" = "--apagar" ] && PRUEBAS=(tests/bench/test_operativo.py::test_apagar)
+export BANCO_MQTT_PORT=1883
+[ "$MODO" = "--puente" ] && BANCO_MQTT_PORT="$(sed -n 's/^PUENTE_PUERTO = \([0-9]*\).*/\1/p' tests/bench/protoboard_agua.py)"
+[ -n "$BANCO_MQTT_PORT" ] || fallo "no se leyó el puerto del puente"
 echo "corriendo $(date '+%F %T %z'); salida en $SALIDA"
 set +e
 python3 scripts/bench/candados.py envolver scripts/bench/dejar_operativo.sh -- flock -n "$LOCK" timeout 900 docker run --rm --network host -v "$PWD":/p -w /p \
-    -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN "$IMAGEN" \
+    -u "$(id -u):$(id -g)" -e HOME=/tmp -e TZ=America/Santo_Domingo -e TESTBENCH_URL -e TESTBENCH_TOKEN -e BANCO_MQTT_PORT "$IMAGEN" \
     /opt/bench-venv/bin/python -m pytest "${PRUEBAS[@]}" --firmware-dir "$FW" -p no:cacheprovider -q -rA --tb=short > "$SALIDA" 2>&1
 RC=$?
 set -e
 grep -E "^(PASSED|FAILED|SKIPPED|ERROR)|passed|failed" "$SALIDA" | tail -5
 if [ $RC -eq 0 ] && [ "$MODO" != "--apagar" ]; then
-  echo "ES32-A en OPERATIVO; el AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar"
+  [ "$MODO" = "--puente" ] && echo "ES32-A apuntando al puente de TC-PUB-A7" || echo "ES32-A en OPERATIVO"
+  echo "El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar"
 fi
 exit $RC
