@@ -1280,6 +1280,45 @@ for _modo, _teclas, _rc, _dice, _no_dice in (
     _c, _o = _cinta(_modo, _teclas)
     check(_c == _rc and _dice in _o and _no_dice not in _o, f"cinta {_modo} {_teclas!r}: {_c} {_o[-200:]!r}")
 
+# La cinta está exenta del candado (config.json, lanzadores_exentos) solo mientras sea texto y Enter: cada orden que
+# ejecute debe estar en esta lista, sin rutas, sustituciones ni redirecciones (salvo >&2), y no nombra .env.
+import re  # noqa: E402
+
+_ORDENES = {"set", "paso", "enter", "local", "shift", "printf", "echo", "while", "if", "then", "else", "fi", "do", "done",
+            "case", "esac", "read", "return", "exit", "continue", "true", ":", "[", "modo=V"}
+
+
+def _fuera_de_lista(texto):
+    lineas = [x for x in texto.split("\n") if not x.lstrip().startswith("#")]
+    codigo = "\n".join(lineas)
+    malos = [x for x in (".env", "$(", "`") if x in codigo]
+    codigo = re.sub(r"'[^'\n]*'|\"(?:\\.|[^\"\\\n])*\"", '""', codigo)        # el texto entre comillas no se ejecuta
+    codigo = re.sub(r"(?m)\s+#.*$", "", codigo).replace(">&2", "")
+    codigo = re.sub(r"\$\{[^}]*\}", "V", codigo)                               # expansiones de variables: no ejecutan
+    malos += [x for x in ("/", "<", ">") if x in codigo]
+    codigo = re.sub(r"\b(paso|enter)\(\)", "", codigo)                          # definiciones
+    codigo = re.sub(r'(?m)^(\s*)(""|\*|cable|poner|quitar)\)', r"\1", codigo)   # etiquetas de case
+    for trozo in re.split(r"[;&|{}\n]|\b(?:then|do|else)\b", codigo):
+        p = trozo.split()
+        while p and (p[0].startswith("IFS=") or p[0] in ("if", "while")):
+            p = p[1:]
+        if p and p[0] not in _ORDENES and not re.fullmatch(r'""', p[0]):
+            malos.append(p[0])
+    return malos
+
+
+_TEXTO_CINTA = pathlib.Path(_CINTA).read_text(encoding="utf-8")
+check(_fuera_de_lista(_TEXTO_CINTA) == [], f"cinta_5v.sh ya no es solo texto y Enter: {_fuera_de_lista(_TEXTO_CINTA)}")
+for _extra in ("ssh pi ls", "scp a b", "curl x", "mosquitto_pub -t a", "esptool erase_flash", "python3 x.py", "bash otro.sh", "sudo ls",
+               "scripts/bench/protoboard.sh todo", "./x", ". .env", "source x", "set -a; . ./.env", "eval \"ls\"", "exec ls",
+               "x=$(ls)", "echo `ls`", "echo hola > archivo", "read -r x < .env", "command ssh", "paso 1 2; ssh pi", "true && curl x",
+               "  *) ssh pi ;;", "if ssh pi; then echo; fi"):
+    check(_fuera_de_lista(_TEXTO_CINTA + "\n" + _extra + "\n") != [], f"la prueba de la cinta deja pasar: {_extra}")
+# y corre igual sin ningún programa externo a la vista
+for _modo in ("poner", "quitar"):
+    _r = subprocess.run(["/bin/bash", _CINTA, _modo], input="\n\n", capture_output=True, text=True, timeout=20, env={"PATH": "/nada"})
+    check(_r.returncode == 0 and _r.stderr == "", f"cinta {_modo} sin PATH: {_r.returncode} {_r.stderr!r}")
+
 if fallos:
     print("FALLA test_protoboard_agua:")
     for x in fallos:

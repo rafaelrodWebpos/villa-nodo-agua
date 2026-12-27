@@ -21,7 +21,7 @@ enter() {                             # espera Enter; escribir «cable» detiene
                        echo; echo "No toques ese cable. La pasada NO empieza: avisa en la sesión, ese cable no está en el cableado."; exit 3
                    fi ;;
         esac
-        echo "Responde solo con Enter$([ "$modo" = poner ] && echo ', o escribe cable y Enter')."
+        if [ "$modo" = poner ]; then echo "Responde solo con Enter, o escribe cable y Enter."; else echo "Responde solo con Enter."; fi
     done
 }
 modo=${1:-}
