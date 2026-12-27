@@ -140,6 +140,10 @@ class Pines:
             raise RuntimeError(f"pinctrl no devolvió los pines {falta}")
         return {p: est[p][2] for p in pines}
 
+    def estado(self, pin):
+        """(modo, pull, nivel) de un pin, sin cambiarlo."""
+        return parse_pinctrl(self._pinctrl("get"))[pin]
+
     def entrada(self, pin, pull="pd"):
         self._pinctrl("set", pin_valido(pin), "ip", pull)
 
