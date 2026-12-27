@@ -77,9 +77,12 @@ int xQueueReceive(QueueHandle_t q, void *d, TickType_t t)
     *(int *)d = PORD_ABRIR;
     return pdTRUE;
 }
+static bool s_cola_llena;
+static int s_puestos;                                    /* tamaño pedido para la cola de eventos */
 int xQueueSend(QueueHandle_t q, const void *d, TickType_t t)
 {
     if (q != s_q_med) return 1;
+    if (s_cola_llena) return 0;
     const char *x = ((const cev_t *)d)->tipo;
     P.fallas_val += !strcmp(x, "falla_valvula"); P.consumo += !strcmp(x, "consumo_casa_cerrada");
     return 1;
@@ -91,7 +94,7 @@ NO(bool es_hw_pinza_iniciar(void))
 NO(bool es_hw_pinza_muestras(int16_t *mv, int n))
 NO(void vTaskDelay(TickType_t t))
 int xTaskCreate(void (*f)(void *), const char *n, int pila, void *arg, int prio, void *h) { return 1; }
-QueueHandle_t xQueueCreate(int n, size_t tam) { static char c[3]; static int i; return &c[i++ % 3]; }
+QueueHandle_t xQueueCreate(int n, size_t tam) { static char c[3]; static int i; if (tam == sizeof(cev_t)) s_puestos = n; return &c[i++ % 3]; }
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -177,6 +180,16 @@ int main(void)
     int altas = g_wdt_altas;
     reinicio_por_medidas();
     OK(g_wdt_altas > altas, "la tarea de protección no está en el watchdog");
+    /* A-40 (P23, FR-PUB-05): 32 puestos hacia el publicador, y lo que no cabe se cuenta */
+    OK(s_puestos == 32 && CEV_CAP == 32, "cola hacia el publicador de %d puestos", s_puestos);
+    uint32_t antes = proteccion_ev_perdidos();
+    med_encolar("fuga", "", 0, false, 0);
+    OK(proteccion_ev_perdidos() == antes, "contó un evento que sí entró");
+    s_cola_llena = true;
+    med_encolar("fuga", "", 0, false, 0);
+    med_encolar("ciego", "", 0, false, 0);
+    s_cola_llena = false;
+    OK(proteccion_ev_perdidos() == antes + 2, "perdidos %u, esperados %u", (unsigned)proteccion_ev_perdidos(), (unsigned)antes + 2);
     memset(&s_med, 0, sizeof s_med);
     static prot_t p;
     prot_foto_t f;

@@ -720,7 +720,12 @@ static void aviso_rearme(void)
     correr(&z, tz + 61000);
     OK(cuantos(&z, PEV_FALLA_ADC, 0) == 2, "0x48 se quedó caído y no avisó");
     z.pl.v_a3 = 3.3f; correr(&z, z.t + 2000);
-    z.pl.v_a3 = 2.5f; correr(&z, z.t + 64000);
+    z.pl.v_a3 = 2.5f; correr(&z, z.t + 8000);
+    z.pl.ads_ok[0] = true; z.pl.ads_ok[1] = true;              /* solo queda la referencia, callada: el LED la sigue diciendo */
+    correr(&z, z.t + 2000);
+    int rojo = 0; for (int i = 0; i < 400; i++) { paso(&z); rojo += z.s.led_rojo; }
+    OK(z.p.av_vref.callada && rojo > 0, "LED apagado con la referencia en falla y el aviso callado (%d)", rojo);
+    correr(&z, z.t + 50000);
     OK(cuantos(&z, PEV_FALLA_VREF, 1) == 1, "referencia: avisó antes de 60 s");
     correr(&z, z.t + 2000);
     OK(cuantos(&z, PEV_FALLA_VREF, 1) == 2, "la referencia se quedó en falla y no avisó");
@@ -747,13 +752,39 @@ static void aviso_rearme(void)
         OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 2, "%d: falla fija repetida", k);
         /* vuelve antes de 60 s (callada) y se queda: avisa a los 60 s, una vez */
         y.pl.sonda[1] = SECA; correr(&y, y.t + 3000);
-        y.pl.sonda[1] = ABIERTA; correr(&y, y.t + 64000);
+        y.pl.sonda[6] = SECA; y.pl.sonda[1] = ABIERTA; correr(&y, y.t + 10000);
+        int rojo = 0; for (int i = 0; i < 400; i++) { paso(&y); rojo += y.s.led_rojo; }
+        OK(y.p.av_sonda[1].callada && rojo > 0, "%d: LED apagado con la sonda en falla y el aviso callado (%d)", k, rojo);
+        correr(&y, y.t + 50000);
         OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 2, "%d: avisó antes de 60 s", k);
         correr(&y, y.t + 2000);
         OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 3, "%d: la falla que se quedó no avisó", k);
         correr(&y, y.t + 130000);
         OK(cuantos(&y, PEV_FALLA_SONDA, 2) == 3, "%d: repetida tras quedarse", k);
     }
+
+    /* `visibilidad.lector` sigue a cada caída aunque el aviso falla_adc esté callado */
+    static sim_t w; sim_iniciar(&w, &LIMPIO, 1.0);
+    w.p.cfg.casa_cerrada = false;
+    correr(&w, 3000);
+    w.pl.ads_ok[2] = false; correr(&w, w.t + 3000);
+    w.pl.ads_ok[2] = true; correr(&w, w.t + 20000);
+    OK(w.p.vis_lector.estado == PVIS_OK, "el lector no volvió a ok");
+    w.pl.ads_ok[2] = false; correr(&w, w.t + 3000);
+    OK(w.p.av_adc[2].callada && cuantos(&w, PEV_FALLA_ADC, 2) == 1 && w.p.vis_lector.estado == PVIS_FALLA,
+       "lector caído con el aviso callado: visibilidad %d", (int)w.p.vis_lector.estado);
+
+    /* el evento dice la clase de la falla que hay: corto es corto y abierta es abierta */
+    static sim_t v; sim_iniciar(&v, &LIMPIO, 1.0);
+    v.p.cfg.casa_cerrada = false;
+    correr(&v, 3000);
+    v.pl.sonda[2] = CORTO; v.pl.sonda[4] = ABIERTA; correr(&v, v.t + 7000);
+    int corto = -9, abierta = -9;
+    for (int i = 0; i < v.n_log; i++) if (v.log[i].tipo == PEV_FALLA_SONDA) {
+        if (v.log[i].a == 3) corto = v.log[i].b;
+        if (v.log[i].a == 5) abierta = v.log[i].b;
+    }
+    OK(corto == SON_CORTO && abierta == SON_ABIERTA, "clase del evento: %d y %d", corto, abierta);
 }
 
 /* P07-2 (auditoría de P-07): el peor ciclo de eventos. Los 3 ADS caen a la vez con la casa cerrada y las 8
