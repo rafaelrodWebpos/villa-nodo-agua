@@ -115,7 +115,8 @@
  "lanzadores_exentos": {
   "scripts/bench/autodiagnostico_banco.sh": "solo lee; sirve justamente cuando el banco no está bien",
   "scripts/bench/preparar_viaje.sh": "solo lee la Pi antes de apagar",
-  "scripts/bench/leer_udplog.sh": "solo lee el registro"
+  "scripts/bench/leer_udplog.sh": "solo lee el registro",
+  "scripts/bench/cinta_5v.sh": "solo muestra texto y espera Enter (lo vigila test_protoboard_agua.py); la cinta se pone una vez por pasada y no cabe en una ficha, que la quitaría al terminar"
  },
  "viejos": [
   {
