@@ -1,7 +1,10 @@
 """A-30: la decisión de la ventana de sondas quietas, con registros inventados. No toca el banco."""
+import contextlib
 import datetime
+import io
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "bench"))
@@ -77,6 +80,20 @@ class Ventana(unittest.TestCase):
         self.assertFalse(ls.resumir([(f"{base}/status", '{"estado":"offline"}')])["online"])
         self.assertIsNone(ls.resumir(msgs + [("a/b/n2/status", '{"estado":"online"}')]))
         self.assertIsNone(ls.resumir([]))
+
+    def test_la_imagen_no_mete_su_saludo_en_lo_leido(self):
+        sh = (pathlib.Path(__file__).resolve().parents[2] / "scripts" / "bench" / "sondas_quietas.sh").read_text()
+        self.assertIn("--entrypoint /opt/bench-venv/bin/python", sh)      # su entrypoint escribe en la salida
+
+    def test_lo_ilegible_se_dice(self):
+        with tempfile.TemporaryDirectory() as d:
+            reg, ret = pathlib.Path(d, "r.txt"), pathlib.Path(d, "r.json")
+            reg.write_text(log(SECAS + LATIDO), encoding="utf-8")
+            ret.write_text("Activando…\n{}", encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as salida:
+                codigo = sq.main([str(reg), str(INI), str(FIN), str(ret)])
+        self.assertEqual(codigo, sq.PASA)
+        self.assertIn("no se entiende", salida.getvalue())
 
 
 if __name__ == "__main__":
