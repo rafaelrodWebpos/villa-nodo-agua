@@ -100,6 +100,7 @@ _UNA_SONDA = (2, 13)                                         # la regla de 1 vez
 _DICEN_CERRADA = ("1", "3", "5", "10", "13")                 # sin la «a» de agua abierta
 _CON_LIMITE = (1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13)          # todas menos la fuga y la batería: H-113
 _FALLAS_DE_SONDAS = (1, 2, 3, 4, 5, 6, 12, 13)               # las que desmiente `buena_noticia`; la 9 no: habla solo de la cisterna
+_CIERRES = (1, 3, 5, 13)                                     # frases con las que se avisa un cierre de las sondas
 _ESPERAN_CERRANDO = (1, 3, 7)                                # dicen «mantengo el agua cerrada»: en `cerrando` todavía no es cierto
 _NO_ES_CIERRE = ("ninguno", "orden", "ejercicio")
 
@@ -558,6 +559,8 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     buena = fila == 11 and (not prev["cierre_sonado"]
                             or (reloj - prev["lee_desde"] >= espera_buena and _toca_la_11(prev, ms)))
     otra_vez = buena if prev["id"] == 11 else otra or not en_plazo
+    if prev["id"] in _CIERRES and _cerrada_por_sondas(estado) and not prev["cierre_sonado"]:
+        otra_vez = True                  # salió callada mientras cerraba: el aviso de ESTE cierre todavía no ha sonado (A1)
     if sale == "-" and prev["callada"] and otra_vez and (fila, ab) == (prev["id"], prev["abierta"]):
         sale = fila                      # sigue ahí al cumplirse la hora, o ya son otras sondas: ahora sí suena
     if (sale == "-" and fila is None and prev["id"] is None and bien and prev["falla_sonada"]

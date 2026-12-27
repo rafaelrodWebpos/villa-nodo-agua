@@ -1835,5 +1835,57 @@ class SondasLeenBien(unittest.TestCase):
         self.assertTrue(t.endswith(".") and t.count(".") == 1 and len(t) <= 260)
 
 
+class Revision276(unittest.TestCase):
+    """Los hallazgos de la revisión independiente del #276 (26-dic)."""
+    DOS, BIEN, CIERRE = ParpadeoLento.DOS, ParpadeoLento.BIEN, ParpadeoLento.CIERRE
+    ABIERTA = (CERRADA, valv("abierta", "ninguno"), ParpadeoLento.VIS)
+
+    def causas_de_cierre(self):
+        return {1: (self.DOS, ParpadeoLento.VIS),
+                3: (self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})),
+                5: (self.BIEN, ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})),
+                13: ((sonda(2, "abierta"), sonda(7, "seca")), ParpadeoLento.VIS)}
+
+    def test_A1_un_cierre_nuevo_suena_aunque_la_valvula_tarde_en_cerrar(self):
+        for fila, (sondas, vis) in self.causas_de_cierre().items():
+            for tarda in (8, 20, 30):
+                with self.subTest(fila=fila, tarda=tarda):
+                    cerrado = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                    bien = estado(*self.ABIERTA, *self.BIEN)
+                    self.oye((cerrado, 60), (bien, 300))
+                    oido = self.oye((estado(CERRADA, valv("cerrando", "sondas"), vis, *sondas), tarda), (cerrado, 120),
+                                    previo=self.p, t=self.t)
+                    self.assertTrue([x for x in oido if not x[2] and x[1] <= self.t - 120 + 20], oido)
+
+    def oye(self, *tramos, previo=None, t=100):
+        p, oido, ult = previo, [], None
+        for est, dura in tramos:
+            for _ in range(dura):
+                o, p = fv.evaluar(est, p, t)
+                if o and (o["frase"] or o.get("aviso")) and not o["callada"] and o["episodio"] != ult:
+                    ult = o["episodio"]
+                    oido.append((o["id"] or "bien", t, o["agua_abierta"]))
+                t += 1
+        self.p, self.t = p, t
+        return oido
+
+    def causas_de_cierre(self):
+        return {1: (self.DOS, ParpadeoLento.VIS),
+                3: (self.BIEN, ("visibilidad", {"vref": "falla", "lector": "ok", "ciego": True})),
+                5: (self.BIEN, ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})),
+                13: ((sonda(2, "abierta"), sonda(7, "seca")), ParpadeoLento.VIS)}
+
+    def test_A1_un_cierre_nuevo_suena_aunque_la_valvula_tarde_en_cerrar(self):
+        for fila, (sondas, vis) in self.causas_de_cierre().items():
+            for tarda in (8, 20, 30):
+                with self.subTest(fila=fila, tarda=tarda):
+                    cerrado = estado(CERRADA, valv("cerrada", "sondas"), vis, *sondas)
+                    bien = estado(*self.ABIERTA, *self.BIEN)
+                    self.oye((cerrado, 60), (bien, 300))
+                    oido = self.oye((estado(CERRADA, valv("cerrando", "sondas"), vis, *sondas), tarda), (cerrado, 120),
+                                    previo=self.p, t=self.t)
+                    self.assertTrue([x for x in oido if not x[2] and x[1] <= self.t - 120 + 20], oido)
+
+
 if __name__ == "__main__":
     unittest.main()
