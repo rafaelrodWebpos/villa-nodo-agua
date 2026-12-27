@@ -497,7 +497,8 @@ class _PinesFP:
 _CFG_C = (pathlib.Path(__file__).resolve().parents[2] / "components/configuracion/configuracion.c").read_text()
 _PARAMS = {n: (tipo, float(lo), float(hi)) for n, tipo, lo, hi in re.findall(
     r'\{ "(\w+)",\s+CFG_(\w+),\s*[\d.]+,\s*([\d.]+),\s*([\d.]+) \}', _CFG_C)}
-_ACCIONES = {"valvula/set": ("cerrar", "abrir", "ejercicio", "posponer_ejercicio"), "medidor/set": ("rearmar_consumo",)}
+_ACCIONES = {"valvula/set": ("cerrar", "abrir", "ejercicio", "posponer_ejercicio"), "medidor/set": ("rearmar_consumo",),
+             "bomba/set": ("cortar", "permitir", "rearmar")}
 RECHAZADAS = []
 
 
@@ -520,7 +521,7 @@ def rechazo_nodo(nodo, topic, payload):
     elif sub in _ACCIONES:
         if d.get("accion") not in _ACCIONES[sub] or set(d) - {"accion", "motivo"}:
             motivo = "accion"
-        limitada = d.get("accion") in ("abrir", "ejercicio", "rearmar_consumo")
+        limitada = d.get("accion") in ("abrir", "ejercicio", "rearmar", "permitir", "rearmar_consumo")
     else:
         motivo = "tópico"
     if not motivo and limitada:
@@ -1261,8 +1262,9 @@ check(_r is None and "no responde" in _f[0], f"sin bus: no se pudo medir: {_f}")
 class _NodoCon:
     base = "s/z/agua-x"
 
-    def __init__(self, reloj, sin_filtro=False, no_corta=False, olvida=False, sin_a38=False, abre=False, solo_persona=False):
+    def __init__(self, reloj, sin_filtro=False, no_corta=False, olvida=False, sin_a38=False, abre=False, solo_persona=False, sin_rearme=False):
         self.reloj, self.msgs, self.pend = reloj, [], []
+        self.flot, self.bomba, self.sin_rearme = False, "flotador", sin_rearme      # bomba: None = permitida, o el motivo del corte
         self.sin_filtro, self.no_corta, self.olvida, self.sin_a38, self.abre, self.solo = sin_filtro, no_corta, olvida, sin_a38, abre, solo_persona
         self.cfg = {"casa_cerrada": 1, "cisterna_gal_por_cm": 0, "consumo_corte_gal": 50}
         self.bloqueo, self.estado, self.v_a, self.hist, self.ref, self.nacido = False, "desconocida", 0.0, [], None, reloj.ahora - 500
@@ -1276,7 +1278,7 @@ class _NodoCon:
         if not self.sin_a38:
             v["bloqueo_consumo"] = self.bloqueo
         self._pub("valvula/state", v)
-        self._pub("bomba/state", {"motivo": "consumo" if self.bloqueo else "orden"})
+        self._pub("bomba/state", {"permiso": "cortada" if self.bomba else "permitida", "motivo": self.bomba})
         self._pub("config/state", dict(self.cfg, corte_consumo="activo" if self.cfg["cisterna_gal_por_cm"] else "sin_factor"))
         self._pub("nivel", {"valido": self.v_a > 0.5})
         self._pub("status", {"uptime_s": int(self.reloj.ahora - self.nacido)})
@@ -1292,6 +1294,7 @@ class _NodoCon:
             self.ref = med if self.ref is None else self.ref
             if self.ref - med > 0.05 and not self.no_corta and not self.bloqueo:
                 self.bloqueo, self.estado = True, "cerrada"
+                self.bomba = self.bomba or "consumo"                  # B18: si ya estaba cortada, conserva el motivo
                 self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
         else:
             self.ref = None
@@ -1303,6 +1306,9 @@ class _NodoCon:
         sub, j = topic[len(self.base) + 1:], json.loads(payload)
         if sub == "config/set":
             self.cfg[j["param"]] = j["v"]
+        elif sub == "bomba/set":
+            if self.flot and not self.bloqueo and not self.sin_rearme:
+                self.bomba = None
         elif sub == "medidor/set" and not self.solo:
             self.bloqueo, self.ref = False, None                  # como el nodo: la cuenta vuelve a cero
         elif sub == "valvula/set" and (self.abre or not self.bloqueo):
@@ -1321,6 +1327,19 @@ class _NodoCon:
             self.bloqueo = True
             self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
         self.estado_todo()
+
+
+class _PinesCon:
+    def __init__(self, nodo):
+        self.nodo = nodo
+
+    def flotador(self, con_agua):
+        self.nodo.flot = con_agua
+        if not con_agua:
+            self.nodo.bomba = self.nodo.bomba or "flotador"
+
+    def reposo(self):
+        self.flotador(False)
 
 
 class _BusCon:
@@ -1343,7 +1362,7 @@ def _correr_con(**kw):
     try:
         n = _NodoCon(rel, **kw)
         a = types.SimpleNamespace(base=n.base, dac_addr=pa.MCP4728_DIR, i2c="x", broker="x", canal_dac="A", canal_vref="C", vref_v=3.2)
-        b = pa.Banco(a, None, _BusCon(n), n)
+        b = pa.Banco(a, _PinesCon(n), _BusCon(n), n)
         r1 = pa.prueba_consumo_nivel(b)
         r2 = None
         if r1 == (True, []):
@@ -1357,6 +1376,11 @@ def _correr_con(**kw):
 _r1, _r2, _n = _correr_con()
 check(_r1 == (True, []) and _r2 == (True, []), f"consumo bueno: {_r1} {_r2}")
 check(not _n.bloqueo and _n.cfg["cisterna_gal_por_cm"] == 0 and _n.cfg["consumo_corte_gal"] == 50, f"consumo: no quedó de fábrica {_n.cfg}")
+check(_n.flot, "consumo: el flotador debía seguir «con agua» hasta el reposo final del programa")
+_r1, _, _n = _correr_con(sin_rearme=True)
+check(_r1[0] is None and "no quedó permitida" in _r1[1][0] and not _n.flot, f"consumo con la bomba sin rearmar: {_r1}")
+_r1, _, _n = _correr_con(no_corta=True)
+check(not _n.flot, "consumo que falla: el flotador debía quedar en reposo")
 for _kw, _que in (({"sin_filtro": True}, "un solo valor"), ({"no_corta": True}, "sin corte")):
     _r1, _, _n = _correr_con(**_kw)
     check(_r1[0] is True and _r1[1] and _que in _r1[1][0], f"consumo {_kw}: {_r1}")
