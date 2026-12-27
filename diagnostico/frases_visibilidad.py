@@ -387,9 +387,11 @@ def previo_desde_retenido(payload):
     if isinstance(payload, dict) and type(payload.get("episodio")) is int:
         return {**_VACIO_PREVIO, "id": _id_del_retenido(payload), "abierta": payload.get("agua_abierta") is True,
                 "episodio": payload["episodio"],
+                "desde_frase": payload["desde"] if type(payload.get("desde")) is int else payload["episodio"],
                 "activas": _activas_del_retenido(payload), "tapadas": _tapadas_del_retenido(payload), "sembrar": True,
                 "declarada": payload.get("declarada") is True, "callada": payload.get("callada") is True,
                 "cierre_sonado": payload.get("cierre_sonado") is True, "avisadas": _avisadas_del_retenido(payload),
+                "sonada": payload["sonada"] if type(payload.get("sonada")) is int else 0,
                 "bat_sonada": payload.get("bat_sonada") is True, "bat_cierre_sonado": payload.get("bat_cierre_sonado") is True,
                 "falla_sonada": payload.get("falla_sonada") is True, "aviso": bool(payload.get("aviso")),
                 "sonda_avisada": payload["sonda_avisada"] if type(payload.get("sonda_avisada")) is int else 0,
@@ -401,6 +403,7 @@ _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", 
                  "vistas": {}, "cerrando": None, "cerrando_visto": None, "activas": activas(vacio()),
                  "tapadas": [], "sembrar": False, "lector_visto": None, "declarada": False,
                  "callada": False, "sonda_avisada": 0, "sonda": None,
+                 "desde_frase": 0, "sonada": 0,
                  "floja": None,             # [sonda, reloj] de la última vez que hubo una sola sin lectura
                  "sin_dato_desde": None, "lee_desde": None, "otra_desde": None, "cierre_sonado": False,
                  "bat_sonada": False, "bat_cierre_sonado": False,      # la 8: esta batería y este cierre ya se avisaron
@@ -417,10 +420,10 @@ def _salida(prev, act, tabla, ahora):
     if prev["aviso"] and not _BUENA:
         _BUENA.append(buena_noticia())
     return {"id": i, "causa": tabla[i]["causa"] if i else None, "frase": tabla[i]["abierta" if ab else "frase"] if i else "",
-            "episodio": prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
+            "episodio": prev["episodio"], "desde": prev["desde_frase"] or prev["episodio"], "t": int(ahora), "agua_abierta": ab, "activas": act,
             "tapadas": prev["tapadas"], "declarada": prev["declarada"],
             "callada": prev["callada"], "sonda_avisada": prev["sonda_avisada"], "sonda": prev["sonda"],
-            "cierre_sonado": prev["cierre_sonado"], "bat_sonada": prev["bat_sonada"],
+            "cierre_sonado": prev["cierre_sonado"], "sonada": prev["sonada"], "bat_sonada": prev["bat_sonada"],
             "bat_cierre_sonado": prev["bat_cierre_sonado"], "avisadas": prev["avisadas"],
             "falla_sonada": prev["falla_sonada"], "aviso": _BUENA[0] if prev["aviso"] else ""}
 
@@ -579,6 +582,7 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
         prev["episodio"] = max(ms, (prev["episodio"] if prev["episodio"] < _EPISODIO_MAX else 0) + 1)
         prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms]}, 0, None      # comparte la hora con la 11
         prev["falla_sonada"], prev["aviso"], prev["callada"] = False, True, False
+        prev["sonada"] = prev["episodio"]
         return _salida(prev, act, tabla, ahora), prev
     if sale == "-":
         antes, prev["tapadas"] = prev["tapadas"], _tapadas(prev, estado, tabla, reloj)
@@ -614,6 +618,11 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
         prev["sonda_avisada"], prev["sonda"] = ep, una
     if sale in (1, 3, 5, 11, 13) and not prev["callada"] and estado["cerrada_por"] == "sondas":
         prev["cierre_sonado"] = True
+    # cuándo sonó de verdad la frase que sale: HA la manda, aunque venga callada, si es más nueva que lo último que envió (M2)
+    if not prev["callada"]:
+        prev["sonada"] = ep if sale is not None else 0
+    else:
+        prev["sonada"] = max(prev["avisadas"].get(k or str(sale), [0])[-1], prev["sonda_avisada"] if vuelve else 0)
     if sale == 8 and not prev["callada"]:
         prev["bat_sonada"], prev["bat_cierre_sonado"] = True, prev["bat_cierre_sonado"] or cierre_bat
     prev["aviso"] = False
@@ -622,6 +631,7 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     prev["otra_desde"] = None
     if (sale, ab) != (prev["id"], prev["abierta"]):      # si solo vuelve a sonar la que estaba, la ventana sigue su cuenta
         prev.update({"candidato": "-", "t0": None, "igual": None})
+        prev["desde_frase"] = ep         # «desde» de la tablet: cuándo se puso esta frase, no cuándo sonó (B1)
     prev.update({"id": sale, "abierta": ab, "episodio": ep})
     prev["tapadas"] = _tapadas(prev, estado, tabla, reloj)
     prev["declarada"] = declarada(estado, sale)

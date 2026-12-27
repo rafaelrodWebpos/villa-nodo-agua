@@ -975,9 +975,9 @@ class SoloFrases(unittest.TestCase):
         out, prev = fv.evaluar(e, None, 5)
         self.assertIsNone(out)
         out, prev = fv.evaluar(e, prev, 5 + fv.ESTABILIZACION_S)
-        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "bat_sonada", "bat_cierre_sonado", "avisadas", "falla_sonada", "aviso"})
+        self.assertEqual(set(out), {"id", "causa", "frase", "episodio", "desde", "t", "agua_abierta", "activas", "tapadas", "declarada", "callada", "sonda_avisada", "sonda", "cierre_sonado", "sonada", "bat_sonada", "bat_cierre_sonado", "avisadas", "falla_sonada", "aviso"})
         self.assertEqual(set(prev), {"id", "abierta", "episodio", "candidato", "desde", "t0", "igual", "vistas", "cerrando", "cerrando_visto", "activas",
-                                     "tapadas", "sembrar", "lector_visto", "declarada", "floja",
+                                     "tapadas", "sembrar", "lector_visto", "declarada", "floja", "desde_frase", "sonada",
                                      "callada", "sonda_avisada", "sonda", "sin_dato_desde", "lee_desde", "falla_sonada", "aviso", "otra_desde", "cierre_sonado",
                                      "avisadas", "bat_sonada", "bat_cierre_sonado"})
         json.dumps([out, prev])                                             # se publica y se guarda como JSON
@@ -1923,6 +1923,18 @@ class Revision276(unittest.TestCase):
                 ciclo = [(mal, 5), (bien, 5)] * 6 + [(bien, pausa)]
                 oido = self.oye(*ciclo * (3600 // (60 + pausa)))
                 self.assertLessEqual(sum(i == 2 for i, *_ in oido), 1, oido[:10])
+
+    def test_B1_la_hora_desde_no_cambia_porque_suene_mas_tarde(self):
+        mal, bien = estado(*self.CIERRE, *self.DOS), estado(*self.CIERRE, *self.BIEN)
+        self.oye((mal, 30))
+        p, t, vistos = self.p, self.t, {}
+        for k in range(700):
+            o, p = fv.evaluar(bien, p, t + k)
+            if o and o["id"] == 11:
+                vistos.setdefault(o["callada"], o["desde"])
+        self.assertEqual(set(vistos), {True, False})
+        self.assertEqual(vistos[True], vistos[False])
+        self.assertEqual(vistos[True], (t + fv.LECTURA_S) * 1000)
 
 
 if __name__ == "__main__":

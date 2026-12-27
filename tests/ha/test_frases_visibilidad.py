@@ -2,6 +2,7 @@
 
 Se simula la automatización como lo hace HA (condición, acciones con plantillas, ayudante input_number) y el
 sensor de la tablet. El plazo de ≤ 1 min y el mensaje en el teléfono son de la casa (field, TC-VIG-A7)."""
+import json
 import ast
 import pathlib
 import sys
@@ -332,4 +333,42 @@ def test_la_buena_noticia_va_al_telefono_una_vez_y_la_tablet_queda_vacia():
         ha.llega({**fin, "episodio": 7, "aviso": malo})
     ha.llega({k: v for k, v in fin.items() if k != "aviso"} | {"episodio": 8})      # un hub anterior
     ha.llega({**fin, "episodio": 9, "aviso": texto, "callada": True})
+    assert len(ha.mensajes) == 1
+
+
+def _payloads(tramos, p=None, t=100):
+    for est, dura in tramos:
+        for _ in range(dura):
+            o, p = fv.evaluar(est, p, 1_800_000_000 + t, mono=t)
+            if o:
+                yield json.loads(json.dumps(o))
+            t += 1
+
+
+def _abierta(mal):
+    e = fv.vacio()
+    for tema, dato in (("config/state", {"casa_cerrada": False}), ("valvula/state", {"estado": "abierta", "cerrada_por": "ninguno"}),
+                       ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False}),
+                       ("fuga/1", {"estado": mal}), ("fuga/2", {"estado": mal})):
+        e = fv.aplicar(e, tema, dato)
+    return e
+
+
+def test_M2_ha_caido_mientras_suena_recibe_la_frase_vigente_una_sola_vez():
+    mal, bien = _abierta("abierta"), _abierta("seca")
+    todos = list(_payloads([(mal, 20)] + [(bien, 30), (mal, 30)] * 20))
+    ha, ultimo_retenido = Ha(), todos[0]
+    for o in todos[1:]:
+        ha.llega(o)                                     # HA estaba caído cuando sonó la primera: la 12 solo en `todos[0]`
+    assert len(ha.mensajes) == 1, ha.mensajes
+    for o in todos[-3:]:
+        ha.llega(o)                                     # reentregas: no se repite
+    assert len(ha.mensajes) == 1
+
+
+def test_M2_ha_que_la_recibio_no_la_repite():
+    mal, bien = _abierta("abierta"), _abierta("seca")
+    ha = Ha()
+    for o in _payloads([(mal, 20)] + [(bien, 30), (mal, 30)] * 5):
+        ha.llega(o)
     assert len(ha.mensajes) == 1
