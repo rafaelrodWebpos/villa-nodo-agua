@@ -7,7 +7,8 @@ descripcion:
   - El programa simula el nivel de la cisterna con la placa roja. Primero una bajada de 10 segundos, que no debe cortar; luego una que se queda, que sí.
   - Después reinicia la ES32-A, comprueba que el corte sigue puesto, lo rearma a distancia y deja la configuración de fábrica.
   - "Va la última de la pasada: sin finales de carrera la válvula puede quedar en falla."
-  - "Si hay que repetirla antes de 24 h, el segundo corte solo sale con la pulsación larga del botón."
+  - "Cómo queda al terminar: sin corte y con la configuración de fábrica; la válvula puede quedar en «falla» (sin finales no llega al extremo) y la bomba cortada."
+  - "Qué lo devuelve a normal: `scripts/bench/dejar_operativo.sh`, que borra la memoria de la ES32-A y la configura de nuevo; lo hace sola la siguiente ficha. No hay que tocar nada."
 codigo: [components/medidor, components/proteccion, components/valvula, components/bomba, components/publicador, main/proteccion_tarea.c, main/publicador_tarea.c]
 piezas: [ES32-A, Azul-3, MCP4728]
 secuencia:

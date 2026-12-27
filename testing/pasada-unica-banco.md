@@ -26,6 +26,12 @@ Cada ficha se abre con `scripts/bench/candados.py abrir <ID>`. Los minutos son e
   candados exigen que cada prueba deje el banco como estaba, así que no se pueden dejar puestos de una a otra.
 - `TC-MED-C15` va la última: sin finales de carrera la válvula puede quedar en falla.
 
+- **A-39 (hora anterior al build):** no necesita banco. El banco no puede dar una hora vieja (no tiene servidor de hora propio), la
+  regla está probada en host (`TC-TIME-A5`) y es de confort (regla 4.1). En la regresión corta solo se mira en el registro que el
+  nodo sigue sincronizando la hora.
+- **Queda para la puesta en marcha, obligatoria antes de confiar en el corte:** la cadena completa con agua real (medidor, más de
+  50 gal en 2 h, válvula cerrada): `TC-MED-C16`.
+
 ## Qué ve cada caso que solo el banco puede ver
 - **`TC-MED-C15`:** el nivel pasando por el convertidor y el filtro de verdad, y las marcas del corte guardadas en la memoria real a
   través de un reinicio.
