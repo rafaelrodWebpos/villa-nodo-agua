@@ -70,6 +70,8 @@ void vTaskDelay(TickType_t t) { if (g_pasos-- == 0) longjmp(g_salir, 1); g_ms +=
 void xTaskCreate(void (*f)(void *), const char *n, int p, void *a, int pr, void *h) { (void)f; (void)n; (void)p; (void)a; (void)pr; (void)h; }
 void proteccion_foto(prot_foto_t *f) { *f = g_foto; }
 bool proteccion_evento(cev_t *ev, uint32_t e) { (void)e; if (!g_nev) return false; *ev = g_ev[0]; memmove(g_ev, g_ev + 1, sizeof g_ev[0] * (size_t)--g_nev); return true; }
+static uint32_t g_ev_perdidos;
+uint32_t proteccion_ev_perdidos(void) { return g_ev_perdidos; }
 bool proteccion_respuesta(prot_resp_t *r, uint32_t e) { (void)r; (void)e; return false; }
 bool proteccion_orden(int o) { (void)o; return true; }
 void medidor_lectura(med_lectura_t *l) { memset(l, 0, sizeof *l); }
@@ -236,6 +238,9 @@ int main(void)
     g_freno = false; pasos(50);
     OK(strstr(retenido("config/state"), "\"casa_cerrada\":false"), "config/state viejo retenido");
     OK(cuantos(m, "config/state") == 3, "config: %d publicaciones", cuantos(m, "config/state"));
+    /* U32-1: lo que no cupo en la cola del núcleo se suma a lo que perdió la del publicador */
+    uint32_t antes = publicador_perdidos(); g_ev_perdidos = 3;
+    OK(publicador_perdidos() == antes + 3, "perdidos: %u, antes %u", (unsigned)publicador_perdidos(), (unsigned)antes);
     printf("publicador_tarea: %d fallos\n", fallos);
     return fallos != 0;
 }
