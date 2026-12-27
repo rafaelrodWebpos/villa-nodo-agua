@@ -147,7 +147,17 @@ pregunta 4 obliga a tocarlo, se dice antes. Las fichas no miran `sdkconfig`: el 
 **Consecuencia de P57:** si se instala con la OTA apagada, encenderla después pide **otra visita con cable**. Con S3 cerrada antes de
 instalar, basta un solo grabado.
 
-## Preguntas para el propietario
+## Respuestas del propietario (27-dic-2026: «Sí, las cinco»)
+
+1. La cadena de firma se prueba primero en la ES32-A. 2. La imagen baja de GitHub. 3. Se permite desenchufar el USB-C de la
+ES32-A una vez, solo en B4. 4. Una fuga cancela la OTA y el nodo nunca se reinicia para estrenar imagen con la válvula en
+movimiento o una sonda mojada. 6. Una sola llave de producción; cada nodo rechaza una imagen que no sea de su tipo.
+La 5 (eFuses) no cambia: se instala con firma y sin quemarlos hasta cerrar el mes de ajuste.
+
+Aprueba el diseño; no autoriza unir, grabar ni encender la OTA. P57 no cambia. La llave de producción la crea y la guarda solo
+el propietario. Texto propuesto del FSD: `testing/propuesta-fsd-a50-a47.md`.
+
+## Preguntas para el propietario (ya contestadas)
 
 1. **¿En qué placa se prueba primero la cadena de firma?** (1, **recomendada**) En la ES32-A con el firmware de agua: ya tiene red y broker,
    y se regraba por cable, sin eFuses. (2) Esperar a la ES32-V: le falta el firmware de red (H-18), y eso frena el cierre de agua.
