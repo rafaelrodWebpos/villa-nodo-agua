@@ -1,0 +1,15 @@
+id_corrida=1798384472-444e480
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === palanca ===
+[    1.3 s] orden config/set {"param": "casa_cerrada", "v": false}
+[    8.0 s] el canal D manda sobre las sondas: fallaron [1, 2, 3, 4] y volvieron a «seca»
+[   12.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+[   44.6 s] cable sacado y vuelto a poner (movimiento_manual, «abierta»); desde aquí no hay manos
+[  144.7 s] batería crítica sin red eléctrica: 939 muestras en 100 s; válvula «abierta»
+[  250.3 s] sondas en falla con la casa cerrada: 996 muestras en 105 s; válvula «abierta»
+[  250.3 s] orden valvula/set {"accion":"cerrar","motivo":"manual"}
+[  251.4 s] la orden de cerrar sí movió el motor: la Pi lo ve
+[  261.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+[  262.3 s] casa_cerrada devuelta a 1
+[  262.3 s] === resultado ===
+[  262.3 s] palanca: PASA

@@ -25,6 +25,13 @@ fallo() { echo "NO SE LANZA: $*" >&2; exit 2; }
 case "$1" in TB-DIAG-NIV-0[1-6]|todo) ;; *) fallo "caso desconocido: $1";; esac
 CASO="$1"; shift
 set -a; . ./.env; set +a
+# Llave del banco: solo se usa el agente que el propietario ya abrió (también desde la ventana de candados.py,
+# que no hereda SSH_AUTH_SOCK). Aquí no se lee ni se guarda la llave; si el agente no sirve, no se lanza.
+AGENTE="$HOME/.ssh/agent.sock"
+if ! { [ -S "$AGENTE" ] && [ -O "$AGENTE" ] && SSH_AUTH_SOCK="$AGENTE" timeout 10 ssh-add -l >/dev/null 2>&1; }; then
+  fallo "el agente de la llave del banco no responde o no tiene la llave: se carga una vez con ssh-add y se repite"
+fi
+export SSH_AUTH_SOCK="$AGENTE"
 [ -n "${TESTBENCH_URL:-}" ] || fallo ".env sin TESTBENCH_URL"
 HOST="${TESTBENCH_URL#*://}"; HOST="${HOST%%/*}"; HOST="${HOST%%:*}"
 DESTINO="${BENCH_SSH:-rafael@$HOST}"
@@ -45,7 +52,7 @@ DIR="test-results/diagnostico"; mkdir -p "$DIR"
 LOCAL="$DIR/$HORA-$CASO-$(git rev-parse --short HEAD).json"
 CTL="${TMPDIR:-/tmp}/diagnostico-ssh-%C"
 # A-21 §6.3: -q y LogLevel=QUIET: sin el aviso «Shared connection to <IP> closed» (mostraba la IP del banco en pantalla)
-SSHO=(-q -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
+SSHO=(-q -o BatchMode=yes -o LogLevel=QUIET -o ControlMaster=auto -o "ControlPath=$CTL" -o ControlPersist=120)
 # A-21 §6.1: id de ESTA corrida y archivo remoto con ese id en el nombre: un JSON viejo de la Pi no se puede confundir con el nuevo
 ID="$(date -u +%s)-$(git rev-parse --short HEAD)"
 REMOTO="/tmp/diagnostico_banco-$ID.json"

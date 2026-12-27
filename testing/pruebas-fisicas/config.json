@@ -98,6 +98,7 @@
  "solo_en_corrida": {
   "scripts/bench/protoboard.sh": [
    "vbat_fija",
+   "vbat_leida",
    "vref_fija",
    "nivel_fijo",
    "final_perdido",

@@ -1,0 +1,17 @@
+{
+ "id": "TC-MED-C15",
+ "hora": "2026-12-27T11:30:41-04:00",
+ "resultado": "FALLA",
+ "motivo": "«scripts/bench/protoboard.sh consumo_nivel» terminó con código 1",
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "444e48059dc44d159cf3b1bb1fe49542ca6abad6",
+ "piezas": [
+  "ES32-A",
+  "Azul-3",
+  "MCP4728"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T112020-2654021_TC-MED-C15.log"
+}

@@ -2125,5 +2125,58 @@ class Vaiven276(unittest.TestCase):
                     oido = self.en_una_hora(falla, cerrada, periodo)
                     self.assertLessEqual(len(oido), 5, oido[:8])     # cerrado, abierta, y una recuperación («c»)
 
+
+class H119(unittest.TestCase):
+    """H-119: B9 (la clave «c» sobrevive), B10 (el «ya puedo leer» tras «puede estar abierta») y mutantes."""
+    ABIERTA, DOS, BIEN, VIS = SegundaRevision276.ABIERTA, ParpadeoLento.DOS, ParpadeoLento.BIEN, ParpadeoLento.VIS
+    oye, valvula = Revision276.oye, SegundaRevision276.valvula
+    OK = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def lector(self, v, vis=None):
+        son, falla = Revision276.causas_de_cierre(self)[5]
+        return self.valvula(v, "sondas", *son, vis=vis or falla)
+
+    causas_de_cierre = Revision276.causas_de_cierre
+
+    def test_B9_la_clave_c_sobrevive_al_reinicio(self):
+        self.oye((self.lector("cerrando"), 30), (self.lector("falla"), 60), (self.lector("cerrada"), 60))
+        self.assertIn("c", self.p["avisadas"])
+        salida = fv._salida(self.p, fv.activas(self.lector("cerrada")), fv.frases(), self.t)
+        self.assertEqual(fv.previo_desde_retenido(json.loads(json.dumps(salida)))["avisadas"], self.p["avisadas"])
+
+    def test_B10_tras_puede_estar_abierta_el_ya_puedo_leer_no_espera(self):
+        antes = ((self.lector("cerrando"), 30), (self.lector("falla"), 60))
+        oido = self.oye(*antes, (self.lector("cerrando", self.OK), 30), (self.lector("cerrada", self.OK), 60))
+        onces = [t for i, t, _ in oido if i == 11]
+        self.assertEqual(len(onces), 1, oido)
+        self.assertLess(onces[0] - (100 + 90), 60, oido)
+
+    def test_B10_el_vaiven_del_lector_con_la_valvula_no_llena_el_telefono(self):
+        for p in (13, 30, 60):
+            with self.subTest(periodo=p):
+                ronda = [(self.lector("cerrando"), p), (self.lector("falla"), p), (self.lector("cerrando", self.OK), p)]
+                oido = self.oye(*ronda * (3600 // (3 * p)))
+                self.assertLessEqual(len(oido), 8, oido)
+
+    def test_la_recuperacion_c_pide_que_lo_ultimo_oido_sea_abierta(self):
+        self.oye((self.lector("cerrando"), 30), (self.lector("falla"), 60), (self.lector("cerrada"), 60))
+        prev = {**self.p, "avisadas": {k: v for k, v in self.p["avisadas"].items() if k != "c"}}
+        ms = int(self.t * 1000)
+        cerrada = self.lector("cerrada")
+        self.assertFalse(fv._cierre_logrado(prev, "5", ms, cerrada))           # «cerrado» ya se oyó después de «abierta»
+        prev["avisadas"] = {"5": [ms - 3000], "5a": [ms - 2000]}
+        self.assertTrue(fv._cierre_logrado(prev, "5", ms, cerrada))
+        self.assertFalse(fv._cierre_logrado(prev, "5", ms, self.lector("desconocida")))
+
+    def test_una_frase_oida_con_la_valvula_en_falla_no_cuenta_como_cierre_avisado(self):
+        self.oye((self.lector("falla"), 60))
+        self.assertFalse(self.p["cierre_sonado"])
+
+    def test_M2_lector_que_va_y_viene_con_la_valvula_atascada_como_mucho_4_en_una_hora(self):
+        ronda = [(self.lector("falla"), 30), (self.lector("cerrando", self.OK), 5), (self.lector("cerrada", self.OK), 40)]
+        oido = self.oye(*ronda * (3600 // 75))
+        self.assertLessEqual(len(oido), 4, oido)
+
+
 if __name__ == "__main__":
     unittest.main()

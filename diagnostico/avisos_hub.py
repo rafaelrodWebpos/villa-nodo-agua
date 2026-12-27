@@ -56,7 +56,10 @@ _EVENTOS = ("consumo_anormal",)
 
 
 def _num(v):
-    return type(v) in (int, float) and math.isfinite(v)
+    try:
+        return type(v) in (int, float) and math.isfinite(v)
+    except OverflowError:                       # un entero de cientos de cifras no cabe en un float
+        return False
 
 
 def reloj_sincronizado():
@@ -198,7 +201,7 @@ class Avisos:
                     noche = _dic(dato.get("evidencia")).get("noche")
                     n["episodios"][regla] = {"noche": noche if isinstance(noche, str) else None}
                 elif 0 <= self.pared() - dato["t"] < FIN_S[regla]:
-                    n["episodios"][regla] = {"activo": True, "libre_desde": None}
+                    n["episodios"][regla] = {"activo": True, "libre_desde": None, "avisado": dato["t"] - self.desfase}
 
     def olvidar(self, base):
         if self.nodos.pop(base, None) is not None:
@@ -341,7 +344,7 @@ class Avisos:
                 nodos = {b: x for b, x in d["nodos"].items() if isinstance(x, dict)}
             except FileNotFoundError:
                 continue
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as e:
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError) as e:
                 self.log(f"{os.path.basename(ruta)} está dañado ({type(e).__name__}): empiezo sin él")
                 continue
             mismo = bool(self.arranque) and d["arranque"] == self.arranque and d["mono"] <= self.mono()
@@ -383,16 +386,19 @@ def _dic(x):
     return x if isinstance(x, dict) else {}
 
 
+_HORAS = ("libre_desde", "avisado")     # las horas guardadas en un episodio
+
+
 def _mover(ep, segundos):
-    """El episodio con su `libre_desde` en otro reloj."""
-    if ep and ep.get("libre_desde") is not None:
-        return {**ep, "libre_desde": ep["libre_desde"] + segundos}
-    return ep
+    """El episodio con sus horas en otro reloj."""
+    if not ep:
+        return ep
+    return {**ep, **{k: ep[k] + segundos for k in _HORAS if ep.get(k) is not None}}
 
 
 def _sin_reloj(ep):
     """Para saber si cambió: ir y volver de un reloj a otro mueve `libre_desde` unas millonésimas."""
-    return {k: v is not None if k == "libre_desde" else v for k, v in ep.items()} if ep else None
+    return {k: v is not None if k in _HORAS else v for k, v in ep.items()} if ep else None
 
 
 def _ep_vale(regla, ep):
@@ -401,7 +407,7 @@ def _ep_vale(regla, ep):
     if regla == "consumo_nocturno":
         return "noche" in ep and (ep["noche"] is None or isinstance(ep["noche"], str))
     return ({"activo", "libre_desde"} <= set(ep) and isinstance(ep["activo"], bool)
-            and (ep["libre_desde"] is None or _num(ep["libre_desde"])))
+            and all(ep.get(k) is None or _num(ep[k]) for k in _HORAS))
 
 
 def _filas(lista):

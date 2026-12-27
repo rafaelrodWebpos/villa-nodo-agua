@@ -417,7 +417,7 @@ _VACIO_PREVIO = {"id": None, "abierta": False, "episodio": 0, "candidato": "-", 
                  "falla_sonada": False,     # lo último que oyó el teléfono sobre las sondas es una falla
                  "aviso": False,            # la salida vigente lleva `buena_noticia`
                  "avisadas": {}}            # clave de la frase → hora (ms) de las dos últimas veces que sonó
-_CLAVE = re.compile(r"([1-9]|1[0-3])a?(:[0-9]+)?")
+_CLAVE = re.compile(r"([1-9]|1[0-3])a?(:[0-9]+)?|c")
 _TABLA = []
 _BUENA = []
 
@@ -489,6 +489,14 @@ def _la_mas_grave_vista(vistas, estado):
              and not (f in (2, 12) and _cerrada_por_sondas(estado))
              and not (f in (10, 13) and estado["valvula"] != "cerrada")]
     return min(filas, key=_GRAVEDAD.index, default=None)
+
+
+def _oyo_abierta(prev, ms, estado):
+    """Lo último que oyó el dueño es «puede estar abierta» y el cierre va: el «ya puedo leer» no espera (B10). Clave «c»."""
+    ultimas = {k: _de_la_hora(prev["avisadas"], k, ms) for k in prev["avisadas"]}
+    ultimas = {k: v[-1] for k, v in ultimas.items() if v and k != "c"}
+    return bool(ultimas and "a" in max(ultimas, key=ultimas.get) and not _de_la_hora(prev["avisadas"], "c", ms)
+                and _cerrada_por_sondas(estado) and estado["valvula"] in ("cerrada", "cerrando"))
 
 
 def _toca_la_11(prev, ms):
@@ -595,7 +603,8 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
     if otra and k is not None and _repetida(prev, k, ms, estado):     # ahora es otra sonda, pero también se avisó ya
         otra, prev["otra_desde"] = False, None
         prev["sonda_avisada"], prev["sonda"] = prev["avisadas"][k][-1], next(iter(sin))
-    buena = fila == 11 and (not prev["cierre_sonado"]
+    recupera = fila == 11 and _oyo_abierta(prev, ms, estado)
+    buena = fila == 11 and (not prev["cierre_sonado"] or recupera
                             or (reloj - prev["lee_desde"] >= espera_buena and _toca_la_11(prev, ms)))
     otra_vez = buena if prev["id"] == 11 else otra or not en_plazo
     if prev["id"] in _CIERRES and _cerrada_por_sondas(estado) and not prev["cierre_sonado"]:
@@ -641,7 +650,8 @@ def evaluar(estado, previo, ahora, tabla=None, mono=None, espera_buena=LECTURA_A
             once = _de_la_hora(prev["avisadas"], "11", ms)
             prev["avisadas"] = {**({"11": once} if once else {}), (str(sale) if sale in (7, 8) else k): [ms]}
         elif sale == 11:                 # tras «ya puedo leer», cualquier falla es noticia
-            prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms]}, 0, None
+            usada = [ms] if recupera else _de_la_hora(prev["avisadas"], "c", ms)
+            prev["avisadas"], prev["sonda_avisada"], prev["sonda"] = {"11": [ms], **({"c": usada} if usada else {})}, 0, None
         elif k or sale == 8:             # la batería no borra la memoria de las otras
             prev["avisadas"] = anotar(prev["avisadas"], k or "8", ms)
     if not prev["callada"]:

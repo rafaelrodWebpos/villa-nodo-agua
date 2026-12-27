@@ -425,7 +425,7 @@ class Disco(unittest.TestCase):
         raro = {**d, "nodos": {B: {"propias": [[1], "x", None, ["a", "nivel_cm", 1], [5, "nivel_cm", "x"], [5, "otra", 1],
                                                 [5, "casa_cerrada", [1]], *filas], "viejas": 7}, "x": 3}}
         for texto in ("", "{", entero[:len(entero) // 2], "[]", "null", '{"nodos": 3}', json.dumps({**d, "nodos": [1]}),
-                      json.dumps(raro), "[" * 100000, "\x00" * 50):
+                      json.dumps(raro), json.dumps({**d, "mono": 10 ** 400}), "[" * 100000, "\x00" * 50):
             for archivo in ("avisos_historial.json", "avisos_estado.json"):
                 with open(pi.carpeta + "/" + archivo, "w", encoding="utf-8") as f:
                     f.write(texto)

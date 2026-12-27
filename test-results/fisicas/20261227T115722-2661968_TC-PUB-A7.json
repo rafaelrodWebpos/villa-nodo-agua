@@ -1,0 +1,18 @@
+{
+ "id": "TC-PUB-A7",
+ "hora": "2026-12-27T12:04:27-04:00",
+ "resultado": "PASA",
+ "motivo": null,
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "745b4145d6d5fa8629784b15be3678566c4adbf6",
+ "piezas": [
+  "ES32-A",
+  "Azul-1",
+  "MCP4728",
+  "Protoboard"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T115722-2661968_TC-PUB-A7.log"
+}

@@ -1,0 +1,10 @@
+id_corrida=1798381406-ef99351
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === final_perdido ===
+[    0.1 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (batería de 12.80 V)
+[   13.9 s] final perdido a t=13.9 s (movimiento_manual); desde aquí no hay manos
+[   73.9 s] orden config/set {"param": "casa_cerrada", "v": 1}
+[   79.9 s] AVISO: no se confirmó casa_cerrada = 1, el valor de antes
+[   80.0 s] === resultado ===
+[   80.0 s] final_perdido: NO SE PUDO MEDIR
+[   80.0 s]   - la causa (bateria) no llegó en 60 s de la pérdida: así no se mide el cierre de los 90 s

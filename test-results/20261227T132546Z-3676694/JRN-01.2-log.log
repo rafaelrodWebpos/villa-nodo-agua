@@ -1,0 +1,173 @@
+I (11296) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<255,255>, prof:1, snd_ch_cfg:0x0
+I (11296) wifi:station: XX:XX:XX:XX:XX:XX join, AID=1, bgn, 20
+I (11426) wifi:<ba-add>idx:2 (ifx:1, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+I (11736) wifi:<ba-add>idx:3 (ifx:1, XX:XX:XX:XX:XX:XX), tid:0, ssn:0, winSize:64
+I (12826) esp_netif_lwip: DHCP server assigned IP to a client, IP is: 192.168.x.2
+I (18976) wifi:mode : sta (XX:XX:XX:XX:XX:XX) + softAP (XX:XX:XX:XX:XX:XX)
+I (18976) wifi:enable tsf
+I (18996) nodo: wifi: intento 1
+I (18996) nodo: con: PORTAL -> VALIDANDO (envío)
+I (18996) portal: POST / -> probando
+I (19106) wifi:station: XX:XX:XX:XX:XX:XX leave, AID = 1, reason = 8, bss_flags is 33721443, bss:0x3fcab1d8
+I (19106) wifi:<ba-del>idx:3, tid:0
+I (19106) wifi:<ba-del>idx:2, tid:7
+I (19116) wifi:new:<1,1>, old:<1,0>, ap:<1,1>, sta:<0,0>, prof:1, snd_ch_cfg:0x0
+I (19116) wifi:scan in process, ignore set current channel
+I (20736) wifi:state: init -> auth (0xb0)
+I (20746) wifi:state: auth -> assoc (0x0)
+I (20746) wifi:state: assoc -> run (0x10)
+I (20776) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = XX:XX:XX:XX:XX:XX
+I (20786) wifi:security: WPA2-PSK, phy: bgn, rssi: -24, cipher(pairwise:0x3, group:0x3), pmf:0
+I (20796) wifi:pm start, type: 1
+I (20796) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (20796) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (20816) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (20816) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (25426) wifi:<ba-add>idx:0 (ifx:0, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+I (25426) wifi:<ba-add>idx:1 (ifx:0, XX:XX:XX:XX:XX:XX), tid:0, ssn:2, winSize:64
+I (26436) nodo: UDP logging -> 192.168.x.1:5555
+I (26436) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (26436) esp_netif_handlers: sta ip: 192.168.x.5, mask: 255.255.255.0, gw: 192.168.x.1
+I (26446) nodo: nvs: config escrita
+I (26446) wifi:state: run -> init (0x0)
+I (26456) wifi:pm stop, total sleep time: 4945348 us / 5659127 us
+I (26456) wifi:<ba-del>idx:1, tid:0
+I (26456) wifi:<ba-del>idx:0, tid:7
+I (26456) wifi:new:<1,0>, old:<1,1>, ap:<1,1>, sta:<1,0>, prof:1, snd_ch_cfg:0x0
+I (26466) wifi:mode : softAP (XX:XX:XX:XX:XX:XX)
+I (26486) nodo: con: VALIDANDO -> ARRANQUE (wifi_up)
+I (30486) wifi:flush txq
+I (30486) wifi:stop sw txq
+I (30486) wifi:lmac stop hw txq
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x2b (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4037e035
+SPIWP:0xee
+mode:DIO, clock div:2
+load:0x3fce2820,len:0x1534
+load:0x403c8700,len:0xda0
+load:0x403cb700,len:0x2fdc
+entry 0x403c8908
+I (26) boot: ESP-IDF v6.0.3 2nd stage bootloader
+I (27) boot: compile time Dec 27 2026 03:34:04
+I (27) boot: Multicore bootloader
+I (27) boot: chip revision: v0.2
+I (30) boot: efuse block revision: v1.3
+I (33) boot.esp32s3: Boot SPI Speed : 40MHz
+I (37) boot.esp32s3: SPI Mode       : DIO
+I (41) boot.esp32s3: SPI Flash Size : 8MB
+I (45) boot: Enabling RNG early entropy source...
+I (49) boot: Partition Table:
+I (52) boot: ## Label            Usage          Type ST Offset   Length
+I (58) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (65) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (71) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (78) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (84) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (91) boot: End of partition table
+I (94) esp_image: segment 0: paddr=00020020 vaddr=3c0d0020 size=2ae04h (175620) map
+I (145) esp_image: segment 1: paddr=0004ae2c vaddr=3fc98b00 size=051ech ( 20972) load
+I (151) esp_image: segment 2: paddr=00050020 vaddr=42000020 size=c31f8h (799224) map
+I (350) esp_image: segment 3: paddr=00113220 vaddr=3fc9dcec size=01090h (  4240) load
+I (352) esp_image: segment 4: paddr=001142b8 vaddr=40374000 size=14a90h ( 84624) load
+I (379) esp_image: segment 5: paddr=00128d50 vaddr=5000000c size=00024h (    36) load
+I (388) boot: Loaded app from partition at offset 0x20000
+I (389) boot: Disabling RNG early entropy source...
+I (399) cpu_start: Multicore app
+I (408) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (409) cpu_start: Pro cpu start user code
+I (409) cpu_start: cpu freq: 160000000 Hz
+I (410) app_init: Application information:
+I (414) app_init: Project name:     nodo_agua
+I (418) app_init: App version:      0.0.0-ddc93aa-bench
+I (423) app_init: Compile time:     Dec 27 2026 03:34:28
+I (428) app_init: ELF file SHA256:  70aa21373...
+I (432) app_init: ESP-IDF:          v6.0.3
+I (436) efuse_init: Min chip rev:     v0.0
+I (440) efuse_init: Max chip rev:     v0.99 
+I (444) efuse_init: Chip rev:         v0.2
+I (448) heap_init: Initializing. RAM available for dynamic allocation:
+I (454) heap_init: At 3FCA8630 len 000410E0 (260 KiB): RAM
+I (459) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (464) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (469) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (476) spi_flash: detected chip: generic
+I (478) spi_flash: flash io: dio
+I (483) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (488) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (495) main_task: Started on CPU0
+I (495) main_task: Calling app_main()
+I (505) nodo: boot: agua-xxxxxx fw=0.0.0-ddc93aa-bench reset=sw part=ota_0 img=valida
+I (505) nodo: nodo_agua 0.0.0-ddc93aa-bench
+I (515) nodo: NODO-BENCH-IMAGE
+I (555) nodo: i2c: scan sda=8 scl=9 hz=100000 ack=0x48,0x49,0x4a
+I (585) nodo: cfg: sitio=sitio1 zona=zona1
+I (615) pp: pp rom version: e7ae62f
+I (615) net80211: net80211 rom version: e7ae62f
+I (625) nodo: nvs: bloqueos escritos (1)
+I (625) nodo: val: ARRANQUE -> CERRANDO (finales)
+I (625) nodo: est: cerrada_por=bateria bloqueo_fuga=0 intentos=0
+I (625) nodo: autoprueba: v=1 motivo=arranque res=ok ads48=ok ads49=ok ads4a=ok flotador=ok:sin_agua fin=ok:ninguna
+I (645) wifi:wifi driver task: 3fcb8c38, prio:23, stack:6656, core=0
+I (665) wifi:wifi firmware version: da143fa
+I (665) wifi:wifi certification version: v7.0
+I (665) wifi:config NVS flash: enabled
+I (665) wifi:config nano formatting: disabled
+I (665) wifi:Init data frame dynamic rx buffer num: 32
+I (675) wifi:Init static rx mgmt buffer num: 5
+I (675) wifi:Init management short buffer num: 32
+I (675) wifi:Init dynamic tx buffer num: 32
+I (685) wifi:Init static tx FG buffer num: 2
+I (685) wifi:Init static rx buffer size: 1600
+I (695) wifi:Init static rx buffer num: 10
+I (695) wifi:Init dynamic rx buffer num: 32
+I (705) wifi_init: rx ba win: 6
+I (705) wifi_init: accept mbox: 6
+I (705) wifi_init: tcpip mbox: 32
+I (705) wifi_init: udp mbox: 6
+I (715) wifi_init: tcp mbox: 6
+I (715) wifi_init: tcp tx win: 5760
+I (715) wifi_init: tcp rx win: 5760
+I (725) wifi_init: tcp mss: 1440
+I (725) wifi_init: WiFi IRAM OP enabled
+I (725) wifi_init: WiFi RX IRAM OP enabled
+I (745) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (785) wifi:mode : sta (XX:XX:XX:XX:XX:XX)
+I (785) wifi:enable tsf
+I (785) nodo: wifi: intento 1
+I (795) nodo: con: ARRANQUE -> CONECTANDO_WIFI (fin_arranque)
+I (795) wifi:state: init -> auth (0xb0)
+I (805) nodo: Init complete
+I (815) main_task: Returned from app_main()
+I (815) wifi:state: auth -> assoc (0x0)
+I (825) wifi:state: assoc -> run (0x10)
+I (855) wifi:connected with <ssid-de-prueba>, aid = 1, channel 1, BW20, bssid = XX:XX:XX:XX:XX:XX
+I (855) wifi:security: WPA2-PSK, phy: bgn, rssi: -24, cipher(pairwise:0x3, group:0x3), pmf:0
+I (865) wifi:pm start, type: 1
+I (865) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (875) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (885) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (885) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (905) nodo: son: s1 seca
+I (905) nodo: son: s2 seca
+I (905) nodo: son: s3 seca
+I (905) nodo: son: s4 seca
+I (905) nodo: son: s5 seca
+I (905) nodo: son: s6 seca
+I (915) nodo: son: s7 seca
+I (915) nodo: son: s8 seca
+W (915) nodo: eve: bateria_critica
+I (915) wifi:<ba-add>idx:0 (ifx:0, XX:XX:XX:XX:XX:XX), tid:7, ssn:0, winSize:64
+W (1345) nodo: niv: inicio -> falla i=0.03
+I (1935) nodo: UDP logging -> 192.168.x.1:5555
+I (1935) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+I (1935) esp_netif_handlers: sta ip: 192.168.x.5, mask: 255.255.255.0, gw: 192.168.x.1
+I (1935) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+I (1945) wifi:<ba-add>idx:1 (ifx:0, XX:XX:XX:XX:XX:XX), tid:0, ssn:2, winSize:64
+I (1955) nodo: mqtt: intento 1
+E (1975) esp-tls: [sock=55] delayed connect error: Connection reset by peer
+E (1975) transport_base: Failed to open a new connection: 32772
+E (1975) mqtt_client: Error transport connect
+I (1985) nodo: con: CONECTANDO_BROKER -> CONECTANDO_BROKER (mqtt_down)
+I (2435) nodo: sntp: inicio 192.168.x.1

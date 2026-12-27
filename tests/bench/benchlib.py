@@ -333,6 +333,13 @@ class _Suscripcion:
             self.conexiones.append(t)
 
 
+MQTT_SIN_RESPUESTA = (
+    "el broker del banco no contesta en el 1883 (se agotó el tiempo; apagado contestaría «rechazado»). Casi siempre es "
+    "que la laptop cambió de dirección: por la red de la casa la Pi solo deja entrar a la que tiene anotada en "
+    "/etc/rfc2217/mqtt-allow. Ese permiso lo cambia Rafael, en una sesión ssh a la Pi abierta desde la laptop: "
+    'echo "${SSH_CONNECTION%% *}" | sudo tee /etc/rfc2217/mqtt-allow >/dev/null && sudo systemctl restart rfc2217-portal')
+
+
 @contextlib.contextmanager
 def suscriptor_mqtt(tb, filtro, limpiar=()):
     """Cliente MQTT del lado del banco (red de laboratorio) contra el broker del banco: la
@@ -363,8 +370,10 @@ def suscriptor_mqtt(tb, filtro, limpiar=()):
         try:
             cli.connect(host, 1883, keepalive=30)
             break
-        except OSError:
+        except OSError as e:
             if time.time() > fin:
+                if isinstance(e, TimeoutError):          # apagado contesta «rechazado»; sin respuesta = filtrado
+                    raise AssertionError(MQTT_SIN_RESPUESTA) from None     # from None: la traza no lleva la dirección
                 raise
             time.sleep(1)
     cli.loop_start()

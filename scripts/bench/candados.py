@@ -607,7 +607,7 @@ def correr(repo, id_, pedida):
     datos = {"estado": "en_curso", "prueba": id_, "corrida": corrida, "raiz": str(repo.raiz), "pid": os.getpid(), "deshacer": [],
              "restaurar": ficha.get("restaurar", []) + repo.config["restaurar"],
              "comprobar": ficha.get("comprobar", []) + repo.config["comprobar"]}
-    nivel = repo.prueba_del_plan(id_)["nivel"].upper().replace("CRITICO", "CRÍTICO")
+    nivel = repo.prueba_del_plan(ficha.get("prueba", id_))["nivel"].upper().replace("CRITICO", "CRÍTICO")
     with open(ruta_log, "w", encoding="utf-8") as log:
         c = Corrida(repo, estado, datos, log)
         pasos = [x["paso"] for x in ficha["secuencia"] if "paso" in x]

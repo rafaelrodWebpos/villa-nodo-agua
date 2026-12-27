@@ -34,6 +34,7 @@ BLOQUE = 24                 # bytes de la lectura de los 4 canales (registro + E
 DAC_DIR = 0x60
 ESPERADAS = (0x60,)         # direcciones del banco montadas hoy; se amplía con --esperadas (0x20,0x21,…)
 PIN_SDA, PIN_SCL = 2, 3     # BCM de SDA1 y SCL1 de la Pi
+PIN_FLOT = 26               # BCM del flotador simulado; en reposo, entrada sin pull («ip pn»)
 
 ERR_NACK, ERR_BUS, ERR_TIEMPO = 121, 5, 110
 
@@ -76,6 +77,11 @@ def recolectar(bus, pines, esperadas=ESPERADAS, dac=DAC_DIR, dormir=time.sleep):
             return None
 
     m["niveles"] = niveles()
+    try:
+        modo, pull, _ = pines.estado(PIN_FLOT)
+        m["pin_flot"] = {"modo": modo, "pull": pull}
+    except Exception:    # noqa: BLE001 — sin pinctrl no se sabe, y se dice
+        m["pin_flot"] = None
     for a in esperadas:
         ok = False
         for i in range(SONDEOS_POR_DIRECCION):
@@ -223,6 +229,19 @@ def clasificar(m, et=None, convertidor=False):
     return r
 
 
+def avisos_pines(m):
+    """Lo que no es falla del I²C pero cambia la medida de otra prueba. No cambia el código de salida."""
+    p = m.get("pin_flot")
+    if p is None:
+        return [f"no se pudo leer el pin {PIN_FLOT} de la Pi (debe estar en «ip pn»)"]
+    if (p["modo"], p["pull"]) == ("ip", "pn"):
+        return []
+    que = "es una salida: quedó puesto el flotador simulado" if p["modo"] == "op" \
+        else f"está en «{p['pull']}» (así arranca la Pi)"
+    return [f"el pin {PIN_FLOT} de la Pi {que}; debe estar en «ip pn». Lo deja así una corrida de "
+            "scripts/bench/protoboard.sh salidas"]
+
+
 # --------------------------------------------------------------------------- JSON y entrada
 def hora_rd():
     try:
@@ -236,7 +255,7 @@ def hora_rd():
 def armar_salida(m, res, id_corrida, inicio_epoch):
     return {"id_corrida": id_corrida, "inicio_epoch": inicio_epoch, "hora_rd": hora_rd(),
             "codigo": res["codigo"], "senal": res["senal"], "causas": res["causas"], "accion": res["accion"],
-            "frase": res["frase"], "cuenta": res.get("cuenta"),
+            "frase": res["frase"], "cuenta": res.get("cuenta"), "avisos": avisos_pines(m),
             "medidas": {"direcciones": {hex(k): v for k, v in m["direcciones"].items()},
                         "niveles": m["niveles"], "lecturas": m["lecturas"], "reintento_ff": m["reintento_ff"]}}
 
@@ -269,6 +288,9 @@ def main(argv=None):
             bus.cerrar()
         res = clasificar(m, convertidor=a.convertidor)
     print(res["frase"], flush=True)
+    if m["direcciones"]:                                        # sin I²C no se llegó a mirar ningún pin
+        for aviso in avisos_pines(m):
+            print(f"AVISO: {aviso}.", flush=True)
     with open(a.salida, "w", encoding="utf-8") as f:
         json.dump(armar_salida(m, res, a.id_corrida, inicio), f, ensure_ascii=False)
     return res["codigo"]

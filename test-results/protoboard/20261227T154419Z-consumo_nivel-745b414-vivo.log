@@ -1,0 +1,12 @@
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === consumo_nivel ===
+[   58.2 s] flotador CON agua (BCM 26 bajo)
+[   69.3 s] orden bomba/set {"accion": "rearmar"}
+[   81.3 s] orden config/set {"param": "casa_cerrada", "v": true}
+[   93.3 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 10}
+[  105.4 s] orden config/set {"param": "consumo_corte_gal", "v": 20}
+[  106.6 s] nivel 60 % asentándose 150 s
+........................................................[  386.8 s] la bajada corta no cortó; ahora baja y se queda
+.....[  417.0 s] cortó a los 30 s
+........[  457.2 s] === resultado ===
+[  457.2 s] consumo_nivel: PASA

@@ -84,6 +84,7 @@ class Ha:
                 continue
             datos = {k: self.r(v, ctx) for k, v in (a.get("data") or {}).items()}
             eid = self.r((a.get("target") or {}).get("entity_id"), ctx)
+            accion = self.r(a["action"], ctx)
             if a["action"] == "script.agua_aviso":                # lo pone en la lista y la guarda (test_avisos_pendientes.py)
                 self.mensajes.append(datos["mensaje"])
                 assert datos["hora"] == ("" if "no sé" in datos["mensaje"] else re.search(r"\d\d:\d\d", datos["mensaje"])[0])
@@ -94,7 +95,7 @@ class Ha:
                 self.guarda()
             else:
                 assert eid in self.e, eid
-                valor = {"turn_on": "on", "turn_off": "off"}.get(a["action"].split(".")[1]) or str(datos["value"])
+                valor = {"turn_on": "on", "turn_off": "off"}.get(accion.split(".")[1]) or str(datos["value"])
                 assert len(valor) <= 255
                 self.e[eid].state = valor
 
@@ -120,9 +121,10 @@ class Ha:
         if self.e(eid) == valor:
             return
         self.e.update({eid: Estado(valor, self.t)})
-        for tr in self.auto("agua_aviso_fin_del_episodio")["triggers"]:
-            if tr["entity_id"] == eid and tr["to"] == valor:
-                self.lanza(self.auto("agua_aviso_fin_del_episodio"), Disparo(tr["id"]))
+        for a in PAQ["automation"]:                           # las que miran el cambio sin `for`
+            for tr in a["triggers"]:
+                if tr["trigger"] == "state" and "for" not in tr and tr["entity_id"] == eid and tr["to"] == valor:
+                    self.lanza(a, Disparo(tr.get("id")))
 
     def pasa(self, seg):
         for _ in range(seg):
@@ -131,6 +133,9 @@ class Ha:
                 st = self.e[tr["entity_id"]]
                 if st and st.cambio and st.state == tr["to"] and self.t - st.last_changed == int(tr["for"].split(":")[2]):
                     self.lanza(self.auto("agua_aviso_por_estado"), Disparo(tr["id"]))
+            (cada,) = self.auto("agua_aviso_falla_pendiente")["triggers"]
+            if self.t % (60 * int(cada["minutes"].lstrip("/"))) == 0:
+                self.lanza(self.auto("agua_aviso_falla_pendiente"), Disparo())
             listas = [x for x in self.esperas if x[0] <= self.t]
             self.esperas = [x for x in self.esperas if x[0] > self.t]
             for _t, acciones, ctx in listas:
@@ -149,8 +154,8 @@ class Ha:
         self.lanza(self.auto("agua_aviso_al_arrancar"), Disparo())
 
 
-def valvula(ha, estado="cerrada", fuga=False):
-    ha.llega("valvula/state", {"estado": estado, "bloqueo_fuga": fuga, "cerrada_por": "fuga" if fuga else "ninguno", "ts": ha.t})
+def valvula(ha, estado="cerrada", fuga=False, por=None):
+    ha.llega("valvula/state", {"estado": estado, "bloqueo_fuga": fuga, "cerrada_por": por or ("fuga" if fuga else "ninguno"), "ts": ha.t})
 
 
 def fuga(ha, sonda=1, hace=0, **mas):
@@ -342,10 +347,11 @@ def test_el_evento_de_un_episodio_no_calla_el_siguiente(cual):       # B-2 y B-5
             ha.pasa(4)
         ha.pasa(dura - 4 * len(sondas))
         pon(ha, cual, False)
-        ha.pasa(5)
+        ha.pasa(3600 if cual == "falla_valvula" else 5)              # la de válvula tiene tope de una por hora (H-119)
         pon(ha, cual, True)                                          # otro, y su evento se pierde
         ha.pasa(60)
-        assert ha.mensajes[len(sondas):] == [SIN_HORA[cual]], (dura, sondas)
+        primeros = 1 if cual == "falla_valvula" else len(sondas)     # dos eventos de válvula seguidos: un aviso
+        assert ha.mensajes[primeros:] == [SIN_HORA[cual]], (dura, sondas)
 
 
 def test_un_corte_con_el_evento_justo_antes_que_el_estado():         # B-1
@@ -525,3 +531,161 @@ def test_solo_avisa_sin_hub_y_sin_ordenes():
     assert all(t["qos"] == 1 for a in (*PAQ["automation"], *PAQ["template"]) for t in a["triggers"] if t["trigger"] == "mqtt")
     for dom in ("input_boolean", "input_number", "input_text"):
         assert all("initial" not in v for v in PAQ[dom].values())    # con `initial` HA olvidaría el episodio al arrancar
+
+
+# H-119: la válvula que vibra (final de carrera suelto) no llena el teléfono
+def vaiven(ha, periodo, segundos, con_evento):
+    for _ in range(segundos // (2 * periodo)):
+        valvula(ha, "falla")
+        if con_evento:
+            trabada(ha)
+        ha.pasa(periodo)
+        valvula(ha, "abierta")
+        ha.pasa(periodo)
+
+
+@pytest.mark.parametrize("periodo", [1, 13, 30, 60])
+@pytest.mark.parametrize("con_evento", [True, False])
+def test_la_valvula_que_vibra_avisa_una_vez_por_hora(periodo, con_evento):
+    ha = casa()
+    vaiven(ha, periodo, 3480, con_evento)
+    assert len(ha.mensajes) == 1, ha.mensajes[:5]
+    vaiven(ha, periodo, 600, con_evento)                      # pasada la hora, vuelve a avisar una vez
+    assert len(ha.mensajes) == 2, ha.mensajes[:5]
+
+
+def test_una_fuga_nunca_se_calla_y_reinicia_la_hora_de_la_valvula():
+    ha = casa()
+    trabada(ha)
+    for n in range(3):
+        ha.pasa(100)
+        fuga(ha, n + 1)
+        trabada(ha)
+    assert [m.startswith("Fuga") for m in ha.mensajes] == [False, True, False, True, False, True, False]
+
+
+def test_el_tope_de_la_valvula_sobrevive_al_reinicio_de_ha():
+    ha = casa()
+    trabada(ha)
+    ha.arranca(60)
+    ha.pasa(100)
+    trabada(ha)
+    assert len(ha.mensajes) == 1
+
+
+
+# A1: el tope retrasa o agrupa; nunca calla una falla que sigue
+def no_abre_y_luego_no_cierra(ha, por, con_evento=True):
+    valvula(ha, "falla")                                      # no abrió
+    if con_evento:
+        trabada(ha)
+    ha.pasa(2100)
+    valvula(ha, "cerrando", por=por)
+    ha.pasa(20)
+    valvula(ha, "falla", por=por)                             # a los 35 min no cierra
+    if con_evento:
+        trabada(ha)
+
+
+@pytest.mark.parametrize("por", ["orden", "consumo", "ejercicio", "fuga"])
+@pytest.mark.parametrize("con_evento", [True, False])
+def test_no_cerro_avisa_aunque_haya_un_aviso_de_que_no_abrio(por, con_evento):
+    ha = casa()
+    no_abre_y_luego_no_cierra(ha, por, con_evento)
+    ha.pasa(60)
+    assert len(ha.mensajes) == 2, ha.mensajes
+    ha.pasa(6 * 3600)
+    assert len(ha.mensajes) == 2, ha.mensajes
+
+
+@pytest.mark.parametrize("reinicio", [False, True])
+def test_lo_que_el_tope_callo_sale_al_vencer_la_hora_y_una_sola_vez(reinicio):
+    ha = casa()
+    valvula(ha, "falla", por="bateria")
+    trabada(ha)
+    ha.pasa(60)
+    valvula(ha, "abierta")
+    ha.pasa(840)
+    valvula(ha, "falla", por="bateria")                       # vuelve a los 15 min y se queda
+    if not reinicio:
+        trabada(ha)
+    ha.pasa(600)
+    if reinicio:
+        ha.arranca(60)
+    assert len(ha.mensajes) == 1, ha.mensajes
+    ha.pasa(3600 - 1500 - 60)                                 # justo antes de la hora
+    assert len(ha.mensajes) == 1, ha.mensajes
+    ha.pasa(600)
+    assert len(ha.mensajes) == 2, ha.mensajes
+    ha.pasa(6 * 3600)
+    assert len(ha.mensajes) == 2, ha.mensajes
+
+
+def test_lo_callado_que_se_arregla_no_sale_y_el_siguiente_reintento_corto_tampoco():
+    ha = casa()
+    trabada(ha)
+    ha.pasa(2)                                                # otra hora de evento: no es un reenvío
+    valvula(ha, "falla")
+    trabada(ha)
+    assert ha.e("input_boolean.agua_aviso_falla_callada") == "on"
+    ha.pasa(60)
+    valvula(ha, "abierta")
+    ha.pasa(3600)
+    assert len(ha.mensajes) == 1
+    ha.pasa(300 - ha.t % 300 - 10)                            # que la revisión de cada 5 min caiga dentro
+    valvula(ha, "falla")                                      # pasada la hora: 20 s y se arregla
+    ha.pasa(20)
+    valvula(ha, "abierta")
+    ha.pasa(3600)
+    assert len(ha.mensajes) == 1, ha.mensajes
+
+
+def test_un_reloj_que_estuvo_adelantado_no_calla():          # M1
+    ha = casa()
+    ha.t += 7200
+    trabada(ha)
+    ha.pasa(5)
+    ha.t -= 7200
+    trabada(ha)
+    assert len(ha.mensajes) == 2, ha.mensajes
+
+
+def test_el_evento_tarde_tras_el_aviso_por_vaiven_no_da_dos():   # B13
+    ha = casa()
+    valvula(ha, "falla")
+    ha.pasa(10)
+    valvula(ha, "abierta")
+    ha.pasa(10)
+    valvula(ha, "falla")                                      # segunda entrada sin evento: avisa por vaivén
+    assert len(ha.mensajes) == 1
+    ha.pasa(5)
+    fuga(ha)                                                  # reinicia las horas: el tope ya no puede tapar un doble
+    trabada(ha, hace=10)
+    assert [m.startswith("Fuga") for m in ha.mensajes] == [False, True], ha.mensajes
+
+
+def test_el_vaiven_que_llega_con_la_valvula_ya_fuera_de_falla_no_avisa():   # B13: el script en cola
+    ha = casa()
+    ha.corre(PAQ["script"]["agua_aviso_critico"]["sequence"], {"origen": "vaiven", "x": "falla"})
+    assert ha.mensajes == []
+
+
+def test_la_fuga_reinicia_tambien_la_hora_de_no_cerro():                 # R2
+    ha = casa()
+    valvula(ha, "falla", por="orden")
+    trabada(ha)
+    ha.pasa(100)
+    fuga(ha)
+    valvula(ha, "falla", fuga=True)
+    trabada(ha)
+    assert [m.startswith("Fuga") for m in ha.mensajes] == [False, True, False], ha.mensajes
+
+
+def test_con_bloqueo_por_fuga_la_falla_cuenta_como_no_cerro():           # R2
+    ha = casa()
+    valvula(ha, "falla")
+    trabada(ha)                                                          # «no abrió»
+    ha.pasa(2)
+    valvula(ha, "falla", fuga=True, por="ninguno")
+    trabada(ha)                                                          # con fuga puesta es otra hora
+    assert len(ha.mensajes) == 2, ha.mensajes

@@ -2,6 +2,7 @@
 MCP4728 y del ADS1115, lectura de pinctrl, MQTT mínimo, conversiones de nivel y del divisor, y los
 veredictos de las tres pruebas (salidas, rearme, fase2) con un nodo bueno y con nodos que fallan.
 No toca el banco."""
+import re
 import json
 import pathlib
 import sys
@@ -492,6 +493,47 @@ class _PinesFP:
         return {pa.PIN_IN1: in1, pa.PIN_IN2: 0, pa.PIN_RELE: 0}
 
 
+# Lo que el nodo real rechaza (components/ordenes, configuracion.c, FR-ORD-05): ningún nodo de mentira lo acepta.
+_CFG_C = (pathlib.Path(__file__).resolve().parents[2] / "components/configuracion/configuracion.c").read_text()
+_PARAMS = {n: (tipo, float(lo), float(hi)) for n, tipo, lo, hi in re.findall(
+    r'\{ "(\w+)",\s+CFG_(\w+),\s*[\d.]+,\s*([\d.]+),\s*([\d.]+) \}', _CFG_C)}
+_ACCIONES = {"valvula/set": ("cerrar", "abrir", "ejercicio", "posponer_ejercicio"), "medidor/set": ("rearmar_consumo",),
+             "bomba/set": ("cortar", "permitir", "rearmar")}
+RECHAZADAS = []
+
+
+def rechazo_nodo(nodo, topic, payload):
+    """True si el nodo real no la ejecutaría; queda anotada en RECHAZADAS."""
+    sub, d = "/".join(topic.split("/")[-2:]), json.loads(payload)
+    motivo, limitada = None, False
+    if sub == "config/set":
+        tipo, lo, hi = _PARAMS.get(d.get("param"), (None, 0, 0))
+        v = d.get("v")
+        if set(d) != {"param", "v"} or isinstance(v, str):
+            motivo = "payload"
+        elif tipo is None:
+            motivo = "desconocido"
+        elif isinstance(v, bool) != (tipo == "BOOL") or (tipo == "ENTERO" and v != int(v)):
+            motivo = "tipo"
+        elif not lo <= v <= hi:
+            motivo = "rango"
+        limitada = True
+    elif sub in _ACCIONES:
+        if d.get("accion") not in _ACCIONES[sub] or set(d) - {"accion", "motivo"}:
+            motivo = "accion"
+        limitada = d.get("accion") in ("abrir", "ejercicio", "rearmar", "permitir", "rearmar_consumo")
+    else:
+        motivo = "tópico"
+    if not motivo and limitada:
+        if nodo.reloj.ahora - getattr(nodo, "t_admitida", -1e9) < 10:
+            motivo = "ocupado"
+        else:
+            nodo.t_admitida = nodo.reloj.ahora
+    if motivo:
+        RECHAZADAS.append((sub, payload, motivo))
+    return motivo is not None
+
+
 class _MqttFP:
     """Nodo falso detrás del broker: la batería y las sondas salen de lo que la Pi puso en los canales B y D del DAC.
     `mano_s` = cuándo saca el operador el cable de IO6, contado desde LISTO. `cable_d` False = el cable de D no hace contacto;
@@ -555,9 +597,11 @@ class _MqttFP:
                     self._pub(sub, obj, sub != "evento")
 
     def publicar(self, topic, payload):
+        if rechazo_nodo(self, topic, payload):
+            return
         d = json.loads(payload)
         if topic.endswith("config/set"):
-            self.config[d["param"]] = bool(d["v"])
+            self.config[d["param"]] = d["v"]
             self.t_config.append((self.reloj.ahora, d["v"]))
             self._pub("config/state", dict(self.config), True)
 
@@ -619,6 +663,21 @@ _mq = _MqttFP(Reloj())
 _mq._pub("status", {"estado": "online", "fw": "1.2.3"}, True)
 pa.anotar_firmware(types.SimpleNamespace(mqtt=_mq, base=_mq.base, nota=_notas.append))
 check("1.2.3" in _notas[-1], f"no anotó la versión del status: {_notas}")
+
+# vbat_leida: antes de pedir manos, el nodo lee la batería que el banco pone (con un desfase de cable flojo, no pasa)
+for _lee, _pasa in ((12.81, True), (16.01, False), (12.4, False)):
+    _rel = Reloj()
+    _mq = _MqttFP(_rel)
+    _viejo, pa.time = pa.time, types.SimpleNamespace(monotonic=_rel.monotonic, sleep=_rel.sleep)
+    try:
+        _mq.bombear = lambda espera=0.0, _r=_rel, _m=_mq, _v=_lee: (_r.sleep(espera or 0.5), _m._pub("bateria", {"v": _v}, True))
+        _b = pa.Banco(types.SimpleNamespace(base=_mq.base, vbat_dac="B", vbat_v=12.8, dac_addr=pa.MCP4728_DIR,
+                                            i2c="/dev/i2c-1"), None, _BusFP(), _mq)
+        _b.bus.reloj = _rel
+        _t, _f = pa.prueba_vbat_leida(_b)
+    finally:
+        pa.time = _viejo
+    check(_t is True and (_f == []) is _pasa, f"vbat_leida con {_lee} V: {_t} {_f}")
 
 for _c in ("bateria", "sondas"):
     (_r, _f), _m, _bus, _out = _correr_fp(_c)
@@ -687,6 +746,8 @@ class _MqttPal(_MqttFP):
 
     def publicar(self, topic, payload):
         if topic.endswith("valvula/set"):
+            if rechazo_nodo(self, topic, payload):
+                return
             self.ordenes.append((self.reloj.ahora, payload))
             self.in1 = 1
             return
@@ -898,6 +959,57 @@ except BlockingIOError as e:
     check(False, f"bombear(0) sin datos lanzó BlockingIOError: {e}")
 _a.close()
 _b.close()
+
+# Dos conexiones a la vez (retenidos_ahora en TC-PUB-A7 y consumo_despues, 27-dic): como mosquitto, este broker de mentira
+# echa al cliente anterior si llega otro con su mismo client_id
+import threading as _th
+
+
+def _broker_que_echa(servidor, clientes):
+    def atender(s):
+        buf = b""
+        while True:
+            try:
+                d = s.recv(4096)
+            except OSError:
+                return
+            if not d:
+                return
+            pq, buf = pa.mqtt_paquetes(buf + d)
+            for tipo, _flags, cuerpo in pq:
+                if tipo == 1:                                             # CONNECT: protocolo (10 bytes) y client_id
+                    cid = cuerpo[12:12 + int.from_bytes(cuerpo[10:12], "big")]
+                    if cid in clientes:
+                        clientes[cid].shutdown(_sk.SHUT_RDWR)
+                    clientes[cid] = s
+                    s.sendall(b"\x20\x02\x00\x00")
+                elif tipo == 8:                                           # SUBSCRIBE
+                    s.sendall(b"\x90\x03" + cuerpo[:2] + b"\x00" + pa.mqtt_publish("s/z/n/status", '{"v":1}', True))
+    while True:
+        try:
+            s, _ = servidor.accept()
+        except OSError:
+            return
+        _th.Thread(target=atender, args=(s,), daemon=True).start()
+
+
+_srv = _sk.create_server(("127.0.0.1", 0))
+_th.Thread(target=_broker_que_echa, args=(_srv, {}), daemon=True).start()
+_conectar = pa.socket.create_connection
+pa.socket.create_connection = lambda dir, timeout=None: _conectar(_srv.getsockname(), timeout)
+try:
+    _principal = pa.MQTT("broker")
+    _principal.suscribir("s/z/n/#")
+    _b2 = types.SimpleNamespace(a=types.SimpleNamespace(broker="broker"), base="s/z/n")
+    check(pa.retenidos_ahora(_b2, 0.3) == {"status": {"v": 1}}, "retenidos_ahora no trajo el retenido")
+    for _ in range(3):
+        _principal.bombear(0.2)
+    _principal.cerrar()
+except (ConnectionError, OSError) as e:
+    check(False, f"la segunda conexión tumbó la principal: {e}")
+finally:
+    pa.socket.create_connection = _conectar
+    _srv.close()
 
 # vbat_fija: pone el canal B de la batería de prueba y lo DEJA puesto; el reposo de las demás pruebas sí lo pone en 0 V
 class _BusVF(_BusFP):
@@ -1150,8 +1262,9 @@ check(_r is None and "no responde" in _f[0], f"sin bus: no se pudo medir: {_f}")
 class _NodoCon:
     base = "s/z/agua-x"
 
-    def __init__(self, reloj, sin_filtro=False, no_corta=False, olvida=False, sin_a38=False, abre=False, solo_persona=False):
+    def __init__(self, reloj, sin_filtro=False, no_corta=False, olvida=False, sin_a38=False, abre=False, solo_persona=False, sin_rearme=False):
         self.reloj, self.msgs, self.pend = reloj, [], []
+        self.flot, self.bomba, self.sin_rearme = False, "flotador", sin_rearme      # bomba: None = permitida, o el motivo del corte
         self.sin_filtro, self.no_corta, self.olvida, self.sin_a38, self.abre, self.solo = sin_filtro, no_corta, olvida, sin_a38, abre, solo_persona
         self.cfg = {"casa_cerrada": 1, "cisterna_gal_por_cm": 0, "consumo_corte_gal": 50}
         self.bloqueo, self.estado, self.v_a, self.hist, self.ref, self.nacido = False, "desconocida", 0.0, [], None, reloj.ahora - 500
@@ -1165,7 +1278,7 @@ class _NodoCon:
         if not self.sin_a38:
             v["bloqueo_consumo"] = self.bloqueo
         self._pub("valvula/state", v)
-        self._pub("bomba/state", {"motivo": "consumo" if self.bloqueo else "orden"})
+        self._pub("bomba/state", {"permiso": "cortada" if self.bomba else "permitida", "motivo": self.bomba})
         self._pub("config/state", dict(self.cfg, corte_consumo="activo" if self.cfg["cisterna_gal_por_cm"] else "sin_factor"))
         self._pub("nivel", {"valido": self.v_a > 0.5})
         self._pub("status", {"uptime_s": int(self.reloj.ahora - self.nacido)})
@@ -1181,15 +1294,21 @@ class _NodoCon:
             self.ref = med if self.ref is None else self.ref
             if self.ref - med > 0.05 and not self.no_corta and not self.bloqueo:
                 self.bloqueo, self.estado = True, "cerrada"
+                self.bomba = self.bomba or "consumo"                  # B18: si ya estaba cortada, conserva el motivo
                 self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
         else:
             self.ref = None
         self.estado_todo()
 
     def publicar(self, topic, payload):
+        if rechazo_nodo(self, topic, payload):
+            return
         sub, j = topic[len(self.base) + 1:], json.loads(payload)
         if sub == "config/set":
             self.cfg[j["param"]] = j["v"]
+        elif sub == "bomba/set":
+            if self.flot and not self.bloqueo and not self.sin_rearme:
+                self.bomba = None
         elif sub == "medidor/set" and not self.solo:
             self.bloqueo, self.ref = False, None                  # como el nodo: la cuenta vuelve a cero
         elif sub == "valvula/set" and (self.abre or not self.bloqueo):
@@ -1208,6 +1327,19 @@ class _NodoCon:
             self.bloqueo = True
             self._pub("evento", {"tipo": "consumo_anormal", "motivo": "corte"}, False)
         self.estado_todo()
+
+
+class _PinesCon:
+    def __init__(self, nodo):
+        self.nodo = nodo
+
+    def flotador(self, con_agua):
+        self.nodo.flot = con_agua
+        if not con_agua:
+            self.nodo.bomba = self.nodo.bomba or "flotador"
+
+    def reposo(self):
+        self.flotador(False)
 
 
 class _BusCon:
@@ -1230,7 +1362,7 @@ def _correr_con(**kw):
     try:
         n = _NodoCon(rel, **kw)
         a = types.SimpleNamespace(base=n.base, dac_addr=pa.MCP4728_DIR, i2c="x", broker="x", canal_dac="A", canal_vref="C", vref_v=3.2)
-        b = pa.Banco(a, None, _BusCon(n), n)
+        b = pa.Banco(a, _PinesCon(n), _BusCon(n), n)
         r1 = pa.prueba_consumo_nivel(b)
         r2 = None
         if r1 == (True, []):
@@ -1244,6 +1376,11 @@ def _correr_con(**kw):
 _r1, _r2, _n = _correr_con()
 check(_r1 == (True, []) and _r2 == (True, []), f"consumo bueno: {_r1} {_r2}")
 check(not _n.bloqueo and _n.cfg["cisterna_gal_por_cm"] == 0 and _n.cfg["consumo_corte_gal"] == 50, f"consumo: no quedó de fábrica {_n.cfg}")
+check(_n.flot, "consumo: el flotador debía seguir «con agua» hasta el reposo final del programa")
+_r1, _, _n = _correr_con(sin_rearme=True)
+check(_r1[0] is None and "no quedó permitida" in _r1[1][0] and not _n.flot, f"consumo con la bomba sin rearmar: {_r1}")
+_r1, _, _n = _correr_con(no_corta=True)
+check(not _n.flot, "consumo que falla: el flotador debía quedar en reposo")
 for _kw, _que in (({"sin_filtro": True}, "un solo valor"), ({"no_corta": True}, "sin corte")):
     _r1, _, _n = _correr_con(**_kw)
     check(_r1[0] is True and _r1[1] and _que in _r1[1][0], f"consumo {_kw}: {_r1}")
@@ -1318,6 +1455,9 @@ for _extra in ("ssh pi ls", "scp a b", "curl x", "mosquitto_pub -t a", "esptool 
 for _modo in ("poner", "quitar"):
     _r = subprocess.run(["/bin/bash", _CINTA, _modo], input="\n\n", capture_output=True, text=True, timeout=20, env={"PATH": "/nada"})
     check(_r.returncode == 0 and _r.stderr == "", f"cinta {_modo} sin PATH: {_r.returncode} {_r.stderr!r}")
+
+check(_PARAMS.get("casa_cerrada", ("",))[0] == "BOOL" and "consumo_corte_gal" in _PARAMS, f"no leyó la tabla de configuracion.c: {len(_PARAMS)}")
+check(not RECHAZADAS, f"órdenes que el nodo real rechazaría: {RECHAZADAS[:6]}")
 
 if fallos:
     print("FALLA test_protoboard_agua:")

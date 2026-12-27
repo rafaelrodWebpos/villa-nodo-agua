@@ -1,0 +1,15 @@
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === consumo_nivel ===
+[   68.9 s] orden config/set {"param": "casa_cerrada", "v": true}
+[   80.9 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 10}
+[   92.9 s] orden config/set {"param": "consumo_corte_gal", "v": 20}
+[   94.1 s] nivel 60 % asentándose 150 s
+........................................................[  374.2 s] la bajada corta no cortó; ahora baja y se queda
+......[  404.4 s] cortó a los 30 s
+........[  455.5 s] orden medidor/set {"accion": "rearmar_consumo"}
+[  456.5 s] rearme de limpieza: hecho
+[  467.6 s] orden config/set {"param": "consumo_corte_gal", "v": 50}
+[  479.7 s] orden config/set {"param": "cisterna_gal_por_cm", "v": 0}
+[  480.7 s] === resultado ===
+[  480.7 s] consumo_nivel: FALLA
+[  480.7 s]   - bomba/state no dice motivo consumo: {'permiso': 'cortada', 'motivo': 'flotador', 'intentos_24h': 0, 'calibrada': False}

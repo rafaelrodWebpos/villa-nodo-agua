@@ -1,0 +1,18 @@
+{
+ "id": "TC-PUB-A7",
+ "hora": "2026-12-27T10:05:49-04:00",
+ "resultado": "NO SE PUDO MEDIR",
+ "motivo": "«scripts/bench/protoboard.sh pub_a7» terminó con código 2",
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "3676694e8fa4448b45223208be3c1b5b2d2306dd",
+ "piezas": [
+  "ES32-A",
+  "Azul-1",
+  "MCP4728",
+  "Protoboard"
+ ],
+ "banco_restaurado": false,
+ "repeticion_pedida": null,
+ "registro": "20261227T095358-2627236_TC-PUB-A7.log"
+}
