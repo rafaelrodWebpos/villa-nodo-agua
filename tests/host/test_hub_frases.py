@@ -510,6 +510,36 @@ class NoticiaPendiente(unittest.TestCase):
         self.assertEqual([o for _, o in b.salidas if o.get("aviso") and not o["callada"]], [])
 
 
+class EsperaDeLaBuenaNoticia(unittest.TestCase):
+    """HUB_LECTURA_BUENA_S tiene que llegar hasta `evaluar`; y la 11, como el `aviso`, solo sale con todo visto."""
+    VIS = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False})
+
+    def pasa(self, banco, segundos):
+        for _ in range(segundos // 60):
+            banco.llega("nivel", {"valido": True})
+            banco.pasan(60)
+
+    def test_la_espera_del_entorno_llega_a_evaluar(self):
+        for espera, minutos, sale in ((60, 3, True), (3600, 30, False)):
+            with self.subTest(espera=espera):
+                b = Banco()
+                b.hub.espera_buena = espera
+                b.arrancado(CERRADA, CERRADA_SONDAS, self.VIS, *DOS_SIN)
+                b.pasan(30)                                      # el cierre ya sonó con la 1
+                for n in (1, 2):
+                    b.llega(f"fuga/{n}", {"estado": "seca"})
+                self.pasa(b, minutos * 60)
+                self.assertEqual(any(o["id"] == 11 and not o["callada"] for _, o in b.salidas), sale)
+
+    def test_la_11_no_suena_si_falta_un_tema(self):
+        datos = {**dict(SECO), "visibilidad": self.VIS[1], "valvula/state": CERRADA_SONDAS[1]}
+        del datos["fuga/3"]
+        vieja = {"id": 11, "episodio": 5, "callada": True, "cierre_sonado": True, "avisadas": {"1": [1_800_000_000_000]}}
+        b = Banco().arrancado(*datos.items(), ("hub/frase", vieja))
+        self.pasa(b, 1800)
+        self.assertEqual([o for _, o in b.salidas if o["id"] == 11 and not o["callada"]], [])
+
+
 class Textos(unittest.TestCase):
     """B4: un avisos_texto.yaml viejo tumba el hub al arrancar, con un mensaje claro, no diez minutos después."""
     def test_falta_una_frase_o_la_buena_noticia(self):

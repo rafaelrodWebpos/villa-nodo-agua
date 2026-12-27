@@ -1937,5 +1937,41 @@ class Revision276(unittest.TestCase):
         self.assertEqual(vistos[True], (t + fv.LECTURA_S) * 1000)
 
 
+    def test_la_10_tambien_tiene_limite(self):
+        causa = estado(*self.ABIERTA[:1], valv("cerrada", "sondas"), ParpadeoLento.VIS, *self.DOS)
+        muda = estado(CERRADA, valv("cerrada", "sondas"), ("visibilidad", {"vref": "sin_dato", "lector": "sin_dato", "ciego": False}), *self.BIEN)
+        oido = self.oye((causa, 30), *[(muda, 120), (causa, 30)] * 5)
+        self.assertEqual([i for i, *_ in oido].count(10), 1, oido)
+
+    def test_la_buena_noticia_limpia_la_sonda_floja(self):
+        una = estado(*self.ABIERTA, sonda(2, "abierta"), sonda(7, "seca"))
+        oido = self.oye((una, 30), (estado(*self.ABIERTA, *self.BIEN), 700), (una, 30))
+        self.assertEqual([i for i, *_ in oido], [2, "bien", 2], oido)
+
+    def test_cada_falla_de_sondas_que_sono_tiene_su_buena_noticia(self):
+        casa_abierta = ("config/state", {"casa_cerrada": False})
+        lector = ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": True})
+        una = (sonda(2, "abierta"), sonda(7, "seca"))
+        casos = {2: estado(*self.ABIERTA, *una), 13: estado(CERRADA, valv("cerrada", "sondas"), ParpadeoLento.VIS, *una),
+                 5: estado(CERRADA, valv("cerrada", "sondas"), lector, *self.BIEN),
+                 6: estado(casa_abierta, valv("abierta", "ninguno"), ("visibilidad", {"vref": "ok", "lector": "falla", "ciego": False}), *self.BIEN)}
+        for fila, falla in casos.items():
+            with self.subTest(fila=fila):
+                oido = self.oye((falla, 30), (estado(*self.ABIERTA, *self.BIEN), 700))
+                self.assertEqual([i for i, *_ in oido], [fila, "bien"], oido)
+
+    def test_la_11_no_se_repite_si_el_telefono_no_oyo_otra_cosa(self):
+        ms = 10_000_000
+        self.assertFalse(fv._toca_la_11({"avisadas": {"11": [ms - 3_700_000]}}, ms))
+        self.assertTrue(fv._toca_la_11({"avisadas": {"11": [ms - 3_700_000], "2:3": [ms - 60_000]}}, ms))
+
+    def test_el_agua_otra_vez_abierta_es_noticia_si_lo_ultimo_fue_cerrada(self):
+        for fila, campo in ((3, "vref"), (5, "lector")):
+            with self.subTest(fila=fila):
+                vis = ("visibilidad", {"vref": "ok", "lector": "ok", "ciego": False, campo: "falla"})
+                abierta, cerrada = [estado(CERRADA, valv(v, por), vis, *self.BIEN) for v, por in (("abierta", "ninguno"), ("cerrada", "orden"))]
+                oido = self.oye((abierta, 30), (cerrada, 30), (abierta, 30))
+                self.assertEqual([(i, a) for i, _, a in oido], [(fila, True), (fila, False), (fila, True)])
+
 if __name__ == "__main__":
     unittest.main()
