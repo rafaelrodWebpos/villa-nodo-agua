@@ -3,6 +3,7 @@ palabra por palabra como los aprobó el propietario. Sin HA real: un HA pequeño
 los sensores del paquete con un reloj de 1 s. El teléfono es de la casa (field)."""
 import ast
 import pathlib
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -34,6 +35,20 @@ NO_ABRI_CASA = ("No abrí el agua: está cerrada por consumo anormal y solo se p
                 "del botón.")
 SIN_MODO = "El nodo del agua no sabe si la casa está cerrada: el cierre automático por consumo puede no actuar."
 SIN_FACTOR = "El corte de agua por consumo solo avisa: falta medir la cisterna."
+# textos 12 a 15
+SIN_RESPUESTA = ("El agua se cerró por consumo anormal, pero el nodo del agua no responde: no sé si sigue cerrada. Revise en la "
+                 "casa.")
+NO_ABRI_SIN = ("No abrí el agua: hay un corte por consumo anormal. La válvula no confirma que está cerrada: puede estar ABIERTA. "
+               "Mire la válvula.")
+REARMADO = "Hubo un corte de agua por consumo anormal: 76.4 gal en 120 min (3:10 p. m.). Ya está rearmado."
+CONFIRMADA = "La válvula ya confirmó: el agua está cerrada."
+SIN_GAL_ABIERTA = ("Consumo anormal (no sé a qué hora). Mandé cerrar el agua, pero la válvula no confirma: puede estar ABIERTA. "
+                   "Mire la válvula.")
+SIN_GAL_CERRE = "Cerré el agua por consumo anormal con la casa cerrada (no sé a qué hora)." + BOMBA
+
+
+class Fallo(Exception):
+    """El envío que falla: corta la secuencia, como en HA."""
 
 
 class Estado:
@@ -65,7 +80,9 @@ class Ha:
             for k in PAQ[dom]:
                 self.e[f"{dom}.{k}"] = Estado(ini, self.t)
         self.env = _env_ha()
-        self.env.filters.update(bool=lambda x: str(x).lower() in ("true", "on", "1"), as_timestamp=float)
+        self.env.filters.update(bool=lambda x: str(x).lower() in ("true", "on", "1"), as_timestamp=float,
+                                select=lambda xs, _t, pat: [x for x in xs if re.search(pat, x)])
+        self.falla, self.demora = 0, 0
         self.env.globals.update(is_state=lambda eid, v: self.e(eid) == v)
         self.compiladas = {}                             # compilar cada vez hace lentas las pruebas de varios días
 
@@ -102,6 +119,18 @@ class Ha:
                 assert a["continue_on_timeout"]
                 while self.t < fin and not self.cumple(a["wait_template"], ctx):
                     yield
+            elif a["action"] == "script.agua_aviso":
+                datos = {k: self.r(v, ctx) for k, v in a["data"].items()}
+                fin = self.t + self.demora
+                while self.t < fin:
+                    yield
+                if self.falla:
+                    self.falla -= 1
+                    raise Fallo
+                self.mensajes.append(" ".join(str(datos["mensaje"]).split()))
+            elif a["action"].startswith("script."):
+                datos = {k: self.r(v, ctx) for k, v in (a.get("data") or {}).items()}
+                yield from self.corre(PAQ["script"][a["action"].split(".")[1]]["sequence"], datos)   # la llamada espera
             else:
                 self.accion(a, ctx)
         return True
@@ -110,24 +139,27 @@ class Ha:
         datos = {k: self.r(v, ctx) for k, v in (a.get("data") or {}).items()}
         eid = self.r((a.get("target") or {}).get("entity_id"), ctx)
         dom, nombre = a["action"].split(".")
-        if a["action"] == "script.agua_aviso":
-            self.mensajes.append(" ".join(str(datos["mensaje"]).split()))
-        elif dom == "script":
-            self.arranca(PAQ["script"][nombre]["sequence"], datos)
-        elif a["action"] != "homeassistant.save_persistent_states":
+        if a["action"] != "homeassistant.save_persistent_states":
             assert eid in self.e, eid
             valor = {"turn_on": "on", "turn_off": "off"}.get(nombre) or str(datos["value"])
             assert len(valor) <= 255
             self.e[eid].state = valor
 
+    def avanza(self, g):
+        """True si la secuencia sigue esperando."""
+        try:
+            return next(g, "fin") != "fin"
+        except Fallo:
+            return False
+
     def arranca(self, acciones, ctx):
         g = self.corre(acciones, dict(ctx))
-        if next(g, "fin") != "fin":
+        if self.avanza(g):
             self.esperando.append(g)
 
     def sigue(self):
         for g in list(self.esperando):
-            if next(g, "fin") == "fin":
+            if not self.avanza(g):
                 self.esperando.remove(g)
 
     def auto(self, id_):
@@ -175,6 +207,8 @@ class Ha:
         self.esperando = []
         for st in self.e.values():
             st.last_changed = self.t
+        assert self.auto("agua_consumo_al_arrancar")["triggers"] == [{"trigger": "homeassistant", "event": "start"}]
+        self.lanza("agua_consumo_al_arrancar", Disparo())
 
 
 def valvula(ha, estado="cerrada", bloqueo=True, persona=False):
@@ -326,7 +360,6 @@ def test_un_recordatorio_al_dia_mientras_siga_el_bloqueo(persona, texto):
     corte(ha)
     ha.pasa(86399)
     assert ha.mensajes == [CERRE]
-    ha.reinicia()
     ha.pasa(61)
     assert ha.mensajes == [CERRE, texto]
     ha.pasa(86400)
@@ -367,8 +400,9 @@ def test_solo_aviso_dice_por_que_y_una_vez_por_hora(estado, razon):
     ha.llega("evento", ev)
     assert ha.mensajes == [SOLO.format(razon)]
     ha.pasa(3600)
-    ha.llega("evento", ev)
-    assert len([m for m in ha.mensajes if m == SOLO.format(razon)]) == 2
+    ha.llega("evento", {**ev, "ts": T0 + 3600})
+    assert ha.mensajes[-1] == SOLO.format(razon).replace("3:10", "4:10")
+    assert len([m for m in ha.mensajes if m.startswith("Consumo anormal")]) == 2
 
 
 def test_solo_aviso_sin_razon_conocida():
@@ -392,6 +426,10 @@ def test_cambio_de_ajuste(motivo, antes, v, factor, fin):
     ev = {"tipo": "corte_config", "motivo": motivo, "antes": antes, "v": v, "ts": T0}
     ha.llega("evento", ev)
     ha.llega("evento", ev)
+    if motivo != "galones_por_pulso":
+        config(ha, **{{"consumo_corte_gal": "gal", "consumo_corte_ventana_min": "ventana",
+                       "cisterna_gal_por_cm": "factor"}[motivo]: v})
+    ha.pasa(1)
     assert ha.mensajes == [f"Cambió un ajuste del corte de agua: {nombres[motivo]} pasó de {antes} a {v} (3:10 p. m.). {fin}"]
 
 
@@ -399,6 +437,7 @@ def test_dos_cambios_seguidos_salen_los_dos():
     ha = casa()
     for v in (60, 70):
         ha.llega("evento", {"tipo": "corte_config", "motivo": "consumo_corte_gal", "antes": 50, "v": v, "ts": T0})
+    ha.pasa(30)
     assert len(ha.mensajes) == 2
 
 
@@ -452,3 +491,268 @@ def test_otro_nodo_no_es_el_del_agua():
     ha.llega("valvula/state", {"estado": "cerrada", "bloqueo_consumo": True}, nodo="sitio1/zona1/clima-a1b2c3/")
     ha.pasa(120)
     assert ha.mensajes == []
+
+
+# ------------------------------------------------------------------ «cerrada» solo con la confirmación (H1)
+@pytest.mark.parametrize("estado", ["falla", "abierta", "cerrando"])
+def test_el_recordatorio_no_dice_cerrada_si_la_valvula_no_confirma(estado):
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    valvula(ha, estado)                                     # falla, o alguien la abrió con la palanca
+    ha.pasa(86460)
+    assert ha.mensajes == [CERRE, SIN_GAL_ABIERTA]
+
+
+def test_el_recordatorio_con_el_nodo_desconectado():
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    ha.llega("status", {"estado": "offline"})
+    ha.pasa(86460)
+    assert ha.mensajes == [CERRE, SIN_RESPUESTA]
+
+
+@pytest.mark.parametrize("estado,conectado", [("falla", "online"), ("abierta", "online"), ("cerrada", "offline")])
+def test_el_rechazo_no_dice_cerrada_sin_confirmacion(estado, conectado):
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    valvula(ha, estado)
+    ha.llega("status", {"estado": conectado})
+    ev = {"tipo": "orden_rechazada", "orden": "valvula/set", "motivo": "consumo", "ts": T0}
+    ha.llega("evento", ev)
+    ha.llega("evento", ev)
+    assert ha.mensajes == [CERRE, NO_ABRI_SIN]
+
+
+def test_un_corte_nuevo_no_hereda_el_limite_de_los_rechazos():
+    ha = casa()
+    ev = {"tipo": "orden_rechazada", "orden": "valvula/set", "motivo": "consumo", "ts": T0}
+    valvula(ha)
+    corte(ha)
+    ha.llega("evento", ev)
+    valvula(ha, "abierta", False)
+    ha.pasa(120)
+    valvula(ha)
+    corte(ha, ts=T0 + 120)
+    ha.llega("evento", ev)
+    assert ha.mensajes.count(NO_ABRI) == 2
+
+
+# ------------------------------------------------------------------ rearmado, orden de llegada y envíos (H2, H3, H4)
+@pytest.mark.parametrize("estado", ["abierta", "cerrada"])
+def test_un_corte_de_la_cola_ya_rearmado_no_es_un_peligro_de_ahora(estado):
+    ha = casa()
+    valvula(ha, estado, False)                              # rearmado en la casa; cerrada puede ser por otra causa
+    corte(ha)
+    ha.pasa(45)
+    assert ha.mensajes == [REARMADO]
+    ha.pasa(2 * 86400)
+    assert ha.mensajes == [REARMADO]
+
+
+def test_el_evento_antes_que_el_estado_da_un_solo_aviso():
+    ha = casa()
+    valvula(ha, "cerrada", False)                           # ya estaba cerrada
+    corte(ha)
+    ha.pasa(2)
+    valvula(ha)
+    ha.pasa(300)
+    assert ha.mensajes == [CERRE]
+
+
+def test_un_envio_lento_no_da_dos():
+    ha = casa()
+    ha.demora = 20
+    ha.pasa(10)
+    valvula(ha)
+    ha.pasa(55)                                             # la revisión cae con el envío a medias
+    assert ha.mensajes == []
+    ha.pasa(400)
+    assert ha.mensajes == [SIN_GAL_CERRE]
+
+
+def test_un_envio_que_falla_no_pierde_el_aviso():
+    ha = casa()
+    valvula(ha)
+    ha.falla = 1
+    corte(ha)
+    assert ha.mensajes == []
+    ha.pasa(120)
+    assert ha.mensajes == [SIN_GAL_CERRE]
+
+
+def test_confirmacion_tardia_un_segundo_aviso():
+    ha = casa()
+    valvula(ha, "cerrando")
+    corte(ha)
+    ha.pasa(120)
+    valvula(ha)
+    ha.pasa(60)
+    assert ha.mensajes == [ABIERTA, CONFIRMADA]
+    ha.pasa(3600)
+    assert ha.mensajes == [ABIERTA, CONFIRMADA]
+
+
+def test_rearmado_antes_de_confirmar_no_dice_cerrada():
+    ha = casa()
+    valvula(ha, "falla")
+    corte(ha)
+    ha.pasa(120)
+    valvula(ha, "cerrada", False)
+    ha.pasa(600)
+    assert ha.mensajes == [ABIERTA]
+
+
+def test_rearme_y_corte_nuevo_con_ha_apagado():
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    ha.pasa(7200)                                           # HA apagado: el bloqueo se ve igual al volver
+    ha.reinicia()
+    valvula(ha)
+    ha.pasa(59)
+    assert ha.mensajes == [CERRE]
+    ha.pasa(61)
+    assert ha.mensajes == [CERRE, DIARIO]
+
+
+def test_reiniciar_ha_poco_despues_no_repite():
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    ha.pasa(600)
+    ha.reinicia()
+    ha.pasa(600)
+    assert ha.mensajes == [CERRE]
+
+
+# ------------------------------------------------------------------ lo demás de la revisión (H6)
+def test_el_mismo_evento_con_hora_no_se_repite_nunca():
+    ha = casa()
+    valvula(ha)
+    corte(ha)
+    ha.pasa(61)
+    corte(ha, ts=T0 + 30, gal=80)
+    ha.pasa(61)
+    corte(ha)                                               # reenvío del primero, detrás de otro
+    assert len(ha.mensajes) == 2
+
+
+def test_un_solo_aviso_viejo_sale_sin_motivo():
+    ha = casa()
+    config(ha, "sin_factor", factor=0)
+    ha.llega("evento", {"tipo": "consumo_anormal", "motivo": "solo_aviso", "gal": 60, "ventana_min": 120, "ts": T0 - 3600})
+    assert ha.mensajes == ["Consumo anormal: 60 gal en 120 min (2:10 p. m.). El agua NO se cerró."]
+
+
+def test_una_hora_futura_no_calla_los_avisos():
+    ha = casa()
+    for k in ("rechazo", "solo_otro"):
+        ha.e[f"input_number.agua_consumo_t_{k}"].state = str(T0 + 30 * 86400)
+    ha.e["input_number.agua_consumo_recordatorio_ts"].state = str(T0 + 30 * 86400)
+    ha.e["input_boolean.agua_consumo_corte_dado"].state = "on"
+    valvula(ha)
+    ha.llega("evento", {"tipo": "orden_rechazada", "orden": "valvula/set", "motivo": "consumo", "ts": T0})
+    ha.llega("evento", {"tipo": "consumo_anormal", "motivo": "solo_aviso", "gal": 60, "ventana_min": 120, "ts": T0})
+    ha.pasa(61)
+    assert len(ha.mensajes) == 3 and DIARIO in ha.mensajes
+
+
+def _ajuste(ha, motivo, antes, v=None):
+    ha.llega("evento", {"tipo": "corte_config", "motivo": motivo, "antes": antes, "ts": T0, **({} if v is None else {"v": v})})
+
+
+def test_ajuste_sin_valor_no_se_pierde():
+    ha = casa()
+    _ajuste(ha, "consumo_corte_gal", 50)
+    assert ha.mensajes == ["Cambió un ajuste del corte de agua: límite pasó de 50 a no sé (3:10 p. m.)."]
+
+
+def test_dos_ajustes_con_config_atrasada_usan_los_valores_nuevos():
+    ha = casa()
+    _ajuste(ha, "cisterna_gal_por_cm", 13.2, 20)
+    _ajuste(ha, "consumo_corte_gal", 50, 100)
+    assert ha.mensajes == []
+    ha.pasa(2)
+    config(ha, factor=20, gal=100)
+    assert len(ha.mensajes) == 2 and all(m.endswith("Ahora corta a partir de 140 gal en 120 min.") for m in ha.mensajes)
+
+
+def test_si_config_no_llega_no_se_dice_un_limite_viejo():
+    ha = casa()
+    _ajuste(ha, "consumo_corte_gal", 50, 100)
+    ha.pasa(20)
+    assert ha.mensajes == ["Cambió un ajuste del corte de agua: límite pasó de 50 a 100 (3:10 p. m.)."]
+
+
+def test_con_el_nivel_no_valido_el_limite_va_sin_margen():
+    ha = casa()
+    ha.llega("nivel", {"valido": False})
+    config(ha, gal=100)
+    _ajuste(ha, "consumo_corte_gal", 50, 100)
+    assert ha.mensajes[0].endswith("Ahora corta a partir de 100 gal en 120 min.")
+
+
+def test_corte_sin_galones_en_el_evento():
+    ha = casa()
+    valvula(ha)
+    ha.llega("evento", {"tipo": "consumo_anormal", "motivo": "corte", "ts": T0})
+    assert ha.mensajes == [CERRE.replace(": 76.4 gal en 120 min", "")]
+
+
+def test_un_nodo_que_se_cae_a_ratos_tambien_avisa_sin_modo():
+    ha = casa()
+    config(ha, "sin_modo", modo=False)
+    for _ in range(4):
+        ha.pasa(480)
+        ha.llega("status", {"estado": "offline"})
+        ha.pasa(60)
+        ha.llega("status", {"estado": "online"})
+    assert ha.mensajes == [SIN_MODO]
+
+
+# ------------------------------------------------------------------ cosas que un cambio podría quitar sin que se note
+def test_el_nivel_no_se_menciona_si_el_evento_se_perdio():
+    ha = casa()
+    ha.llega("nivel", {"valido": False})
+    valvula(ha)
+    ha.pasa(60)
+    assert ha.mensajes == [SIN_GAL_CERRE]
+
+
+def test_qos_modos_y_tipos():
+    disparos = [t for a in PAQ["automation"] for t in a["triggers"]] + [t for b in PAQ["template"] for t in b["triggers"]]
+    assert all(t["qos"] == 1 for t in disparos if t["trigger"] == "mqtt")
+    assert {a["id"]: a["mode"] for a in PAQ["automation"]} == {
+        "agua_consumo_evento": "parallel", "agua_consumo_revision": "single", "agua_consumo_fin": "queued",
+        "agua_consumo_al_arrancar": "single"}
+    ha = casa()
+    valvula(ha, "cerrada")
+    ha.llega("valvula/state", {"estado": "abierta", "bloqueo_consumo": "false"})
+    ha.llega("valvula/state", {"estado": 1, "bloqueo_consumo": False})
+    assert ha.e("binary_sensor.agua_consumo_bloqueo") == "on" and ha.e("binary_sensor.agua_consumo_cerrada") == "on"
+    ha.llega("nivel", {"valido": False})
+    ha.llega("nivel", {"valido": "no"})
+    assert ha.e("binary_sensor.agua_consumo_nivel_malo") == "on"
+
+
+def test_sin_evento_no_sale_antes_de_los_60_s():
+    ha = casa()
+    ha.pasa(10)
+    valvula(ha)
+    ha.pasa(50)                                             # revisión con 50 s de bloqueo
+    assert ha.mensajes == []
+    ha.pasa(60)
+    assert ha.mensajes == [SIN_GAL_CERRE]
+
+
+def test_la_revision_no_repite_un_aviso_que_esta_saliendo():
+    ha = casa()
+    ha.demora = 20
+    valvula(ha)                                             # bloqueo desde T0
+    ha.pasa(50)
+    corte(ha)                                               # sale del T0+50 al T0+70; la revisión cae en T0+60
+    ha.pasa(300)
+    assert ha.mensajes == [CERRE]

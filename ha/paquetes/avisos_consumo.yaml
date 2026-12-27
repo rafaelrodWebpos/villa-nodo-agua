@@ -1,12 +1,13 @@
 # Paquete de Home Assistant: avisos del corte de agua por consumo anormal (FSD §6.8, FR-VIG-13 y la parte de FR-VIG-14
 # que solo depende del nodo). Lee del nodo de agua: `evento` (consumo_anormal, corte_config, orden_rechazada),
 # `valvula/state`, `config/state`, `status` y `nivel`. No manda ninguna orden. Canal: script.agua_aviso.
-# Los textos los aprobó el propietario y están aquí una sola vez (script agua_consumo_texto y las variables de cada aviso);
-# tests/ha/test_avisos_consumo.py los compara palabra por palabra.
-# Antes de instalar: los recordatorios y el motivo del rechazo dicen «rearme el corte»; el panel tiene que tener esa orden
-# (tablero, H-120). FR-MED-18 (HA manda el modo de la casa) y el «no coincide» de FR-VIG-14 también son de H-120.
-# La revisión de cada minuto cubre lo que no da un cambio de estado: el evento perdido, los 10 min y el recordatorio
-# diario, también después de reiniciar HA. Un nodo de agua por casa.
+# Los textos 1 a 15 los aprobó el propietario (los 12 a 15 están juntos en el script agua_consumo_otros). tests/ha/test_avisos_consumo.py los compara palabra por palabra. Los textos de estos eventos en
+# ha/avisos_texto.yaml son otros (no los usa este paquete).
+# NO INSTALAR hasta tener (todo de H-120, tablero): la orden «rearmar el corte» en el panel, FR-MED-18 (HA manda el modo
+# de la casa) y el «no coincide» de FR-VIG-14. FR-VIG-11 y FR-VIG-12 (avisos del hub) todavía no existen.
+# «Cerrada» se dice solo si la válvula lo confirma y el nodo no está desconectado.
+# La revisión de cada minuto cubre lo que no da un cambio de estado: el evento perdido, la confirmación tardía, los
+# 10 min y el recordatorio diario, también después de reiniciar HA. Un nodo de agua por casa.
 
 automation:
   - id: agua_consumo_evento
@@ -33,29 +34,33 @@ automation:
         then:
           - variables:
               clave: "{{ p.get('ts', '-') }}/{{ p.get('gal') }}"
-          - condition: template          # reenvío de MQTT del mismo evento; un corte nuevo nunca se retiene
+              vistos: "{{ states('input_text.agua_consumo_corte_visto') }}"
+          # el mismo evento (reenvío de MQTT): con hora, nunca se repite; sin hora, no en 60 s. Un corte nuevo nunca se retiene
+          - condition: template
             value_template: >-
-              {{ states('input_text.agua_consumo_corte_visto') != clave | string
-                 or now().timestamp() - states('input_number.agua_consumo_corte_visto_ts') | float(0) > 60 }}
+              {{ ';' ~ clave ~ ';' not in ';' ~ vistos ~ ';'
+                 or p.get('ts') is not number and now().timestamp() - states('input_number.agua_consumo_corte_visto_ts') | float(0) > 60 }}
           - action: input_text.set_value
             target: {entity_id: input_text.agua_consumo_corte_visto}
-            data: {value: "{{ clave }}"}
+            data: {value: "{{ (vistos.split(';') | select('search', '/') | list + [clave])[-8:] | join(';') }}"}
           - action: input_number.set_value
             target: {entity_id: input_number.agua_consumo_corte_visto_ts}
             data: {value: "{{ now().timestamp() | int }}"}
-          - wait_template: "{{ is_state('binary_sensor.agua_consumo_cerrada', 'on') }}"
+          - wait_template: "{{ is_state('binary_sensor.agua_consumo_bloqueo', 'on') and is_state('binary_sensor.agua_consumo_cerrada', 'on') }}"
             timeout: 45
             continue_on_timeout: true
           - condition: template          # ya lo dijo la revisión (el evento llegó tarde)
             value_template: "{{ t | float(0) > states('input_number.agua_consumo_estado_ts') | float(0) }}"
           - action: script.agua_consumo_corte
-            data: {t: "{{ t }}", gal: "{{ p.get('gal') }}", ventana: "{{ p.get('ventana_min') }}"}
+            data: {t: "{{ t }}", gal: "{{ p.gal if p.get('gal') is number else '' }}", ventana: "{{ p.get('ventana_min', '') }}"}
       - if:
           - condition: template
             value_template: "{{ p.tipo == 'consumo_anormal' and p.get('motivo') == 'solo_aviso' }}"
         then:
           - variables:
-              porque: "{{ states('sensor.agua_consumo_corte_estado') }}"
+              # la razón se lee del estado de ahora: en un hecho viejo (de la cola) no se sabe
+              porque: >-
+                {{ states('sensor.agua_consumo_corte_estado') if now().timestamp() - t | float(0) <= 300 else '' }}
           - action: script.agua_consumo_por_hora
             data:
               clave: >-
@@ -75,16 +80,26 @@ automation:
         then:
           - variables:
               clave: "{{ p.get('motivo') }}={{ p.get('v') }}"
-          - condition: template
+              antes_visto: "{{ now().timestamp() - states('input_number.agua_consumo_ajuste_visto_ts') | float(0) }}"
+          - condition: template          # una hora en el futuro (reloj corregido) cuenta como vencida
             value_template: >-
-              {{ states('input_text.agua_consumo_ajuste_visto') != clave
-                 or now().timestamp() - states('input_number.agua_consumo_ajuste_visto_ts') | float(0) >= 3600 }}
+              {{ states('input_text.agua_consumo_ajuste_visto') != clave or antes_visto | float(0) >= 3600 or antes_visto | float(0) < -60 }}
           - action: input_text.set_value
             target: {entity_id: input_text.agua_consumo_ajuste_visto}
             data: {value: "{{ clave }}"}
           - action: input_number.set_value
             target: {entity_id: input_number.agua_consumo_ajuste_visto_ts}
             data: {value: "{{ now().timestamp() | int }}"}
+          # config/state puede llegar después del evento: se espera a que traiga el valor nuevo
+          - variables:
+              sensor: >-
+                {{ {'consumo_corte_gal': 'sensor.agua_consumo_corte_gal', 'consumo_corte_ventana_min': 'sensor.agua_consumo_ventana',
+                    'cisterna_gal_por_cm': 'sensor.agua_consumo_factor'}.get(p.get('motivo'), '') }}
+          - wait_template: "{{ sensor == '' or p.get('v') is not number or (states(sensor) | float(-1) - p.get('v')) | abs < 0.001 }}"
+            timeout: 20
+            continue_on_timeout: true
+          - variables:
+              al_dia: "{{ p.get('v') is number and (sensor == '' or (states(sensor) | float(-1) - p.get('v')) | abs < 0.001) }}"
           - action: script.agua_aviso
             data:
               hora: "{{ t | float(0) | timestamp_custom('%H:%M') }}"
@@ -92,16 +107,19 @@ automation:
                 {%- set nombre = {'consumo_corte_gal': 'límite', 'consumo_corte_ventana_min': 'ventana',
                                   'cisterna_gal_por_cm': 'galones por centímetro de la cisterna',
                                   'galones_por_pulso': 'galones por pulso del medidor'}.get(p.get('motivo'), p.get('motivo')) -%}
-                {#- el valor nuevo sale del evento: config/state puede llegar después -#}
-                {%- set corte = p.v if p.get('motivo') == 'consumo_corte_gal' else states('sensor.agua_consumo_corte_gal') | float(0) -%}
-                {%- set factor = p.v if p.get('motivo') == 'cisterna_gal_por_cm' else states('sensor.agua_consumo_factor') | float(0) -%}
-                {%- set ventana = p.v if p.get('motivo') == 'consumo_corte_ventana_min' else states('sensor.agua_consumo_ventana') | float(0) -%}
+                {%- set corte = states('sensor.agua_consumo_corte_gal') | float(0) -%}
+                {%- set factor = states('sensor.agua_consumo_factor') | float(0) -%}
+                {%- set ventana = states('sensor.agua_consumo_ventana') | float(0) -%}
+                {#- con el nivel no válido el nodo corta sin el margen de la cisterna -#}
+                {%- set margen = 0 if is_state('binary_sensor.agua_consumo_nivel_malo', 'on') else 2 * factor -%}
                 {%- set h = t | float(0) | timestamp_custom('%H') | int -%}
                 {%- set dia = '' if t | float(0) | timestamp_custom('%d/%m') == now().timestamp() | timestamp_custom('%d/%m') else (t | float(0) | timestamp_custom('%d/%m') ~ ', ') -%}
                 {%- set hora = dia ~ (h % 12 or 12) ~ ':' ~ (t | float(0) | timestamp_custom('%M')) ~ (' a. m.' if h < 12 else ' p. m.') -%}
-                Cambió un ajuste del corte de agua: {{ nombre }} pasó de {{ p.get('antes') }} a {{ p.get('v') }} ({{ hora }}).
-                {%- if factor | float(0) == 0 %} Por ahora solo avisa.
-                {%- elif corte | float(0) > 0 %} Ahora corta a partir de {{ '%g' | format((corte | float(0) + 2 * factor | float(0)) | round(1)) }} gal en {{ '%g' | format(ventana | float(0)) }} min.
+                Cambió un ajuste del corte de agua: {{ nombre }} pasó de {{ p.get('antes', 'no sé') }} a {{ p.get('v', 'no sé') }} ({{ hora }}).
+                {%- if p.get('motivo') == 'cisterna_gal_por_cm' and p.get('v') == 0 %} Por ahora solo avisa.
+                {%- elif not al_dia | bool %}
+                {%- elif factor == 0 %} Por ahora solo avisa.
+                {%- elif corte > 0 %} Ahora corta a partir de {{ '%g' | format((corte + margen) | round(1)) }} gal en {{ '%g' | format(ventana) }} min.
                 {%- endif -%}
       - if:
           - condition: template
@@ -110,16 +128,28 @@ automation:
         then:
           - variables:
               persona: "{{ is_state('binary_sensor.agua_consumo_solo_persona', 'on') }}"
-          - action: script.agua_consumo_por_hora
-            data:
-              clave: "{{ 'rechazo_persona' if persona | bool else 'rechazo' }}"
-              hora: "{{ t | float(0) | timestamp_custom('%H:%M') }}"
-              mensaje: >-
-                {%- if persona | bool -%}
-                  No abrí el agua: está cerrada por consumo anormal y solo se puede rearmar en la casa, con una pulsación larga del botón.
-                {%- else -%}
-                  No abrí el agua: está cerrada por consumo anormal. Primero rearme el corte, después abra y rearme la bomba, con 10 segundos entre una orden y la otra.
-                {%- endif -%}
+              confirmada: >-
+                {{ is_state('binary_sensor.agua_consumo_cerrada', 'on') and not is_state('binary_sensor.agua_consumo_conectado', 'off') }}
+          - if:
+              - condition: template
+                value_template: "{{ confirmada | bool }}"
+            then:
+              - action: script.agua_consumo_por_hora
+                data:
+                  clave: "{{ 'rechazo_persona' if persona | bool else 'rechazo' }}"
+                  hora: "{{ t | float(0) | timestamp_custom('%H:%M') }}"
+                  mensaje: >-
+                    {%- if persona | bool -%}
+                      No abrí el agua: está cerrada por consumo anormal y solo se puede rearmar en la casa, con una pulsación larga del botón.
+                    {%- else -%}
+                      No abrí el agua: está cerrada por consumo anormal. Primero rearme el corte, después abra y rearme la bomba, con 10 segundos entre una orden y la otra.
+                    {%- endif -%}
+          - if:
+              - condition: template
+                value_template: "{{ not confirmada | bool }}"
+            then:
+              - action: script.agua_consumo_otros
+                data: {frase: rechazo, clave: rechazo_sin_confirmar, hora: "{{ t | float(0) | timestamp_custom('%H:%M') }}"}
 
   - id: agua_consumo_revision
     alias: Nodo de agua — avisos del corte por consumo (revisión de cada minuto)
@@ -129,42 +159,77 @@ automation:
     actions:
       - variables:
           ahora: "{{ now().timestamp() }}"
-      # el evento se puede perder: 60 s con el bloqueo puesto (más que los 45 s del evento) y sin aviso
+          confirmada: >-
+            {{ is_state('binary_sensor.agua_consumo_cerrada', 'on') and not is_state('binary_sensor.agua_consumo_conectado', 'off') }}
+          puesto: >-
+            {{ is_state('binary_sensor.agua_consumo_bloqueo', 'on')
+               and now().timestamp() - states.binary_sensor.agua_consumo_bloqueo.last_changed | as_timestamp >= 60 }}
+      # el evento se puede perder: 60 s con el bloqueo puesto (más que los 45 s del evento) y sin aviso ni uno saliendo
       - if:
           - condition: template
             value_template: >-
-              {{ is_state('binary_sensor.agua_consumo_bloqueo', 'on') and is_state('input_boolean.agua_consumo_corte_dado', 'off')
-                 and ahora | float(0) - states.binary_sensor.agua_consumo_bloqueo.last_changed | as_timestamp >= 60 }}
+              {{ puesto | bool and is_state('input_boolean.agua_consumo_corte_dado', 'off')
+                 and ahora | float(0) - states('input_number.agua_consumo_enviando_ts') | float(0) >= 60 }}
         then:
           - action: input_number.set_value
             target: {entity_id: input_number.agua_consumo_estado_ts}
             data: {value: "{{ ahora | int(0) }}"}
           - action: script.agua_consumo_corte
             data: {t: 0, gal: "", ventana: ""}
+      # la válvula confirmó después de que se dijo que podía estar abierta
       - if:
           - condition: template
             value_template: >-
-              {{ is_state('binary_sensor.agua_consumo_bloqueo', 'on') and is_state('input_boolean.agua_consumo_corte_dado', 'on')
-                 and ahora | float(0) - states('input_number.agua_consumo_recordatorio_ts') | float(0) >= 86400 }}
+              {{ puesto | bool and confirmada | bool and is_state('input_boolean.agua_consumo_sin_confirmar', 'on') }}
+        then:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
+          - action: script.agua_consumo_otros
+            data: {frase: confirmada}
+      - if:
+          - condition: template
+            value_template: >-
+              {% set hace = ahora | float(0) - states('input_number.agua_consumo_recordatorio_ts') | float(0) %}
+              {{ puesto | bool and is_state('input_boolean.agua_consumo_corte_dado', 'on') and (hace >= 86400 or hace < -60) }}
         then:
           - action: input_number.set_value
             target: {entity_id: input_number.agua_consumo_recordatorio_ts}
             data: {value: "{{ ahora | int(0) }}"}
-          - action: script.agua_aviso
-            data:
-              mensaje: >-
-                {%- if is_state('binary_sensor.agua_consumo_solo_persona', 'on') -%}
-                  El agua sigue cerrada por consumo anormal. Ahora solo se puede rearmar en la casa, con una pulsación larga del botón.
-                {%- else -%}
-                  El agua sigue cerrada por consumo anormal. Si ya revisó y está todo bien, rearme el corte, abra el agua y rearme la bomba.
-                {%- endif -%}
+          - if:
+              - condition: template
+                value_template: "{{ is_state('binary_sensor.agua_consumo_conectado', 'off') }}"
+            then:
+              - action: script.agua_consumo_otros
+                data: {frase: sin_respuesta}
+          - if:
+              - condition: template
+                value_template: "{{ not is_state('binary_sensor.agua_consumo_conectado', 'off') }}"
+            then:
+              - action: script.agua_aviso
+                data:
+                  mensaje: >-
+                    {%- if not confirmada | bool -%}
+                      Consumo anormal (no sé a qué hora). Mandé cerrar el agua, pero la válvula no confirma: puede estar ABIERTA. Mire la válvula.
+                    {%- elif is_state('binary_sensor.agua_consumo_solo_persona', 'on') -%}
+                      El agua sigue cerrada por consumo anormal. Ahora solo se puede rearmar en la casa, con una pulsación larga del botón.
+                    {%- else -%}
+                      El agua sigue cerrada por consumo anormal. Si ya revisó y está todo bien, rearme el corte, abra el agua y rearme la bomba.
+                    {%- endif -%}
+      # minutos con el nodo conectado y sin el modo: se suman, para que un nodo que se cae a ratos también avise
+      - if:
+          - condition: template
+            value_template: >-
+              {{ is_state('binary_sensor.agua_consumo_sin_modo', 'on') and is_state('binary_sensor.agua_consumo_conectado', 'on') }}
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_sin_modo_min}
+            data: {value: "{{ [states('input_number.agua_consumo_sin_modo_min') | int(0) + 1, 100] | min }}"}
       - if:
           - condition: template
             value_template: >-
               {{ is_state('binary_sensor.agua_consumo_sin_modo', 'on') and is_state('binary_sensor.agua_consumo_conectado', 'on')
                  and is_state('input_boolean.agua_consumo_sin_modo_dado', 'off')
-                 and ahora | float(0) - states.binary_sensor.agua_consumo_sin_modo.last_changed | as_timestamp > 600
-                 and ahora | float(0) - states.binary_sensor.agua_consumo_conectado.last_changed | as_timestamp > 600 }}
+                 and states('input_number.agua_consumo_sin_modo_min') | int(0) > 10 }}
         then:
           - action: input_boolean.turn_on
             target: {entity_id: input_boolean.agua_consumo_sin_modo_dado}
@@ -194,7 +259,44 @@ automation:
     actions:
       - action: input_boolean.turn_off
         target: {entity_id: "input_boolean.agua_consumo_{{ trigger.id }}_dado"}
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id == 'corte' }}"
+        then:                            # un corte nuevo no hereda la hora de los avisos del anterior
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_t_rechazo}
+            data: {value: 0}
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_t_rechazo_persona}
+            data: {value: 0}
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_t_rechazo_sin_confirmar}
+            data: {value: 0}
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id == 'sin_modo' }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_sin_modo_min}
+            data: {value: 0}
       - action: homeassistant.save_persistent_states
+
+  # con HA apagado pudo haber un rearme y un corte nuevo sin evento: se vuelve a decir cómo está (no si se dijo hace poco)
+  - id: agua_consumo_al_arrancar
+    alias: Nodo de agua — corte por consumo (al arrancar HA)
+    mode: single
+    triggers:
+      - {trigger: homeassistant, event: start}
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ now().timestamp() - states('input_number.agua_consumo_recordatorio_ts') | float(0) >= 3600 }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_recordatorio_ts}
+            data: {value: 0}
 
 script:
   agua_consumo_corte:
@@ -207,35 +309,102 @@ script:
       ventana: {description: minutos de la ventana del evento}
     sequence:
       - variables:
-          cerrada: "{{ is_state('binary_sensor.agua_consumo_cerrada', 'on') }}"
+          # ya rearmado: el bloqueo no está y el nodo está ahí para saberlo (no es un peligro de ahora)
+          rearmado: >-
+            {{ is_state('binary_sensor.agua_consumo_bloqueo', 'off') and not is_state('binary_sensor.agua_consumo_conectado', 'off') }}
+          cerrada: >-
+            {{ is_state('binary_sensor.agua_consumo_cerrada', 'on') and not is_state('binary_sensor.agua_consumo_conectado', 'off') }}
           nivel_malo: "{{ t | float(0) > 0 and is_state('binary_sensor.agua_consumo_nivel_malo', 'on') }}"
-      - action: script.agua_aviso
-        data:
-          hora: "{{ t | float(0) | timestamp_custom('%H:%M') if t | float(0) > 0 else '' }}"
-          mensaje: >-
+          cuando: >-
             {%- set s = t | float(0) -%}
             {%- if s > 0 -%}
               {%- set h = s | timestamp_custom('%H') | int -%}
               {%- set dia = '' if s | timestamp_custom('%d/%m') == now().timestamp() | timestamp_custom('%d/%m') else (s | timestamp_custom('%d/%m') ~ ', ') -%}
-              {%- set hora = dia ~ (h % 12 or 12) ~ ':' ~ (s | timestamp_custom('%M')) ~ (' a. m.' if h < 12 else ' p. m.') -%}
+              {{ dia ~ (h % 12 or 12) ~ ':' ~ (s | timestamp_custom('%M')) ~ (' a. m.' if h < 12 else ' p. m.') }}
             {%- else -%}
-              {%- set hora = 'no sé a qué hora' -%}
+              no sé a qué hora
             {%- endif -%}
-            {%- if cerrada | bool -%}
-              Cerré el agua por consumo anormal{{ ': ' ~ gal ~ ' gal en ' ~ ventana ~ ' min' if gal | string else '' }} con la casa cerrada ({{ hora }}). La bomba quedó parada. Revise llaves, inodoros, riego y piscina.
-            {%- else -%}
-              Consumo anormal{{ ': ' ~ gal ~ ' gal en ' ~ ventana ~ ' min' if gal | string else '' }} ({{ hora }}). Mandé cerrar el agua, pero la válvula no confirma: puede estar ABIERTA. Mire la válvula.
-            {%- endif -%}
-            {{- ' El sensor de nivel no se leía: pudo ser un llenado de la cisterna.' if nivel_malo | bool else '' }}
+      # la marca va antes de enviar (la revisión no lo repite); «dado», después: si el envío falla, sale a los 60 s
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_consumo_enviando_ts}
+        data: {value: "{{ now().timestamp() | int }}"}
       - if:
           - condition: template
-            value_template: "{{ is_state('binary_sensor.agua_consumo_bloqueo', 'on') }}"
+            value_template: "{{ rearmado | bool }}"
         then:
+          - action: script.agua_consumo_otros
+            data:
+              frase: rearmado
+              gal: "{{ gal }}"
+              ventana: "{{ ventana }}"
+              cuando: "{{ cuando }}"
+              hora: "{{ t | float(0) | timestamp_custom('%H:%M') if t | float(0) > 0 else '' }}"
+      - if:
+          - condition: template
+            value_template: "{{ not rearmado | bool }}"
+        then:
+          - action: script.agua_aviso
+            data:
+              hora: "{{ t | float(0) | timestamp_custom('%H:%M') if t | float(0) > 0 else '' }}"
+              mensaje: >-
+                {%- set datos = ': ' ~ gal ~ ' gal en ' ~ ventana ~ ' min' if gal | string else '' -%}
+                {%- if cerrada | bool -%}
+                  Cerré el agua por consumo anormal{{ datos }} con la casa cerrada ({{ cuando }}). La bomba quedó parada. Revise llaves, inodoros, riego y piscina.
+                {%- else -%}
+                  Consumo anormal{{ datos }} ({{ cuando }}). Mandé cerrar el agua, pero la válvula no confirma: puede estar ABIERTA. Mire la válvula.
+                {%- endif -%}
+                {{- ' El sensor de nivel no se leía: pudo ser un llenado de la cisterna.' if nivel_malo | bool else '' }}
           - action: input_boolean.turn_on
             target: {entity_id: input_boolean.agua_consumo_corte_dado}
-      - action: input_number.set_value
-        target: {entity_id: input_number.agua_consumo_recordatorio_ts}
-        data: {value: "{{ now().timestamp() | int }}"}
+          - if:
+              - condition: template
+                value_template: "{{ not cerrada | bool }}"
+            then:
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.agua_consumo_sin_confirmar}
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_consumo_recordatorio_ts}
+            data: {value: "{{ now().timestamp() | int }}"}
+      - action: homeassistant.save_persistent_states
+
+  # Textos 12 a 15, todos aquí
+  agua_consumo_otros:
+    alias: Nodo de agua — otros avisos del corte (interno)
+    mode: queued
+    max: 50
+    fields:
+      frase: {description: "sin_respuesta, rechazo, rearmado o confirmada", required: true}
+      clave: {description: "si va, la frase sale como mucho una vez por hora"}
+      hora: {description: "HH:MM del hecho"}
+      cuando: {description: hora escrita del hecho}
+      gal: {description: galones}
+      ventana: {description: minutos}
+    sequence:
+      - variables:
+          hace: >-
+            {{ now().timestamp() - states('input_number.agua_consumo_t_' ~ clave) | float(0) if clave is defined else 3600 }}
+      - condition: template
+        value_template: "{{ hace | float(0) >= 3600 or hace | float(0) < -60 }}"
+      - if:
+          - condition: template
+            value_template: "{{ clave is defined }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: "input_number.agua_consumo_t_{{ clave }}"}
+            data: {value: "{{ now().timestamp() | int }}"}
+      - action: script.agua_aviso
+        data:
+          hora: "{{ hora | default('') }}"
+          mensaje: >-
+            {%- if frase == 'sin_respuesta' -%}
+              El agua se cerró por consumo anormal, pero el nodo del agua no responde: no sé si sigue cerrada. Revise en la casa.
+            {%- elif frase == 'rechazo' -%}
+              No abrí el agua: hay un corte por consumo anormal. La válvula no confirma que está cerrada: puede estar ABIERTA. Mire la válvula.
+            {%- elif frase == 'rearmado' -%}
+              Hubo un corte de agua por consumo anormal{{ ': ' ~ gal ~ ' gal en ' ~ ventana ~ ' min' if gal | default('') | string else '' }} ({{ cuando }}). Ya está rearmado.
+            {%- else -%}
+              La válvula ya confirmó: el agua está cerrada.
+            {%- endif -%}
       - action: homeassistant.save_persistent_states
 
   # cada frase, como mucho una vez por hora
@@ -248,8 +417,10 @@ script:
       mensaje: {description: texto del aviso, required: true}
       hora: {description: "HH:MM del hecho"}
     sequence:
+      - variables:
+          hace: "{{ now().timestamp() - states('input_number.agua_consumo_t_' ~ clave) | float(0) }}"
       - condition: template
-        value_template: "{{ now().timestamp() - states('input_number.agua_consumo_t_' ~ clave) | float(0) >= 3600 }}"
+        value_template: "{{ hace | float(0) >= 3600 or hace | float(0) < -60 }}"
       - action: input_number.set_value
         target: {entity_id: "input_number.agua_consumo_t_{{ clave }}"}
         data: {value: "{{ now().timestamp() | int }}"}
@@ -313,7 +484,11 @@ input_boolean:
   agua_consumo_corte_dado: {name: Agua aviso de corte ya dado}
   agua_consumo_sin_modo_dado: {name: Agua aviso de modo de la casa ya dado}
   agua_consumo_sin_factor_dado: {name: Agua aviso de cisterna sin medir ya dado}
+  agua_consumo_sin_confirmar: {name: Agua corte avisado sin la confirmación de la válvula}
 input_number:
+  agua_consumo_enviando_ts: {name: Agua hora del aviso de corte que está saliendo, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_consumo_sin_modo_min: {name: Agua minutos conectado sin el modo de la casa, min: 0, max: 100, step: 1, mode: box}
+  agua_consumo_t_rechazo_sin_confirmar: {name: Agua último rechazo sin confirmación, min: 0, max: 9999999999, step: 1, mode: box}
   agua_consumo_corte_visto_ts: {name: Agua hora del último evento de corte, min: 0, max: 9999999999, step: 1, mode: box}
   agua_consumo_estado_ts: {name: Agua hora del aviso de corte sin evento, min: 0, max: 9999999999, step: 1, mode: box}
   agua_consumo_recordatorio_ts: {name: Agua hora del último aviso de corte puesto, min: 0, max: 9999999999, step: 1, mode: box}
