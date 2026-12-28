@@ -194,6 +194,9 @@ add_test(NAME TC-TIME-A11 COMMAND test_proteccion eje_reinicio)
 add_test(NAME TC-VAL-A2 COMMAND test_proteccion lector_caido)
 add_test(NAME TC-IO-A9 COMMAND test_proteccion sin_medidas)
 add_test(NAME TC-VAL-A3 COMMAND test_proteccion cierre_a_medias)
+# TC-PER-A6: los bloqueos guardados no se pudieron leer (V37, B20); el adaptador, en test_foto.c
+add_test(NAME TC-PER-A6 COMMAND test_proteccion estado_dudoso)
+add_test(NAME TC-PER-A6-saltos COMMAND test_proteccion estado_dudoso saltos)
 # A-38 · §6.8 sobre la planta simulada: V33–V36, B17–B19, FR-MED-14/15/20 y AGU-MF-76
 foreach(caso consumo_corte consumo_rearme consumo_nvs consumo_red consumo_salida)
   add_test(NAME TC-MED-C-${caso} COMMAND test_proteccion ${caso})

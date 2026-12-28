@@ -858,6 +858,7 @@ tests:
     # Al 26-dic-2026 (A-42), firmware con que pasaron (0.0.0-c6aa677-bench) contra main 6f044b8:
     #  - NIV-04: CAMBIÓ su código (lectura de los ADS1115, protección y publicador). Una pasada con el firmware candidato, por su ficha:
     #    scripts/bench/candados.py abrir TC-DIAG-B1.NIV-04
+    #  - 27-dic-2026 (b2, lectura de los bloqueos): cambia la protección otra vez; NIV-04 se repite UNA vez con el firmware candidato.
     #  - NIV-05: CAMBIÓ su código (medidor en galones, P-07). NO vale como pasada con el firmware nuevo y no tiene ficha: pide soplar
     #    dentro de un tiempo. Decidido por el propietario el 26-dic (1A): se cubre en la puesta en marcha con agua real (DAE-1, C8 de
     #    testing/condiciones-instalar-agua.md); sin simulador de pulsos.
@@ -881,6 +882,7 @@ tests:
       pase (U-02). El operador repone el 12 V y la ES32-A vuelve a ABIERTA/CERRADA. Host: test_proteccion final_perdido
     impl: "scripts/bench/candados.py abrir TC-VAL-B2.bateria, TC-VAL-B2.sondas y TC-VAL-B2.palanca (tests/bench/protoboard_agua.py::prueba_final_perdido y ::prueba_palanca; host: tests/host/test_protoboard_agua.py y test_proteccion final_perdido)"   # variante B (puente G→GPIO 6 de la ES32-A)
     status: not_run
+    # 27-dic-2026 (b2, lectura de los bloqueos): cambia la válvula y la protección; las tres partes se repiten UNA vez con el firmware candidato.
     # 27-dic-2026, firmware 0.0.0-ddc93aa-bench: pasan (a) batería, (a) sondas y (b) la lógica de la palanca.
     #  - batería: test-results/fisicas/20261227T103540-2645081_TC-VAL-B2.bateria.log y test-results/protoboard/20261227T143745Z-final_perdido-ef99351.log (causa a 50,6 s de 60; cierre a 90,13 s)
     #  - sondas: test-results/fisicas/20261227T104936-2651541_TC-VAL-B2.sondas.log y test-results/protoboard/20261227T150013Z-final_perdido-444e480.log (cierre a 89,97 s)
@@ -3197,6 +3199,23 @@ tests:
       permitir a los 30 s de cortar rechazado y a los 61 s ejecutado; 2.º config/set a los 5 s rechazado (ocupado) y config/state con el 1.º; ciclos abrir → cerrar (un abrir cada 25 s): rechazado el abrir que excede las 30 órdenes admitidas en la hora (cuentan el permitir y el 1.º config/set: el 29.º abrir) y cada cerrar ejecutado
     impl: tests/bench/test_fase2_es.py::test_tc_ord_a7_limite_ordenes
     status: not_run
+  - id: TC-PER-A6
+    shape: atomic
+    kind: negative
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-PER-02, FR-PER-04, FR-VAL-13]   # decisión del propietario del 27-dic (b2); texto del FSD propuesto en testing/notas-b2-nvs.md
+    needs: [hosted-ci]
+    expect: >
+      `estado` existe y no se lee (5 lecturas en 0,4 s) o no se entiende, o falta con sus claves hermanas presentes: bomba CORTADA, la válvula
+      se queda como está (abierta, cerrada o a medio recorrido), falla_nvs con motivo `ilegible` en cada arranque, y `abrir`, `ejercicio`,
+      `permitir`, `rearmar`, `rearmar_consumo`, la vuelta de la batería y el ejercicio no abren ni permiten; agua, batería, ciego, consumo y
+      `cerrar` cierran igual, y un cierre ya mandado se termina; `estado` no se pisa hasta la pulsación larga, que lo deja sano; entre
+      reinicios se mantiene aunque `estado` vuelva a leerse; hasta 4 fallos seguidos se recupera con lo guardado; un nodo nuevo arranca como hoy
+    impl: "tests/host/test_proteccion.c (escenario estado_dudoso), tests/host/test_foto.c (estado_ilegible, la tarea de verdad) y tests/host/test_tablas.c (V37, B20)"
+    status: implemented
   - id: TC-PER-A5
     shape: atomic
     kind: negative

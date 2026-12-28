@@ -65,6 +65,8 @@ typedef struct {
     uint8_t cierre;        /* cierre de la válvula a medias (val_t.cierre, V31) */
     cor_marcas_t consumo;  /* §6.8: `bloqueo_consumo`, `solo_en_persona`, rearme a distancia y `modo_casa_recibido` */
     bool remoto_dudoso;    /* solo al leer: el dato del rearme a distancia falta o está dañado */
+    bool dudoso;           /* lo guardado existe y no se pudo leer o no se entiende (decisión del 27-dic): bomba CORTADA, la válvula
+                            * se queda como está y nada abre hasta la pulsación larga. En la NVS, en su propia clave */
 } prot_persistente_t;
 
 /* AGU-MF-76: el corte por consumo va en dos claves aparte, y en las de FR-PER-01 queda un valor que un firmware
@@ -84,7 +86,7 @@ void prot_de_nvs(prot_persistente_t *p, const prot_consumo_nvs_t *c, bool c_ok, 
 bool prot_persistente_sanear(prot_persistente_t *p);
 
 /* FR-PER-04: estado de la NVS al arrancar. Con BORRADA o INIT, permiso CORTADA (motivo orden);
- * devuelve el `motivo` del evento `falla_nvs`, o NULL si la NVS está bien. */
+ * devuelve el `motivo` del evento `falla_nvs`, o NULL si la NVS está bien. Con la NVS bien y `dudoso`, `ilegible`. */
 typedef enum { PNVS_OK, PNVS_BORRADA, PNVS_INIT } prot_nvs_t;
 const char *prot_arranque_nvs(prot_persistente_t *p, prot_nvs_t e);
 /* FR-PER-04: una escritura fallida; true solo la primera vez del arranque (*ya empieza en false) */
@@ -133,7 +135,7 @@ typedef enum {
     PEV_CICLADO,         /* a = arranques, b = válvula abierta */
     PEV_BATERIA,         /* a = estado (ene_estado_t) */
     PEV_FALLA_ADC,       /* a = índice del ADS (0…2) */
-    PEV_RECHAZO,         /* a = 1 válvula (fuga_activa) / 2 bomba (sin_agua) / 3 válvula (sondas_en_falla, V25) / 4 bomba (nivel_bajo, B16) / 5 válvula (bateria_critica, V26) / 6 válvula (estado, V28) / 7 la marca del corte por consumo (V36, B19) por pulsación larga */
+    PEV_RECHAZO,         /* a = 1 válvula (fuga_activa) / 2 bomba (sin_agua) / 3 válvula (sondas_en_falla, V25) / 4 bomba (nivel_bajo, B16) / 5 válvula (bateria_critica, V26) / 6 estado (válvula, V28 y V37; bomba, B20) / 7 la marca del corte por consumo (V36, B19) por pulsación larga */
     PEV_FLOTADOR_FALLA,  /* a = 1 declarada (FR-BOM-10), 0 terminada */
     PEV_FLOTADOR_PEGADO, /* a = 1 declarado (FR-BOM-11), 0 terminado */
     PEV_VREF,            /* a = 1 se usa la referencia nominal, 0 vuelve la medida */
@@ -143,6 +145,7 @@ typedef enum {
     PEV_CONSUMO,         /* §6.8: a = 1 corte, 0 solo aviso; b = décimas de galón, c = ventana en min, d = 1 si se restó el nivel */
     PEV_REARME_CONSUMO,  /* a = 1 en persona, 0 a distancia */
     PEV_CIEGO,           /* a = 1 empieza un episodio (evento `ciego`, FR-SON-06), 0 termina (60 s sin g_ciego); independiente de la válvula */
+    PEV_CONFIRMADO,      /* la pulsación larga confirmó los bloqueos que no se pudieron leer */
 } prot_ev_tipo_t;
 
 typedef struct { prot_ev_tipo_t tipo; int a, b, c, d; } prot_evento_t;
@@ -190,6 +193,7 @@ typedef struct {
     bom_t bom;
     corte_t corte;                      /* §6.8: su `bloqueo` es g_consumo */
     es_motor_t motor;
+    bool dudoso;                        /* g_dudoso: ver prot_persistente_t */
     bool arrancado, t0_fijado;
     uint32_t t0_ms;
     uint32_t t_s;                       /* último reloj monótono visto, s (P20) */

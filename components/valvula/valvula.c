@@ -1,4 +1,4 @@
-/* L2 valvula — V01–V36 (FSD §5.3). Núcleo puro. */
+/* L2 valvula — V01–V37 (FSD §5.3). Núcleo puro. */
 #include "valvula.h"
 
 void val_iniciar(val_t *v, bool bloqueo_fuga, val_cerrada_por_t cerrada_por, uint32_t t_carrera_max_s)
@@ -77,12 +77,16 @@ static val_accion_t rechazar(int fila, val_rechazo_t r, bool patron)
     return (val_accion_t){ .fila = fila, .rechazo = r, .patron_rechazo = patron };
 }
 
-/* V25, V26, V36, V08/V10 y V09/V11 desde CERRADA (orden `abrir` o pulsación larga) */
+/* V13, V14, V23, V30: el nodo no abre ni empieza un ejercicio por su cuenta */
+static bool retenida(const val_entrada_t *e) { return e->g_consumo || e->g_dudoso; }
+
+/* V25, V26, V37, V36, V08/V10 y V09/V11 desde CERRADA (orden `abrir` o pulsación larga) */
 static val_accion_t abrir_cerrada(val_t *v, const val_entrada_t *e, bool pulsacion)
 {
     if (!e->g_seco) return pulsacion ? rechazar(11, VRECH_NINGUNO, true) : rechazar(9, VRECH_FUGA_ACTIVA, false);
     if (e->g_ciego) return rechazar(25, VRECH_SONDAS_EN_FALLA, pulsacion);
     if (e->g_bateria) return rechazar(26, VRECH_BATERIA_CRITICA, pulsacion);
+    if (e->g_dudoso) return rechazar(37, VRECH_ESTADO, pulsacion);
     if (e->g_consumo) return rechazar(36, VRECH_CONSUMO, pulsacion);
     return abrir(v, e, pulsacion ? 10 : 8);
 }
@@ -143,7 +147,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             v->cerrada_por = VCP_CONSUMO;
             return mover(v, e, 33, VAL_CERRANDO);
         case VEV_EJERCICIO:                                             /* V13: no con g_ciego (FSD 0.8.4) */
-            if (e->g_consumo || !e->g_seco || v->bloqueo_fuga || e->g_ciego) return ignorar;
+            if (retenida(e) || !e->g_seco || v->bloqueo_fuga || e->g_ciego) return ignorar;
             v->cerrada_por = VCP_EJERCICIO;
             return mover(v, e, 13, VAL_CERRANDO);
         case VEV_BATERIA_CIERRE:                                        /* V22: no tras la palanca (U-02) */
@@ -174,7 +178,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             if (v->cerrada_por != VCP_FUGA) v->cerrada_por = VCP_CONSUMO;
             return (val_accion_t){ .fila = 34 };
         case VEV_BATERIA_REAPERTURA:
-            if (e->g_consumo || v->cerrada_por != VCP_BATERIA || v->bloqueo_fuga || !e->g_seco || e->g_ciego) return ignorar;
+            if (retenida(e) || v->cerrada_por != VCP_BATERIA || v->bloqueo_fuga || !e->g_seco || e->g_ciego) return ignorar;
             v->cerrada_por = VCP_NINGUNO;
             return mover(v, e, 23, VAL_ABRIENDO);
         case VEV_FINALES:
@@ -182,7 +186,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
                 if (v->cerrada_por != VCP_EJERCICIO) return ignorar;
                 if (e->g_ciego) { v->cerrada_por = VCP_SONDAS; return (val_accion_t){ .fila = 29 }; }    /* V29 */
                 if (e->g_bateria) { v->cerrada_por = VCP_BATERIA; return (val_accion_t){ .fila = 27 }; } /* V27 */
-                if (!e->g_seco || e->g_consumo) return ignorar;         /* sigue CERRADA; V30 la reevalúa */
+                if (!e->g_seco || retenida(e)) return ignorar;          /* sigue CERRADA; V30 la reevalúa */
                 v->cerrada_por = VCP_NINGUNO;                           /* V14: sale abierta */
                 return mover(v, e, 14, VAL_ABRIENDO);
             }
@@ -191,7 +195,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             if (v->cerrada_por != VCP_EJERCICIO || f != VFIN_CERRADA) return ignorar;
             if (e->g_ciego) { v->cerrada_por = VCP_SONDAS; return (val_accion_t){ .fila = 30 }; }
             if (e->g_bateria) { v->cerrada_por = VCP_BATERIA; return (val_accion_t){ .fila = 30 }; }
-            if (!e->g_seco || e->g_consumo) return ignorar;
+            if (!e->g_seco || retenida(e)) return ignorar;
             v->cerrada_por = VCP_NINGUNO;
             return mover(v, e, 30, VAL_ABRIENDO);
         default:
@@ -235,6 +239,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
         case VEV_ABRIR:                                                 /* V16: no con g_ciego (FSD 0.8.4) */
             if (e->g_seco && e->g_ciego) return (val_accion_t){ .fila = 16, .rechazo = VRECH_SONDAS_EN_FALLA };
             if (e->g_seco && e->g_bateria) return ignorar;              /* guarda de V08 sin cumplir: par no listado */
+            if (e->g_seco && e->g_dudoso) return rechazar(37, VRECH_ESTADO, false);
             if (e->g_seco && e->g_consumo) return rechazar(36, VRECH_CONSUMO, false);
             if (e->g_seco) return abrir(v, e, 16);
             return (val_accion_t){ .fila = 16, .rechazo = VRECH_FUGA_ACTIVA };
@@ -242,6 +247,7 @@ val_accion_t val_evento(val_t *v, const val_entrada_t *e)
             if (e->g_seco && e->g_ciego)
                 return (val_accion_t){ .fila = 16, .rechazo = VRECH_SONDAS_EN_FALLA, .patron_rechazo = true };
             if (e->g_seco && e->g_bateria) return ignorar;              /* guarda de V10 sin cumplir */
+            if (e->g_seco && e->g_dudoso) return rechazar(37, VRECH_ESTADO, true);
             if (e->g_seco && e->g_consumo) return rechazar(36, VRECH_CONSUMO, true);
             if (e->g_seco) return abrir(v, e, 16);
             return (val_accion_t){ .fila = 16, .patron_rechazo = true };

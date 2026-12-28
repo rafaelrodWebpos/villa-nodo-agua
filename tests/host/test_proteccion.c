@@ -2082,6 +2082,79 @@ static void consumo_red(void)
     }
 }
 
+/* TC-PER-A6 (V37, B20): los bloqueos guardados no se pudieron leer. Bomba cortada, la válvula se queda como está y nada abre
+ * hasta la pulsación larga; lo que cierra, cierra igual */
+static void sin_leer(sim_t *x, const prot_persistente_t *n, double pos) { prot_persistente_t p = *n; p.dudoso = true; sim_iniciar(x, &p, pos); }
+static void estado_dudoso(void)
+{
+    static sim_t x;
+    for (int k = 0; k < 3; k++) {                              /* abierta, cerrada y a medio recorrido: quieta, 10 min */
+        const double pos = k == 0 ? 1.0 : k == 1 ? 0.0 : 0.5;
+        sin_leer(&x, &LIMPIO, pos); paso(&x); OK(x.s.rele, "relé suelto en el primer paso");
+        correr(&x, 600000);
+        OK(!x.motor_movido_ms && x.pl.pos == pos && x.s.rele && x.p.bom.estado == BOM_CORTADA && x.p.bom.motivo == BMOT_ORDEN && x.p.dudoso, "posición %d: motor %u ms", k, x.motor_movido_ms);
+        OK(!x.p.val.bloqueo_fuga && x.p.val.estado == (k == 0 ? VAL_ABIERTA : k == 1 ? VAL_CERRADA : VAL_DESCONOCIDA), "posición %d: %s", k, val_nombre_estado(x.p.val.estado));
+        const char *m;
+        if (k) { m = pedir(&x, PORD_ABRIR); OK(DICE(m, "estado"), "abrir en %d: %s", k, m ? m : "ok"); }
+        m = pedir(&x, PORD_EJERCICIO); (void)m;
+        m = pedir(&x, PORD_PERMITIR); OK(DICE(m, "estado"), "permitir en %d: %s", k, m ? m : "ok");
+        m = pedir(&x, PORD_REARMAR); OK(DICE(m, "estado"), "rearmar en %d: %s", k, m ? m : "ok");
+        pasar(&x, 10000); OK(!x.motor_movido_ms && x.pl.pos == pos && x.s.rele, "una orden a distancia movió algo en %d", k);
+        m = pedir(&x, PORD_CERRAR); pasar(&x, 6000); OK(x.pl.pos <= 0 && x.p.val.estado == VAL_CERRADA, "cerrar en %d: %s", k, m ? m : "ok");
+        x.motor_movido_ms = 0; int n = x.n_persistir;
+        pulsar(&x); pasar(&x, 6000);                           /* en persona: queda confirmado, abre y permite la bomba */
+        OK(!x.p.dudoso && cuantos(&x, PEV_CONFIRMADO, -1) == 1 && x.n_persistir > n && x.pl.pos >= 1 && !x.s.rele, "en persona en %d: pos %.1f", k, x.pl.pos);
+    }
+    sin_leer(&x, &LIMPIO, 1.0); correr(&x, 5000); pulsar(&x); pasar(&x, 5000);   /* abierta: solo la bomba */
+    OK(!x.p.dudoso && !x.motor_movido_ms && !x.s.rele, "en persona con la válvula abierta");
+    sin_leer(&x, &LIMPIO, 0.5); correr(&x, 5000); pulsar(&x); pasar(&x, 5000);   /* a medias: V28 no la mueve, pero queda confirmado */
+    OK(!x.p.dudoso && !x.motor_movido_ms && x.pl.pos == 0.5, "en persona a medio recorrido");
+    /* pulsación corta y la de volver al portal (≥ 10 s) no confirman */
+    sin_leer(&x, &LIMPIO, 0.0); correr(&x, 5000); x.pl.boton = true; pasar(&x, 1000); x.pl.boton = false; pasar(&x, 1000); OK(x.p.dudoso, "una pulsación corta confirma");
+    x.pl.boton = true; pasar(&x, 11000); x.pl.boton = false; pasar(&x, 1000); OK(x.p.dudoso && !x.motor_movido_ms, "la de 10 s confirma");
+    /* con agua, sin poder ver las sondas o con la batería crítica, la pulsación tampoco */
+    for (int k = 0; k < 4; k++) {
+        sin_leer(&x, &LIMPIO, 0.0); correr(&x, 5000); casa(&x, k == 1 || k == 3);
+        if (k == 0) x.pl.sonda[4] = MOJADA;
+        if (k == 1) x.pl.sonda[0] = x.pl.sonda[1] = ABIERTA;
+        if (k == 2) { x.pl.red = false; x.pl.vbat = 11.5f; }
+        if (k == 3) x.pl.v_a3 = 0;
+        pasar(&x, 120000); pulsar(&x); pasar(&x, 5000);
+        OK(cuantos(&x, PEV_RECHAZO, 6) == 1, "guarda %d: el botón no da el patrón de rechazo", k);
+        OK(x.p.dudoso && x.pl.pos <= 0 && x.s.rele, "guarda %d: dudoso %d, pos %.1f", k, x.p.dudoso, x.pl.pos);
+    }
+    /* recién arrancado, antes de haber leído las sondas, no se puede confirmar ni abrir (P53) */
+    sin_leer(&x, &LIMPIO, 0.0); x.pl.ads_ok[0] = false; correr(&x, 1000); pulsar(&x); pasar(&x, 5000);
+    OK(x.p.dudoso && x.pl.pos <= 0, "confirmado sin haber leído las sondas 1 a 4");
+    sin_leer(&x, &LIMPIO, 0.0); casa(&x, false); x.pl.ads_ok[0] = false; correr(&x, 60000); pulsar(&x); pasar(&x, 5000);
+    OK(x.p.dudoso && x.pl.pos <= 0, "casa abierta: confirmado sin haber leído las sondas 1 a 4");
+    /* confirmado y sin que cambie nada más: también se guarda */
+    sin_leer(&x, &LIMPIO, 1.0); x.pl.flotador_agua = false; correr(&x, 60000); int n0 = x.n_persistir; pulsar(&x);
+    OK(!x.p.dudoso && x.s.rele && x.n_persistir > n0, "la confirmación no se guarda");
+    /* lo que cierra, cierra igual: agua, batería, ciego y corte por consumo */
+    for (int k = 0; k < 4; k++) for (int medio = 0; medio < 2; medio++) {
+        sin_leer(&x, &LIMPIO, medio ? 0.5 : 1.0); con_corte(&x); correr(&x, 5000);
+        if (k == 0) x.pl.sonda[2] = MOJADA;
+        if (k == 1) { x.pl.red = false; x.pl.vbat = 11.5f; }
+        if (k == 2) x.pl.sonda[0] = x.pl.sonda[1] = ABIERTA;
+        if (k == 3) gastar(&x, 60);
+        pasar(&x, k == 0 || k == 3 ? 10000 : 300000);
+        OK(x.pl.pos <= 0 && x.p.val.estado == VAL_CERRADA && x.p.val.bloqueo_fuga == (k == 0) && x.p.dudoso, "cierre %d, medio %d: pos %.1f", k, medio, x.pl.pos);
+        if (k == 1) { x.pl.red = true; x.pl.vbat = 13.5f; x.motor_movido_ms = 0; pasar(&x, 1800000); OK(!x.motor_movido_ms && x.pl.pos <= 0 && x.s.rele, "V23 abre sola con los bloqueos sin leer"); }
+        if (k == 3) { const char *m = pedir(&x, PORD_REARMAR_CONSUMO); OK(DICE(m, "estado") && x.p.corte.bloqueo, "rearme del consumo a distancia: %s", m ? m : "ok");
+                      pulsar(&x); pasar(&x, 6000); OK(!x.p.dudoso && !x.p.corte.bloqueo && x.pl.pos >= 1 && !x.s.rele, "en persona, con el corte puesto"); }
+    }
+    /* cerrada por batería y sin leer: al volver la luz tampoco; la bomba bloqueada no pierde su bloqueo */
+    prot_persistente_t b = LIMPIO; b.cerrada_por = VCP_BATERIA; sin_leer(&x, &b, 0.0); correr(&x, 1800000); OK(!x.motor_movido_ms, "V23 al arrancar");
+    b = LIMPIO; b.bomba = BOM_BLOQUEADA; sin_leer(&x, &b, 1.0); correr(&x, 5000); OK(x.p.bom.estado == BOM_BLOQUEADA && x.s.rele, "la bomba bloqueada");
+    /* ejercicio pendiente en DESCONOCIDA o ABIERTA: 60 días y nada se mueve */
+    sin_leer(&x, &LIMPIO, 1.0); x.pl.hora_valida = true; x.pl.hora_local = 10; correr(&x, 5000);
+    for (int d = 0; d < 60; d++) { dormir(&x, 86400); pasar(&x, 3000); }
+    OK(!x.motor_movido_ms && x.p.dudoso, "el ejercicio mueve la válvula");
+    /* V31: un cierre ya mandado que un reinicio cortó se termina; sin él, quieta */
+    b = LIMPIO; b.cierre = 1; sin_leer(&x, &b, 0.5); correr(&x, 8000); OK(x.pl.pos <= 0 && x.p.val.estado == VAL_CERRADA && x.p.dudoso && x.s.rele, "V31 sin leer los bloqueos: %.1f", x.pl.pos);
+}
+
 int main(int argc, char **argv)
 {
     const char *c = argc > 1 ? argv[1] : "";
@@ -2128,6 +2201,7 @@ int main(int argc, char **argv)
     else if (!strcmp(c, "consumo_nvs")) consumo_nvs();
     else if (!strcmp(c, "consumo_red")) consumo_red();
     else if (!strcmp(c, "consumo_salida")) consumo_salida();
+    else if (!strcmp(c, "estado_dudoso")) estado_dudoso();
     else { printf("caso desconocido: %s\n", c); return 2; }
     printf("%s: %d fallos\n", c, fallos);
     return fallos != 0;
