@@ -390,7 +390,7 @@ def test_no_avisa_de_otros_eventos_ni_nodos():
 
 def test_avisos_por_el_canal_de_mensajes_uno_por_evento():
     auto = cargar(HA / "paquetes" / "avisos_nodo.yaml")["automation"][0]
-    assert auto["mode"] == "queued"
+    assert auto["mode"] == "queued" and auto["max"] == 100          # con menos, una tanda de eventos se pierde
     assert auto["triggers"][0]["topic"] == "+/+/+/evento" and auto["triggers"][0]["qos"] == 1
     (accion,) = auto["actions"]
     assert accion["action"] == "script.agua_aviso" and accion["data"]["mensaje"] == "{{ mensaje }}"
