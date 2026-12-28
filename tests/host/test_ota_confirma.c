@@ -2,7 +2,9 @@
  * vuelve atrás, con reloj simulado: cada condición faltando sola, tarde, nunca, protección que se para, válvula en movimiento,
  * sin imagen pendiente, y lo que se lee de la NVS. */
 #include <stdio.h>
+#include <string.h>
 #include "ota_confirma.h"
+#include "ota_salud.h"
 
 static int fallos;
 #define OK(c, ...) do { if (!(c)) { fallos++; printf("FALLO %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
@@ -41,7 +43,9 @@ static void decision(void)
         { "OPERATIVO 119,9 s antes del tope", 100, true, T - 119900, 1000, 0, 0,      0, 0, V, T },
         { "OPERATIVO tarde",               100, true, T + 100, 1000, 0,      0,       0, 0, V, T },
         { "nunca OPERATIVO",               100, true, NUNCA, 1000,  0,       0,       0, 0, V, T },
-        { "bloqueos sin restaurar",        100, false, 20000, 1000, 0,       0,       0, 0, V, T },
+        { "bloqueos sin restaurar: ya",    100, false, 20000, 1000, 0,       0,       0, 0, V, 100 },
+        { "sin restaurar y válvula en movimiento", 100, false, 20000, 1000, 0, 0,  0, 30000, V, 30000 },
+        { "sin restaurar y válvula que no para", 100, false, 20000, 1000, 0, 0,    0, T * 2, V, 300100 },
         { "bloqueos sin comprobar",        NUNCA, true, 20000, 1000, 0,      0,       0, 0, V, T },
         { "una parte nunca sana",          100, true, 20000, NUNCA, 0,       0,       0, 0, V, T },
         { "una parte sana a los 5 min",    100, true, 20000, 300000, 0,      0,       0, 0, M, 300000 },
@@ -76,7 +80,7 @@ static void secuencias(void)
     /* el primer resultado de los bloqueos manda, en los dos sentidos */
     ota_confirma_iniciar(&c, true, 0, OTA_P_TODAS);
     ota_confirma_bloqueos(&c, false); ota_confirma_bloqueos(&c, true);
-    OK(ota_confirma_evaluar(&c, &bien, 40) == OTA_CONFIRMA_ESPERAR, "un bloqueo perdido se dio por restaurado");
+    OK(ota_confirma_evaluar(&c, &bien, 40) == OTA_CONFIRMA_VOLVER, "un bloqueo perdido se dio por restaurado");
     ota_confirma_iniciar(&c, true, 0, OTA_P_TODAS);
     ota_confirma_bloqueos(&c, true); ota_confirma_bloqueos(&c, false);
     OK(ota_confirma_evaluar(&c, &bien, 40) == OTA_CONFIRMA_MARCAR, "un rearme posterior deshizo la comprobación");
@@ -101,6 +105,31 @@ static void secuencias(void)
         ota_confirma_bloqueos(&c, true);
         const ota_confirma_ahora_t a = { true, (uint8_t)sa, false };
         OK((ota_confirma_evaluar(&c, &a, 1) == OTA_CONFIRMA_MARCAR) == !(ex & ~sa), "exigidas %x, sanas %x", ex, sa);
+    }
+}
+
+/* El registro de la salud de antes. Bytes escritos por ota_salud_codificar() de seguridad: "0.4.0", el lector 0x4A roto */
+static const uint8_t REG[OTA_SALUD_LEN] = { 'O', 'S', 1, 0x0b, '0', '.', '4', '.', '0', [36] = 0xb7, 0x81, 0x82, 0x93 };
+static void salud_previa(void)
+{
+    const uint8_t TODAS = OTA_P_TODAS;
+    OK(OTA_SALUD_LEN == 40 && ota_salud_exigidas(REG, 40, "0.4.0", TODAS) == 0x0b, "registro bueno");
+    OK(ota_salud_exigidas(REG, 40, "0.4.0", 0x06) == 0x02, "exige una parte que no está configurada");
+    OK(ota_salud_exigidas(REG, 0, "0.4.0", TODAS) == TODAS, "ausente");
+    OK(ota_salud_exigidas(REG, 39, "0.4.0", TODAS) == TODAS, "corto");
+    uint8_t largo[41]; memcpy(largo, REG, 40);
+    OK(ota_salud_exigidas(largo, 41, "0.4.0", TODAS) == TODAS, "largo");
+    static const char *const OTRAS[] = { "0.4.1", "0.4", "0.4.0-b", "" };
+    for (int i = 0; i < 4; i++) OK(ota_salud_exigidas(REG, 40, OTRAS[i], TODAS) == TODAS, "de otra versión: %s", OTRAS[i]);
+    for (int i = 0; i < 40 * 8; i++) {                                          /* cualquier bit cambiado */
+        uint8_t r[40]; memcpy(r, REG, 40); r[i / 8] ^= (uint8_t)(1 << i % 8);
+        OK(ota_salud_exigidas(r, 40, "0.4.0", TODAS) == TODAS, "bit %d cambiado", i);
+    }
+    /* bien sumados, pero con otra marca, otro formato o la versión sin terminar */
+    static const struct { int pos; uint8_t v, crc[4]; } MAL[] = { { 0, 88, { 0x82, 0xc0, 0x73, 0x2e } }, { 1, 88, { 0xab, 0x1e, 0x14, 0xd2 } }, { 2, 2, { 0xed, 0x72, 0x04, 0xfe } }, { 35, 1, { 0x21, 0xb1, 0x85, 0xe4 } } };
+    for (unsigned i = 0; i < sizeof MAL / sizeof *MAL; i++) {
+        uint8_t r[40]; memcpy(r, REG, 40); r[MAL[i].pos] = MAL[i].v; memcpy(r + 36, MAL[i].crc, 4);
+        OK(ota_salud_exigidas(r, 40, "0.4.0", TODAS) == TODAS, "byte %d = %d con la suma buena", MAL[i].pos, MAL[i].v);
     }
 }
 
@@ -150,6 +179,7 @@ int main(void)
     decision();
     secuencias();
     lectura();
+    salud_previa();
     printf("TC-OTA-A2: %s\n", fallos ? "FALLO" : "ok");
     return fallos != 0;
 }

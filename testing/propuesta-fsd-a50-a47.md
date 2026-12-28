@@ -118,6 +118,32 @@ Decidido por el propietario (27-dic 7:52 p. m.: 1A, 2B, 3B).
 | FR-OTA-A6 | NVS dañada al estrenar, llega a OPERATIVO | Imagen válida y `falla_nvs` | Vuelta atrás solo por la NVS | host |
 | FR-OTA-A7 | NVS con un formato que la imagen nueva no sabe leer | Vuelve a la anterior con la NVS intacta | NVS borrada; imagen válida | host |
 
+### B.2 bis · Para §11 y §9 (decisiones b1, b3, c1 y d1 del propietario, 27-dic; a1 sin preguntar aparte)
+
+Detalle y alternativas: `notas-a50-pr3.md`. Completa B.2; donde choque con FR-OTA-A6, vale esto.
+
+- **FR-OTA-A6, se añade** [Must] [derived] (a1): la NVS dañada no exime de llegar a OPERATIVO. El Wi-Fi y el broker están en la
+  misma NVS, así que en la práctica una imagen que la encuentra dañada no se conecta y vuelve atrás a los 30 min por falta de
+  red, no por la NVS. Mientras tanto protege con la bomba cortada (FR-PER-04).
+- **FR-OTA-A7, se añade** [Must] [user] (b1): la vuelta atrás deberá hacerse al arrancar, antes de iniciar la protección y sin
+  escribir en la NVS. Si la protección arranca y no aplica un bloqueo guardado, deberá volver en cuanto se vea, con la espera de
+  FR-OTA-A5.
+- **FR-OTA-A8** [Must] [user] (c1, como FR-OTA-S4 de seguridad): al aceptar `cmd/ota`, antes de descargar, el nodo deberá guardar
+  en la NVS qué partes están sanas (los tres ADS1115 y la referencia) y la versión en ejecución, con suma de verificación. La
+  imagen nueva solo exige sanas esas partes. Un registro ausente, que no verifica o de otra versión las exige todas. Si no se
+  puede guardar, la OTA se rechaza con `error:nvs`.
+- **FR-PER-A1** [Must] [user] (b3): el formato de la clave `estado` está congelado (7 bytes, versión 2). Un dato nuevo deberá ir
+  en una clave nueva, que la imagen anterior ignora.
+- **FR-PER-A2** [Must] [user] (d1): con la imagen ya confirmada, una NVS que no se deja iniciar por falta de páginas o por versión
+  se borra en el arranque siguiente, con la bomba cortada y `falla_nvs`. Se pierden también el Wi-Fi, el broker y el total del
+  medidor: hay que configurar el nodo en persona, por el portal.
+
+| ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
+|---|---|---|---|---|
+| FR-OTA-A7 | `estado` de una versión que la imagen no conoce | Vuelve antes de iniciar la protección; NVS idéntica | Una escritura en la NVS | host y bench |
+| FR-OTA-A8 | Lector 0x4A roto antes de la OTA; otra pieza rota después | Con la primera confirma; con la segunda vuelve | Volver por una pieza ya rota | host |
+| FR-PER-A1 | Bytes fijos de `estado`, versiones 1 y 2 | Se escriben y se leen igual | Otro tamaño, versión u orden | host |
+
 ### B.3 · Para §11 (fuga durante la descarga)
 
 - **FR-OTA-A3** [Must] [user] (27-dic): si durante la descarga una sonda pasa a `mojada` (o retenida como mojada) o la

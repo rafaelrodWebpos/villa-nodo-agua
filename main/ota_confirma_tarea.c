@@ -2,6 +2,8 @@
 #include "sdkconfig.h"
 #if CONFIG_NODO_OTA
 #include <stdatomic.h>
+#include <string.h>
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_system.h"
@@ -11,6 +13,7 @@
 #include "spi_flash_mmap.h"
 #include "bomba.h"
 #include "ota_confirma.h"
+#include "ota_salud.h"
 #include "ota_confirma_tarea.h"
 #include "proteccion.h"
 #include "proteccion_tarea.h"
@@ -24,10 +27,11 @@ static const char *TAG = "nodo";
 /* Qué se encontró en la NVS:
  * LEIDA: se compara lo guardado con lo que aplica la protección.
  * DANADA: la flash falla o no quedan páginas; la protección arranca por FR-PER-04 y lo avisa con `falla_nvs`. Se acepta.
- * AJENA: esta imagen no la sabe leer (o no se sabe por qué). Es defecto de la imagen: no se confirma. */
+ * AJENA: esta imagen no la sabe leer (o no se sabe por qué). Es defecto de la imagen: se vuelve atrás antes de arrancar la
+ * protección, que escribiría encima de los bloqueos de la anterior. */
 typedef enum { NVS_AJENA, NVS_DANADA, NVS_LEIDA } nvs_vista_t;
 
-static ota_confirma_t s_conf;                   /* tras arrancar «gestor», solo la toca él */
+static ota_confirma_t s_conf;                   /* app_main hasta s_lista; después, solo «gestor» (antes solo mira `activa` y el plazo) */
 static ota_bloqueos_t s_guardado;               /* con s_vista: los escribe app_main antes de s_lista */
 static nvs_vista_t s_vista;
 static atomic_bool s_lista;                     /* la protección arrancó: ya hay foto y medidor */
@@ -81,6 +85,33 @@ static nvs_vista_t leer(void)
     return ota_bloqueos_leer(&estado, &consumo, &rearme, &s_guardado) ? NVS_LEIDA : NVS_AJENA;
 }
 
+/* Qué piezas se exigen sanas: las que lo estaban al aceptar la OTA (ota_salud.h). Sin registro legible, todas */
+static uint8_t exigidas(void)
+{
+    uint8_t reg[OTA_SALUD_LEN];
+    size_t n = 0;
+    nvs_handle_t h;
+    if (nvs_open("ota", NVS_READONLY, &h) == ESP_OK) {
+        esp_err_t e = ESP_FAIL;
+        for (int i = 0; i < LECTURAS && e != ESP_OK && e != ESP_ERR_NVS_NOT_FOUND; i++) {
+            n = sizeof reg;
+            e = nvs_get_blob(h, "salud", reg, &n);
+        }
+        if (e != ESP_OK) n = 0;
+        nvs_close(h);
+    }
+    esp_app_desc_t d;                                             /* la anterior está en la otra partición: solo hay dos */
+    const esp_partition_t *otra = esp_ota_get_next_update_partition(NULL);
+    if (!otra || esp_ota_get_partition_description(otra, &d) != ESP_OK) return OTA_P_TODAS;
+    char anterior[OTA_VERSION_MAX] = { 0 };
+    memcpy(anterior, d.version, sizeof anterior - 1);
+    const uint8_t x = ota_salud_exigidas(reg, n, anterior, OTA_P_TODAS);
+    if (x != OTA_P_TODAS) ESP_LOGW(TAG, "ota: piezas ya rotas antes de la OTA, no cuentan: 0x%02x", OTA_P_TODAS & ~x);
+    return x;
+}
+
+static void volver(void);
+
 bool ota_confirma_tarea_nvs(esp_err_t err)
 {
     if (!s_conf.activa) return false;
@@ -92,6 +123,10 @@ bool ota_confirma_tarea_nvs(esp_err_t err)
     default: s_vista = NVS_AJENA; break;                          /* ESP_ERR_NVS_NEW_VERSION_FOUND: sana, con otro formato */
     }
     if (err != ESP_OK) ESP_LOGE(TAG, "ota: nvs %s (%s), no se borra", s_vista == NVS_DANADA ? "dañada" : "que no se entiende", esp_err_to_name(err));
+    if (s_vista == NVS_AJENA) {
+        ESP_LOGE(TAG, "ota: nvs que no se entiende, vuelve atrás sin arrancar la protección");
+        volver();                                                 /* regresa solo si no hay imagen anterior */
+    } else if (s_vista == NVS_LEIDA) s_conf.exigidas = exigidas();
     return true;
 }
 
@@ -117,9 +152,9 @@ static void mirar_bloqueos(const prot_foto_t *f)
 {
     if (s_conf.visto) return;
     const ota_bloqueos_t a = { f->bloqueo_fuga, f->bom_estado != BOM_PERMITIDA, f->bloqueo_consumo, f->solo_persona };
-    bool bien = s_vista == NVS_LEIDA ? ota_bloqueos_siguen(&s_guardado, &a) : s_vista == NVS_DANADA && a.bomba_cortada;   /* FR-PER-04 */
+    bool bien = s_vista == NVS_LEIDA ? ota_bloqueos_siguen(&s_guardado, &a) : a.bomba_cortada;   /* FR-PER-04 */
     ota_confirma_bloqueos(&s_conf, bien);
-    if (!bien) ESP_LOGE(TAG, "ota: bloqueos sin restaurar (%s), no se confirma", s_vista == NVS_AJENA ? "nvs que no se entiende" : "distintos");
+    if (!bien) ESP_LOGE(TAG, "ota: bloqueos sin restaurar, vuelve atrás");
 }
 
 static uint8_t salud(const prot_foto_t *f)                        /* -1: ADS en falla; -2: sin lectura todavía */

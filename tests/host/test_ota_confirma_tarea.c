@@ -21,7 +21,7 @@ int64_t esp_timer_get_time(void) { return s_ms * 1000; }
 
 /* ---- NVS falsa: por espacio y clave ---- */
 static struct { char e[16], k[16]; uint8_t v[1100]; size_t n; } s_nvs[24];
-static int s_claves, s_falla_lectura, s_falla_abrir, s_guardados_medidor;
+static int s_claves, s_falla_lectura, s_falla_salud, s_falla_abrir, s_guardados_medidor, s_escritos;
 static char s_espacio[8][16];
 static int s_espacios;
 esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h)
@@ -47,7 +47,9 @@ esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *v, size_t *n)
     if (i == s_claves) return ESP_ERR_NVS_NOT_FOUND;
     if (s_falla_lectura) { s_falla_lectura--; return -1; }
     if (*n < s_nvs[i].n) return -1;
+    memset(v, 0xaa, *n);                                          /* lo que no llega, basura */
     memcpy(v, s_nvs[i].v, s_nvs[i].n); *n = s_nvs[i].n;
+    if (s_falla_salud && !strcmp(k, "salud")) { s_falla_salud--; return -1; }      /* con los datos puestos: no valen */
     return ESP_OK;
 }
 esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
@@ -57,6 +59,7 @@ esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
     if (i == s_claves) { s_claves++; strcpy(s_nvs[i].e, s_espacio[h]); strcpy(s_nvs[i].k, k); }
     memcpy(s_nvs[i].v, v, n); s_nvs[i].n = n;
     s_guardados_medidor += !strcmp(k, MED_CLAVE);
+    s_escritos++;
     return ESP_OK;
 }
 esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { size_t n = 1; return nvs_get_blob(h, k, v, &n); }
@@ -76,7 +79,17 @@ static void reiniciar(void)
 }
 void esp_restart(void) { reiniciar(); }
 const char *esp_err_to_name(int e) { return "error"; }
-const esp_partition_t *esp_ota_get_running_partition(void) { static esp_partition_t p[2]; return &p[s_ota.corre]; }
+static esp_partition_t s_parte[2];
+static const char *s_version[2] = { "0.4.0", "0.5.0" };           /* NULL: no se puede leer */
+const esp_partition_t *esp_ota_get_running_partition(void) { return &s_parte[s_ota.corre]; }
+const esp_partition_t *esp_ota_get_next_update_partition(const esp_partition_t *desde) { return desde ? NULL : &s_parte[!s_ota.corre]; }
+esp_err_t esp_ota_get_partition_description(const esp_partition_t *p, esp_app_desc_t *d)
+{
+    const char *v = s_version[p - s_parte];
+    if (!v) return ESP_FAIL;
+    strncpy(d->version, v, sizeof d->version);
+    return ESP_OK;
+}
 esp_err_t esp_ota_get_state_partition(const esp_partition_t *p, esp_ota_img_states_t *st)
 {
     if (s_ota.estado[s_ota.corre] == ESP_OTA_IMG_UNDEFINED) return -1;      /* grabada por cable, sin otadata */
@@ -133,11 +146,11 @@ typedef struct {
     int pierde;                                                   /* la imagen que no restaura el bloqueo 0…3 (FSD §11), o NUNCA */
     int rota;                                                     /* parte en falla: 0…7 sonda, 8 lector, 9 referencia, 10 la sonda 4 sin leer; o NUNCA */
 } caso_t;
-static bool s_reinicio_visto, s_conservar;
+static bool s_reinicio_visto, s_conservar, s_arranco;             /* s_arranco: la protección llegó a arrancar */
 static int s_borradas;
 static void arrancar(caso_t c)
 {
-    s_ms = 0; s_reinicio_visto = false;
+    s_ms = 0; s_reinicio_visto = s_arranco = false; s_escritos = 0;
     memset(&s_foto, 0, sizeof s_foto);
     if (setjmp(s_reinicio)) { s_reinicio_visto = true; return; }
     ota_confirma_tarea_iniciar();
@@ -145,6 +158,7 @@ static void arrancar(caso_t c)
     int estado = c.nvs == ESP_OK ? PNVS_OK : PNVS_INIT;
     if (!s_conservar && (c.nvs == ESP_ERR_NVS_NO_FREE_PAGES || c.nvs == ESP_ERR_NVS_NEW_VERSION_FOUND)) { s_borradas++; s_claves = 0; estado = PNVS_BORRADA; }
     if (!c.sin_proteccion) {
+        s_arranco = true;
         s_falla_abrir = estado == PNVS_INIT ? 99 : 0;             /* sin iniciar, nada se abre */
         proteccion_iniciar(&(proteccion_ganchos_t){ .nvs_estado = estado });
         s_falla_abrir = 0;
@@ -183,7 +197,7 @@ static void nueva(const prot_persistente_t *p)
     memset(&s_ota, 0, sizeof s_ota);
     s_ota.corre = B; s_ota.hay_anterior = true;
     s_ota.estado[A] = ESP_OTA_IMG_VALID; s_ota.estado[B] = ESP_OTA_IMG_PENDING_VERIFY;
-    s_claves = s_falla_lectura = s_falla_abrir = s_borradas = 0;
+    s_claves = s_falla_lectura = s_falla_salud = s_falla_abrir = s_borradas = 0;
     memset(&s_mg, 0, sizeof s_mg);
     if (p) OK(nvs_escribir(*p), "no se guardó");                  /* lo escribe la protección de verdad */
     s_guardados_medidor = 0;
@@ -192,14 +206,68 @@ static void nueva(const prot_persistente_t *p)
 #define VOLVIO() (s_ota.corre == A && s_ota.estado[B] != ESP_OTA_IMG_VALID && !s_ota.marcas && s_reinicio_visto)
 #define ENTRE(a, b) (s_ms >= (a) && s_ms <= (b))
 #define AL_TOPE() ENTRE(T, T + 100)
+#define EN_EL_ACTO() (s_ms == 0 && !s_arranco && !s_escritos && !s_borradas)   /* antes de la protección, sin tocar la NVS */
 
-int main(void)
+/* Registro de la salud de antes (FR-OTA-S4 de seguridad), como lo escribirá cmd/ota en el PR 4 */
+static void registro(uint8_t sanas, const char *version)
 {
+    uint8_t r[40] = { 'O', 'S', 1, sanas };
+    strncpy((char *)r + 4, version, 31);
+    uint32_t c = ~0u;
+    for (int i = 0; i < 36 * 8; i++) c = c >> 1 ^ ((c ^ r[i / 8] >> i % 8) & 1 ? 0xEDB88320u : 0);
+    for (int i = 0; i < 4; i++) r[36 + i] = (uint8_t)(~c >> 8 * i);
+    nvs_handle_t h;
+    nvs_open("ota", NVS_READWRITE, &h); nvs_set_blob(h, "salud", r, sizeof r);
+}
+
+/* TC-PER-A6 · el formato de `estado` está CONGELADO (decisión b3 de A-50, 27-dic-2026): al volver atrás, la imagen anterior
+ * tiene que poder leer los bloqueos que escribió la nueva. Si esta prueba falla, no la cambies: un dato nuevo va en una clave
+ * nueva, como `cierre`, `consumo` y `rearme_rem`. */
+static void formato_congelado(void)
+{
+    OK(BOM_PERMITIDA == 0 && BOM_CORTADA == 1 && BOM_BLOQUEADA == 2, "números de bomba");
+    OK(BMOT_NINGUNO == 0 && BMOT_SECO == 1 && BMOT_NIVEL == 2 && BMOT_FLOTADOR == 3 && BMOT_ORDEN == 4, "números de motivo");
+    OK(VCP_NINGUNO == 0 && VCP_FUGA == 1 && VCP_ORDEN == 2 && VCP_BATERIA == 3 && VCP_EJERCICIO == 4 && VCP_SONDAS == 5, "números de cerrada_por");
+    static const struct { prot_persistente_t p; uint8_t b[7]; } C[] = {      /* ver, bloqueo, cerrada_por, bomba, motivo, n_cortes, rearme */
+        { { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0, { 0 }, false }, { 2, 0, 0, 0, 0, 0, 0 } },
+        { { true, VCP_FUGA, BOM_CORTADA, BMOT_SECO, 1, false, 0, { 0 }, false },          { 2, 1, 1, 1, 1, 1, 0 } },
+        { { false, VCP_ORDEN, BOM_CORTADA, BMOT_NIVEL, 2, true, 0, { 0 }, false },        { 2, 0, 2, 1, 2, 2, 1 } },
+        { { false, VCP_BATERIA, BOM_CORTADA, BMOT_FLOTADOR, 0, true, 0, { 0 }, false },   { 2, 0, 3, 1, 3, 0, 1 } },
+        { { true, VCP_EJERCICIO, BOM_BLOQUEADA, BMOT_ORDEN, 3, false, 0, { 0 }, false },  { 2, 1, 4, 2, 4, 3, 0 } },
+        { { false, VCP_SONDAS, BOM_BLOQUEADA, BMOT_SECO, 3, true, 0, { 0 }, false },      { 2, 0, 5, 2, 1, 3, 1 } },
+    };
+    nvs_handle_t h;
+    for (unsigned i = 0; i < sizeof C / sizeof *C; i++) {
+        const prot_persistente_t *p = &C[i].p;
+        nueva(p);
+        OK(!strcmp(s_nvs[0].e, "proteccion") && !strcmp(s_nvs[0].k, "estado") && s_nvs[0].n == 7 && !memcmp(s_nvs[0].v, C[i].b, 7), "caso %u: `estado` se escribe distinto", i);
+        for (int v = 1; v <= 2; v++) {                            /* la versión 1 no lleva `rearme` */
+            uint8_t b[7]; memcpy(b, C[i].b, 7); b[0] = (uint8_t)v;
+            s_claves = 0; nvs_open("proteccion", NVS_READWRITE, &h); nvs_set_blob(h, "estado", b, v == 1 ? 6 : 7);
+            prot_persistente_t q = nvs_leer();
+            OK(q.bloqueo_fuga == p->bloqueo_fuga && q.cerrada_por == p->cerrada_por && q.bomba == p->bomba && q.motivo == p->motivo &&
+               q.n_cortes == p->n_cortes && q.rearme_reciente == (v == 2 && p->rearme_reciente), "caso %u: la versión %d se lee distinta", i, v);
+        }
+    }
+    /* un valor añadido después no entra en `estado`: la imagen anterior no lo conoce (los de consumo van en su clave) */
+    for (int v = 0; v <= VCP_CONSUMO; v++) for (int m = 0; m <= BMOT_CONSUMO; m++) {
+        nueva(&(prot_persistente_t){ .cerrada_por = (val_cerrada_por_t)v, .bomba = BOM_CORTADA, .motivo = (bom_motivo_t)m });
+        OK(s_nvs[0].v[2] <= 5 && s_nvs[0].v[4] <= 4, "cerrada_por %d, motivo %d: `estado` lleva un valor nuevo", v, m);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    s_mmux = 1;
+    if (argc > 1) {                                               /* TC-PER-A6 */
+        formato_congelado();
+        printf("TC-PER-A6: %s\n", fallos ? "FALLO" : "ok");
+        return fallos != 0;
+    }
     caso_t c;
     const prot_persistente_t todo = guardado(true, BOM_CORTADA, true, true), libre = guardado(false, BOM_PERMITIDA, false, false);
 
     /* la protección no termina de arrancar: vuelve atrás y no pisa el total del medidor con ceros. */
-    s_mmux = 1;
     c = NORMAL; c.sin_proteccion = true; c.foto = NUNCA; nueva(&todo); arrancar(c);
     OK(VOLVIO() && AL_TOPE() && !s_guardados_medidor, "sin protección: %lld ms, medidor guardado %d veces", (long long)s_ms, s_guardados_medidor);
 
@@ -213,10 +281,14 @@ int main(void)
         nueva(&p); arrancar(NORMAL); OK(CONFIRMO(), "combinación %d", i);
         for (int m = 0; m < 4; m++) {
             c = NORMAL; c.pierde = m; nueva(&p); arrancar(c);
-            if (habia[m]) OK(VOLVIO() && AL_TOPE(), "combinación %d sin el bloqueo %d: %lld ms", i, m, (long long)s_ms);
+            if (habia[m]) OK(VOLVIO() && ENTRE(10, 200), "combinación %d sin el bloqueo %d: %lld ms", i, m, (long long)s_ms);
             else OK(CONFIRMO(), "combinación %d: el bloqueo %d no estaba", i, m);
         }
     }
+
+    /* si perdió un bloqueo vuelve enseguida, pero no corta un movimiento de la válvula */
+    c = NORMAL; c.pierde = 0; c.quieta = 20000; nueva(&todo); arrancar(c); OK(VOLVIO() && ENTRE(20000, 20100), "sin bloqueo y válvula en movimiento: %lld ms", (long long)s_ms);
+    c.quieta = T; nueva(&todo); arrancar(c); OK(VOLVIO() && ENTRE(300000, 300300), "sin bloqueo y válvula que no para: %lld ms", (long long)s_ms);
 
     /* tarde, nunca y al filo */
     c = NORMAL; c.operativo = T - 121000; nueva(&todo); arrancar(c); OK(CONFIRMO(), "OPERATIVO 121 s antes del tope");
@@ -249,6 +321,27 @@ int main(void)
     /* salud: cada parte en falla, sola */
     for (int i = 0; i < 11; i++) { c = NORMAL; c.rota = i; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "confirma con la parte %d en falla", i); }
 
+    /* una pieza ya rota al aceptar la OTA no cuenta; una que se rompe con la imagen nueva, sí */
+    static const uint8_t PIEZA[11] = { 1, 1, 1, 1, 2, 2, 2, 2, 4, 8, 1 };
+    for (int p = 0; p < 4; p++) for (int i = 0; i < 11; i++) {
+        c = NORMAL; c.rota = i; nueva(&todo); registro((uint8_t)(0x0f & ~(1 << p)), "0.4.0"); arrancar(c);
+        if (PIEZA[i] == 1 << p) OK(CONFIRMO(), "la pieza %d ya estaba rota y la parte %d impide confirmar", p, i);
+        else OK(VOLVIO() && AL_TOPE(), "rota de antes la %d: confirma con la parte %d en falla", p, i);
+    }
+    /* registro que no vale: se exige todo */
+    c = NORMAL; c.rota = 8;
+    nueva(&todo); registro(0x0b, "0.3.9"); arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro de otra versión");
+    nueva(&todo); registro(0x0b, "0.5.0"); arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro de la propia imagen nueva");
+    nueva(&todo); registro(0x0b, "0.4.0"); s_nvs[s_claves - 1].v[3] = 0; arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro con la suma mala");
+    nueva(&todo); registro(0x0b, "0.4.0"); s_nvs[s_claves - 1].n = 39; arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro corto");
+    nueva(&todo); registro(0x0b, "0.4.0"); s_nvs[s_claves - 1].n = 41; arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro largo");
+    nueva(&todo); registro(0x0b, "0.4.0"); s_falla_salud = 3; arrancar(c); OK(VOLVIO() && AL_TOPE(), "registro ilegible");
+    nueva(&todo); registro(0x0b, "0.4.0"); s_falla_salud = 2; arrancar(c); OK(CONFIRMO(), "dos fallos sueltos al leer el registro");
+    s_version[A] = NULL; nueva(&todo); registro(0x0b, "0.4.0"); arrancar(c); OK(VOLVIO() && AL_TOPE(), "no se sabe la versión anterior");
+    s_version[A] = "0123456789012345678901234567890"; nueva(&todo); registro(0x0b, s_version[A]); arrancar(c); OK(CONFIRMO(), "versión de 31 letras");
+    s_version[A] = "0.4.0";
+    c = NORMAL; c.pierde = 1; nueva(&todo); registro(0, "0.4.0"); arrancar(c); OK(VOLVIO(), "un registro sin piezas sanas perdona un bloqueo perdido");
+
     /* la vuelta atrás espera a la válvula, con tope de 5 min */
     c = NORMAL; c.operativo = NUNCA; c.mueve = T - 5000; c.quieta = T + 20000; nueva(&todo); arrancar(c);
     OK(VOLVIO() && ENTRE(T + 20000, T + 20100), "válvula en movimiento: %lld ms", (long long)s_ms);
@@ -278,20 +371,25 @@ int main(void)
     /* NVS sana que esta imagen NO SABE LEER: vuelve atrás, no la borra, y A recupera los bloqueos */
     static const esp_err_t AJENA[] = { ESP_ERR_NVS_NEW_VERSION_FOUND, 0x101 /* sin memoria */, 0x1117 /* llaves */, -1 };
     for (int i = 0; i < 4; i++) {
-        c = NORMAL; c.nvs = AJENA[i]; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE() && !s_borradas, "NVS que no se entiende (%x)", AJENA[i]);
+        c = NORMAL; c.nvs = AJENA[i]; nueva(&todo); arrancar(c); OK(VOLVIO() && EN_EL_ACTO(), "NVS que no se entiende (%x): %lld ms, protección %d", AJENA[i], (long long)s_ms, s_arranco);
         arrancar(NORMAL); proteccion_foto(&f);
         OK(s_ota.corre == A && f.bloqueo_fuga && f.bloqueo_consumo && f.bom_estado == BOM_CORTADA, "A perdió los bloqueos (%x)", AJENA[i]);
     }
     /* con la imagen ya válida, la NVS que no se deja iniciar se borra como siempre */
-    c = NORMAL; c.nvs = ESP_ERR_NVS_NEW_VERSION_FOUND; nueva(&todo); s_ota.estado[B] = ESP_OTA_IMG_VALID; arrancar(c);
-    OK(!s_conservar && s_borradas == 1 && !s_reinicio_visto, "imagen válida: la NVS ya no se borra");
+    for (int i = 0; i < 2; i++) {
+        c = NORMAL; c.nvs = i ? ESP_ERR_NVS_NO_FREE_PAGES : ESP_ERR_NVS_NEW_VERSION_FOUND; nueva(&todo); s_ota.estado[B] = ESP_OTA_IMG_VALID; arrancar(c);
+        OK(!s_conservar && s_borradas == 1 && !s_reinicio_visto && !s_ota.vueltas, "imagen válida: la NVS ya no se borra (%d)", i);
+    }
 
     /* la clave `estado`: otro formato, más larga, ilegible, perdida; y los fallos sueltos */
-    nueva(&libre); OK(!strcmp(s_nvs[0].k, "estado"), "clave"); s_nvs[0].v[0] = 9; arrancar(NORMAL); OK(VOLVIO(), "`estado` de una versión que no se conoce");
-    nueva(&libre); s_nvs[0].n = 12; arrancar(NORMAL); OK(VOLVIO(), "`estado` más largo de lo que se conoce");
-    nueva(&libre); strcpy(s_nvs[0].k, "otra"); arrancar(NORMAL); OK(VOLVIO(), "`estado` perdido y las otras claves no");
-    nueva(&libre); s_falla_lectura = 3; arrancar(NORMAL); OK(VOLVIO(), "`estado` ilegible");
-    nueva(&libre); s_falla_abrir = 3; arrancar(NORMAL); OK(VOLVIO(), "NVS que no abre");
+    nueva(&libre); OK(!strcmp(s_nvs[0].k, "estado"), "clave"); s_nvs[0].v[0] = 9; arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "`estado` de una versión que no se conoce");
+    nueva(&todo); s_nvs[0].v[0] = 3; s_ota.hay_anterior = false; arrancar(NORMAL);      /* sin imagen a la que volver: sigue, sin borrar */
+    OK(s_arranco && !s_reinicio_visto && s_ota.vueltas == 1 && !s_ota.marcas && s_conservar && !s_borradas, "sin anterior y sin entender `estado`");
+    nueva(&todo); s_nvs[0].v[0] = 3; s_ota.vuelve_falla = 1; arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "sin entender `estado`, por el bootloader");
+    nueva(&libre); s_nvs[0].n = 12; arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "`estado` más largo de lo que se conoce");
+    nueva(&libre); strcpy(s_nvs[0].k, "otra"); arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "`estado` perdido y las otras claves no");
+    nueva(&libre); s_falla_lectura = 3; arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "`estado` ilegible");
+    nueva(&libre); s_falla_abrir = 3; arrancar(NORMAL); OK(VOLVIO() && EN_EL_ACTO(), "NVS que no abre");
     nueva(&todo); s_falla_lectura = 2; arrancar(NORMAL); OK(CONFIRMO(), "dos fallos sueltos de lectura");
     nueva(&todo); s_falla_abrir = 2; arrancar(NORMAL); OK(CONFIRMO(), "dos fallos sueltos al abrir");
 

@@ -37,7 +37,8 @@ ota_confirma_accion_t ota_confirma_evaluar(ota_confirma_t *c, const ota_confirma
     const int64_t lleva = ahora_ms - c->inicio_ms;
     if (!c->vencida) {
         if (lleva <= OTA_TOPE_MS && !ota_confirma_faltan(c, a)) return OTA_CONFIRMA_MARCAR;     /* en 30 min justos aún vale */
-        if (lleva < OTA_TOPE_MS) return OTA_CONFIRMA_ESPERAR;
+        const bool perdidos = c->visto && !c->bloqueos;       /* no se arregla esperando, y cada cambio pisa lo guardado */
+        if (lleva < OTA_TOPE_MS && !perdidos) return OTA_CONFIRMA_ESPERAR;
         c->vencida = true;                                    /* lo que se logre después ya no cuenta */
         c->vencida_ms = ahora_ms;
     }

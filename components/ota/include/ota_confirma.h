@@ -3,7 +3,7 @@
  * PUBACK (y dentro de los 120 s), los bloqueos de FR-PER-02 y la espera por la válvula.
  * En su primer arranque la imagen está PENDIENTE. Se marca válida cuando se cumplen a la vez: bloqueos restaurados,
  * 120 s seguidos en OPERATIVO con la protección en ciclo y las partes exigidas sanas. Si no lo logra en 30 min se
- * vuelve a la anterior. Si el nodo se reinicia antes, el bootloader vuelve él solo: nada que recordar entre arranques.
+ * vuelve a la anterior; si perdió un bloqueo, en cuanto se ve. Si el nodo se reinicia antes, el bootloader vuelve él solo: nada que recordar entre arranques.
  * Tiempos en ms del reloj monotónico; nunca la hora del día. */
 #pragma once
 #include <stdbool.h>
@@ -16,7 +16,7 @@
 #define OTA_VALVULA_MS 300000       /* la vuelta atrás espera a la válvula como mucho 5 min (decisión del propietario, 27-dic) */
 #define OTA_INTENTOS 3              /* escrituras de «válida» que se intentan (no gastar la flash) */
 
-/* Partes que se exigen sanas (FR-OTA-S3 d). Sin registro de la salud previa (llega con cmd/ota) se exigen todas. */
+/* Partes que se exigen sanas (FR-OTA-S3 d). Sin registro de la salud previa (ota_salud.h) se exigen todas. */
 enum { OTA_P_ADS48 = 1u << 0, OTA_P_ADS49 = 1u << 1, OTA_P_ADS4A = 1u << 2, OTA_P_VREF = 1u << 3, OTA_P_TODAS = 0x0f };
 /* Bits de ota_confirma_faltan() */
 enum { OTA_F_BLOQUEOS = 1u << 0, OTA_F_VENTANA = 1u << 1, OTA_F_SALUD = 1u << 2 };
@@ -31,7 +31,7 @@ typedef enum { OTA_CONFIRMA_ESPERAR, OTA_CONFIRMA_MARCAR, OTA_CONFIRMA_VOLVER } 
 typedef struct {
     int64_t inicio_ms, vencida_ms;
     bool activa;                        /* imagen PENDIENTE y sin decidir */
-    bool vencida;                       /* pasó el tope: ya solo queda volver */
+    bool vencida;                       /* pasó el tope o se perdió un bloqueo: ya solo queda volver */
     bool visto, bloqueos;               /* visto: ya se comprobaron los bloqueos; vale la primera vez */
     uint8_t exigidas;
     int fallos;                         /* escrituras de «válida» fallidas */

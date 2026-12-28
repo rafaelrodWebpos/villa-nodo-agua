@@ -6,7 +6,8 @@
 #include "esp_err.h"
 
 void ota_confirma_tarea_iniciar(void);             /* app_main, antes de crear «gestor»: ¿imagen PENDIENTE? */
-/* app_main, tras nvs_flash_init (err: lo que devolvió) y antes de proteccion_iniciar: anota lo guardado.
+/* app_main, tras nvs_flash_init (err: lo que devolvió) y antes de proteccion_iniciar: anota lo guardado y qué partes se
+ * exigen. Si esta imagen no entiende la NVS vuelve atrás aquí mismo (no regresa), antes de que nadie escriba en ella.
  * true: no se puede borrar la NVS, aunque no se deje iniciar; la imagen anterior quizá sí la lee. */
 bool ota_confirma_tarea_nvs(esp_err_t err);
 void ota_confirma_tarea_proteccion(void);          /* app_main, tras proteccion_iniciar */
