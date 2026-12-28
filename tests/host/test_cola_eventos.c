@@ -121,6 +121,45 @@ int main(void)
         OK(n0 == CASOS[k].primero && entro == CASOS[k].entra && c.perdidos == 1 && fugas_k == 1 + !strcmp(CASOS[k].tipo, "fuga"),
            "caso %zu: primero %d, entró %d, fugas %d, perdidos %u", k, n0, entro, fugas_k, (unsigned)c.perdidos);
     }
+    /* bajos de #307: repetición pegada a su original, y repetición en las posiciones 1 y 31 (la primera y la última que
+     * pueden serlo). Sale la copia, la original queda */
+    static const struct { int copia, original; } PARES[] = { { 17, 16 }, { 1, 0 }, { 31, 0 } };
+    for (size_t k = 0; k < sizeof PARES / sizeof PARES[0]; k++) {
+        cev_iniciar(&c);
+        for (int i = 0; i < CEV_CAP; i++) {
+            cev_t e = ev("falla_sonda", i == PARES[k].copia ? PARES[k].original : i, (uint32_t)i);
+            cev_poner(&c, &e);
+        }
+        cev_t otro = ev("bateria_baja", 0, 999);
+        cev_poner(&c, &otro);
+        int esta_copia = 0, esta_original = 0;
+        while (cev_sacar(&c, &s)) {
+            esta_copia += s.t_ms == (uint32_t)PARES[k].copia;
+            esta_original += s.t_ms == (uint32_t)PARES[k].original;
+        }
+        OK(!esta_copia && esta_original == 1 && c.perdidos == 1, "par %zu: copia %d, original %d", k, esta_copia, esta_original);
+    }
+
+    /* la única repetición es el que llega y repite al último de la cola: no entra */
+    cev_iniciar(&c);
+    for (int i = 0; i < CEV_CAP; i++) { cev_t e = ev("falla_sonda", i, (uint32_t)i); cev_poner(&c, &e); }
+    cev_t ultima = ev("falla_sonda", CEV_CAP - 1, 999);
+    OK(cev_poner(&c, &ultima), "crítico no aceptado");
+    int n_cola = 0, entro_rep = 0, primero = 0;
+    while (cev_sacar(&c, &s)) { primero += s.t_ms == 0; entro_rep += s.t_ms == 999; n_cola++; }
+    OK(n_cola == CEV_CAP && !entro_rep && primero == 1 && c.perdidos == 1, "repetición de la última: entró %d", entro_rep);
+
+    /* misma sonda con otra clase (los campos como los arma la protección): no es repetición, sale el más antiguo */
+    cev_iniciar(&c);
+    for (int i = 0; i < CEV_CAP; i++) {
+        cev_t e = { .tipo = "falla_sonda", .t_ms = (uint32_t)i };
+        snprintf(e.extra, sizeof e.extra, "\"sonda\":%d,\"clase\":\"abierta\"", i);
+        cev_poner(&c, &e);
+    }
+    cev_t corto = { .tipo = "falla_sonda", .t_ms = 999, .extra = "\"sonda\":5,\"clase\":\"corto\"" };
+    cev_poner(&c, &corto);
+    OK(cev_sacar(&c, &s) && s.t_ms == 1, "con otra clase no salió el más antiguo (%u)", (unsigned)s.t_ms);
+
     cev_iniciar(&c);                                           /* sin llenar, las repeticiones se guardan todas */
     for (int i = 0; i < CEV_CAP; i++) { cev_t e = ev("falla_sonda", 2, 0); cev_poner(&c, &e); }
     OK(c.n == CEV_CAP && c.perdidos == 0, "descartó sin estar llena");
