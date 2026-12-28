@@ -2823,6 +2823,32 @@ tests:
       núcleo: con la válvula en movimiento o una sonda mojada, rechazado:ocupado; si no, ok. La OTA no está compilada sin CONFIG_NODO_OTA
     impl: "tests/host/test_ota_guarda.c (ctest TC-OTA-A1)"
     status: not_run
+  - id: TC-OTA-A2
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-OTA-A2]
+    needs: [hosted-ci]
+    expect: >
+      lógica pura con reloj simulado: la imagen se confirma con los bloqueos restaurados, 120 s seguidos en OPERATIVO con la protección en ciclo y las partes exigidas sanas, y no si falta una; un hueco de más de 3 s empieza de nuevo; a los 30 min vuelve atrás y ya no confirma; con la válvula en movimiento espera como mucho 5 min (propuesta-fsd-a50-a47.md B.2)
+    impl: "tests/host/test_ota_confirma.c (ctest TC-OTA-A2)"
+    status: not_run
+  - id: TC-OTA-A3
+    shape: atomic
+    kind: standard
+    wave: 1
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-OTA-A2, FR-PER-02, FR-PER-04, FR-MED-03]
+    needs: [hosted-ci]
+    expect: >
+      adaptador con la protección real y NVS, reloj y bootloader falsos: vuelve atrás si se pierde un bloqueo guardado, si no llega a OPERATIVO o si la NVS está sana y no la entiende, sin borrarla; NVS dañada, se acepta con la bomba cortada si se cumple lo demás; reinicio a mitad, vuelve el bootloader; guarda el medidor antes de volver; una imagen ya válida no cuenta plazo
+    impl: "tests/host/test_ota_confirma_tarea.c (ctest TC-OTA-A3)"
+    status: not_run
   - id: TC-OTA-A0
     shape: atomic
     kind: standard

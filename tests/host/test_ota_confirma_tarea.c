@@ -124,21 +124,21 @@ NO(void vTaskDelay(TickType_t t))
 typedef struct {
     int64_t foto, operativo, reinicio, rearme, hasta;             /* instantes en ms, o NUNCA; rearme: alguien quita el de fuga */
     int64_t para, sigue;                                          /* la tarea de protección no cicla entre estos dos */
-    int64_t mueve, quieta;                                        /* la válvula se cierra entre estos dos */
+    int64_t cae, vuelve;                                          /* sin OPERATIVO entre estos dos */
+    unsigned pulsos;                                              /* del medidor, a los 2 s */
+    int64_t mueve, quieta;                                        /* la válvula se mueve entre estos dos */
+    bool abre;                                                    /* … abriendo; si no, cerrando */
     esp_err_t nvs;                                                /* lo que devuelve nvs_flash_init */
     bool sin_proteccion;
     int pierde;                                                   /* la imagen que no restaura el bloqueo 0…3 (FSD §11), o NUNCA */
-    int rota;                                                     /* parte en falla: 0…7 sonda, 8 lector, 9 referencia, o NUNCA */
+    int rota;                                                     /* parte en falla: 0…7 sonda, 8 lector, 9 referencia, 10 la sonda 4 sin leer; o NUNCA */
 } caso_t;
 static bool s_reinicio_visto, s_conservar;
 static int s_borradas;
 static void arrancar(caso_t c)
 {
-    static bool primera = true;                                   /* `s_lista` empieza en 0 solo en el primer arranque del programa */
     s_ms = 0; s_reinicio_visto = false;
     memset(&s_foto, 0, sizeof s_foto);
-    if (c.sin_proteccion && !primera) abort();
-    primera = false;
     if (setjmp(s_reinicio)) { s_reinicio_visto = true; return; }
     ota_confirma_tarea_iniciar();
     s_conservar = ota_confirma_tarea_nvs(c.nvs);
@@ -159,14 +159,14 @@ static void arrancar(caso_t c)
     for (; s_ms <= c.hasta; s_ms += 10) {
         if (s_ms == c.reinicio) reiniciar();
         if (c.foto != NUNCA && s_ms >= c.foto && (s_ms < c.para || s_ms >= c.sigue)) {
+            if (s_ms == 2000) for (unsigned i = 0; i < c.pulsos; i++) med_sumar(&s_mt, 1.0);
             if (s_ms == c.rearme) s_prot.val.bloqueo_fuga = false;
-            if (s_ms == 1000) for (int i = 0; i < 8; i++) s_prot.clase[i] = i == c.rota ? -1 : SON_SECA;
+            if (s_ms == 1000) for (int i = 0; i < 8; i++) s_prot.clase[i] = i == c.rota ? -1 : i == 3 && c.rota == 10 ? -2 : SON_SECA;
             if (s_ms == 1000) { s_prot.vis_lector.estado = c.rota == 8 ? PVIS_FALLA : PVIS_OK; s_prot.vis_vref.estado = c.rota == 9 ? PVIS_FALLA : PVIS_OK; }
-            s_prot.val.estado = s_ms >= c.mueve && s_ms < c.quieta ? VAL_CERRANDO : quieta;
-            ota_confirma_tarea_latido();
+            s_prot.val.estado = s_ms >= c.mueve && s_ms < c.quieta ? (c.abre ? VAL_ABRIENDO : VAL_CERRANDO) : quieta;
+            ota_confirma_tarea_latido(c.operativo != NUNCA && s_ms >= c.operativo && (s_ms < c.cae || s_ms >= c.vuelve));
             foto(&s_prot);
         }
-        if (s_ms == c.operativo) { ota_confirma_tarea_operativo(); despierta = s_ms; }      /* el evento despierta a «gestor» */
         if (s_ms >= despierta) { ota_confirma_tarea_paso(); despierta = s_ms + ota_confirma_tarea_espera_ms(5000); }
     }
 }
@@ -198,7 +198,7 @@ int main(void)
     caso_t c;
     const prot_persistente_t todo = guardado(true, BOM_CORTADA, true, true), libre = guardado(false, BOM_PERMITIDA, false, false);
 
-    /* la protección no termina de arrancar: vuelve atrás y no pisa el total del medidor con ceros. Va primero (`s_lista`) */
+    /* la protección no termina de arrancar: vuelve atrás y no pisa el total del medidor con ceros. */
     s_mmux = 1;
     c = NORMAL; c.sin_proteccion = true; c.foto = NUNCA; nueva(&todo); arrancar(c);
     OK(VOLVIO() && AL_TOPE() && !s_guardados_medidor, "sin protección: %lld ms, medidor guardado %d veces", (long long)s_ms, s_guardados_medidor);
@@ -219,31 +219,42 @@ int main(void)
     }
 
     /* tarde, nunca y al filo */
-    c = NORMAL; c.operativo = T - 100; nueva(&todo); arrancar(c); OK(CONFIRMO(), "OPERATIVO justo antes del tope");
+    c = NORMAL; c.operativo = T - 121000; nueva(&todo); arrancar(c); OK(CONFIRMO(), "OPERATIVO 121 s antes del tope");
+    c = NORMAL; c.operativo = T - 119000; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "OPERATIVO 119 s antes del tope");
     c = NORMAL; c.operativo = T + 500; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "OPERATIVO tarde: %lld ms", (long long)s_ms);
-    c = NORMAL; c.operativo = NUNCA; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "nunca: %lld ms", (long long)s_ms);
-    OK(s_guardados_medidor == 1, "FR-MED-03: el medidor se guardó %d veces antes de volver", s_guardados_medidor);
+
+    /* FR-MED-03: los pulsos sin guardar se guardan antes de volver; sin pulsos nuevos no hay nada que escribir */
+    c = NORMAL; c.operativo = NUNCA; nueva(&todo); arrancar(c);
+    OK(VOLVIO() && !s_guardados_medidor && s_mt.pulsos == s_mg.pulsos, "sin pulsos nuevos: %d escrituras", s_guardados_medidor);
+    c.pulsos = 7; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "nunca: %lld ms", (long long)s_ms);
+    OK(s_guardados_medidor == 1 && s_mt.pulsos == 7, "FR-MED-03: el medidor se guardó %d veces antes de volver", s_guardados_medidor);
+    memset(&s_mt, 0, sizeof s_mt);                                /* A arranca con la RAM limpia */
     arrancar(NORMAL);                                             /* A arranca después: ni confirma ni vuelve otra vez */
     OK(s_ota.corre == A && !s_reinicio_visto && !s_ota.marcas && s_ota.vueltas == 1, "bucle entre A y B");
+    OK(s_mt.pulsos == 7, "A lee %lu pulsos, no 7", (unsigned long)s_mt.pulsos);
     prot_foto_t f; proteccion_foto(&f);
     OK(f.bloqueo_fuga && f.bloqueo_consumo && f.solo_persona && f.bom_estado == BOM_CORTADA, "A no conserva los bloqueos");
 
-    /* 120 s seguidos con la protección en ciclo */
-    c = NORMAL; c.hasta = 119900; nueva(&todo); arrancar(c); OK(!s_ota.marcas, "confirma antes de los 120 s");
-    c = NORMAL; c.hasta = 120200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "no confirma a los 120 s");
-    c = NORMAL; c.para = 110000; c.sigue = 114000; c.hasta = 233900; nueva(&todo); arrancar(c); OK(!s_ota.marcas, "tras pararse 4 s no empieza de nuevo");
-    c.hasta = 234200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "tras pararse 4 s no confirma 120 s después");
-    c = NORMAL; c.para = 110000; c.sigue = 112500; c.hasta = 120200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "un ciclo lento de 2,5 s reinicia la cuenta");
-    c = NORMAL; c.para = 100000; c.sigue = T * 2; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "protección parada a los 100 s");
+    /* 120 s seguidos en OPERATIVO con la protección en ciclo (OPERATIVO a los 20 s) */
+    c = NORMAL; c.hasta = 139900; nueva(&todo); arrancar(c); OK(!s_ota.marcas, "confirma antes de los 120 s");
+    c = NORMAL; c.hasta = 140200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "no confirma a los 120 s");
+    for (int red = 0; red < 2; red++) {                           /* se para la protección, o se cae la conexión */
+        c = NORMAL; *(red ? &c.cae : &c.para) = 110000; int64_t *fin = red ? &c.vuelve : &c.sigue;
+        *fin = 114000; c.hasta = 233900; nueva(&todo); arrancar(c); OK(!s_ota.marcas, "%d: tras 4 s no empieza de nuevo", red);
+        c.hasta = 234200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "%d: tras 4 s no confirma 120 s después", red);
+        *fin = 112500; c.hasta = 140200; nueva(&todo); arrancar(c); OK(CONFIRMO(), "%d: un hueco de 2,5 s reinicia la cuenta", red);
+        *fin = T * 2; c.hasta = T + 1000; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "%d: parada a los 110 s", red);
+    }
 
     /* salud: cada parte en falla, sola */
-    for (int i = 0; i < 10; i++) { c = NORMAL; c.rota = i; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "confirma con la parte %d en falla", i); }
+    for (int i = 0; i < 11; i++) { c = NORMAL; c.rota = i; nueva(&todo); arrancar(c); OK(VOLVIO() && AL_TOPE(), "confirma con la parte %d en falla", i); }
 
     /* la vuelta atrás espera a la válvula, con tope de 5 min */
     c = NORMAL; c.operativo = NUNCA; c.mueve = T - 5000; c.quieta = T + 20000; nueva(&todo); arrancar(c);
     OK(VOLVIO() && ENTRE(T + 20000, T + 20100), "válvula en movimiento: %lld ms", (long long)s_ms);
+    c.abre = true; nueva(&todo); arrancar(c); OK(VOLVIO() && ENTRE(T + 20000, T + 20100), "válvula abriendo: %lld ms", (long long)s_ms);
     c.quieta = T * 2; nueva(&todo); arrancar(c); OK(VOLVIO() && ENTRE(T + 300000, T + 300200), "válvula que no para: %lld ms", (long long)s_ms);
-    c.operativo = T + 1000; c.quieta = T + 20000; nueva(&todo); arrancar(c); OK(VOLVIO(), "OPERATIVO durante la espera confirma");
+    c.operativo = T - 100000; c.quieta = T + 60000; nueva(&todo); arrancar(c); OK(VOLVIO() && ENTRE(T + 60000, T + 60100), "los 120 s cumplidos durante la espera confirman");
 
     /* reinicio a mitad: el bootloader vuelve a A, y A no cuenta ningún plazo */
     c = NORMAL; c.reinicio = 60000; nueva(&todo); arrancar(c); OK(VOLVIO() && !s_ota.vueltas, "reinicio a mitad");

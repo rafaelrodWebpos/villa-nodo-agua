@@ -25,11 +25,9 @@ void ota_confirma_bloqueos(ota_confirma_t *c, bool bien)
     c->bloqueos = bien;
 }
 
-void ota_confirma_operativo(ota_confirma_t *c) { c->operativo = true; }
-
 uint8_t ota_confirma_faltan(const ota_confirma_t *c, const ota_confirma_ahora_t *a)
 {
-    return (uint8_t)((c->bloqueos ? 0 : OTA_F_BLOQUEOS) | (c->operativo ? 0 : OTA_F_OPERATIVO) | (a->ventana ? 0 : OTA_F_VENTANA) |
+    return (uint8_t)((c->bloqueos ? 0 : OTA_F_BLOQUEOS) | (a->ventana ? 0 : OTA_F_VENTANA) |
                      ((a->sanas & c->exigidas) == c->exigidas ? 0 : OTA_F_SALUD));
 }
 

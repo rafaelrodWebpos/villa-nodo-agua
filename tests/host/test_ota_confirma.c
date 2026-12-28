@@ -9,7 +9,7 @@ static int fallos;
 #define T 1800000LL
 #define NUNCA (-1)
 
-/* Instantes desde el inicio, o NUNCA. La protección cicla cada 100 ms desde 0, menos entre `para` y `sigue`. */
+/* Instantes desde el inicio, o NUNCA. La protección cicla en OPERATIVO cada 100 ms desde `op`, menos entre `para` y `sigue`. */
 typedef struct { const char *n; int64_t bloq; bool bien; int64_t op, sana, para, sigue, mueve, quieta; ota_confirma_accion_t a; int64_t t; } caso_t;
 
 static ota_confirma_accion_t correr(int64_t inicio, bool pendiente, const caso_t *k, int64_t *cuando)
@@ -18,9 +18,8 @@ static ota_confirma_accion_t correr(int64_t inicio, bool pendiente, const caso_t
     ota_confirma_iniciar(&c, pendiente, inicio, OTA_P_TODAS);
     for (int64_t t = 0; t <= T + 600000; t += 100) {
         uint32_t ms = (uint32_t)(inicio + t);
-        if (t < k->para || t >= k->sigue) ota_racha_ciclo(&r, ms);
+        if (k->op != NUNCA && t >= k->op && (t < k->para || t >= k->sigue)) ota_racha_ciclo(&r, ms);
         if (t == k->bloq) ota_confirma_bloqueos(&c, k->bien);
-        if (t == k->op) ota_confirma_operativo(&c);
         ota_confirma_ahora_t a = { ota_racha_cumplida(&r, ms), k->sana != NUNCA && t >= k->sana ? OTA_P_TODAS : OTA_P_TODAS & ~OTA_P_ADS4A,
                                    t >= k->mueve && t < k->quieta };
         ota_confirma_accion_t x = ota_confirma_evaluar(&c, &a, inicio + t);
@@ -36,27 +35,27 @@ static void decision(void)
 #define M OTA_CONFIRMA_MARCAR
 #define V OTA_CONFIRMA_VOLVER
     static const caso_t C[] = {      /* bloq  bien  op      sana   para     sigue    mueve   quieta */
-        { "todo bien",                     100, true, 20000, 1000,  0,       0,       0, 0, M, 120000 },
-        { "OPERATIVO a los 10 min",        100, true, 600000, 1000, 0,       0,       0, 0, M, 600000 },
-        { "OPERATIVO a los 29 min",        100, true, 1740000, 1000, 0,      0,       0, 0, M, 1740000 },
-        { "OPERATIVO a los 30 min justos", 100, true, T, 1000,      0,       0,       0, 0, M, T },
+        { "todo bien",                     100, true, 20000, 1000,  0,       0,       0, 0, M, 140000 },
+        { "OPERATIVO a los 10 min",        100, true, 600000, 1000, 0,       0,       0, 0, M, 720000 },
+        { "OPERATIVO 120 s antes del tope", 100, true, T - 120000, 1000, 0,  0,       0, 0, M, T },
+        { "OPERATIVO 119,9 s antes del tope", 100, true, T - 119900, 1000, 0, 0,      0, 0, V, T },
         { "OPERATIVO tarde",               100, true, T + 100, 1000, 0,      0,       0, 0, V, T },
         { "nunca OPERATIVO",               100, true, NUNCA, 1000,  0,       0,       0, 0, V, T },
         { "bloqueos sin restaurar",        100, false, 20000, 1000, 0,       0,       0, 0, V, T },
         { "bloqueos sin comprobar",        NUNCA, true, 20000, 1000, 0,      0,       0, 0, V, T },
         { "una parte nunca sana",          100, true, 20000, NUNCA, 0,       0,       0, 0, V, T },
         { "una parte sana a los 5 min",    100, true, 20000, 300000, 0,      0,       0, 0, M, 300000 },
-        { "la protección para 4 s a los 110 s", 100, true, 20000, 1000, 110000, 114000, 0, 0, M, 234000 },
-        { "un ciclo lento de 2,5 s",       100, true, 20000, 1000,  110000,  112500,  0, 0, M, 120000 },
-        { "la protección se para del todo", 100, true, 130000, 1000, 110000, T * 2,   0, 0, V, T },
-        { "la protección nunca cicla",     100, true, 20000, 1000,  0,       T * 2,   0, 0, V, T },
-        { "la protección vuelve 119,9 s antes del tope", 100, true, 20000, 1000, 1000, T - 119900, 0, 0, V, T },
-        { "la protección vuelve 120 s antes del tope", 100, true, 20000, 1000, 1000, T - 120000, 0, 0, M, T },
+        { "4 s sin ciclo o sin OPERATIVO", 100, true, 20000, 1000,  110000,  114000,  0, 0, M, 234000 },
+        { "un hueco suelto de 2,5 s",      100, true, 20000, 1000,  110000,  112500,  0, 0, M, 140000 },
+        { "se para del todo",              100, true, 20000, 1000,  110000,  T * 2,   0, 0, V, T },
+        { "nunca cicla",                   100, true, 20000, 1000,  0,       T * 2,   0, 0, V, T },
+        { "vuelve 119,9 s antes del tope", 100, true, 20000, 1000,  30000,   T - 119900, 0, 0, V, T },
+        { "vuelve 120 s antes del tope",   100, true, 20000, 1000,  30000,   T - 120000, 0, 0, M, T },
         { "válvula en movimiento al vencer", 100, true, NUNCA, 1000, 0,      0,       T - 5000, T + 20000, V, T + 20000 },
         { "válvula que no para: 5 min",    100, true, NUNCA, 1000,  0,       0,       T - 5000, T * 2, V, T + 300000 },
         { "válvula que se movió antes",    100, true, NUNCA, 1000,  0,       0,       1000, T - 100, V, T },
-        { "OPERATIVO mientras se espera la válvula", 100, true, T + 5000, 1000, 0, 0, T - 5000, T + 20000, V, T + 20000 },
-        { "la válvula no frena confirmar", 100, true, 20000, 1000,  0,       0,       0, T * 2, M, 120000 },
+        { "120 s cumplidos esperando la válvula", 100, true, T - 100000, 1000, 0, 0,  T - 5000, T + 60000, V, T + 60000 },
+        { "la válvula no frena confirmar", 100, true, 20000, 1000,  0,       0,       0, T * 2, M, 140000 },
         { "nada",                          NUNCA, false, NUNCA, NUNCA, 0,    T * 2,   0, 0, V, T },
     };
     /* el reloj puede empezar en cualquier valor, también alrededor de 2^31 y 2^32 ms */
@@ -76,10 +75,10 @@ static void secuencias(void)
     const ota_confirma_ahora_t bien = { true, OTA_P_TODAS, false }, mueve = { true, OTA_P_TODAS, true };
     /* el primer resultado de los bloqueos manda, en los dos sentidos */
     ota_confirma_iniciar(&c, true, 0, OTA_P_TODAS);
-    ota_confirma_bloqueos(&c, false); ota_confirma_bloqueos(&c, true); ota_confirma_operativo(&c);
+    ota_confirma_bloqueos(&c, false); ota_confirma_bloqueos(&c, true);
     OK(ota_confirma_evaluar(&c, &bien, 40) == OTA_CONFIRMA_ESPERAR, "un bloqueo perdido se dio por restaurado");
     ota_confirma_iniciar(&c, true, 0, OTA_P_TODAS);
-    ota_confirma_bloqueos(&c, true); ota_confirma_bloqueos(&c, false); ota_confirma_operativo(&c);
+    ota_confirma_bloqueos(&c, true); ota_confirma_bloqueos(&c, false);
     OK(ota_confirma_evaluar(&c, &bien, 40) == OTA_CONFIRMA_MARCAR, "un rearme posterior deshizo la comprobación");
     /* nadie miró al vencer: lo logrado después del tope no vale, ni aunque la válvula se mueva */
     ota_confirma_t d = c;
@@ -99,7 +98,7 @@ static void secuencias(void)
     /* salud: solo las partes exigidas (una que ya fallaba antes de la OTA no se exigirá) */
     for (int ex = 0; ex < 16; ex++) for (int sa = 0; sa < 16; sa++) {
         ota_confirma_iniciar(&c, true, 0, (uint8_t)ex);
-        ota_confirma_bloqueos(&c, true); ota_confirma_operativo(&c);
+        ota_confirma_bloqueos(&c, true);
         const ota_confirma_ahora_t a = { true, (uint8_t)sa, false };
         OK((ota_confirma_evaluar(&c, &a, 1) == OTA_CONFIRMA_MARCAR) == !(ex & ~sa), "exigidas %x, sanas %x", ex, sa);
     }

@@ -1,8 +1,8 @@
 /* L2 ota — confirmar la imagen nueva o volver a la anterior (FR-OTA-A2). Núcleo puro. Sale de components/ota_conf de
  * villa-nodo-seguridad (FR-OTA-S3 y S5, P24, P25), con las partes de agua: la tarea de protección, OPERATIVO en lugar del
- * PUBACK, los bloqueos de FR-PER-02 y la espera por la válvula.
+ * PUBACK (y dentro de los 120 s), los bloqueos de FR-PER-02 y la espera por la válvula.
  * En su primer arranque la imagen está PENDIENTE. Se marca válida cuando se cumplen a la vez: bloqueos restaurados,
- * OPERATIVO alcanzado, 120 s seguidos con la protección en ciclo y las partes exigidas sanas. Si no lo logra en 30 min se
+ * 120 s seguidos en OPERATIVO con la protección en ciclo y las partes exigidas sanas. Si no lo logra en 30 min se
  * vuelve a la anterior. Si el nodo se reinicia antes, el bootloader vuelve él solo: nada que recordar entre arranques.
  * Tiempos en ms del reloj monotónico; nunca la hora del día. */
 #pragma once
@@ -11,17 +11,17 @@
 #include <stdint.h>
 
 #define OTA_TOPE_MS 1800000         /* P24 de seguridad: 30 min desde el primer arranque (decisión del propietario, 27-dic) */
-#define OTA_VENTANA_MS 120000u      /* P25: seguidos con la protección en ciclo */
-#define OTA_HUECO_MS 3000u          /* P25: sin un ciclo más de esto, los 120 s empiezan de nuevo */
+#define OTA_VENTANA_MS 120000u      /* P25: seguidos en OPERATIVO con la protección en ciclo */
+#define OTA_HUECO_MS 3000u          /* P25: sin un ciclo en OPERATIVO más de esto, los 120 s empiezan de nuevo */
 #define OTA_VALVULA_MS 300000       /* la vuelta atrás espera a la válvula como mucho 5 min (decisión del propietario, 27-dic) */
 #define OTA_INTENTOS 3              /* escrituras de «válida» que se intentan (no gastar la flash) */
 
 /* Partes que se exigen sanas (FR-OTA-S3 d). Sin registro de la salud previa (llega con cmd/ota) se exigen todas. */
 enum { OTA_P_ADS48 = 1u << 0, OTA_P_ADS49 = 1u << 1, OTA_P_ADS4A = 1u << 2, OTA_P_VREF = 1u << 3, OTA_P_TODAS = 0x0f };
 /* Bits de ota_confirma_faltan() */
-enum { OTA_F_BLOQUEOS = 1u << 0, OTA_F_OPERATIVO = 1u << 1, OTA_F_VENTANA = 1u << 2, OTA_F_SALUD = 1u << 3 };
+enum { OTA_F_BLOQUEOS = 1u << 0, OTA_F_VENTANA = 1u << 1, OTA_F_SALUD = 1u << 2 };
 
-/* Racha de la tarea de protección. La lleva ella misma, un ciclo cada vez; quien evalúa solo la lee. */
+/* Racha de la tarea de protección. La lleva ella misma, un ciclo en OPERATIVO cada vez; quien evalúa solo la lee. */
 typedef struct { bool visto; uint32_t desde_ms, ultimo_ms; } ota_racha_t;
 void ota_racha_ciclo(ota_racha_t *r, uint32_t t_ms);
 bool ota_racha_cumplida(const ota_racha_t *r, uint32_t t_ms);
@@ -32,7 +32,7 @@ typedef struct {
     int64_t inicio_ms, vencida_ms;
     bool activa;                        /* imagen PENDIENTE y sin decidir */
     bool vencida;                       /* pasó el tope: ya solo queda volver */
-    bool visto, bloqueos, operativo;    /* visto: ya se comprobaron los bloqueos; vale la primera vez */
+    bool visto, bloqueos;               /* visto: ya se comprobaron los bloqueos; vale la primera vez */
     uint8_t exigidas;
     int fallos;                         /* escrituras de «válida» fallidas */
 } ota_confirma_t;
@@ -43,7 +43,6 @@ typedef struct { bool ventana; uint8_t sanas; bool valvula_en_movimiento; } ota_
 void ota_confirma_iniciar(ota_confirma_t *c, bool pendiente, int64_t inicio_ms, uint8_t exigidas);
 /* Solo cuenta el primero: después una persona puede rearmar, y un bloqueo perdido no se arregla volviendo a aparecer. */
 void ota_confirma_bloqueos(ota_confirma_t *c, bool bien);
-void ota_confirma_operativo(ota_confirma_t *c);                        /* T11 */
 uint8_t ota_confirma_faltan(const ota_confirma_t *c, const ota_confirma_ahora_t *a);
 ota_confirma_accion_t ota_confirma_evaluar(ota_confirma_t *c, const ota_confirma_ahora_t *a, int64_t ahora_ms);
 void ota_confirma_marcada(ota_confirma_t *c, bool ok);                 /* tras MARCAR; un fallo se repite hasta OTA_INTENTOS */

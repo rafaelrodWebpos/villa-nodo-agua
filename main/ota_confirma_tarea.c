@@ -45,6 +45,9 @@ void ota_confirma_tarea_iniciar(void)
                      st == ESP_OTA_IMG_PENDING_VERIFY;
     ota_confirma_iniciar(&s_conf, pendiente, 0, OTA_P_TODAS);     /* el plazo cuenta desde el arranque (reloj en 0) */
     s_aviso_ms = 0;
+    s_racha = (ota_racha_t){ 0 };
+    atomic_store(&s_latio, false);
+    atomic_store(&s_lista, false);
 }
 
 static void clave(nvs_handle_t h, const char *nombre, ota_clave_t *c)
@@ -94,15 +97,14 @@ bool ota_confirma_tarea_nvs(esp_err_t err)
 
 void ota_confirma_tarea_proteccion(void) { atomic_store(&s_lista, true); }
 
-void ota_confirma_tarea_latido(void)
+void ota_confirma_tarea_latido(bool operativo)
 {
+    if (!operativo) return;                                       /* «bien seguido» es en OPERATIVO */
     ota_racha_ciclo(&s_racha, (uint32_t)ahora_ms());
     atomic_store(&s_desde_ms, s_racha.desde_ms);                  /* antes que el último: quien lea este ve también el otro */
     atomic_store(&s_ultimo_ms, s_racha.ultimo_ms);
     atomic_store(&s_latio, true);
 }
-
-void ota_confirma_tarea_operativo(void) { ota_confirma_operativo(&s_conf); }
 
 static bool foto_leer(prot_foto_t *f)
 {
@@ -176,8 +178,8 @@ void ota_confirma_tarea_paso(void)
     if (t - s_aviso_ms >= AVISO_MS) {
         s_aviso_ms = t;
         const uint8_t q = ota_confirma_faltan(&s_conf, &a);
-        ESP_LOGI(TAG, "ota: pendiente faltan=%s%s%s%s%s (%lld s)", q & OTA_F_BLOQUEOS ? "bloqueos " : "", q & OTA_F_OPERATIVO ? "operativo " : "",
-                 q & OTA_F_VENTANA ? "ventana " : "", q & OTA_F_SALUD ? "salud " : "", s_conf.vencida ? "valvula" : "", (long long)(t / 1000));
+        ESP_LOGI(TAG, "ota: pendiente faltan=%s%s%s%s (%lld s)", q & OTA_F_BLOQUEOS ? "bloqueos " : "", q & OTA_F_VENTANA ? "120_s_operativo " : "",
+                 q & OTA_F_SALUD ? "salud " : "", s_conf.vencida ? "valvula" : "", (long long)(t / 1000));
     }
 }
 

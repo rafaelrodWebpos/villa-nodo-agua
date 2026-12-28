@@ -1,27 +1,28 @@
-# A-50 PR 3 — confirmar la imagen nueva o volver atrás (WIP, a medias)
+# A-50 PR 3 — confirmar la imagen nueva o volver atrás
 
-Todo va detrás de `CONFIG_NODO_OTA` (sigue en `n`). Base: `34d0c48`. No unir así: hay una prueba en rojo y el firmware no se ha compilado.
+Todo va detrás de `CONFIG_NODO_OTA` (sigue en `n`). Reglas: `propuesta-fsd-a50-a47.md` B.2. Borrador: faltan las decisiones a) a d) de abajo.
 
 ## Hecho
-- `components/ota/ota_confirma.{h,c}`: lógica pura. Confirma cuando se cumplen a la vez: bloqueos restaurados, OPERATIVO alcanzado (vale haberlo alcanzado una vez), 120 s seguidos con la protección en ciclo (un hueco de más de 3 s empieza de nuevo) y las partes exigidas sanas. Tope: 30 min desde el arranque. Pasado el tope ya no confirma. Si la válvula se mueve, la vuelta atrás espera hasta 5 min.
+- `components/ota/ota_confirma.{h,c}`: lógica pura. Confirma cuando se cumplen a la vez: bloqueos restaurados, 120 s seguidos en OPERATIVO con la protección en ciclo (un hueco de más de 3 s empieza de nuevo) y las partes exigidas sanas. Tope: 30 min desde el arranque. Pasado el tope ya no confirma. Si la válvula se mueve, la vuelta atrás espera hasta 5 min.
 - `main/ota_confirma_tarea.{h,c}`: adaptador. Decide la tarea «gestor». Guarda el medidor antes de volver atrás.
 - `main/main.c`: conexión con lo anterior. Con la imagen PENDIENTE no se borra la NVS aunque no se deje iniciar. El latido sale del gancho `conectado`; `proteccion_tarea.c` y `components/proteccion` no se tocaron.
-- Pruebas de host TC-OTA-A2 (lógica) y TC-OTA-A3 (adaptador con la protección real y NVS, reloj y bootloader falsos).
+- TC-OTA-A2 (lógica) y TC-OTA-A3 (adaptador) en `test-plan.yaml`.
 
-## Resultado de las pruebas (una sola corrida, solo estas dos)
-- TC-OTA-A2: pasa.
-- TC-OTA-A3: **falla una comprobación**, la de FR-MED-03 («el medidor se guardó 0 veces antes de volver»). Causa probable, sin comprobar: `medidor_guardar_ya` no escribe si no hay pulsos nuevos y la prueba no los genera (las variables quedan de un arranque simulado al siguiente). Falta sumar pulsos en ese caso y repetir.
+## Resultado de las pruebas
+- Host: 158 de 158 con ctest, y las comprobaciones de Python de la CI.
+- «El medidor se guardó 0 veces» era la prueba: `medidor_guardar_ya` no escribe si no hay pulsos nuevos y la prueba no los generaba. Ahora sin pulsos comprueba 0 escrituras; con 7, una, y la imagen anterior lee 7. Quitar el guardado hace fallar la prueba.
+- Mutantes: 38, mueren 37. Vive cambiar qué ADS corresponde a cada sonda: hoy da igual, porque se exigen los dos. Habrá que probarlo si se hace c1.
+- Firmware con `=n`, `=y` y banco con `=y`: compilan. `build_checks` bien en los tres. `ota_candados`: 0 fallas en `=n` y en `ota-banco`; `=y` sobre producción lo rechaza, como debe.
+- Con `=n` contra la base `cde895f`: mismo tamaño y mismos datos. Cambian 38 instrucciones y todas cargan una constante, el número de línea que escribe `ESP_ERROR_CHECK`. No hay código de la confirmación en la imagen.
 
 ## No se probó
-- Firmware: no se compiló de ninguna de las dos formas (`NODO_OTA=n` ni `=y`). Tampoco se comprobó que con `n` la imagen quede igual.
-- El resto de las pruebas de host, los mutantes, `plan_check.py`, `ota_candados.py`, `candados.py` y `fsd_pending_check`.
-- Nada en placa: ni el rollback real ni la NVS real.
+- Nada en placa: ni el rollback real, ni la NVS real, ni los tiempos.
+- `main.c` no tiene prueba de host: que llame al adaptador en el orden correcto solo se comprobó leyendo y compilando.
+- Las pruebas de `tests/ha` y el escáner de fugas.
 
 ## Falta
-1. Arreglar la prueba en rojo; correr todo el ctest y unos mutantes.
-2. Compilar de las dos formas y comparar la imagen con `n` contra la base.
-3. Entradas TC-OTA-A2 y TC-OTA-A3 en `test-plan.yaml`. JRN-03.2 todavía dice «≤ 300 s».
-4. Revisar qué hace `app_main` después de una NVS que no inicia (Wi-Fi, portal), ver abajo.
+- JRN-03.2 (banco) todavía dice «≤ 300 s»; se cambia al pasar B.2 al FSD.
+- TC-PUB-A7 hay que repetirla: cambió `main.c`.
 
 ## NVS dañada o NVS que la imagen no sabe leer
 Solo con la imagen PENDIENTE. En ningún caso se borra: la anterior quizá sí la lee.

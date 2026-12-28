@@ -438,10 +438,11 @@ static bool hora_para_proteccion(int *hora_local, uint32_t *ahora_s)
 
 static bool conectado_para_proteccion(void)           /* la protección lo llama en cada paso de 10 ms */
 {
+    const bool op = s_estado == CON_OPERATIVO;
 #if CONFIG_NODO_OTA
-    ota_confirma_tarea_latido();                      /* FR-OTA-A2: la protección sigue en ciclo */
+    ota_confirma_tarea_latido(op);                    /* FR-OTA-A2: la protección sigue en ciclo */
 #endif
-    return s_estado == CON_OPERATIVO;
+    return op;
 }
 static esp_mqtt_client_handle_t cliente_mqtt(void) { return s_mqtt; }
 static bool operativo_pub(void)
@@ -672,9 +673,6 @@ static void publicar_discovery(void)
  * PENDIENTE. */
 static void mqtt_listo(void)
 {
-#if CONFIG_NODO_OTA
-    ota_confirma_tarea_operativo();                                /* FR-OTA-A2 */
-#endif
     esp_timer_stop(s_t_backoff_mqtt);
     con_backoff_reiniciar(&s_backoff_mqtt);
     s_intento_mqtt = 0;
