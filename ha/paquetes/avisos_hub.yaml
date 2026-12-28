@@ -1,0 +1,132 @@
+# Paquete de Home Assistant: entrega al teléfono los avisos del hub del nodo de agua (A-46; FSD §13.1 «Avisos del hub»).
+#   «<base>/hub/aviso/<regla>» (retenido): {"aviso","episodio","t","hora_confirmada","evidencia"}
+#   «<base>/hub/vivo»          (retenido, cada 60 s): {"t","hora_confirmada","reglas","disco"}
+# - Un mensaje por `episodio` de cada regla (el recordatorio es otro número y suena). No existe un mensaje de «terminó»:
+#   el retenido se queda, así que se mira `t`: con hora confirmada lleva su fecha y hora de RD, y con más de 7 días no se
+#   manda (HA perdió su memoria y el aviso es viejo). Sin hora confirmada se dice «hora sin confirmar».
+# - Latido: si pasan 15 min sin un `hub/vivo` nuevo, un aviso (uno solo hasta que vuelva). Sin haber visto nunca un latido
+#   no avisa (hub sin instalar).
+# - H3: publica «<base>/hub/nivel_invalido» con el estado del aviso de nivel (FR-VIG-07), para la frase 9. Como esa falla
+#   ya sonó por FR-VIG-07, la frase 9 no vuelve a Telegram (frases_visibilidad.yaml): una falla, un mensaje.
+# No manda ninguna orden a la válvula ni a la bomba. Textos: ha/avisos_texto.yaml. Se prueba en tests/ha/test_avisos_hub_ha.py.
+
+input_number:
+  agua_hub_ep_nivel_atascado: {name: Agua hub ep nivel atascado, min: 0, max: 9999999999999, step: 1, mode: box}
+  agua_hub_ep_nivel_deriva: {name: Agua hub ep nivel deriva, min: 0, max: 9999999999999, step: 1, mode: box}
+  agua_hub_ep_nivel_baja_sin_causa: {name: Agua hub ep nivel baja, min: 0, max: 9999999999999, step: 1, mode: box}
+  agua_hub_ep_consumo_nocturno: {name: Agua hub ep consumo nocturno, min: 0, max: 9999999999999, step: 1, mode: box}
+  agua_hub_vivo_t: {name: Agua hub vivo t, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_hub_vivo_visto: {name: Agua hub vivo visto, min: 0, max: 9999999999, step: 1, mode: box}
+
+input_boolean:
+  agua_hub_mudo:
+    name: Agua hub mudo avisado
+
+input_text:
+  agua_hub_base:
+    name: Agua hub base
+    max: 120
+
+automation:
+  - id: agua_hub_aviso
+    alias: Nodo de agua — aviso del hub
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: mqtt
+        topic: "+/+/+/hub/aviso/+"
+        qos: 1
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.topic.split('/')[2].startswith('agua-')
+             and trigger.topic.split('/')[5] in ['nivel_atascado', 'nivel_deriva', 'nivel_baja_sin_causa', 'consumo_nocturno']
+             and trigger.payload_json is defined and trigger.payload_json is mapping
+             and trigger.payload_json.get('episodio') is number and trigger.payload_json.get('episodio') > 0 }}
+    variables:
+      p: "{{ trigger.payload_json if trigger.payload_json is defined and trigger.payload_json is mapping else {} }}"
+      regla: "{{ trigger.topic.split('/')[5] }}"
+      ayudante: "input_number.agua_hub_ep_{{ trigger.topic.split('/')[5] }}"
+      nuevo: >-
+        {{ p.get('episodio') | int(0) != states('input_number.agua_hub_ep_' ~ trigger.topic.split('/')[5]) | int(0) }}
+      con_hora: "{{ p.get('hora_confirmada') is sameas true and p.get('t') is number }}"
+      viejo: "{{ con_hora | bool and now().timestamp() - p.t > 604800 }}"
+      hora: "{{ p.t | timestamp_custom('%d/%m %H:%M') if con_hora | bool else 'hora sin confirmar' }}"
+      textos:
+        nivel_atascado: "Agua: el nivel de la cisterna no se mueve aunque está entrando agua ({hora}). Mire el nivel de la cisterna a ojo y compárelo con el panel. No hace falta correr: la bomba sigue protegida por el flotador."
+        nivel_deriva: "Agua: el nivel de la cisterna baja poco a poco sin que entre agua ({hora}). Revise las paredes y la tubería de la cisterna por humedad. Es un aviso de mantenimiento: no corta nada."
+        nivel_baja_sin_causa: "Agua: el nivel de la cisterna bajó con la casa cerrada, sin un riego ni un llenado de piscina anunciado ({hora}). Pida a alguien que mire la cisterna, la bomba y las llaves. Este aviso no cierra el agua ni apaga la bomba."
+        consumo_nocturno: "Agua: hace más de una hora que entra agua a la cisterna de madrugada ({hora}). Si nadie está usando agua, revise los inodoros, las llaves y la piscina. Este aviso no cierra el agua."
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ nuevo | bool and not viejo | bool }}"
+        then:
+          - action: script.agua_aviso                  # primero el aviso: si falla, el retenido lo vuelve a intentar
+            data:
+              mensaje: "{{ textos[regla] | replace('{hora}', hora) }}"
+      - action: input_number.set_value
+        target: {entity_id: "{{ ayudante }}"}
+        data: {value: "{{ p.episodio | int }}"}
+
+  - id: agua_hub_latido
+    alias: Nodo de agua — latido del hub y nivel no válido hacia el hub
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: mqtt
+        id: vivo
+        topic: "+/+/+/hub/vivo"
+        qos: 1
+      - trigger: state
+        id: nivel
+        entity_id: input_boolean.agua_nivel_aviso_activo
+        to: ["on", "off"]
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ trigger.id == 'vivo' and trigger.topic.split('/')[2].startswith('agua-')
+                     and trigger.payload_json is defined and trigger.payload_json is mapping
+                     and trigger.payload_json.get('t') is number
+                     and trigger.payload_json.get('t') | int(0) != states('input_number.agua_hub_vivo_t') | int(0) }}
+            sequence:                                   # un latido nuevo (el retenido repetido trae el mismo `t`)
+              - action: input_number.set_value
+                target: {entity_id: input_number.agua_hub_vivo_t}
+                data: {value: "{{ trigger.payload_json.t | int }}"}
+              - action: input_number.set_value
+                target: {entity_id: input_number.agua_hub_vivo_visto}
+                data: {value: "{{ now().timestamp() | int }}"}
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.agua_hub_mudo}
+              - action: input_text.set_value
+                target: {entity_id: input_text.agua_hub_base}
+                data: {value: "{{ trigger.topic.split('/')[:3] | join('/') }}"}
+      - if:                                             # con cada latido y cada cambio: un broker que perdió el retenido
+          - condition: template
+            value_template: "{{ states('input_text.agua_hub_base').split('/') | length == 3 }}"
+        then:
+          - action: mqtt.publish
+            data:
+              topic: "{{ states('input_text.agua_hub_base') }}/hub/nivel_invalido"
+              payload: "{{ '{\"v\": true}' if is_state('input_boolean.agua_nivel_aviso_activo', 'on') else '{\"v\": false}' }}"
+              qos: 1
+              retain: true
+
+  - id: agua_hub_mudo
+    alias: Nodo de agua — el hub dejó de latir
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ states('input_number.agua_hub_vivo_visto') | int(0) > 0 and is_state('input_boolean.agua_hub_mudo', 'off')
+             and now().timestamp() - states('input_number.agua_hub_vivo_visto') | float(0) > 900 }}
+    actions:
+      - action: script.agua_aviso
+        data:
+          mensaje: "Agua: los avisos del nivel y del consumo dejaron de vigilar hace más de 15 minutos. La protección de fugas del nodo sigue igual. Si no vuelve solo, llame."
+      - action: input_boolean.turn_on
+        target: {entity_id: input_boolean.agua_hub_mudo}
