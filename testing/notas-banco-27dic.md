@@ -36,3 +36,25 @@ Hoja: `aceptacion-banco-traslado.md`, sin grabar. **Nivel de riesgo:** IMPORTANT
 - **Paso 7:** el nodo solo escribe `son:` cuando una sonda cambia. Tras el reinicio del paso 4 ninguna cambió, así que `sondas_quietas.py` no puede dar PASA; otra ronda daría lo mismo. Hay que corregir la herramienta o la hoja.
 - **Pin 26 de la Pi:** no se leyó directamente. Por código, `salidas` lo deja en «ip pn» al terminar (`reposo()`).
 - **Sin probar:** NIV-01/02/04/05/06, TC-VAL-B2, IN1/IN2 en alto, el cable del flotador y el código actual.
+
+## 4. Segunda ronda del traslado (27-dic, 7:08–7:52 p. m.) — **PASA**
+
+Sin grabar. **Nivel de riesgo:** IMPORTANTE · **Regla:** 4.1 y 4.11. Firmware leído del nodo: `0.0.0-ddc93aa-bench`. Árbol en
+`ab1bc51` (paso 7 repetido en `beb9a2c`). Las MAC de los registros UDP van tapadas en las copias.
+
+| Paso | Resultado | Evidencia |
+|---|---|---|
+| 1 · a mano, del propietario | Hecho antes de la ronda | — |
+| 2 · autodiagnóstico `--rapido` (7:08) | **Pasa:** código 0, 10 de 10, sin aviso del pin 26 | `test-results/banco/20261227T230823Z-autodiagnostico.json` |
+| 3 · guarda de la placa (7:08) | **Pasa:** `ES32-A: COINCIDE` | — |
+| 5 · nivel, ficha TC-DIAG-B1.NIV-01 (7:34–7:40) | **Pasa:** `AGU-NIV-01 falta/fija`, primera causa `borne_flojo` | `test-results/fisicas/20261227T193403-2857403_TC-DIAG-B1.NIV-01.log` y `.json` |
+| 4 · `dejar_operativo.sh` (7:19) | **Pasa:** `1 passed` | `test-results/20261227T231928Z-ab1bc51/` |
+| 6 · salidas (7:20) | **Pasa** | `test-results/protoboard/20261227T232035Z-salidas-ab1bc51.log` |
+| 7 · sondas quietas (7:21–7:31) | **No concluyente** por un defecto de la herramienta (el saludo de la imagen de Docker estropeaba la lectura; #310) | `test-results/udplog/20261227T193121-RD-udplog-slot2.txt` |
+| 7 · repetición (7:41–7:51) | **Pasa:** cero líneas `son:` y s1–s8 en `seca` | `test-results/udplog/20261227T195147-RD-udplog-slot2.txt` |
+| Cierre (7:52) | AP y broker apagados, banco en reposo, candado libre, autodiagnóstico sano | `test-results/banco/20261227T235209Z-autodiagnostico.json` |
+
+Intentos del paso 5 que no corrieron la prueba: la ventana de las 7:08 esperó el Enter y la cerré sin tocar nada; la de las 7:31 se
+detuvo porque yo había dejado un contenedor corriendo (`20261227T193131-2852155_…`). El banco quedó restaurado las dos veces.
+
+**Sin probar:** NIV-02/04/05/06, TC-VAL-B2, IN1/IN2 en alto, el cable del flotador y el código actual (el nodo lleva `ddc93aa`).
