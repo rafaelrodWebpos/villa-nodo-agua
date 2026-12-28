@@ -20,7 +20,7 @@
 
 automation:
   - id: agua_aviso_eventos
-    alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido, falla de NVS y flotador pegado
+    alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido, falla de NVS, flotador pegado, bomba y batería
     mode: queued                       # un aviso por evento, aunque lleguen varios juntos
     max: 100
     triggers:
@@ -32,7 +32,8 @@ automation:
         value_template: >-
           {{ trigger.topic.split('/')[2].startswith('agua-')
              and trigger.payload_json is defined and trigger.payload_json is mapping
-             and trigger.payload_json.get('tipo') in ['casa_cerrada', 'sondas_config', 'consumo_permitido', 'falla_nvs', 'flotador_pegado'] }}
+             and trigger.payload_json.get('tipo') in ['casa_cerrada', 'sondas_config', 'consumo_permitido', 'falla_nvs', 'flotador_pegado',
+                                                  'bomba_seco', 'bomba_bloqueada', 'ciclado_anormal', 'bateria_baja', 'bateria_critica'] }}
     variables:
       p: "{{ trigger.payload_json }}"
       t_evento: "{{ p.ts if p.get('ts') is number else now().timestamp() - (p.get('edad_s', 0) | float(0)) }}"
@@ -46,6 +47,16 @@ automation:
           Agua: consumo permitido hasta las {{ (t_evento | float(0) + 60 * (p.get('hasta_min', 0) | float(0))) | timestamp_custom('%H:%M') }} (aviso de las {{ hora }}).
         {%- elif p.tipo == 'flotador_pegado' -%}
           Agua: el flotador marca agua con el nivel bajo desde hace 10 min: revisa si está pegado ({{ hora }}).
+        {%- elif p.tipo == 'bomba_seco' -%}
+          Agua: la bomba trabajó sin agua y se cortó ({{ hora }}). Mire el nivel de la cisterna; si hay poca agua, llénela. La bomba se rearma sola.
+        {%- elif p.tipo == 'bomba_bloqueada' -%}
+          Agua: la bomba quedó bloqueada por cortes repetidos por seco ({{ hora }}). Revise que la cisterna tenga agua. Solo se libera con la pulsación larga del botón del nodo, y con agua.
+        {%- elif p.tipo == 'ciclado_anormal' -%}
+          Agua: la bomba arranca y para demasiadas veces ({{ hora }}). Busque una llave goteando o un tanque de presión sin aire. El nodo no corta nada por esto.
+        {%- elif p.tipo == 'bateria_baja' -%}
+          Agua: la batería de respaldo está baja ({{ hora }}). Con luz de la red, espere a que cargue.
+        {%- elif p.tipo == 'bateria_critica' -%}
+          Agua: batería crítica ({{ hora }}). Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. Ahorre agua; se abre sola cuando vuelva la corriente.
         {%- else -%}
           Agua: falla de la memoria del nodo (NVS, {{ p.get('motivo', 'sin motivo') }}) ({{ hora }}).
         {%- endif -%}

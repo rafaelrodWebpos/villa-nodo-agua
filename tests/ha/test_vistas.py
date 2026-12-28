@@ -370,6 +370,13 @@ def test_aviso_falla_nvs_con_motivo():                     # FR-VIG-05
     assert "NVS, init" in aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "init", "ts": TS, "edad_s": 0})
 
 
+@pytest.mark.parametrize("tipo", ["bomba_seco", "bomba_bloqueada", "ciclado_anormal", "bateria_baja", "bateria_critica"])
+def test_aviso_de_bomba_y_bateria_con_el_texto_aprobado(tipo):        # A-52
+    t = yaml.safe_load((HA / "avisos_texto.yaml").read_text(encoding="utf-8"))["eventos"][tipo]
+    base = t["texto"].replace("{hora}", "15/01 04:00")
+    assert aviso(TOPICO, {"tipo": tipo, "ts": TS, "edad_s": 0}) == "Agua: " + base[0].lower() + base[1:] + " " + t["que_hacer"]
+
+
 def test_sin_ts_la_hora_sale_de_edad_s():
     m = aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "escritura", "edad_s": 600})
     assert "15/01 03:50" in m and "07:50" not in m          # AHORA (04:00 en hora de RD) − 10 min
