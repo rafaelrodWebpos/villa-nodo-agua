@@ -300,7 +300,8 @@ target_include_directories(test_ota_confirma_tarea PRIVATE ${CMAKE_CURRENT_SOURC
 target_compile_definitions(test_ota_confirma_tarea PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ} CONFIG_NODO_OTA=1)
 target_link_libraries(test_ota_confirma_tarea m)
 add_test(NAME TC-OTA-A3 COMMAND test_ota_confirma_tarea)
-add_test(NAME TC-PER-A6 COMMAND test_ota_confirma_tarea formato)   # `estado` congelado (b3)
+add_test(NAME TC-PER-A7 COMMAND test_ota_confirma_tarea formato)   # `estado` congelado (b3)
+add_test(NAME TC-OTA-A9 COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/test_ota_orden_main.py)   # el orden de las llamadas en main.c
 
 # FSD 0.8.20 (G2): TC-CAI-A1 · FR-CAI-A1…A4 (caídas sin reinicio en `status`)
 add_executable(test_caidas test_caidas.c ${COMP}/conectividad/conectividad.c ${COMP}/conectividad/conectividad_caidas.c ${COMP}/publicador/publicador.c)

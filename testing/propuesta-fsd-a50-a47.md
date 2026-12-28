@@ -144,6 +144,44 @@ Detalle y alternativas: `notas-a50-pr3.md`. Completa B.2; donde choque con FR-OT
 | FR-OTA-A8 | Lector 0x4A roto antes de la OTA; otra pieza rota después | Con la primera confirma; con la segunda vuelve | Volver por una pieza ya rota | host |
 | FR-PER-A1 | Bytes fijos de `estado`, versiones 1 y 2 | Se escriben y se leen igual | Otro tamaño, versión u orden | host |
 
+### B.2 ter · Para §11 (revisión independiente de #317, 28-dic)
+
+Todo es [derived]: no se le ha preguntado al propietario. Completa B.2 y B.2 bis; donde choque con FR-OTA-A8, vale esto.
+
+- **FR-OTA-A9** [Must] [derived] (M1): para marcar válida la imagen, cada sonda activa deberá leerse `seca` o `mojada`. En
+  `indeterminada`, `abierta` o `corto` la imagen no vería una fuga, aunque el convertidor responda. No cuentan las sondas inactivas
+  ni las que ya estaban así al aceptar `cmd/ota`.
+- **FR-OTA-A8, se cambia** [Must] [derived] (M1): las partes que se guardan son los tres ADS1115, la referencia y **las 8 sondas**
+  (12 partes). Una inactiva se guarda como sana. El registro pasa al formato 2 (41 bytes, `ota_salud.h`); ninguna imagen de agua
+  escribió el formato 1.
+- **FR-OTA-A10** [Must] [derived] (M2): las partes exigidas deberán estar sanas durante los mismos 120 s seguidos de
+  FR-OTA-A2, y al cumplirse. Se perdonan hasta **5 s** sin salud, sumados, en esos 120 s; si se pasa, o si pasan más de 3 s sin
+  mirarla, la cuenta empieza de nuevo. Eso solo no causa la vuelta atrás: la causa no lograrlo en 30 min (FR-OTA-A4).
+  *Motivo de los 5 s:* una lectura suelta mala dura hasta la siguiente: 0,25 s, o 1,3 s en el peor ciclo calculado (P54). Con una
+  vuelta de 0,1 s a cada lado son 1,5 s; × 3 = 4,5 s. Una imagen sana 0,1 s de cada 10 s acumula 5 s malos en menos de 6 s.
+- **FR-OTA-A11** [Must] [derived] (B1): si falla la escritura que marca válida la imagen, deberá repetirse cada **10 s** mientras se
+  cumplan las condiciones y no se agoten los 30 min (como mucho unas 180 escrituras). Al agotarse, vuelve atrás.
+- **FR-OTA-A5, se añade** [Must] [derived] (B2): la válvula deberá mirarse otra vez justo antes de reiniciar, después de guardar el
+  medidor y de marcar la imagen. Si empezó a moverse, espera, dentro del mismo tope de 5 min.
+- **FR-OTA-A2, se aclara** [Must] [derived] (B5): una bomba guardada BLOQUEADA y restaurada CORTADA es un bloqueo perdido.
+  BLOQUEADA solo se quita en persona (B07); CORTADA se rearma sola (B05) o a distancia (B12).
+
+| ID | Precondición · estímulo | Observación esperada | No debe ocurrir | Nivel |
+|---|---|---|---|---|
+| FR-OTA-A9 | Las 8 sondas, o una, en `indeterminada`, `abierta` o `corto` con los ADS sanos | A los 30 min vuelve; si ya estaba así antes, confirma | Imagen válida | host |
+| FR-OTA-A10 | Una parte sana 0,1 s de cada 10 s; lecturas sueltas malas de 1,3 s cada 50 s | Con la primera vuelve; con las segundas confirma a los 120 s | Válida con salud intermitente; retraso por un fallo suelto | host |
+| FR-OTA-A11 | La escritura falla 20 veces; falla siempre | Válida al intento 21; vuelve a los 30 min | Dejar de intentarlo; escribir sin pausa | host |
+| FR-OTA-A5 | Un cierre empieza al guardar el medidor o al marcar la imagen | Reinicia cuando termina | Cierre cortado antes del tope | host |
+| FR-OTA-A2 | BLOQUEADA guardada, la imagen aplica CORTADA | Vuelve en cuanto se ve | Imagen válida | host |
+
+**Pregunta abierta, no programada (B2): ¿la vuelta atrás espera también a una sonda mojada?** Cambia la 1A, que habla solo de la
+válvula. *Motivo:* entre que se moja una sonda y empieza el cierre pasa cerca de 1 s (4 muestras); un reinicio ahí atrasa el cierre
+lo que tarde en arrancar la imagen anterior, que vuelve a confirmar la fuga desde cero (FR-PER-03).
+1. **(Recomendada)** Espera si hay una sonda mojada y la válvula no está cerrada, con el mismo tope de 5 min. Con la válvula ya
+   cerrada no espera: reiniciar no abre nada y `bloqueo_fuga` está guardado.
+2. Como hoy: solo espera a la válvula.
+3. Espera mientras haya cualquier sonda mojada, con el tope de 5 min, aunque la válvula esté cerrada: alarga sin ganar protección.
+
 ### B.3 · Para §11 (fuga durante la descarga)
 
 - **FR-OTA-A3** [Must] [user] (27-dic): si durante la descarga una sonda pasa a `mojada` (o retenida como mojada) o la

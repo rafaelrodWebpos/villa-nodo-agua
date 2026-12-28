@@ -8,8 +8,8 @@ Todo va detrás de `CONFIG_NODO_OTA` (sigue en `n`). Reglas: `propuesta-fsd-a50-
 |---|---|
 | **b1.** Si la imagen pendiente no entiende la NVS, vuelve atrás ahí mismo, antes de `proteccion_iniciar` | `ota_confirma_tarea_nvs`. No escribe ni borra nada |
 | b1, segunda parte: la NVS se entiende pero la protección no aplica un bloqueo | Vuelve en la primera foto, sin esperar 30 min (`ota_confirma_evaluar`). Si la válvula se mueve, espera hasta 5 min |
-| **b3.** El formato de `estado` está congelado | TC-PER-A6: espacio, clave, 7 bytes, versión, orden y número de cada valor |
-| **c1.** Una pieza ya rota al aceptar `cmd/ota` no cuenta | `components/ota/ota_salud.{h,c}`: solo lectura, mismo formato que seguridad. NVS: espacio `ota`, clave `salud` |
+| **b3.** El formato de `estado` está congelado | TC-PER-A7: espacio, clave, 7 bytes, versión, orden y número de cada valor |
+| **c1.** Una pieza ya rota al aceptar `cmd/ota` no cuenta | `components/ota/ota_salud.{h,c}`: solo lectura; desde el 28-dic, formato 2 (el de seguridad más las sondas). NVS: espacio `ota`, clave `salud` |
 | **d1.** NVS dañada tras confirmar: se borra en el arranque siguiente | Sin cambios, es lo de hoy. **El nodo pierde también el Wi-Fi, el broker, la configuración y el total del medidor**: queda en el portal, con la bomba cortada, hasta que alguien lo configure en persona |
 | **a1.** La 3B se queda como está y el FSD lo dice | Texto propuesto en `propuesta-fsd-a50-a47.md`, B.2 bis, [derived]: no se le preguntó aparte |
 | **b2.** Arreglar `nvs_leer`/`nvs_escribir` en `proteccion_tarea.c` | **No está aquí**: va en otro PR, antes de instalar |
@@ -27,7 +27,45 @@ Todo va detrás de `CONFIG_NODO_OTA` (sigue en `n`). Reglas: `propuesta-fsd-a50-
 - `main/main.c`: conexión con lo anterior. Con la imagen PENDIENTE no se borra la NVS aunque no se deje iniciar. El latido sale del gancho `conectado`; `proteccion_tarea.c` y `components/proteccion` no se tocaron.
 - TC-OTA-A2 (lógica) y TC-OTA-A3 (adaptador) en `test-plan.yaml`.
 
-## Resultado de las pruebas
+## Revisión independiente de #317 (28-dic): qué cambió
+
+Rama `agua/ota-revision`, encadenada a #317. Texto propuesto: `propuesta-fsd-a50-a47.md`, B.2 ter. Donde choque con lo de abajo, vale esto.
+
+| Hallazgo | Qué se hizo |
+|---|---|
+| **M1** | Cada sonda activa debe leerse `seca` o `mojada`. El registro de salud pasa a 12 partes (ADS, referencia y 8 sondas), formato 2, 41 bytes |
+| **M2** | Salud durante los 120 s, con 5 s perdonados en total. La mira «gestor» cada 100 ms; las medidas cambian cada 250 ms |
+| **B1** | Reintenta cada 10 s hasta los 30 min; ahí vuelve atrás. Antes, tras 3 fallos se quedaba sin confirmar hasta el próximo reinicio |
+| **B2, el cierre** | Marca la imagen, vuelve a mirar la válvula y solo entonces reinicia. ESP-IDF comprueba entera la imagen anterior al marcar, y ese rato era parte del hueco |
+| **B2, sonda mojada** | **No programado**: cambia la decisión 1A. Pregunta con opciones en B.2 ter |
+| **B3** | «ota: rollback» se escribe cuando ya está marcada; antes solo dice «pide volver atrás» |
+| **B4** | TC-OTA-A9: lee `main.c` con la OTA encendida y apagada, y comprueba que ve 14 errores puestos a propósito |
+| **B5** | Era un error: BLOQUEADA solo se quita en persona (B07) y CORTADA se rearma sola (B05). Ahora cuenta como bloqueo perdido |
+
+Para el PR 4: el registro se escribe en formato 2 con la misma `salud()` de este adaptador; un ADS caído deja también sus sondas como
+malas, y una sonda inactiva va como sana. Sin salud leída todavía, se guardan las 12 como sanas.
+
+Lo que queda:
+- El hueco de B2 no es cero: queda lo que tarda `esp_restart` en parar el nodo, sin medir. Un cierre cortado ahí lo termina la imagen
+  anterior al arrancar (V31), si ya lo conoce.
+- Una sonda que se rompe por su cuenta en los 30 min de prueba hace volver atrás una imagen buena, igual que ya pasaba con un ADS.
+- Una caída corta de un ADS (unos 3 s) se perdona una vez en cada 120 s.
+- No se compara el motivo de una bomba CORTADA: de `orden` (no se rearma sola) a `seco` (sí) no se detecta.
+- TC-OTA-A9 lee el fuente, no lo ejecuta.
+
+**Cruce con #323 (b2).** Fusionadas las dos ramas en un árbol aparte. Al empezar había dos choques y se arreglaron aquí: las dos usaban el
+ID TC-PER-A6 (la de aquí, el formato de `estado`, pasa a ser **TC-PER-A7**) y `test_ota_confirma_tarea` no compilaba ni corría con la
+protección de b2. Con los arreglos, sus pruebas de OTA y de NVS pasan juntas. **#317 solo, sin esta rama, choca con #323.**
+
+**Pruebas de esta rama:**
+- Host: 160 de 160 con ctest, y los comandos de Python de la CI.
+- Mutantes de lo nuevo: 49, mueren los 49. Dos vivían (el ADS que se cae cuando sus sondas ya estaban mal) y ahora mueren con dos casos nuevos; otro
+  señaló una condición que sobraba y se quitó.
+- Firmware `=n`, `=y` y banco `=y`: compilan. `ota_candados`: 0 fallas en `=n` y en `ota-banco`; rechaza `=y` en producción, como debe.
+- `=n` contra la cabeza de #317: el código máquina es idéntico, instrucción por instrucción.
+- Nada en placa: ni la pila, ni la vuelta atrás real, ni sus tiempos.
+
+## Resultado de las pruebas de #317 (antes de la revisión)
 - Host: 159 de 159 con ctest, y las comprobaciones de Python de la CI.
 - «El medidor se guardó 0 veces» era la prueba: `medidor_guardar_ya` no escribe si no hay pulsos nuevos y la prueba no los generaba. Ahora sin pulsos comprueba 0 escrituras; con 7, una, y la imagen anterior lee 7. Quitar el guardado hace fallar la prueba.
 - Mutantes de la primera parte: 38, mueren 37. El que vivía (qué ADS corresponde a cada sonda) muere ahora con las pruebas de c1.
@@ -38,7 +76,7 @@ Todo va detrás de `CONFIG_NODO_OTA` (sigue en `n`). Reglas: `propuesta-fsd-a50-
 ## No se probó
 - La vuelta atrás desde `app_main`, antes de la protección, en una placa: tampoco cuánta pila gasta ahí.
 - Nada en placa: ni el rollback real, ni la NVS real, ni los tiempos.
-- `main.c` no tiene prueba de host: que llame al adaptador en el orden correcto solo se comprobó leyendo y compilando.
+- `main.c` no se ejecuta en host: TC-OTA-A9 comprueba el orden de las llamadas leyendo el fuente.
 - Las pruebas de `tests/ha` y el escáner de fugas.
 
 ## Falta

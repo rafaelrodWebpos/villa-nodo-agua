@@ -2833,7 +2833,7 @@ tests:
     verifies: [FR-OTA-A2]
     needs: [hosted-ci]
     expect: >
-      lógica pura con reloj simulado: la imagen se confirma con los bloqueos restaurados, 120 s seguidos en OPERATIVO con la protección en ciclo y las partes exigidas sanas, y no si falta una; un hueco de más de 3 s empieza de nuevo; a los 30 min vuelve atrás y ya no confirma; con un bloqueo perdido vuelve en cuanto se ve; con la válvula en movimiento espera como mucho 5 min; el registro de la salud de antes, con los bytes de seguridad, quita de lo exigido las piezas ya rotas, y uno ausente, dañado o de otra versión lo exige todo (propuesta-fsd-a50-a47.md B.2)
+      lógica pura con reloj simulado: la imagen se confirma con los bloqueos restaurados, 120 s seguidos en OPERATIVO con la protección en ciclo y esos 120 s con las partes exigidas sanas (5 s perdonados en total), y no si falta una; una salud que va y viene no confirma y un fallo suelto no atrasa; si falla la escritura de «válida» se repite cada 10 s dentro del plazo; un hueco de más de 3 s empieza de nuevo; a los 30 min vuelve atrás y ya no confirma; con un bloqueo perdido vuelve en cuanto se ve; con la válvula en movimiento espera como mucho 5 min; el registro de la salud de antes (formato 2, 12 partes) quita de lo exigido las piezas ya rotas, y uno ausente, dañado o de otra versión lo exige todo (propuesta-fsd-a50-a47.md B.2)
     impl: "tests/host/test_ota_confirma.c (ctest TC-OTA-A2)"
     status: not_run
   - id: TC-OTA-A3
@@ -2846,10 +2846,23 @@ tests:
     verifies: [FR-OTA-A2, FR-PER-02, FR-PER-04, FR-MED-03]
     needs: [hosted-ci]
     expect: >
-      adaptador con la protección real y NVS, reloj y bootloader falsos: si no entiende la NVS vuelve atrás antes de arrancar la protección, sin escribir ni borrar nada; si se pierde un bloqueo guardado vuelve en la primera foto, y si no llega a OPERATIVO, a los 30 min; una pieza ya rota según el registro no cuenta y una que se rompe después sí; NVS dañada, se acepta con la bomba cortada si se cumple lo demás; reinicio a mitad, vuelve el bootloader; guarda el medidor antes de volver; una imagen ya válida no cuenta plazo
+      adaptador con la protección real y NVS, reloj y bootloader falsos: si no entiende la NVS vuelve atrás antes de arrancar la protección, sin escribir ni borrar nada; si se pierde un bloqueo guardado vuelve en la primera foto, y si no llega a OPERATIVO, a los 30 min; una pieza ya rota según el registro no cuenta y una que se rompe después sí; con el ADS sano y una sonda en indeterminada, abierta o corto no confirma; BLOQUEADA restaurada como CORTADA es un bloqueo perdido; un cierre que empieza durante la vuelta atrás no se corta; no registra un rollback que no se pudo marcar; NVS dañada, se acepta con la bomba cortada si se cumple lo demás; reinicio a mitad, vuelve el bootloader; guarda el medidor antes de volver; una imagen ya válida no cuenta plazo
     impl: "tests/host/test_ota_confirma_tarea.c (ctest TC-OTA-A3)"
     status: not_run
-  - id: TC-PER-A6
+  - id: TC-OTA-A9
+    shape: atomic
+    kind: negative
+    wave: 1
+    phase: 3
+    tier: host
+    nivel: critico
+    verifies: [FR-OTA-A2, FR-PER-02]
+    needs: [hosted-ci]
+    expect: >
+      main.c llama a la confirmación en su orden: iniciar antes de crear «gestor»; la NVS se mira tras nvs_flash_init y antes de borrarla o de arrancar la protección; el latido sale del gancho conectado; «gestor» da un paso en cada vuelta. Con la OTA apagada no queda código de la confirmación y la imagen se valida como antes. Lee el fuente y tiene que ver 14 errores puestos a propósito
+    impl: "tests/host/test_ota_orden_main.py (ctest TC-OTA-A9)"
+    status: not_run
+  - id: TC-PER-A7
     shape: atomic
     kind: negative
     wave: 1
@@ -2860,7 +2873,7 @@ tests:
     needs: [hosted-ci]
     expect: >
       el formato de la clave `estado` de la NVS está congelado (A-50, decisión b3 del 27-dic): espacio, clave, 7 bytes, versión 2, orden de los campos y número de cada valor; las versiones 1 y 2 se leen igual; ningún valor nuevo entra en `estado`. Un dato nuevo va en una clave nueva
-    impl: "tests/host/test_ota_confirma_tarea.c (ctest TC-PER-A6)"
+    impl: "tests/host/test_ota_confirma_tarea.c (ctest TC-PER-A7)"
     status: not_run
   - id: TC-OTA-A0
     shape: atomic

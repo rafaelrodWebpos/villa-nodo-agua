@@ -12,12 +12,12 @@ static uint32_t crc32(const uint8_t *d, size_t n)
     return ~c;
 }
 
-uint8_t ota_salud_exigidas(const uint8_t *reg, size_t len, const char *version_anterior, uint8_t configuradas)
+uint16_t ota_salud_exigidas(const uint8_t *reg, size_t len, const char *version_anterior, uint16_t configuradas)
 {
     if (len != OTA_SALUD_LEN || reg[0] != 'O' || reg[1] != 'S' || reg[2] != OTA_SALUD_FORMATO) return configuradas;
     uint32_t crc = 0;
-    for (int i = 0; i < 4; i++) crc |= (uint32_t)reg[36 + i] << (8 * i);
-    if (crc != crc32(reg, 36) || reg[4 + OTA_VERSION_MAX - 1] != 0) return configuradas;
-    if (strcmp((const char *)reg + 4, version_anterior) != 0) return configuradas;
-    return (uint8_t)(reg[3] & configuradas);
+    for (int i = 0; i < 4; i++) crc |= (uint32_t)reg[37 + i] << (8 * i);
+    if (crc != crc32(reg, 37) || reg[5 + OTA_VERSION_MAX - 1] != 0) return configuradas;
+    if (strcmp((const char *)reg + 5, version_anterior) != 0) return configuradas;
+    return (uint16_t)((reg[3] | reg[4] << 8) & configuradas);
 }
