@@ -689,3 +689,71 @@ def test_con_bloqueo_por_fuga_la_falla_cuenta_como_no_cerro():           # R2
     valvula(ha, "falla", fuga=True, por="ninguno")
     trabada(ha)                                                          # con fuga puesta es otra hora
     assert len(ha.mensajes) == 2, ha.mensajes
+
+
+# --- palanca (decisión del propietario, 27-dic) con tope (revisión de #322, A1) --------------------------------
+
+PALANCA = TEXTOS["movimiento_manual"]["texto"]
+
+
+def palanca(ha):
+    ha.lanza(ha.auto("agua_aviso_palanca"), Disparo("evento", BASE + "evento", {"tipo": "movimiento_manual", "ts": ha.t}))
+
+
+def cada_5(ha):
+    ha.lanza(ha.auto("agua_aviso_palanca"), Disparo("pendiente"))
+
+
+def test_palanca_el_primero_sale_en_el_acto_con_el_texto_aprobado():
+    ha = casa()
+    palanca(ha)
+    assert ha.mensajes == [PALANCA.format(hora="15/01 04:01")]
+
+
+def test_rafaga_de_palanca_con_una_fuga_en_medio():
+    ha = casa()
+    for i in range(1200):                                    # 2 por segundo durante 10 min
+        ha.pasa(i % 2)
+        palanca(ha)
+        if i == 600:
+            fuga(ha)
+            assert ha.mensajes[-1] == TEXTOS["fuga"]["texto"].format(hora="15/01 04:06")      # sale en el acto
+        if ha.t % 300 == 0:
+            cada_5(ha)
+    assert len(ha.mensajes) == 2                             # delante de la fuga solo había un aviso de palanca
+    assert ha.e("input_number.agua_aviso_palanca_callados") == "1199"
+
+
+def test_lo_callado_sale_al_vencer_la_hora_y_no_antes():
+    ha = casa()
+    palanca(ha)
+    ha.t += 60
+    palanca(ha)
+    ha.t += 3500
+    cada_5(ha)
+    assert len(ha.mensajes) == 1
+    ha.t += 100
+    cada_5(ha)
+    cada_5(ha)
+    assert ha.mensajes[1:] == [PALANCA.format(hora="15/01 04:02")]           # la hora del último movimiento
+    ha.t += 3700
+    cada_5(ha)
+    assert len(ha.mensajes) == 2                             # sin nada callado no hay aviso
+    palanca(ha)
+    assert len(ha.mensajes) == 3
+
+
+def test_palanca_con_la_marca_en_el_futuro_no_calla():
+    ha = casa()
+    palanca(ha)
+    ha.t -= 7200
+    palanca(ha)
+    assert len(ha.mensajes) == 2
+
+
+def test_palanca_de_otro_nodo_o_de_otro_tipo_no_cuenta():
+    ha = casa()
+    for topico, p in (("sitio1/zona1/clima-x/evento", {"tipo": "movimiento_manual"}), (BASE + "evento", {"tipo": "fuga"})):
+        ha.lanza(ha.auto("agua_aviso_palanca"), Disparo("evento", topico, p))
+    assert ha.mensajes == []
+    assert ha.auto("agua_aviso_palanca")["triggers"][1] == {"trigger": "time_pattern", "minutes": "/5", "id": "pendiente"}
