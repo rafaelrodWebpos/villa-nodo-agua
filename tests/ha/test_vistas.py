@@ -377,6 +377,11 @@ def test_aviso_de_bomba_y_bateria_con_el_texto_aprobado(tipo):        # A-52
     assert aviso(TOPICO, {"tipo": tipo, "ts": TS, "edad_s": 0}) == "Agua: " + base[0].lower() + base[1:] + " " + t["que_hacer"]
 
 
+def test_aviso_de_palanca_con_el_texto_aprobado():                    # decisión del propietario, 27-dic
+    t = yaml.safe_load((HA / "avisos_texto.yaml").read_text(encoding="utf-8"))["eventos"]["movimiento_manual"]["texto"]
+    assert aviso(TOPICO, {"tipo": "movimiento_manual", "ts": TS, "edad_s": 0}) == t.replace("{hora}", "15/01 04:00")
+
+
 def test_sin_ts_la_hora_sale_de_edad_s():
     m = aviso(TOPICO, {"tipo": "falla_nvs", "motivo": "escritura", "edad_s": 600})
     assert "15/01 03:50" in m and "07:50" not in m          # AHORA (04:00 en hora de RD) − 10 min
