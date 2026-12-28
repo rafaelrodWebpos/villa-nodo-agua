@@ -94,6 +94,13 @@ TC-OTA-A0 cambia en ese PR para admitir solo los dos archivos de variante. En el
   CI falla si hay un `.pem`, `.der` o `.crt` cuyo nombre no lo diga.
 - **Antes del PR 7:** la negativa en la CI real (producción con la OTA encendida a propósito).
 
+**Antes de encender la OTA (PR 7) hace falta todo esto (revisión independiente de #317, 28-dic):**
+- [ ] M1, M2 y B1 resueltos y unidos. Programados en la rama `agua/ota-revision`, encadenada a #317; falta su revisión.
+- [ ] b2 unido: PR #323, rama `agua/b2-nvs-estado` (bloqueos guardados que no se pueden leer).
+- [ ] Medido en placa: cuánta pila gastan «gestor» y `app_main` en la vuelta atrás.
+- [ ] Probado en placa: la vuelta atrás real, por la imagen y por el bootloader, y cuánto tarda.
+- [ ] Contestada la pregunta de B2 (sonda mojada durante la vuelta atrás): `propuesta-fsd-a50-a47.md`, B.2 ter.
+
 ## 4. Pruebas de banco
 
 **Nivel de riesgo:** CRÍTICO · **Regla que lo permite:** 4.1. Placa: ES32-A (SLOT2), si se acepta la pregunta 1. Las instrucciones salen solo en
