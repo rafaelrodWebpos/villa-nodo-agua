@@ -1,0 +1,11 @@
+=== TC-DIAG-B1.NIV-01 · El diagnóstico reconoce el lazo de nivel abierto ===
+Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1 · 7:08 p. m.
+  Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1.
+  Sin manos: no se mueve ningún cable. Dura unos 8 minutos.
+  El programa simula el nivel con la placa roja, espera a que sea válido y luego lo quita como si el cable estuviera abierto.
+  Cómo queda al terminar: AP y broker apagados y la placa roja en 0 V. La ES32-A se vuelve a dejar operativa con `scripts/bench/dejar_operativo.sh`.
+Pasos con tus manos: 0. No tienes que tocar nada.
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+
+RESULTADO TC-DIAG-B1.NIV-01: CORTADA: SIGTERM

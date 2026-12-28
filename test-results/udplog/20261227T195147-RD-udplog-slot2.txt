@@ -1,0 +1,470 @@
+# UDP log, filtro: batería, ciego, 0x49, falla_adc, autoprueba, válvula (hora de RD)
+# líneas en el buffer: 463; fuentes distintas: 1
+# rango: 2026-12-27 06:38:39 PM RD → 2026-12-27 07:51:46 PM RD
+# líneas que pasan el filtro: 48
+
+2026-12-27 06:38:58 PM RD [nodo1] W (30686) nodo: eve: falla_valvula
+2026-12-27 06:38:58 PM RD [nodo1] I (30866) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+2026-12-27 06:39:28 PM RD [nodo1] I (60576) nodo: ana: niv=falla p=32.2 i=0.73 vbat=0.04 red=0
+2026-12-27 06:39:28 PM RD [nodo1] W (60866) nodo: eve: falla_valvula
+2026-12-27 06:40:28 PM RD [nodo1] I (120576) nodo: ana: niv=falla p=31.6 i=0.77 vbat=0.04 red=0
+2026-12-27 06:41:28 PM RD [nodo1] I (180576) nodo: ana: niv=falla p=32.6 i=0.81 vbat=0.04 red=0
+2026-12-27 06:42:28 PM RD [nodo1] I (240576) nodo: ana: niv=falla p=32.6 i=0.89 vbat=0.04 red=0
+2026-12-27 06:43:28 PM RD [nodo1] I (300576) nodo: ana: niv=falla p=32.4 i=0.87 vbat=0.04 red=0
+2026-12-27 06:44:28 PM RD [nodo1] I (360576) nodo: ana: niv=falla p=30.8 i=0.87 vbat=0.04 red=0
+2026-12-27 06:45:28 PM RD [nodo1] I (420576) nodo: ana: niv=falla p=31.2 i=0.92 vbat=0.04 red=0
+2026-12-27 06:46:28 PM RD [nodo1] I (480576) nodo: ana: niv=falla p=31.6 i=0.86 vbat=0.04 red=0
+2026-12-27 06:47:28 PM RD [nodo1] I (540576) nodo: ana: niv=falla p=31.5 i=0.89 vbat=0.04 red=0
+2026-12-27 06:48:28 PM RD [nodo1] I (600576) nodo: ana: niv=falla p=31.5 i=0.94 vbat=0.04 red=0
+2026-12-27 06:49:28 PM RD [nodo1] I (660576) nodo: ana: niv=falla p=32.6 i=0.90 vbat=0.04 red=0
+2026-12-27 06:50:28 PM RD [nodo1] I (720576) nodo: ana: niv=falla p=33.5 i=0.89 vbat=0.04 red=0
+2026-12-27 06:51:28 PM RD [nodo1] I (780576) nodo: ana: niv=falla p=31.9 i=0.89 vbat=0.04 red=0
+2026-12-27 07:20:49 PM RD [nodo1] W (30686) nodo: eve: falla_valvula
+2026-12-27 07:20:49 PM RD [nodo1] I (30876) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+2026-12-27 07:21:19 PM RD [nodo1] I (60576) nodo: ana: niv=falla p=32.1 i=0.88 vbat=0.04 red=0
+2026-12-27 07:21:19 PM RD [nodo1] W (60876) nodo: eve: falla_valvula
+2026-12-27 07:22:19 PM RD [nodo1] I (120576) nodo: ana: niv=falla p=31.9 i=1.00 vbat=0.04 red=0
+2026-12-27 07:23:19 PM RD [nodo1] I (180576) nodo: ana: niv=falla p=31.5 i=0.93 vbat=0.04 red=0
+2026-12-27 07:24:19 PM RD [nodo1] I (240576) nodo: ana: niv=falla p=32.4 i=0.95 vbat=0.04 red=0
+2026-12-27 07:25:19 PM RD [nodo1] I (300576) nodo: ana: niv=falla p=30.9 i=0.98 vbat=0.04 red=0
+2026-12-27 07:26:19 PM RD [nodo1] I (360576) nodo: ana: niv=falla p=31.7 i=0.96 vbat=0.04 red=0
+2026-12-27 07:27:19 PM RD [nodo1] I (420576) nodo: ana: niv=falla p=31.9 i=0.99 vbat=0.04 red=0
+2026-12-27 07:28:19 PM RD [nodo1] I (480576) nodo: ana: niv=falla p=31.3 i=1.05 vbat=0.04 red=0
+2026-12-27 07:29:19 PM RD [nodo1] I (540576) nodo: ana: niv=falla p=32.1 i=1.06 vbat=0.04 red=0
+2026-12-27 07:30:19 PM RD [nodo1] I (600576) nodo: ana: niv=falla p=31.7 i=1.04 vbat=0.04 red=0
+2026-12-27 07:31:19 PM RD [nodo1] I (660576) nodo: ana: niv=falla p=31.2 i=1.00 vbat=0.04 red=0
+2026-12-27 07:36:05 PM RD [nodo1] I (60586) nodo: ana: niv=251 p=32.4 i=0.96 vbat=12.87 red=0
+2026-12-27 07:37:05 PM RD [nodo1] I (120586) nodo: ana: niv=251 p=31.7 i=0.96 vbat=12.86 red=0
+2026-12-27 07:38:05 PM RD [nodo1] I (180586) nodo: ana: niv=251 p=31.9 i=0.96 vbat=12.87 red=0
+2026-12-27 07:39:05 PM RD [nodo1] I (240586) nodo: ana: niv=falla p=30.4 i=1.00 vbat=12.87 red=0
+2026-12-27 07:40:05 PM RD [nodo1] I (300586) nodo: ana: niv=falla p=30.4 i=1.03 vbat=12.87 red=0
+2026-12-27 07:41:54 PM RD [nodo1] W (30686) nodo: eve: falla_valvula
+2026-12-27 07:41:55 PM RD [nodo1] I (30866) nodo: val: FALLA -> CERRANDO (bateria_cierre)
+2026-12-27 07:42:24 PM RD [nodo1] I (60576) nodo: ana: niv=falla p=31.8 i=0.94 vbat=0.04 red=0
+2026-12-27 07:42:25 PM RD [nodo1] W (60866) nodo: eve: falla_valvula
+2026-12-27 07:43:24 PM RD [nodo1] I (120576) nodo: ana: niv=falla p=32.7 i=0.91 vbat=0.04 red=0
+2026-12-27 07:44:24 PM RD [nodo1] I (180576) nodo: ana: niv=falla p=30.6 i=1.02 vbat=0.04 red=0
+2026-12-27 07:45:24 PM RD [nodo1] I (240576) nodo: ana: niv=falla p=33.5 i=1.00 vbat=0.04 red=0
+2026-12-27 07:46:24 PM RD [nodo1] I (300576) nodo: ana: niv=falla p=32.0 i=1.04 vbat=0.04 red=0
+2026-12-27 07:47:24 PM RD [nodo1] I (360576) nodo: ana: niv=falla p=32.7 i=0.96 vbat=0.04 red=0
+2026-12-27 07:48:24 PM RD [nodo1] I (420576) nodo: ana: niv=falla p=32.3 i=1.01 vbat=0.04 red=0
+2026-12-27 07:49:24 PM RD [nodo1] I (480576) nodo: ana: niv=falla p=30.4 i=1.01 vbat=0.04 red=0
+2026-12-27 07:50:24 PM RD [nodo1] I (540576) nodo: ana: niv=falla p=31.7 i=1.05 vbat=0.04 red=0
+2026-12-27 07:51:24 PM RD [nodo1] I (600576) nodo: ana: niv=falla p=32.2 i=1.03 vbat=0.04 red=0
+
+# --- resto de las líneas ---
+2026-12-27 06:38:39 PM RD [nodo1] I (11296) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 06:38:39 PM RD [nodo1] I (11296) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 06:38:39 PM RD [nodo1] I (11296) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 06:38:39 PM RD [nodo1] I (11296) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+2026-12-27 06:38:39 PM RD [nodo1] I (11306) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 06:38:39 PM RD [nodo1] I (11316) nodo: mqtt: intento 1
+2026-12-27 06:38:39 PM RD [nodo1] I (11586) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+2026-12-27 06:38:39 PM RD [nodo1] I (11796) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:38:49 PM RD [nodo1] I (21806) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:38:58 PM RD [nodo1] I (30686) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 06:38:58 PM RD [nodo1] I (30696) nodo: nvs: bloqueos escritos (2)
+2026-12-27 06:38:58 PM RD [nodo1] I (30866) nodo: nvs: bloqueos escritos (3)
+2026-12-27 06:38:59 PM RD [nodo1] I (31806) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:39:09 PM RD [nodo1] W (41806) nodo: sntp: fallo
+2026-12-27 06:39:09 PM RD [nodo1] I (41806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:39:19 PM RD [nodo1] I (51806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:39:28 PM RD [nodo1] I (60576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:39:28 PM RD [nodo1] I (60866) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 06:39:28 PM RD [nodo1] I (60876) nodo: nvs: bloqueos escritos (4)
+2026-12-27 06:39:29 PM RD [nodo1] I (61806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:39:39 PM RD [nodo1] W (71816) nodo: sntp: fallo
+2026-12-27 06:39:39 PM RD [nodo1] I (71816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:39:49 PM RD [nodo1] I (81816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:39:59 PM RD [nodo1] I (91816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:40:09 PM RD [nodo1] W (101816) nodo: sntp: fallo
+2026-12-27 06:40:09 PM RD [nodo1] I (101816) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:40:19 PM RD [nodo1] I (111816) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:40:28 PM RD [nodo1] I (120576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:40:29 PM RD [nodo1] I (121826) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:40:39 PM RD [nodo1] W (131826) nodo: sntp: fallo
+2026-12-27 06:40:39 PM RD [nodo1] I (131826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:40:49 PM RD [nodo1] I (141826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:40:59 PM RD [nodo1] I (151826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:41:09 PM RD [nodo1] W (161826) nodo: sntp: fallo
+2026-12-27 06:41:09 PM RD [nodo1] I (161826) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:41:19 PM RD [nodo1] I (171826) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:41:28 PM RD [nodo1] I (180576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:41:29 PM RD [nodo1] I (181836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:41:39 PM RD [nodo1] W (191836) nodo: sntp: fallo
+2026-12-27 06:41:39 PM RD [nodo1] I (191836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:41:49 PM RD [nodo1] I (201836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:41:59 PM RD [nodo1] I (211836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:42:09 PM RD [nodo1] W (221836) nodo: sntp: fallo
+2026-12-27 06:42:09 PM RD [nodo1] I (221836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:42:19 PM RD [nodo1] I (231846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:42:28 PM RD [nodo1] I (240576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:42:29 PM RD [nodo1] I (241846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:42:39 PM RD [nodo1] W (251846) nodo: sntp: fallo
+2026-12-27 06:42:39 PM RD [nodo1] I (251846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:42:49 PM RD [nodo1] I (261846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:42:59 PM RD [nodo1] I (271846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:43:09 PM RD [nodo1] W (281846) nodo: sntp: fallo
+2026-12-27 06:43:09 PM RD [nodo1] I (281846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:43:19 PM RD [nodo1] I (291856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:43:28 PM RD [nodo1] I (300576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:43:29 PM RD [nodo1] I (301856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:43:39 PM RD [nodo1] W (311856) nodo: sntp: fallo
+2026-12-27 06:43:39 PM RD [nodo1] I (311856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:43:49 PM RD [nodo1] I (321856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:43:59 PM RD [nodo1] I (331856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:44:09 PM RD [nodo1] W (341866) nodo: sntp: fallo
+2026-12-27 06:44:09 PM RD [nodo1] I (341866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:44:19 PM RD [nodo1] I (351866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:44:28 PM RD [nodo1] I (360576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:44:29 PM RD [nodo1] I (361866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:44:39 PM RD [nodo1] W (371866) nodo: sntp: fallo
+2026-12-27 06:44:39 PM RD [nodo1] I (371866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:44:49 PM RD [nodo1] I (381866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:44:59 PM RD [nodo1] I (391876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:45:09 PM RD [nodo1] W (401876) nodo: sntp: fallo
+2026-12-27 06:45:09 PM RD [nodo1] I (401876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:45:19 PM RD [nodo1] I (411876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:45:28 PM RD [nodo1] I (420576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:45:29 PM RD [nodo1] I (421876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:45:39 PM RD [nodo1] W (431876) nodo: sntp: fallo
+2026-12-27 06:45:39 PM RD [nodo1] I (431876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:45:49 PM RD [nodo1] I (441876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:45:59 PM RD [nodo1] I (451886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:46:09 PM RD [nodo1] W (461886) nodo: sntp: fallo
+2026-12-27 06:46:09 PM RD [nodo1] I (461886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:46:19 PM RD [nodo1] I (471886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:46:28 PM RD [nodo1] I (480576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:46:29 PM RD [nodo1] I (481886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:46:39 PM RD [nodo1] W (491886) nodo: sntp: fallo
+2026-12-27 06:46:39 PM RD [nodo1] I (491886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:46:49 PM RD [nodo1] I (501896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:46:59 PM RD [nodo1] I (511896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:47:09 PM RD [nodo1] W (521896) nodo: sntp: fallo
+2026-12-27 06:47:09 PM RD [nodo1] I (521896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:47:19 PM RD [nodo1] I (531896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:47:28 PM RD [nodo1] I (540576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:47:30 PM RD [nodo1] I (541896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:47:39 PM RD [nodo1] W (551896) nodo: sntp: fallo
+2026-12-27 06:47:39 PM RD [nodo1] I (551896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:47:49 PM RD [nodo1] I (561906) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:47:59 PM RD [nodo1] I (571906) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:48:09 PM RD [nodo1] W (581906) nodo: sntp: fallo
+2026-12-27 06:48:09 PM RD [nodo1] I (581906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:48:19 PM RD [nodo1] I (591906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:48:28 PM RD [nodo1] I (600576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:48:29 PM RD [nodo1] I (601906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:48:39 PM RD [nodo1] W (611906) nodo: sntp: fallo
+2026-12-27 06:48:39 PM RD [nodo1] I (611916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:48:49 PM RD [nodo1] I (621916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:48:59 PM RD [nodo1] I (631916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:49:09 PM RD [nodo1] W (641916) nodo: sntp: fallo
+2026-12-27 06:49:09 PM RD [nodo1] I (641916) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:49:19 PM RD [nodo1] I (651916) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:49:28 PM RD [nodo1] I (660576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:49:29 PM RD [nodo1] I (661916) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:49:39 PM RD [nodo1] W (671926) nodo: sntp: fallo
+2026-12-27 06:49:39 PM RD [nodo1] I (671926) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:49:49 PM RD [nodo1] I (681926) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:49:59 PM RD [nodo1] I (691926) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:50:09 PM RD [nodo1] W (701926) nodo: sntp: fallo
+2026-12-27 06:50:09 PM RD [nodo1] I (701926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:50:19 PM RD [nodo1] I (711926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:50:28 PM RD [nodo1] I (720576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:50:29 PM RD [nodo1] I (721926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:50:39 PM RD [nodo1] W (731936) nodo: sntp: fallo
+2026-12-27 06:50:39 PM RD [nodo1] I (731936) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:50:49 PM RD [nodo1] I (741936) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:50:59 PM RD [nodo1] I (751936) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:51:09 PM RD [nodo1] W (761936) nodo: sntp: fallo
+2026-12-27 06:51:09 PM RD [nodo1] I (761936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:51:19 PM RD [nodo1] I (771936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:51:28 PM RD [nodo1] I (780576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 06:51:29 PM RD [nodo1] I (781936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 06:51:39 PM RD [nodo1] W (791946) nodo: sntp: fallo
+2026-12-27 06:51:39 PM RD [nodo1] I (791946) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:51:49 PM RD [nodo1] I (801946) nodo: sntp: inicio 192.168.4.1
+2026-12-27 06:51:59 PM RD [nodo1] I (811946) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:20:11 PM RD [nodo1] I (28916) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:20:11 PM RD [nodo1] I (28916) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:20:11 PM RD [nodo1] I (28916) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:20:11 PM RD [nodo1] I (28926) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:20:29 PM RD [nodo1] I (11326) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:20:29 PM RD [nodo1] I (11326) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:20:29 PM RD [nodo1] I (11326) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:20:29 PM RD [nodo1] I (11326) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+2026-12-27 07:20:29 PM RD [nodo1] I (11336) nodo: mqtt: intento 1
+2026-12-27 07:20:29 PM RD [nodo1] I (11346) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:20:30 PM RD [nodo1] I (11826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:20:31 PM RD [nodo1] I (12376) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+2026-12-27 07:20:40 PM RD [nodo1] I (21836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:20:49 PM RD [nodo1] I (30686) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 07:20:49 PM RD [nodo1] I (30696) nodo: nvs: bloqueos escritos (2)
+2026-12-27 07:20:49 PM RD [nodo1] I (30876) nodo: nvs: bloqueos escritos (3)
+2026-12-27 07:20:50 PM RD [nodo1] I (31836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:21:00 PM RD [nodo1] W (41836) nodo: sntp: fallo
+2026-12-27 07:21:00 PM RD [nodo1] I (41836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:21:10 PM RD [nodo1] I (51836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:21:19 PM RD [nodo1] I (60576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:21:19 PM RD [nodo1] I (60596) nodo: udplog: descartadas=0 reintentadas=1 cola_llena=0
+2026-12-27 07:21:19 PM RD [nodo1] I (60876) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 07:21:19 PM RD [nodo1] I (60886) nodo: nvs: bloqueos escritos (4)
+2026-12-27 07:21:20 PM RD [nodo1] I (61836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:21:30 PM RD [nodo1] W (71846) nodo: sntp: fallo
+2026-12-27 07:21:30 PM RD [nodo1] I (71846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:21:40 PM RD [nodo1] I (81846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:21:50 PM RD [nodo1] I (91846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:22:00 PM RD [nodo1] W (101846) nodo: sntp: fallo
+2026-12-27 07:22:00 PM RD [nodo1] I (101846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:22:10 PM RD [nodo1] I (111846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:22:19 PM RD [nodo1] I (120576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:22:20 PM RD [nodo1] I (121856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:22:30 PM RD [nodo1] W (131856) nodo: sntp: fallo
+2026-12-27 07:22:30 PM RD [nodo1] I (131856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:22:40 PM RD [nodo1] I (141856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:22:50 PM RD [nodo1] I (151856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:23:00 PM RD [nodo1] W (161856) nodo: sntp: fallo
+2026-12-27 07:23:00 PM RD [nodo1] I (161856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:23:10 PM RD [nodo1] I (171856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:23:19 PM RD [nodo1] I (180576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:23:20 PM RD [nodo1] I (181866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:23:30 PM RD [nodo1] W (191866) nodo: sntp: fallo
+2026-12-27 07:23:30 PM RD [nodo1] I (191866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:23:40 PM RD [nodo1] I (201866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:23:50 PM RD [nodo1] I (211866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:24:00 PM RD [nodo1] W (221866) nodo: sntp: fallo
+2026-12-27 07:24:00 PM RD [nodo1] I (221866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:24:10 PM RD [nodo1] I (231866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:24:19 PM RD [nodo1] I (240576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:24:20 PM RD [nodo1] I (241876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:24:30 PM RD [nodo1] W (251876) nodo: sntp: fallo
+2026-12-27 07:24:30 PM RD [nodo1] I (251876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:24:40 PM RD [nodo1] I (261876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:24:50 PM RD [nodo1] I (271876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:25:00 PM RD [nodo1] W (281876) nodo: sntp: fallo
+2026-12-27 07:25:00 PM RD [nodo1] I (281876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:25:10 PM RD [nodo1] I (291876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:25:19 PM RD [nodo1] I (300576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:25:20 PM RD [nodo1] I (301886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:25:30 PM RD [nodo1] W (311886) nodo: sntp: fallo
+2026-12-27 07:25:30 PM RD [nodo1] I (311886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:25:40 PM RD [nodo1] I (321886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:25:50 PM RD [nodo1] I (331886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:26:00 PM RD [nodo1] W (341886) nodo: sntp: fallo
+2026-12-27 07:26:00 PM RD [nodo1] I (341886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:26:10 PM RD [nodo1] I (351886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:26:19 PM RD [nodo1] I (360576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:26:20 PM RD [nodo1] I (361896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:26:30 PM RD [nodo1] W (371896) nodo: sntp: fallo
+2026-12-27 07:26:30 PM RD [nodo1] I (371896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:26:40 PM RD [nodo1] I (381896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:26:50 PM RD [nodo1] I (391896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:27:00 PM RD [nodo1] W (401896) nodo: sntp: fallo
+2026-12-27 07:27:00 PM RD [nodo1] I (401896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:27:10 PM RD [nodo1] I (411906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:27:19 PM RD [nodo1] I (420576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:27:20 PM RD [nodo1] I (421906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:27:30 PM RD [nodo1] W (431906) nodo: sntp: fallo
+2026-12-27 07:27:30 PM RD [nodo1] I (431906) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:27:40 PM RD [nodo1] I (441906) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:27:50 PM RD [nodo1] I (451906) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:28:00 PM RD [nodo1] W (461906) nodo: sntp: fallo
+2026-12-27 07:28:00 PM RD [nodo1] I (461906) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:28:10 PM RD [nodo1] I (471916) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:28:19 PM RD [nodo1] I (480576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:28:20 PM RD [nodo1] I (481916) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:28:30 PM RD [nodo1] W (491916) nodo: sntp: fallo
+2026-12-27 07:28:30 PM RD [nodo1] I (491916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:28:40 PM RD [nodo1] I (501916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:28:50 PM RD [nodo1] I (511916) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:29:00 PM RD [nodo1] W (521916) nodo: sntp: fallo
+2026-12-27 07:29:00 PM RD [nodo1] I (521926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:29:10 PM RD [nodo1] I (531926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:29:19 PM RD [nodo1] I (540576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:29:20 PM RD [nodo1] I (541926) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:29:30 PM RD [nodo1] W (551926) nodo: sntp: fallo
+2026-12-27 07:29:30 PM RD [nodo1] I (551926) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:29:40 PM RD [nodo1] I (561926) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:29:50 PM RD [nodo1] I (571936) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:30:00 PM RD [nodo1] W (581936) nodo: sntp: fallo
+2026-12-27 07:30:00 PM RD [nodo1] I (581936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:30:10 PM RD [nodo1] I (591936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:30:19 PM RD [nodo1] I (600576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:30:20 PM RD [nodo1] I (601936) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:30:30 PM RD [nodo1] W (611936) nodo: sntp: fallo
+2026-12-27 07:30:30 PM RD [nodo1] I (611936) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:30:40 PM RD [nodo1] I (621946) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:30:50 PM RD [nodo1] I (631946) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:31:00 PM RD [nodo1] W (641946) nodo: sntp: fallo
+2026-12-27 07:31:00 PM RD [nodo1] I (641946) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:31:10 PM RD [nodo1] I (651946) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:31:19 PM RD [nodo1] I (660576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:31:20 PM RD [nodo1] I (661946) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:34:56 PM RD [nodo1] I (26056) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:34:56 PM RD [nodo1] I (26056) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:34:56 PM RD [nodo1] I (26056) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:34:56 PM RD [nodo1] I (26066) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:35:16 PM RD [nodo1] I (11326) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:35:16 PM RD [nodo1] I (11326) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:35:16 PM RD [nodo1] I (11326) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:35:16 PM RD [nodo1] I (11326) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+2026-12-27 07:35:16 PM RD [nodo1] I (11336) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:35:16 PM RD [nodo1] I (11346) nodo: mqtt: intento 1
+2026-12-27 07:35:16 PM RD [nodo1] I (11616) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+2026-12-27 07:35:17 PM RD [nodo1] I (11826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:35:25 PM RD [nodo1] I (20346) nodo: niv: falla -> valido i=12.04
+2026-12-27 07:35:27 PM RD [nodo1] I (21836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:35:37 PM RD [nodo1] I (31836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:35:47 PM RD [nodo1] W (41836) nodo: sntp: fallo
+2026-12-27 07:35:47 PM RD [nodo1] I (41836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:35:57 PM RD [nodo1] I (51836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:36:05 PM RD [nodo1] I (60586) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:36:07 PM RD [nodo1] I (61836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:36:17 PM RD [nodo1] W (71846) nodo: sntp: fallo
+2026-12-27 07:36:17 PM RD [nodo1] I (71846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:36:27 PM RD [nodo1] I (81846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:36:37 PM RD [nodo1] I (91846) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:36:47 PM RD [nodo1] W (101846) nodo: sntp: fallo
+2026-12-27 07:36:47 PM RD [nodo1] I (101846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:36:57 PM RD [nodo1] I (111846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:37:05 PM RD [nodo1] I (120586) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:37:07 PM RD [nodo1] I (121846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:37:17 PM RD [nodo1] W (131856) nodo: sntp: fallo
+2026-12-27 07:37:17 PM RD [nodo1] I (131856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:37:27 PM RD [nodo1] I (141856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:37:37 PM RD [nodo1] I (151856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:37:47 PM RD [nodo1] W (161856) nodo: sntp: fallo
+2026-12-27 07:37:47 PM RD [nodo1] I (161856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:37:57 PM RD [nodo1] I (171856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:38:05 PM RD [nodo1] I (180586) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:38:07 PM RD [nodo1] I (181856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:38:17 PM RD [nodo1] W (191866) nodo: sntp: fallo
+2026-12-27 07:38:17 PM RD [nodo1] I (191866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:38:18 PM RD [nodo1] W (192846) nodo: niv: valido -> falla i=0.03
+2026-12-27 07:38:27 PM RD [nodo1] I (201866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:38:37 PM RD [nodo1] I (211866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:38:47 PM RD [nodo1] W (221866) nodo: sntp: fallo
+2026-12-27 07:38:47 PM RD [nodo1] I (221866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:38:57 PM RD [nodo1] I (231866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:39:05 PM RD [nodo1] I (240586) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:39:07 PM RD [nodo1] I (241876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:39:17 PM RD [nodo1] W (251876) nodo: sntp: fallo
+2026-12-27 07:39:17 PM RD [nodo1] I (251876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:39:27 PM RD [nodo1] I (261876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:39:37 PM RD [nodo1] I (271876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:39:47 PM RD [nodo1] W (281876) nodo: sntp: fallo
+2026-12-27 07:39:47 PM RD [nodo1] I (281876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:39:57 PM RD [nodo1] I (291876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:40:05 PM RD [nodo1] I (300586) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:40:07 PM RD [nodo1] I (301886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:40:17 PM RD [nodo1] W (311886) nodo: sntp: fallo
+2026-12-27 07:40:17 PM RD [nodo1] I (311886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:40:18 PM RD [nodo1] I (312846) nodo: niv: falla -> valido i=12.04
+2026-12-27 07:41:16 PM RD [nodo1] I (24106) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:41:16 PM RD [nodo1] I (24106) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:41:16 PM RD [nodo1] I (24106) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:41:16 PM RD [nodo1] I (24116) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:41:35 PM RD [nodo1] I (11276) nodo: UDP logging -> 192.168.4.1:5555
+2026-12-27 07:41:35 PM RD [nodo1] I (11276) nodo: udplog: descartadas=0 reintentadas=0 cola_llena=0
+2026-12-27 07:41:35 PM RD [nodo1] I (11276) esp_netif_handlers: sta ip: 192.168.4.5, mask: 255.255.255.0, gw: 192.168.4.1
+2026-12-27 07:41:35 PM RD [nodo1] I (11276) nodo: con: CONECTANDO_WIFI -> CONECTANDO_BROKER (wifi_up)
+2026-12-27 07:41:35 PM RD [nodo1] I (11286) wifi:<ba-add>idx:1 (ifx:0, xx:xx:xx:xx:xx:xx), tid:0, ssn:2, winSize:64
+2026-12-27 07:41:35 PM RD [nodo1] I (11296) nodo: mqtt: intento 1
+2026-12-27 07:41:35 PM RD [nodo1] I (11576) nodo: con: CONECTANDO_BROKER -> OPERATIVO (mqtt_up)
+2026-12-27 07:41:36 PM RD [nodo1] I (11776) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:41:46 PM RD [nodo1] I (21786) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:41:54 PM RD [nodo1] I (30686) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 07:41:54 PM RD [nodo1] I (30696) nodo: nvs: bloqueos escritos (2)
+2026-12-27 07:41:55 PM RD [nodo1] I (30866) nodo: nvs: bloqueos escritos (3)
+2026-12-27 07:41:56 PM RD [nodo1] I (31786) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:42:06 PM RD [nodo1] W (41786) nodo: sntp: fallo
+2026-12-27 07:42:06 PM RD [nodo1] I (41786) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:42:16 PM RD [nodo1] I (51786) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:42:24 PM RD [nodo1] I (60576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:42:25 PM RD [nodo1] I (60866) nodo: val: CERRANDO -> FALLA (tick)
+2026-12-27 07:42:25 PM RD [nodo1] I (60876) nodo: nvs: bloqueos escritos (4)
+2026-12-27 07:42:26 PM RD [nodo1] I (61786) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:42:36 PM RD [nodo1] W (71796) nodo: sntp: fallo
+2026-12-27 07:42:36 PM RD [nodo1] I (71796) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:42:46 PM RD [nodo1] I (81796) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:42:56 PM RD [nodo1] I (91796) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:43:06 PM RD [nodo1] W (101796) nodo: sntp: fallo
+2026-12-27 07:43:06 PM RD [nodo1] I (101796) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:43:16 PM RD [nodo1] I (111796) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:43:24 PM RD [nodo1] I (120576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:43:26 PM RD [nodo1] I (121796) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:43:36 PM RD [nodo1] W (131806) nodo: sntp: fallo
+2026-12-27 07:43:36 PM RD [nodo1] I (131806) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:43:46 PM RD [nodo1] I (141806) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:43:56 PM RD [nodo1] I (151806) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:44:06 PM RD [nodo1] W (161806) nodo: sntp: fallo
+2026-12-27 07:44:06 PM RD [nodo1] I (161806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:44:16 PM RD [nodo1] I (171806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:44:24 PM RD [nodo1] I (180576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:44:26 PM RD [nodo1] I (181806) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:44:36 PM RD [nodo1] W (191816) nodo: sntp: fallo
+2026-12-27 07:44:36 PM RD [nodo1] I (191816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:44:46 PM RD [nodo1] I (201816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:44:56 PM RD [nodo1] I (211816) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:45:06 PM RD [nodo1] W (221816) nodo: sntp: fallo
+2026-12-27 07:45:06 PM RD [nodo1] I (221816) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:45:16 PM RD [nodo1] I (231816) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:45:24 PM RD [nodo1] I (240576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:45:26 PM RD [nodo1] I (241826) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:45:36 PM RD [nodo1] W (251826) nodo: sntp: fallo
+2026-12-27 07:45:36 PM RD [nodo1] I (251826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:45:46 PM RD [nodo1] I (261826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:45:56 PM RD [nodo1] I (271826) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:46:06 PM RD [nodo1] W (281826) nodo: sntp: fallo
+2026-12-27 07:46:06 PM RD [nodo1] I (281826) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:46:16 PM RD [nodo1] I (291836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:46:24 PM RD [nodo1] I (300576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:46:26 PM RD [nodo1] I (301836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:46:36 PM RD [nodo1] W (311836) nodo: sntp: fallo
+2026-12-27 07:46:36 PM RD [nodo1] I (311836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:46:46 PM RD [nodo1] I (321836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:46:56 PM RD [nodo1] I (331836) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:47:06 PM RD [nodo1] W (341836) nodo: sntp: fallo
+2026-12-27 07:47:06 PM RD [nodo1] I (341836) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:47:16 PM RD [nodo1] I (351846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:47:24 PM RD [nodo1] I (360576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:47:26 PM RD [nodo1] I (361846) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:47:36 PM RD [nodo1] W (371846) nodo: sntp: fallo
+2026-12-27 07:47:36 PM RD [nodo1] I (371856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:47:46 PM RD [nodo1] I (381856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:47:56 PM RD [nodo1] I (391856) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:48:06 PM RD [nodo1] W (401856) nodo: sntp: fallo
+2026-12-27 07:48:06 PM RD [nodo1] I (401856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:48:16 PM RD [nodo1] I (411856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:48:24 PM RD [nodo1] I (420576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:48:26 PM RD [nodo1] I (421856) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:48:36 PM RD [nodo1] W (431866) nodo: sntp: fallo
+2026-12-27 07:48:36 PM RD [nodo1] I (431866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:48:46 PM RD [nodo1] I (441866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:48:56 PM RD [nodo1] I (451866) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:49:06 PM RD [nodo1] W (461866) nodo: sntp: fallo
+2026-12-27 07:49:06 PM RD [nodo1] I (461866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:49:16 PM RD [nodo1] I (471866) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:49:24 PM RD [nodo1] I (480576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:49:26 PM RD [nodo1] I (481876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:49:36 PM RD [nodo1] W (491876) nodo: sntp: fallo
+2026-12-27 07:49:36 PM RD [nodo1] I (491876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:49:46 PM RD [nodo1] I (501876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:49:56 PM RD [nodo1] I (511876) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:50:06 PM RD [nodo1] W (521876) nodo: sntp: fallo
+2026-12-27 07:50:06 PM RD [nodo1] I (521876) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:50:16 PM RD [nodo1] I (531886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:50:24 PM RD [nodo1] I (540576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:50:26 PM RD [nodo1] I (541886) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:50:36 PM RD [nodo1] W (551886) nodo: sntp: fallo
+2026-12-27 07:50:36 PM RD [nodo1] I (551886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:50:46 PM RD [nodo1] I (561886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:50:56 PM RD [nodo1] I (571886) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:51:06 PM RD [nodo1] W (581886) nodo: sntp: fallo
+2026-12-27 07:51:06 PM RD [nodo1] I (581896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:51:16 PM RD [nodo1] I (591896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:51:24 PM RD [nodo1] I (600576) nodo: med: pulsos=1 total_gal=1.00 caudal_gph=0 nvs=1
+2026-12-27 07:51:26 PM RD [nodo1] I (601896) nodo: sntp: inicio pool.ntp.org
+2026-12-27 07:51:36 PM RD [nodo1] W (611896) nodo: sntp: fallo
+2026-12-27 07:51:36 PM RD [nodo1] I (611896) nodo: sntp: inicio 192.168.4.1
+2026-12-27 07:51:46 PM RD [nodo1] I (621896) nodo: sntp: inicio 192.168.4.1

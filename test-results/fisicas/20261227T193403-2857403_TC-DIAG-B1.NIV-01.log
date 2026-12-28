@@ -1,0 +1,88 @@
+=== TC-DIAG-B1.NIV-01 · El diagnóstico reconoce el lazo de nivel abierto ===
+Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1 · 7:34 p. m.
+  Nivel de riesgo: IMPORTANTE · Regla que lo permite: 4.1.
+  Sin manos: no se mueve ningún cable. Dura unos 8 minutos.
+  El programa simula el nivel con la placa roja, espera a que sea válido y luego lo quita como si el cable estuviera abierto.
+  Cómo queda al terminar: AP y broker apagados y la placa roja en 0 V. La ES32-A se vuelve a dejar operativa con `scripts/bench/dejar_operativo.sh`.
+Pasos con tus manos: 0. No tienes que tocar nada.
+
+Todavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: 
+   Enter a las 2026-12-27T19:34:10-04:00
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh vbat_fija --vbat-dac B
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === vbat_fija ===
+[    0.0 s] canal B del MCP4728 → A2 de la Azul-3: 2.133 V (el nodo lee 12.80 V de batería); QUEDA PUESTO al terminar (para quitarlo: correr otra prueba con --vbat-dac, que lo deja en 0 V)
+[    0.0 s] === resultado ===
+[    0.0 s] vbat_fija: PASA
+registro: test-results/protoboard/20261227T233410Z-vbat_fija-ab1bc51.log
+PASA
+
+Trabajando sola. No toques nada.
+$ scripts/bench/dejar_operativo.sh
+precondiciones: OK
+corriendo 2026-12-27 19:34:12 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_dejar_operativo
+1 passed in 65.41s (0:01:05)
+ES32-A en OPERATIVO
+El AP y el broker del banco quedan ENCENDIDOS. Al terminar el día: scripts/bench/dejar_operativo.sh --apagar
+
+Trabajando sola. No toques nada.
+$ scripts/bench/protoboard.sh leer_dac
+[    0.0 s] firmware de la ES32-A: 0.0.0-ddc93aa-bench (status: online)
+[    0.0 s] === leer_dac ===
+[    0.0 s] MCP4728, SOLO LECTURA (no se escribió nada). Lo que da cada canal ahora (registro) y con lo que arranca (EEPROM):
+[    0.0 s]   canal A registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal A EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal B registro: código 2133 = 2.133 V (G×2)
+[    0.0 s]   canal B EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal C registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal C EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   canal D registro: código    0 = 0.000 V (G×1)
+[    0.0 s]   canal D EEPROM  : código    0 = 0.000 V (G×2)
+[    0.0 s]   bytes crudos: c0 80 00 c8 90 00 d0 98 55 d8 90 00 e0 80 00 e8 90 00 f0 80 00 f8 90 00
+[    0.0 s] === resultado ===
+[    0.0 s] leer_dac: PASA
+registro: test-results/protoboard/20261227T233522Z-leer_dac-ab1bc51.log
+PASA
+Firmware leído del nodo: 0.0.0-ddc93aa-bench
+
+Trabajando sola. No toques nada.
+$ scripts/bench/diagnostico.sh TB-DIAG-NIV-01
+[    0.0 s] TB-DIAG-NIV-01: empieza
+[    0.0 s] lazo 12.00 mA (1.800 V en el shunt)
+[    0.0 s] esperando nivel válido estable (hasta 10:00)
+[    0.0 s] nivel válido estable: empieza la grabación
+[    0.0 s] lazo 12.00 mA (1.800 V en el shunt)
+[   60.0 s] lazo 0.00 mA (0.000 V en el shunt)
+[  180.2 s] lazo 12.00 mA (1.800 V en el shunt)
+[  180.2 s] TB-DIAG-NIV-01: 39 mensajes grabados
+historial: test-results/diagnostico/20261227T233524Z-TB-DIAG-NIV-01-ab1bc51.json
+PASA TB-DIAG-NIV-01: AGU-NIV-01 falta/fija, primera causa borne_flojo
+
+RESTAURANDO EL BANCO. No toques nada.
+$ scripts/bench/dejar_operativo.sh --apagar
+corriendo 2026-12-27 19:40:18 -0400; salida en /tmp/dejar_operativo.log
+PASSED tests/bench/test_operativo.py::test_apagar
+1 passed in 0.67s
+$ scripts/bench/protoboard.sh dac_cero
+sin broker en 127.0.0.1: [Errno 111] Connection refused — se sigue sin MQTT
+[    0.0 s] firmware de la ES32-A: NO LEÍDO (sin broker)
+[    0.0 s] === dac_cero ===
+[    0.1 s]   canal A (registro): código    0 = 0.000 V
+[    0.1 s]   canal B (registro): código    0 = 0.000 V
+[    0.1 s]   canal C (registro): código    0 = 0.000 V
+[    0.1 s]   canal D (registro): código    0 = 0.000 V
+[    0.1 s] los 4 canales del MCP4728 leídos en 0 V (registro). La EEPROM no se tocó; para verla: leer_dac
+[    0.1 s] === resultado ===
+[    0.1 s] dac_cero: PASA
+registro: test-results/protoboard/20261227T234021Z-dac_cero-ab1bc51.log
+PASA
+$ python3 scripts/bench/comprobar_reposo.py
+banco en reposo
+
+BANCO RESTAURADO.
+
+RESULTADO TC-DIAG-B1.NIV-01: PASA

@@ -1,0 +1,18 @@
+{
+ "id": "TC-DIAG-B1.NIV-01",
+ "hora": "2026-12-27T19:40:22-04:00",
+ "resultado": "PASA",
+ "motivo": null,
+ "firmware": "0.0.0-ddc93aa-bench",
+ "commit_firmware": "ddc93aa",
+ "commit": "ab1bc51b09b8069c516c5ccabdd93f62621f3bf3",
+ "piezas": [
+  "ES32-A",
+  "Azul-3",
+  "MCP4728",
+  "Protoboard"
+ ],
+ "banco_restaurado": true,
+ "repeticion_pedida": null,
+ "registro": "20261227T193403-2857403_TC-DIAG-B1.NIV-01.log"
+}
