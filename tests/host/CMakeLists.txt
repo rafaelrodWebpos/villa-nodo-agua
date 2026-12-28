@@ -288,6 +288,19 @@ add_test(NAME TC-OTA-16 COMMAND test_ota_turno)
 add_executable(test_ota_diag test_ota_diag.c ${COMP}/ota/ota_diag.c ${COMP}/ota/ota_politica.c)
 target_include_directories(test_ota_diag PRIVATE ${COMP}/ota/include)
 add_test(NAME TC-OTA-05 COMMAND test_ota_diag)
+# A-50 · FR-OTA-A2: confirmar la imagen nueva o volver atrás; el núcleo, y su adaptador de main con la protección de verdad
+add_executable(test_ota_confirma test_ota_confirma.c ${COMP}/ota/ota_confirma.c ${COMP}/ota/ota_salud.c)
+target_include_directories(test_ota_confirma PRIVATE ${COMP}/ota/include)
+add_test(NAME TC-OTA-A2 COMMAND test_ota_confirma)
+add_executable(test_ota_confirma_tarea test_ota_confirma_tarea.c ${CMAKE_CURRENT_SOURCE_DIR}/../../main/ota_confirma_tarea.c ${COMP}/ota/ota_confirma.c ${COMP}/ota/ota_salud.c
+               ${COMP}/proteccion/proteccion.c ${COMP}/proteccion/vigia.c ${COMP}/es/es.c ${NUCLEOS} ${COMP}/configuracion/configuracion.c
+               ${COMP}/medidor/medidor.c ${COMP}/diagnostico/diag_autoprueba.c ${COMP}/diagnostico/diag_nivel.c ${COMP}/portal/portal_nodo.c)
+target_include_directories(test_ota_confirma_tarea PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs_ota ${CMAKE_CURRENT_SOURCE_DIR}/stubs_proteccion
+                           ${CMAKE_CURRENT_SOURCE_DIR}/stubs_publicador ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/../../main ${COMP_INC})
+target_compile_definitions(test_ota_confirma_tarea PRIVATE configTICK_RATE_HZ=${FREERTOS_HZ} CONFIG_NODO_OTA=1)
+target_link_libraries(test_ota_confirma_tarea m)
+add_test(NAME TC-OTA-A3 COMMAND test_ota_confirma_tarea)
+add_test(NAME TC-PER-A6 COMMAND test_ota_confirma_tarea formato)   # `estado` congelado (b3)
 
 # FSD 0.8.20 (G2): TC-CAI-A1 · FR-CAI-A1…A4 (caídas sin reinicio en `status`)
 add_executable(test_caidas test_caidas.c ${COMP}/conectividad/conectividad.c ${COMP}/conectividad/conectividad_caidas.c ${COMP}/publicador/publicador.c)
