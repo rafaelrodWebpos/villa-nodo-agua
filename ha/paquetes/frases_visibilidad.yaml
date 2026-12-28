@@ -78,6 +78,12 @@ automation:
           entity_id: input_number.agua_frase_episodio
         data:
           value: "{{ trigger.payload_json.get('episodio') | int(0) }}"
-      - action: script.agua_aviso
-        data:
-          mensaje: "{{ trigger.payload_json.get('frase') or trigger.payload_json.get('aviso') }}"
+      # la frase 9 (nivel) no va a Telegram si FR-VIG-07 ya avisó esa falla: una falla, un mensaje (decisión 27-dic)
+      - if:
+          - condition: template
+            value_template: >-
+              {{ not (trigger.payload_json.get('id') == 9 and is_state('input_boolean.agua_nivel_aviso_activo', 'on')) }}
+        then:
+          - action: script.agua_aviso
+            data:
+              mensaje: "{{ trigger.payload_json.get('frase') or trigger.payload_json.get('aviso') }}"

@@ -54,7 +54,14 @@ class Ha:
         # automatización de reenvío
         if self._r(AUTO["conditions"][0]["value_template"], ctx) != "True":
             return
+        ctx["is_state"] = lambda e, v: self.states(e) == v
+        pasos = []
         for a in AUTO["actions"]:
+            if "if" not in a:
+                pasos.append(a)
+            elif all(self._r(c["value_template"], ctx) == "True" for c in a["if"]):
+                pasos += a["then"]
+        for a in pasos:
             self.acciones.append(a["action"])
             datos = {k: self._r(v, ctx) for k, v in (a.get("data") or {}).items()}
             if a["action"] == "input_number.set_value":
@@ -208,7 +215,8 @@ def test_la_frase_callada_va_a_la_tablet_y_no_a_telegram():
 
 def test_el_paquete_solo_reenvia_sin_ordenes():
     assert AUTO["triggers"][0]["topic"] == "+/+/+/hub/frase" and AUTO["mode"] == "queued"
-    assert [a["action"] for a in AUTO["actions"]] == ["input_number.set_value", "script.agua_aviso"]
+    pasos = [x for a in AUTO["actions"] for x in (a["then"] if "if" in a else [a])]     # el único «si»: la frase 9
+    assert [a["action"] for a in pasos] == ["input_number.set_value", "script.agua_aviso"]
     texto = (RAIZ / "ha/paquetes/frases_visibilidad.yaml").read_text(encoding="utf-8")
     cuerpo = "\n".join(l for l in texto.splitlines() if not l.lstrip().startswith("#"))
     for prohibido in ("valve.", "valvula/set", "bomba/set", "cmd/", "switch.", "No tengo visibilidad"):
@@ -372,3 +380,18 @@ def test_M2_ha_que_la_recibio_no_la_repite():
     for o in _payloads([(mal, 20)] + [(bien, 30), (mal, 30)] * 5):
         ha.llega(o)
     assert len(ha.mensajes) == 1
+
+
+def test_la_frase_9_no_repite_en_telegram_lo_que_ya_dijo_el_aviso_de_nivel():
+    ha = Ha()
+    frase = {"id": 9, "frase": "No tengo visibilidad del nivel de la cisterna.", "episodio": 5}
+    ha.estado["input_boolean.agua_nivel_aviso_activo"] = "on"
+    ha.llega(frase)
+    assert ha.mensajes == [] and ha.estado["sensor.agua_frase_visibilidad"] == frase["frase"]     # la tablet sí
+    otras = [{"id": i, "frase": f"frase {i}", "episodio": 10 + i} for i in (1, 3, 7, 8, 10)]
+    for f in otras:                                          # solo la 9 se calla: la fuga y las demás salen
+        ha.llega(f)
+    assert ha.mensajes == [f["frase"] for f in otras]
+    ha.estado["input_boolean.agua_nivel_aviso_activo"] = "off"
+    ha.llega(dict(frase, episodio=30))
+    assert ha.mensajes[-1] == frase["frase"]
