@@ -273,6 +273,36 @@ class Reinicios(unittest.TestCase):
         self.assertEqual(len(pi.avisos_nuevos()), 1)
 
 
+class Revision289(unittest.TestCase):
+    def test_el_recordatorio_cuenta_el_tiempo_con_la_pi_apagada(self):              # M1
+        pi = Pi().servicio([("config/state", CERRADA)]).minutos(120, baja=0.1)
+        self.assertEqual(len(pi.avisos_nuevos()), 1)
+        pi.minutos(60)
+        pi.corte_de_luz(30 * H)
+        pi.servicio([("config/state", CERRADA)]).minutos(10)
+        pi.ntp()
+        pi.minutos(130, baja=0.1)
+        self.assertEqual(pi.reglas(), ["nivel_baja_sin_causa"] * 2)
+
+    def test_un_aviso_retenido_sin_fondo_no_deja_mudo(self):                       # B1
+        pi = Pi().servicio([("config/state", CERRADA)])
+        hondo = []
+        for _ in range(100000):
+            hondo = [hondo]
+        a = pi.hub.avisos
+        a.mensaje(B, "hub/aviso/nivel_atascado",
+                  {"aviso": "nivel_atascado", "episodio": 5, "t": int(pi.real), "evidencia": hondo}, True, True)
+        a.cerrar()
+        self.assertEqual(a.nodos[B]["numero"]["nivel_atascado"], 5)
+        self.assertNotIn("evidencia", leer(pi, "avisos_estado.json")["nodos"][B]["ultimos"]["nivel_atascado"])
+
+    def test_la_cola_vieja_no_tapa_el_estado_retenido_mas_nuevo(self):              # B2
+        vieja = {"casa_cerrada": False, "ts": int(MEDIODIA - 5 * H)}
+        nueva = {"casa_cerrada": True, "ts": int(MEDIODIA - 2 * H)}
+        pi = Pi().servicio([("config/state", nueva)], cola=[("config/state", vieja)])
+        self.assertEqual([x[2] for x in pi.hub.avisos.nodos[B]["propias"] if x[1] == "casa_cerrada"][-1], True)
+
+
 class NumerosEnormes(unittest.TestCase):
     def test_un_entero_enorme_no_es_un_numero(self):
         for v in (10 ** 400, -10 ** 400, float("inf"), float("nan"), True, "1"):

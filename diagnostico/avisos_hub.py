@@ -141,7 +141,7 @@ class Avisos:
     # ------------------------------------------------------------------ mensajes
     def _nodo(self, base):
         return self.nodos.setdefault(base, {"viejas": [], "propias": [], "episodios": {}, "numero": {}, "ultimos": {},
-                                            "permiso": None})
+                                            "permiso": None, "ts_estado": {}})
 
     def mensaje(self, base, tema, dato, retenido=False, arrancando=False):
         """Un mensaje ya leído. `arrancando`: el hub todavía junta retenidos y la cola que le guardó el broker."""
@@ -179,18 +179,26 @@ class Avisos:
             return
         self._reloj()
         previo = next((x for x in reversed(n["propias"]) if x[1] == senal), None)
+        ts, visto = dato.get("ts"), n["ts_estado"].get(senal)
         if previo is not None:
-            if previo[2] == valor:
-                return
-            if (retenido and self.confirmada and _num(dato.get("ts"))
-                    and dato["ts"] < previo[0] + self.desfase - SALTO_S):
+            # se compara con la hora que traía el estado ya visto, no con la de su llegada: lo de la cola llega tarde
+            if (retenido and previo[2] != valor and self.confirmada and _num(ts) and _num(visto)
+                    and ts < visto - SALTO_S and visto <= self.mono() + self.desfase + SALTO_S):
                 return                                   # el broker volvió con un retenido más viejo que lo ya visto
+        if _num(ts):
+            n["ts_estado"][senal] = ts
+        else:
+            n["ts_estado"].pop(senal, None)
+        if previo is not None and previo[2] == valor:
+            return
         n["propias"].append((self.mono(), senal, valor))
         self._guardar_estado()
 
     def _sembrar(self, base, regla, dato):
         """Su propio aviso retenido: si el disco se perdió o se quedó atrás, el número sigue creciendo."""
         e = dato.get("episodio")
+        # un retenido anidado sin fin no se podría volver a escribir en JSON y dejaría mudas las reglas
+        dato = {k: v for k, v in dato.items() if _poco_hondo(v)}
         if regla in REGLAS and type(e) is int and 0 < e < EPISODIO_MAX:
             n = self._nodo(base)
             if e > n["numero"].get(regla, 0):
@@ -202,6 +210,8 @@ class Avisos:
                     n["episodios"][regla] = {"noche": noche if isinstance(noche, str) else None}
                 elif 0 <= self.pared() - dato["t"] < FIN_S[regla]:
                     n["episodios"][regla] = {"activo": True, "libre_desde": None, "avisado": dato["t"] - self.desfase}
+                    if dato.get("hora_confirmada") is True:
+                        n["episodios"][regla]["avisado_real"] = dato["t"]
 
     def olvidar(self, base):
         if self.nodos.pop(base, None) is not None:
@@ -277,8 +287,17 @@ class Avisos:
             raise f
         d = self.desfase
         antes = n["episodios"].get(regla)
-        avisos, estado = f(historial, ahora, {regla: _mover(antes, d)} if antes else {})
+        entra = _mover(antes, d)
+        if entra and self.confirmada and _num(entra.get("avisado_real")):
+            # el recordatorio cuenta también el tiempo que la Pi estuvo apagada: la hora de verdad del último aviso
+            entra = {**entra, "avisado": entra["avisado_real"]}
+        avisos, estado = f(historial, ahora, {regla: entra} if antes else {})
         n["episodios"][regla] = ep = _mover(estado[regla], -d)
+        if avisos and "avisado" in ep:
+            if self.confirmada:
+                ep["avisado_real"] = int(ahora)
+            else:
+                ep.pop("avisado_real", None)
         listos = []
         for a in avisos:
             ultimo = n["numero"].get(regla, 0)
@@ -310,7 +329,7 @@ class Avisos:
 
     def _guardar_estado(self):
         self._escribir(self.f_estado, {b: {
-            **{k: n[k] for k in ("episodios", "numero", "ultimos", "permiso")},
+            **{k: n[k] for k in ("episodios", "numero", "ultimos", "permiso", "ts_estado")},
             **{k: [x for x in n[k] if x[1] not in MEDIDAS] for k in ("viejas", "propias")}} for b, n in self.nodos.items()})
 
     def _guardar_historial(self):
@@ -370,6 +389,9 @@ class Avisos:
         n["propias"] = sorted({*n["propias"], *propias}, key=lambda f: f[0])
         if permiso and (n["permiso"] is None or permiso[2] > n["permiso"][2]):
             n["permiso"] = permiso
+        for senal, ts in _dic(x.get("ts_estado")).items():
+            if senal in ESTADOS and _num(ts):
+                n["ts_estado"][senal] = ts
         for regla in REGLAS:
             ep = _dic(x.get("episodios")).get(regla)
             if _ep_vale(regla, ep):
@@ -384,6 +406,14 @@ class Avisos:
 
 def _dic(x):
     return x if isinstance(x, dict) else {}
+
+
+def _poco_hondo(x, queda=6):
+    if isinstance(x, dict):
+        x = x.values()
+    elif not isinstance(x, list):
+        return True
+    return queda > 0 and all(_poco_hondo(v, queda - 1) for v in x)
 
 
 _HORAS = ("libre_desde", "avisado")     # las horas guardadas en un episodio
@@ -407,7 +437,7 @@ def _ep_vale(regla, ep):
     if regla == "consumo_nocturno":
         return "noche" in ep and (ep["noche"] is None or isinstance(ep["noche"], str))
     return ({"activo", "libre_desde"} <= set(ep) and isinstance(ep["activo"], bool)
-            and all(ep.get(k) is None or _num(ep[k]) for k in _HORAS))
+            and all(ep.get(k) is None or _num(ep[k]) for k in (*_HORAS, "avisado_real")))
 
 
 def _filas(lista):
