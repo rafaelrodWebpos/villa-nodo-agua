@@ -5,7 +5,8 @@
 #   el retenido se queda, así que se mira `t`: con hora confirmada lleva su fecha y hora de RD, y con más de 7 días no se
 #   manda (HA perdió su memoria y el aviso es viejo). Sin hora confirmada se dice «hora sin confirmar».
 # - Latido: si pasan 15 min sin un `hub/vivo` nuevo, un aviso (uno solo hasta que vuelva). Sin haber visto nunca un latido
-#   no avisa (hub sin instalar).
+#   no avisa (hub sin instalar). Los 15 min cuentan también desde que arranca HA (tras un corte de luz) y la falta tiene que
+#   seguir en la revisión siguiente (un salto de hora no basta). No hay mensaje de vuelta.
 # - H3: publica «<base>/hub/nivel_invalido» con el estado del aviso de nivel (FR-VIG-07), para la frase 9. Como esa falla
 #   ya sonó por FR-VIG-07, la frase 9 no vuelve a Telegram (frases_visibilidad.yaml): una falla, un mensaje.
 # No manda ninguna orden a la válvula ni a la bomba. Textos: ha/avisos_texto.yaml. Se prueba en tests/ha/test_avisos_hub_ha.py.
@@ -21,6 +22,8 @@ input_number:
 input_boolean:
   agua_hub_mudo:
     name: Agua hub mudo avisado
+  agua_hub_sospecha:
+    name: Agua hub sin latido en la revisión anterior
 
 input_text:
   agua_hub_base:
@@ -100,6 +103,8 @@ automation:
                 data: {value: "{{ now().timestamp() | int }}"}
               - action: input_boolean.turn_off
                 target: {entity_id: input_boolean.agua_hub_mudo}
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.agua_hub_sospecha}
               - action: input_text.set_value
                 target: {entity_id: input_text.agua_hub_base}
                 data: {value: "{{ trigger.topic.split('/')[:3] | join('/') }}"}
@@ -114,6 +119,20 @@ automation:
               qos: 1
               retain: true
 
+  - id: agua_hub_arranque
+    alias: Nodo de agua — el latido se cuenta desde que arranca HA
+    triggers:
+      - {trigger: homeassistant, event: start}
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_number.agua_hub_vivo_visto') | int(0) > 0 }}"
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.agua_hub_vivo_visto}
+        data: {value: "{{ now().timestamp() | int }}"}
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.agua_hub_sospecha}
+
   - id: agua_hub_mudo
     alias: Nodo de agua — el hub dejó de latir
     triggers:
@@ -122,11 +141,34 @@ automation:
     conditions:
       - condition: template
         value_template: >-
-          {{ states('input_number.agua_hub_vivo_visto') | int(0) > 0 and is_state('input_boolean.agua_hub_mudo', 'off')
-             and now().timestamp() - states('input_number.agua_hub_vivo_visto') | float(0) > 900 }}
+          {{ states('input_number.agua_hub_vivo_visto') | int(0) > 0 and is_state('input_boolean.agua_hub_mudo', 'off') }}
     actions:
-      - action: script.agua_aviso
-        data:
-          mensaje: "Agua: los avisos del nivel y del consumo dejaron de vigilar hace más de 15 minutos. La protección de fugas del nodo sigue igual. Si no vuelve solo, llame."
-      - action: input_boolean.turn_on
-        target: {entity_id: input_boolean.agua_hub_mudo}
+      - choose:
+          - conditions:                                 # la hora se atrasó: la marca quedó en el futuro y taparía la falta
+              - condition: template
+                value_template: "{{ states('input_number.agua_hub_vivo_visto') | float(0) > now().timestamp() + 60 }}"
+            sequence:
+              - action: input_number.set_value
+                target: {entity_id: input_number.agua_hub_vivo_visto}
+                data: {value: "{{ now().timestamp() | int }}"}
+          - conditions:
+              - condition: template
+                value_template: "{{ now().timestamp() - states('input_number.agua_hub_vivo_visto') | float(0) <= 900 }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.agua_hub_sospecha}
+          - conditions:
+              - condition: template
+                value_template: "{{ is_state('input_boolean.agua_hub_sospecha', 'off') }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.agua_hub_sospecha}
+          - conditions:
+              - condition: template
+                value_template: "{{ true }}"
+            sequence:
+              - action: script.agua_aviso
+                data:
+                  mensaje: "Agua: los avisos del nivel y del consumo dejaron de vigilar hace más de 15 minutos. La protección de fugas del nodo sigue igual. Si no vuelve solo, llame."
+              - action: input_boolean.turn_on
+                target: {entity_id: input_boolean.agua_hub_mudo}

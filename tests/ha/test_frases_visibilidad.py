@@ -388,6 +388,10 @@ def test_la_frase_9_no_repite_en_telegram_lo_que_ya_dijo_el_aviso_de_nivel():
     ha.estado["input_boolean.agua_nivel_aviso_activo"] = "on"
     ha.llega(frase)
     assert ha.mensajes == [] and ha.estado["sensor.agua_frase_visibilidad"] == frase["frase"]     # la tablet sí
+    otras = [{"id": i, "frase": f"frase {i}", "episodio": 10 + i} for i in (1, 3, 7, 8, 10)]
+    for f in otras:                                          # solo la 9 se calla: la fuga y las demás salen
+        ha.llega(f)
+    assert ha.mensajes == [f["frase"] for f in otras]
     ha.estado["input_boolean.agua_nivel_aviso_activo"] = "off"
-    ha.llega(dict(frase, episodio=6))
-    assert ha.mensajes == [frase["frase"]]
+    ha.llega(dict(frase, episodio=30))
+    assert ha.mensajes[-1] == frase["frase"]

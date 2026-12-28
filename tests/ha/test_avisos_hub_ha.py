@@ -92,6 +92,9 @@ class Ha:
         self.estado["input_boolean.agua_nivel_aviso_activo"] = estado
         self._correr(AUTO["agua_hub_latido"], type("T", (), {"id": "nivel"})())
 
+    def arranca(self):
+        self._correr(AUTO["agua_hub_arranque"], None)
+
     def cada_5_min(self, pasan):
         self.ahora += pasan
         self._correr(AUTO["agua_hub_mudo"], None)
@@ -136,20 +139,67 @@ def test_lo_raro_no_cuenta():
     assert ha.avisos == []
 
 
+TEXTO_LATIDO = ("Agua: los avisos del nivel y del consumo dejaron de vigilar hace más de 15 minutos. "
+                "La protección de fugas del nodo sigue igual. Si no vuelve solo, llame.")      # aprobado el 27-dic
+
+
 def test_latido_un_solo_aviso_y_vuelve_a_vigilar():
     ha = Ha()
     ha.cada_5_min(3600)                                      # hub sin instalar: nada
+    ha.cada_5_min(3600)
     assert ha.avisos == []
     ha.vivo()
-    ha.cada_5_min(600)
-    assert ha.avisos == []
+    ha.cada_5_min(890)
+    ha.cada_5_min(0)
+    assert ha.avisos == []                                   # todavía no van 15 min
     ha.vivo(t=int(ha.estado["input_number.agua_hub_vivo_t"]))        # el retenido repetido no es un latido
-    ha.cada_5_min(400)
+    ha.cada_5_min(20)                                        # 910 s: primera revisión, solo sospecha
+    assert ha.avisos == []
     ha.cada_5_min(300)
-    assert len(ha.avisos) == 1 and "15 minutos" in ha.avisos[0]
+    ha.cada_5_min(300)
+    assert ha.avisos == [TEXTO_LATIDO]                       # uno solo
     ha.vivo()
     ha.cada_5_min(1000)
+    ha.cada_5_min(300)
     assert len(ha.avisos) == 2
+
+
+def test_latido_corte_de_luz_o_salto_de_hora_no_dan_falsa_alarma():
+    ha = Ha()
+    ha.vivo()
+    ha.ahora += 3600                                         # HA estuvo apagado 1 h
+    ha.arranca()
+    ha.cada_5_min(5)                                         # la revisión llega antes que el primer latido
+    ha.cada_5_min(300)
+    assert ha.avisos == []
+    ha.vivo()
+    ha.cada_5_min(3600)                                      # salto de +1 h con el hub vivo: una sola revisión sin latido
+    ha.vivo()
+    ha.cada_5_min(300)
+    assert ha.avisos == []
+    ha.cada_5_min(900)                                       # y si el hub muere de verdad tras un arranque, avisa
+    ha.cada_5_min(300)
+    assert ha.avisos == [TEXTO_LATIDO]
+
+
+def test_latido_con_la_hora_atrasada_no_queda_mudo_para_siempre():
+    ha = Ha()
+    ha.vivo()
+    ha.ahora -= 7200                                         # la hora estaba adelantada 2 h y se corrige; el hub muerto
+    for pasan in (0, 920, 300):
+        ha.cada_5_min(pasan)
+    assert ha.avisos == [TEXTO_LATIDO]
+
+
+def test_disparadores_y_modos_del_paquete():
+    d = {i: a["triggers"] for i, a in AUTO.items()}
+    assert d["agua_hub_aviso"] == [{"trigger": "mqtt", "topic": "+/+/+/hub/aviso/+", "qos": 1}]
+    assert d["agua_hub_latido"] == [{"trigger": "mqtt", "id": "vivo", "topic": "+/+/+/hub/vivo", "qos": 1},
+                                    {"trigger": "state", "id": "nivel", "entity_id": "input_boolean.agua_nivel_aviso_activo",
+                                     "to": ["on", "off"]}]
+    assert d["agua_hub_arranque"] == [{"trigger": "homeassistant", "event": "start"}]
+    assert d["agua_hub_mudo"] == [{"trigger": "time_pattern", "minutes": "/5"}]
+    assert AUTO["agua_hub_aviso"]["mode"] == AUTO["agua_hub_latido"]["mode"] == "queued"
 
 
 def test_nivel_invalido_hacia_el_hub_retenido_y_repetido_con_cada_latido():
@@ -158,8 +208,9 @@ def test_nivel_invalido_hacia_el_hub_retenido_y_repetido_con_cada_latido():
     assert ha.publicado == []                                # todavía no se sabe el tópico
     ha.vivo()
     ha.cambia_nivel("off")
+    ha.cambia_nivel("on")                                    # al empezar la falla, sin esperar el latido
     assert [(p["topic"], json.loads(p["payload"])["v"], p["retain"]) for p in ha.publicado] == [
-        (BASE + "/hub/nivel_invalido", True, True), (BASE + "/hub/nivel_invalido", False, True)]
+        (BASE + "/hub/nivel_invalido", v, True) for v in (True, False, True)]
 
 
 def test_ninguna_orden_a_valvula_ni_bomba_y_ayudantes_definidos():

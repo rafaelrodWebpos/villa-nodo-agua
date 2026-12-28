@@ -18,7 +18,7 @@ Necesita en la Pi: `python3`, `python3-paho-mqtt` y `python3-yaml`. Copia del re
 Si un nodo vuelve a un firmware sin el tópico `visibilidad`: borrar ese retenido (publicarlo vacío) y reiniciar el servicio.
 
 Lo que todavía **no** hace: la frase 9 (`nivel_invalido`) la calcula Home Assistant; el hub ya la lee en
-`hub/nivel_invalido` (retenido, `{"v":true|false}`), pero Home Assistant todavía no la publica (condición H3).
+`hub/nivel_invalido` (retenido, `{"v":true|false}`), y la publica `ha/paquetes/avisos_hub.yaml` (condición H3; falta instalarlo).
 
 ## Avisos (A-46)
 El mismo proceso corre cada minuto las reglas y publica `<base>/hub/aviso/<regla>` (retenido). El latido `<base>/hub/vivo`,
