@@ -157,7 +157,10 @@ def _regla_estado(historial, det, ahora):
 
 def _es_numero(v):
     """Número finito (no bool, ni NaN ni inf: el json de Python acepta NaN)."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    try:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    except OverflowError:                       # un entero de cientos de cifras no cabe en un float
+        return False
 
 
 def _series_consumo(historial):

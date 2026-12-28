@@ -5,6 +5,7 @@ import json
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "diagnostico"))
@@ -122,14 +123,17 @@ class NivelBajaSinCausa(unittest.TestCase):
         danados = ["texto", [1], {"nivel_baja_sin_causa": "texto"}, {"nivel_baja_sin_causa": None},
                    {"consumo_nocturno": {}}, {"consumo_nocturno": {"noche": 5}}, {"consumo_nocturno": []}]
         danados += [{"nivel_baja_sin_causa": {**bueno, clave: valor}} for clave, valor in
-                    (("avisado", "ayer"), ("avisado", float("nan")), ("libre_desde", "x"), ("activo", None),
+                    (("avisado", "ayer"), ("avisado", float("nan")), ("avisado", 10 ** 400), ("libre_desde", "x"), ("activo", None),
                      ("activo", "no"))]
         danados += [{"nivel_baja_sin_causa": {k: v for k, v in bueno.items() if k != falta}}
                     for falta in ("activo", "libre_desde")]
         for estado in danados:
             with self.subTest(estado=estado), self.assertLogs(level="WARNING"):
-                _, nuevo = hub.evaluar(h, T0 + 7200, estado)
+                avisos, nuevo = hub.evaluar(h, T0 + 7200, estado)
                 json.dumps(nuevo, allow_nan=False)
+                # dañado lo de la fuga (o el archivo entero): la fuga se avisa igual
+                if not isinstance(estado, dict) or "nivel_baja_sin_causa" in estado:
+                    self.assertEqual([x["aviso"] for x in avisos], ["nivel_baja_sin_causa"])
             with self.assertNoLogs(level="WARNING"):                  # se registra una vez, no cada minuto
                 hub.evaluar(h, T0 + 7260, nuevo)
 
@@ -385,6 +389,31 @@ class ConsumoNocturno(unittest.TestCase):
         self.assertEqual(len(a), 1)
         h2 = pulsos([((0, 30), (1, 45))], dia=11)
         self.assertEqual(len(recorrer(h2, rd(0, 0, 11), rd(6, 0, 11), estado)[0]), 1)
+
+    def test_una_regla_danada_no_borra_el_estado_de_la_otra(self):
+        h = [x for x in nivel(8) if x["t"] <= T0 + 7200]
+        sano = {"nivel_baja_sin_causa": {"activo": True, "libre_desde": None, "avisado": T0 + 7000},
+                "consumo_nocturno": {"noche": "2026-12-01"}}
+        for mala, buena in (("consumo_nocturno", "nivel_baja_sin_causa"), ("nivel_baja_sin_causa", "consumo_nocturno")):
+            with self.subTest(mala=mala), self.assertLogs(level="WARNING"):
+                avisos, nuevo = hub.evaluar(h, T0 + 7200, {**sano, mala: "texto"})
+                if buena == "nivel_baja_sin_causa":
+                    self.assertEqual((avisos, nuevo[buena]["avisado"]), ([], T0 + 7000))     # no repite el aviso
+                else:
+                    self.assertEqual(nuevo[buena], sano[buena])
+
+
+class CadaUnaAparte(unittest.TestCase):
+    def test_solo_evalua_nada_mas_la_que_se_pide(self):
+        previo = {"nivel_baja_sin_causa": {"activo": True, "libre_desde": None, "avisado": 1.0},
+                  "consumo_nocturno": {"noche": "2026-12-01"}}
+        for regla, otra, rota in (("nivel_baja_sin_causa", "consumo_nocturno", "_seguido"),
+                                  ("consumo_nocturno", "nivel_baja_sin_causa", "_baja")):
+            with self.subTest(regla=regla), mock.patch.object(hub, rota, side_effect=RuntimeError("x")):
+                self.assertEqual(list(hub.evaluar([], T0, solo=regla)[1]), [regla])
+                self.assertEqual(hub.evaluar([], T0, previo, solo=regla)[1][otra], previo[otra])   # la otra, intacta
+                with self.assertRaises(RuntimeError):
+                    hub.evaluar([], T0)
 
 
 if __name__ == "__main__":

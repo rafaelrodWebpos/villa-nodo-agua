@@ -1503,7 +1503,7 @@ tests:
       un solo aviso por episodio y uno nuevo en el episodio siguiente (atascado: 24 h sin la condición; deriva:
       7 días); sin historial que cubra la ventana, ningún aviso; solo devuelve avisos, ninguna orden a la
       válvula ni a la bomba. El aviso en el teléfono queda para la puesta en marcha (field, §3.5)
-    impl: tests/host/test_avisos_lectura.py   # CI job host-tests; el hub todavía no lo llama (sin conectar)
+    impl: tests/host/test_avisos_lectura.py   # CI job host-tests; lo llama diagnostico/avisos_hub.py (sin instalar)
     status: implemented
   - id: TC-VIG-A17
     shape: atomic
@@ -1521,7 +1521,7 @@ tests:
       publicó consumo_anormal en esas 2 h. El recordatorio no se pierde con un reloj que se adelantó y se corrigió ni se repite
       por un salto pequeño hacia atrás; abierta y vuelta a cerrar la casa, el aviso nuevo sale al dejar de tapar el
       nodo, no a las 24 h. Estado guardado dañado: empieza vacío y lo registra
-    impl: tests/host/test_avisos_consumo_hub.py   # CI job host-tests; el hub todavía no lo llama (sin conectar)
+    impl: tests/host/test_avisos_consumo_hub.py   # CI job host-tests; lo llama diagnostico/avisos_hub.py (sin instalar)
     status: implemented
   - id: TC-VIG-A18
     shape: atomic
@@ -1536,7 +1536,22 @@ tests:
       consumo_nocturno (A-45). Casa abierta y el medidor subiendo de 00:30 a 01:45: un aviso esa noche. Ninguno con un
       hueco de 20 min, de día, con la casa cerrada, contando agua de antes de las 00:00 o de después de las 05:00, en un
       periodo permitido, ni si el nodo ya publicó consumo_anormal en ese rato
-    impl: tests/host/test_avisos_consumo_hub.py   # CI job host-tests; el hub todavía no lo llama (sin conectar)
+    impl: tests/host/test_avisos_consumo_hub.py   # CI job host-tests; lo llama diagnostico/avisos_hub.py (sin instalar)
+    status: implemented
+  - id: TC-VIG-A19
+    shape: atomic
+    kind: standard
+    wave: 3
+    phase: 2
+    tier: host
+    nivel: critico
+    verifies: [FR-VIG-08, FR-VIG-11, FR-VIG-12]
+    needs: [hosted-ci]
+    expect: >
+      El servicio de la Pi llama las reglas (A-46). Con Home Assistant apagado, dos avisos seguidos quedan retenidos cada
+      uno en su tópico. Historial dañado o a medias, salto del reloj adelante o atrás y reinicio del servicio: ni aviso
+      falso, ni aviso viejo como nuevo, ni callado después. Una regla que falla no para las demás ni las frases
+    impl: diagnostico/avisos_hub.py, tests/host/test_avisos_hub.py   # CI job host-tests; sin instalar
     status: implemented
   - id: TC-VIG-A3
     shape: atomic

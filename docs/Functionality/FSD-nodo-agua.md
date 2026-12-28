@@ -2150,6 +2150,12 @@ prefijo, con QoS 1 y retenido: `{"id":1…13 o null,"causa":…,"frase":…,"epi
 `frase` vacía cuando no hay ninguna causa; `agua_abierta` dice si la frase es la del agua que puede estar abierta (P50); `activas` es la memoria del hub para sus reinicios y HA no la usa; `tapadas`, los
 textos de la lista de la tablet, vacía si la frase no es la 7 (P55) (FR-VIG-09).
 
+**Avisos del hub (A-46).** El hub publica cada aviso de las reglas de lectura y de consumo en
+`<base>/hub/aviso/<regla>` (retenido, QoS 1): `{"aviso","episodio","t","hora_confirmada","evidencia"}`; `episodio` va en
+milisegundos y creciente, y el mismo número no es un aviso nuevo. Con `hora_confirmada`=false no se muestra `t` como hora
+cierta. Cada minuto publica `<base>/hub/vivo` (retenido) con la hora y el estado de cada regla (`ok`, `falla`, `apagada`,
+`espera_hora`) y del disco. Home Assistant publica `<base>/hub/nivel_invalido` (retenido, `{"v":bool}`) para la frase 9.
+
 **Avisos de lectura (A-03).** Son avisos al propietario que salen de lo que el nodo ya publica; **no los
 publica el nodo ni están en la lista de `tipo` del tópico `evento`**. Los nombres son los de
 `diagnostico/historico_fallas.yaml` (campo `eventos`) y los de `ha/avisos_texto.yaml` (`avisos_lectura`).

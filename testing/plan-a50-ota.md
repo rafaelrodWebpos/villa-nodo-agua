@@ -86,6 +86,14 @@ no mira `NODO_OTA`. El PR 2 agrega, sobre la imagen ya construida:
 
 TC-OTA-A0 cambia en ese PR para admitir solo los dos archivos de variante. En el PR 7 se cambia a sabiendas.
 
+**Pendientes de los candados (revisión del PM a #311, 27-dic):**
+- **PR 5:** el candado de la llave de banco la busca como PEM o DER. Puede no ver una imagen de producción **firmada** con la
+  llave de banco si el bloque de firma guarda la llave pública en otro formato (por comprobar en la documentación de ESP-IDF).
+  El PR 5 comprueba con `espsecure` con qué llave está firmada cada imagen, con su negativa.
+- **PR que agregue las llaves:** los candados dependen de que el nombre diga `banco`/`bench` o `produccion`/`production`; la
+  CI falla si hay un `.pem`, `.der` o `.crt` cuyo nombre no lo diga.
+- **Antes del PR 7:** la negativa en la CI real (producción con la OTA encendida a propósito).
+
 ## 4. Pruebas de banco
 
 **Nivel de riesgo:** CRÍTICO · **Regla que lo permite:** 4.1. Placa: ES32-A (SLOT2), si se acepta la pregunta 1. Las instrucciones salen solo en
@@ -147,7 +155,17 @@ pregunta 4 obliga a tocarlo, se dice antes. Las fichas no miran `sdkconfig`: el 
 **Consecuencia de P57:** si se instala con la OTA apagada, encenderla después pide **otra visita con cable**. Con S3 cerrada antes de
 instalar, basta un solo grabado.
 
-## Preguntas para el propietario
+## Respuestas del propietario (27-dic-2026: «Sí, las cinco»)
+
+1. La cadena de firma se prueba primero en la ES32-A. 2. La imagen baja de GitHub. 3. Se permite desenchufar el USB-C de la
+ES32-A una vez, solo en B4. 4. Una fuga cancela la OTA y el nodo nunca se reinicia para estrenar imagen con la válvula en
+movimiento o una sonda mojada. 6. Una sola llave de producción; cada nodo rechaza una imagen que no sea de su tipo.
+La 5 (eFuses) no cambia: se instala con firma y sin quemarlos hasta cerrar el mes de ajuste.
+
+Aprueba el diseño; no autoriza unir, grabar ni encender la OTA. P57 no cambia. La llave de producción la crea y la guarda solo
+el propietario. Texto propuesto del FSD: `testing/propuesta-fsd-a50-a47.md`.
+
+## Preguntas para el propietario (ya contestadas)
 
 1. **¿En qué placa se prueba primero la cadena de firma?** (1, **recomendada**) En la ES32-A con el firmware de agua: ya tiene red y broker,
    y se regraba por cable, sin eFuses. (2) Esperar a la ES32-V: le falta el firmware de red (H-18), y eso frena el cierre de agua.
