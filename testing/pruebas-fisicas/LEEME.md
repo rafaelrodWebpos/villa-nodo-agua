@@ -51,6 +51,10 @@ Una prueba del plan que tenga partes independientes lleva una ficha por parte: `
 `successful` del plan no vale para una parte. Si la parte pasó antes de tener ficha, se dice con
 `ultima_pasada: {commit: <el del firmware>, fecha: "AAAA-MM-DD", fuente: <archivo de evidencia>}`.
 
+Una ficha sin pasos a mano no pide ningún Enter. Antes del primer Enter se comprueba que el banco esté libre (`config.json`, `antes`:
+sin prueba abierta en el panel, el SLOT2 sin uso y sin contenedores del piloto). Si está ocupado, se espera hasta 10 min; si sigue
+ocupado, el resultado es `NO SE PUDO MEDIR` y no se toca nada.
+
 ## Qué hace cada candado
 
 - **Pasos claros.** La CI (`candados.py comprobar`) rechaza una ficha incompleta, cualquier código del banco que pida manos fuera de una

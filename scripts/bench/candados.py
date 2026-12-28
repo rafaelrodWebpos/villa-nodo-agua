@@ -39,6 +39,7 @@ CAMPOS_FICHA = {"id", "titulo", "regla", "descripcion", "codigo", "piezas", "sec
 OBLIGATORIOS = CAMPOS_FICHA - {"restaurar", "comprobar", "prueba", "ultima_pasada"}
 LISTO = "LISTO-PARA-LAS-MANOS"          # lo imprime un programa de fondo cuando ya se puede hacer el paso siguiente
 LISTO_TOPE_S = 900
+ANTES_TOPE_S, ANTES_CADA_S = 600, 15        # cuánto se espera a que el banco quede libre, y cada cuánto se mira
 # La estructura ya obliga a una acción por paso; esto caza lo que se cuele en el texto
 DOS_COSAS = re.compile(r"\bmientras\b|sin soltar|\bmant[eé]n|\bsujeta|\bsost[eé]n|a la vez|al mismo tiempo|\bluego\b|\bdespu[eé]s\b|;|"
                        r"\b[ye],? (sin |se )?(saca|mete|pulsa|gira|abre|cierra|enciende|apaga|mira|quita|pon|conecta|"
@@ -58,6 +59,10 @@ class NoCoincide(Exception):
 
 
 class Error(Exception):
+    pass
+
+
+class Ocupado(Exception):
     pass
 
 
@@ -623,7 +628,11 @@ def correr(repo, id_, pedida):
                 c.decir(f"Repetición pedida por el propietario: {pedida} ({motivo})")
             elif veredicto == "no_se":
                 c.decir(f"AVISO: {motivo}. No se da por pasada: se corre.")
-            c.enter("\nTodavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: ")
+            ocupado = _esperar_libre(c, repo)             # antes de pedir nada: si algo estorba se espera, no es FALLA
+            if ocupado:
+                raise Ocupado(ocupado)
+            if pasos:
+                c.enter("\nTodavía no toques nada. En cada paso: una cosa, suelta y Enter. Pulsa Enter para empezar: ")
             estado.escribir(datos)                          # desde aquí un corte deja el banco «sin restaurar»
             tocado, resultado, hechos = True, "PASA", 0
             for x in ficha["secuencia"]:
@@ -670,6 +679,8 @@ def correr(repo, id_, pedida):
                     break
         except Cortado as e:
             resultado, porque = "CORTADA", str(e)
+        except Ocupado as e:
+            porque = f"el banco siguió ocupado: {e}"
         except NoCoincide as e:
             resultado, porque = "NO SE PUDO MEDIR", f"lo que se ve no coincide con el paso «mira»: {e}"
         except Exception as e:      # noqa: BLE001 — pase lo que pase, se restaura y se anota
@@ -689,6 +700,21 @@ def correr(repo, id_, pedida):
     if not restaurado:
         return 3
     return {"PASA": 0, "FALLA": 1, "NO HACE FALTA": 4}.get(resultado, 2)
+
+
+def _esperar_libre(c, repo):
+    """Corre los programas de «antes» hasta que todos pasen. None si el banco está libre; si no, el que siguió sin pasar."""
+    fin = time.monotonic() + repo.config.get("antes_tope_s", ANTES_TOPE_S)
+    avisado = False
+    for p in repo.config.get("antes", []):
+        while not c.programa(p)[0]:
+            if time.monotonic() >= fin:
+                return f"«{' '.join(p['programa'])}»"
+            if not avisado:
+                c.decir("\nEl banco está ocupado. Espero a que quede libre; no toques nada.")
+                avisado = True
+            time.sleep(repo.config.get("antes_cada_s", ANTES_CADA_S))
+    return None
 
 
 def _paso(c, p, n, total):
