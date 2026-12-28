@@ -309,7 +309,12 @@ class Correr(Base):
             if n and (raiz / n).is_file():
                 (copia / n).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(raiz / n, copia / n)
+        cfg = copia / "testing/pruebas-fisicas/config.json"
+        real = json.loads(cfg.read_text(encoding="utf-8"))
         for ficha_real in partes:
+            manos = any("paso" in x for x in yaml.safe_load(ficha_real.read_text(encoding="utf-8"))["secuencia"])
+            # sin pasos no hay Enter que la detenga: se deja «antes», que en la copia no puede leer el banco (sin .env)
+            cfg.write_text(json.dumps(dict(real, antes=[] if manos else real["antes"], antes_tope_s=0)), encoding="utf-8")
             r = subprocess.run([sys.executable, str(GUION), "--raiz", str(copia), "correr", ficha_real.stem,
                                 "--pedida-por-propietario", "prueba de la CI"],
                                input="", env=self.env, capture_output=True, text=True, timeout=40)
@@ -336,6 +341,47 @@ class Correr(Base):
         self.rc("mide", 2)
         self.assertEqual(self.cli("correr", "TC-X-1").returncode, 2)
         self.assertEqual(self.estado()["estado"], "restaurado")
+
+    def test_sin_pasos_a_mano_no_pide_enter(self):
+        self.guardar(ficha(secuencia=[prog("prepara"), {"firmware": True}, prog("mide")]))
+        self.confirmar()
+        r = self.cli("correr", "TC-X-1", entrada="")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("Enter", r.stdout)
+        self.assertEqual(self.historial()[0]["resultado"], "PASA")
+
+    def antes(self, tope):
+        self.config.update(antes=[prog("libre")], antes_tope_s=tope, antes_cada_s=0.2)
+        self.guardar()
+        self.rc("libre", 1)
+
+    def test_banco_ocupado_se_espera_antes_del_enter(self):
+        self.antes(20)
+        t = threading.Timer(1.0, self.rc, ("libre", 0))
+        t.start()
+        r = self.cli("correr", "TC-X-1")
+        t.join()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertLess(r.stdout.index("Espero a que quede libre"), r.stdout.index("Pulsa Enter para empezar"))
+        self.assertEqual(r.stdout.count("Espero a que quede libre"), 1)
+
+    def test_banco_que_sigue_ocupado_no_pide_nada_ni_toca(self):
+        self.antes(0.5)
+        r = self.cli("correr", "TC-X-1")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("NO SE PUDO MEDIR", r.stdout)
+        self.assertNotIn("Enter", r.stdout)
+        self.assertEqual(set(self.ordenes()), {"libre"})
+        self.assertEqual(self.historial(), [])
+
+    def test_libre_admite_ap_y_broker_puestos(self):
+        sys.path.insert(0, str(GUION.parent))
+        import comprobar_reposo as cr
+        datos = ({"active": True}, {"running": True}, {}, [{"label": "SLOT2", "present": True, "state": "idle"}])
+        self.assertEqual(cr.que_falta(*datos, libre=True), [])
+        self.assertEqual(len(cr.que_falta(*datos)), 2)
+        self.assertEqual(len(cr.que_falta({}, {}, {"active": True}, [], libre=True)), 2)
+        self.assertTrue(cr.contenedores("villa/nodo-clima-PILOTO x") and not cr.contenedores("espressif/idf y"))
 
     def test_sin_firmware_no_hay_manos(self):
         (self.casa / "version").write_text("NO LEÍDO")

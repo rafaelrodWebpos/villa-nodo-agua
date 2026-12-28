@@ -70,6 +70,16 @@
   "patron": "firmware de la ES32-A: (\\d\\S*)",
   "commit": "-([0-9a-f]{7,40})(?:-|$)"
  },
+ "antes": [
+  {
+   "programa": [
+    "python3",
+    "scripts/bench/comprobar_reposo.py",
+    "--libre"
+   ],
+   "espera": "banco libre"
+  }
+ ],
  "restaurar": [
   {
    "programa": [
