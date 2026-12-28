@@ -370,7 +370,12 @@ typedef struct __attribute__((packed)) { uint8_t ver, bloqueo, cerrada_por, bomb
 #define NVS_CLAVE_REARME  "rearme_rem"
 #define NVS_CLAVE_VENTANA "cor_ventana"
 #define NVS_CLAVE_RELOJ   "cor_reloj"
+/* Los bloqueos no se pudieron leer y falta que alguien lo confirme en persona. Aparte, porque `estado` no se pisa hasta entonces:
+ * si en el arranque siguiente `estado` sí se lee, es de antes de lo que haya pasado mientras tanto (una fuga, por ejemplo) */
+#define NVS_CLAVE_DUDOSO  "dudoso"
 #define NVS_REINTENTO_S 60u
+#define NVS_LECTURAS 5            /* un fallo suelto no es una falla: 5 lecturas en 0,4 s */
+#define NVS_ESPERA_MS 100u
 #define NVS_BLOB_V1 6   /* tamaño de la versión 1, sin `rearme` */
 
 /* true si la clave existe; *ok: se leyó entera */
@@ -382,30 +387,83 @@ static bool nvs_clave(nvs_handle_t h, const char *clave, void *v, size_t tam, bo
     return r != ESP_ERR_NVS_NOT_FOUND;
 }
 
-static prot_persistente_t nvs_leer(void)
+static bool s_dudoso_nvs;         /* la clave `dudoso` está en la NVS, o puede estar */
+static bool s_estado_visto;       /* `estado` existía en alguna lectura de este arranque: si se daña a medias, ESP-IDF lo borra al leerlo */
+static uint8_t s_cierre_nvs;      /* `cierre` tal como se leyó; 0 si no está o no se pudo leer */
+
+/* Una lectura de todo. false: algo que existe no se pudo leer o no se entiende, y vale la pena repetirla */
+static bool nvs_leer_una(prot_persistente_t *p)
 {
-    prot_persistente_t p = { false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0, { 0 }, false };
+    *p = (prot_persistente_t){ false, VCP_NINGUNO, BOM_PERMITIDA, BMOT_NINGUNO, 0, false, 0, { 0 }, false, false };
+    s_cierre_nvs = 0; s_dudoso_nvs = false;
     nvs_handle_t h;
-    nvs_blob_t b;
+    esp_err_t r = nvs_open(NVS_ESPACIO, NVS_READONLY, &h);
+    if (r == ESP_ERR_NVS_NOT_FOUND) return true;                    /* nodo nuevo */
+    if (r != ESP_OK) { p->dudoso = s_dudoso_nvs = true; return false; }
+    nvs_blob_t b = { 0 };
     size_t n = sizeof b;
-    if (nvs_open(NVS_ESPACIO, NVS_READONLY, &h) != ESP_OK) return p;
-    if (nvs_get_blob(h, NVS_CLAVE, &b, &n) == ESP_OK &&
-        ((n == sizeof b && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)))
-        p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
-                                  (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0, 0, { 0 }, false };
-    uint8_t c = 0;
-    if (nvs_get_u8(h, NVS_CLAVE_CIERRE, &c) == ESP_OK) p.cierre = c;
+    r = nvs_get_blob(h, NVS_CLAVE, &b, &n);
+    const bool falta = r == ESP_ERR_NVS_NOT_FOUND;
+    bool entera = r == ESP_OK && ((n == sizeof b && b.ver == 2) || (n == NVS_BLOB_V1 && b.ver == 1)), saneado = false;
+    if (entera) {
+        *p = (prot_persistente_t){ b.bloqueo != 0, (val_cerrada_por_t)b.cerrada_por, (bom_estado_t)b.bomba,
+                                   (bom_motivo_t)b.motivo, b.n_cortes, b.ver == 2 && b.rearme != 0, 0, { 0 }, false, false };
+        saneado = prot_persistente_sanear(p);                       /* S1-04; un valor fuera de rango tampoco se entiende */
+        entera = !saneado && b.bloqueo <= 1 && b.rearme <= 1;
+    }
+    uint8_t c = 0, d = 0;
+    const esp_err_t rc = nvs_get_u8(h, NVS_CLAVE_CIERRE, &c), rd = nvs_get_u8(h, NVS_CLAVE_DUDOSO, &d);
+    if (rc == ESP_OK) p->cierre = s_cierre_nvs = c;
     prot_consumo_nvs_t co = { 0 }; prot_remoto_nvs_t re = { 0 }; bool co_ok, re_ok;
     const bool hay_co = nvs_clave(h, NVS_CLAVE_CONSUMO, &co, sizeof co, &co_ok), hay_re = nvs_clave(h, NVS_CLAVE_REARME, &re, sizeof re, &re_ok);
     nvs_close(h);
-    if (prot_persistente_sanear(&p)) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
-    prot_de_nvs(&p, hay_co ? &co : NULL, co_ok, hay_re ? &re : NULL, re_ok);
+    /* `estado` se escribe antes que estas tres: si están y él no, se perdió (la NVS borra sola una entrada dañada) */
+    if (!falta) s_estado_visto = true;
+    const bool perdido = falta && (s_estado_visto || rc != ESP_ERR_NVS_NOT_FOUND || hay_co || hay_re);
+    s_dudoso_nvs = rd != ESP_ERR_NVS_NOT_FOUND;
+    p->dudoso = perdido || (!falta && !entera) || s_dudoso_nvs;
+    if (prot_persistente_sanear(p) || saneado) ESP_LOGW(TAG, "nvs: bloqueos fuera de rango, saneados");   /* S1-04 */
+    prot_de_nvs(p, hay_co ? &co : NULL, co_ok, hay_re ? &re : NULL, re_ok);
+    return !perdido && (falta || entera) && (rc == ESP_OK || rc == ESP_ERR_NVS_NOT_FOUND) &&
+           (rd == ESP_OK || rd == ESP_ERR_NVS_NOT_FOUND) && (!hay_co || co_ok) && (!hay_re || re_ok);
+}
+
+static prot_persistente_t nvs_leer(void)
+{
+    prot_persistente_t p;
+    s_estado_visto = false;
+    for (int i = 1; !nvs_leer_una(&p) && i < NVS_LECTURAS; i++) vTaskDelay(ES_TICKS(NVS_ESPERA_MS));
     return p;
+}
+
+/* Sin confirmar: solo la marca y, si cambió, el cierre a medias (V31), que se lee aparte. Ni `estado`, ni `consumo`, ni `rearme_rem` */
+static bool nvs_escribir_dudoso(const prot_persistente_t *p)
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }
+    s_dudoso_nvs = true;
+    const bool ok = (p->cierre == s_cierre_nvs || nvs_set_u8(h, NVS_CLAVE_CIERRE, p->cierre) == ESP_OK) &&
+                    nvs_set_u8(h, NVS_CLAVE_DUDOSO, 1) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (ok) s_cierre_nvs = p->cierre;
+    else nvs_escritura_fallida();
+    return ok;
+}
+
+/* Confirmado y con todo lo demás ya guardado. Si no se puede borrar, un reinicio vuelve a pedir la confirmación */
+static bool nvs_borrar_dudoso(nvs_handle_t h)
+{
+    if (!s_dudoso_nvs) return true;
+    const esp_err_t r = nvs_erase_key(h, NVS_CLAVE_DUDOSO);
+    if ((r != ESP_OK && r != ESP_ERR_NVS_NOT_FOUND) || nvs_commit(h) != ESP_OK) return false;
+    s_dudoso_nvs = false;
+    return true;
 }
 
 /* El orden importa (proteccion.h): primero lo de FR-PER-01 y el cierre, luego el rearme y al final la marca */
 static bool nvs_escribir(prot_persistente_t pv)
 {
+    if (pv.dudoso) return nvs_escribir_dudoso(&pv);
     prot_consumo_nvs_t co; prot_remoto_nvs_t re;
     prot_a_nvs(&pv, &co, &re);
     const prot_persistente_t *p = &pv;
@@ -416,7 +474,7 @@ static bool nvs_escribir(prot_persistente_t pv)
     if (nvs_open(NVS_ESPACIO, NVS_READWRITE, &h) != ESP_OK) { nvs_escritura_fallida(); return false; }
     if (nvs_set_blob(h, NVS_CLAVE, &b, sizeof b) == ESP_OK && nvs_set_u8(h, NVS_CLAVE_CIERRE, p->cierre) == ESP_OK &&
         nvs_set_blob(h, NVS_CLAVE_REARME, &re, sizeof re) == ESP_OK && nvs_set_blob(h, NVS_CLAVE_CONSUMO, &co, sizeof co) == ESP_OK &&
-        nvs_commit(h) == ESP_OK) {
+        nvs_commit(h) == ESP_OK && nvs_borrar_dudoso(h)) {
         ok = true;
         ESP_LOGI(TAG, "nvs: bloqueos escritos (%lu)", (unsigned long)++s_escrituras);   /* A5 */
     } else nvs_escritura_fallida();                                                        /* FR-PER-04 */
@@ -610,6 +668,7 @@ static void registrar(const prot_evento_t *e)
         ev_prot("consumo_anormal", x);
         break;
     case PEV_REARME_CONSUMO: ESP_LOGW(TAG, "med: corte por consumo rearmado %s", e->a ? "en persona" : "a distancia"); break;
+    case PEV_CONFIRMADO: ESP_LOGW(TAG, "loc: bloqueos sin leer, confirmados en persona"); break;
     case PEV_CIEGO:                                                                      /* FR-SON-06 */
         if (e->a) { ESP_LOGW(TAG, "eve: ciego"); ev_prot("ciego", ""); }
         else ESP_LOGI(TAG, "son: sin ciego");
@@ -676,7 +735,7 @@ static void tarea_proteccion(void *arg)
         int ord;
         if (s_rearme) { s_rearme = false; e.orden = PORD_REARMAR_CONSUMO; e.rearme_guardado = s_rearme_ok; }
         else if (xQueueReceive(s_q_ord, &ord, 0) == pdTRUE) {             /* FR-ORD-01: una por paso */
-            if (ord == PORD_REARMAR_CONSUMO && s_prot.arrancado && cor_remoto_puede(&s_prot.corte) == CREA_OK) s_rearme = true;
+            if (ord == PORD_REARMAR_CONSUMO && s_prot.arrancado && !s_prot.dudoso && cor_remoto_puede(&s_prot.corte) == CREA_OK) s_rearme = true;
             else e.orden = ord;
         }
         e.consumo_gal = s_cor_gal; s_cor_gal = 0; e.consumo_permitido = s_cor_permitido;
@@ -777,6 +836,7 @@ void proteccion_iniciar(const proteccion_ganchos_t *g)
         ev_prot("falla_nvs", ex);
     }
     prot_iniciar(&s_prot, &cfg, &nvs, seg());
+    if (nvs.dudoso && g->nvs_estado == PNVS_OK) persistir(seg());   /* que un reinicio no cuente como confirmación */
     corte_leer(seg());                                         /* FR-MED-16 */
     es_hw_salidas(false, false, prot_persistente(&s_prot).bomba != BOM_PERMITIDA, false, false, false);   /* FR-BOM-02 */
     esp_log_level_set("i2c.master", ESP_LOG_NONE);             /* un ADS ausente se informa con falla_adc */

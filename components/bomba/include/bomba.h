@@ -50,6 +50,7 @@ typedef struct {
     float nivel_pct;
     uint32_t t_s;           /* reloj monótono, s */
     bool g_consumo;         /* `bloqueo_consumo` puesto (B19): no se rearma ni se permite */
+    bool g_dudoso;          /* bloqueos guardados sin leer y sin confirmar en persona (B20): igual */
 } bom_entrada_t;
 
 #define BOM_MAX_CORTES 8    /* intentos_max ≤ 5 (§19) */
@@ -66,9 +67,9 @@ typedef struct {
 
 #define BOM_P20_S 600u              /* P20: un seco a 10 min o menos de un rearme bloquea (B15) */
 
-typedef enum { BRECH_NINGUNO, BRECH_SIN_AGUA, BRECH_NIVEL_BAJO, BRECH_BLOQUEADA, BRECH_CONSUMO /* B19 */ } bom_rechazo_t;
+typedef enum { BRECH_NINGUNO, BRECH_SIN_AGUA, BRECH_NIVEL_BAJO, BRECH_BLOQUEADA, BRECH_CONSUMO /* B19 */, BRECH_ESTADO /* B20 */ } bom_rechazo_t;
 typedef struct {
-    int fila;                       /* 1…19 = B01…B19; 0 = par ignorado */
+    int fila;                       /* 1…20 = B01…B20; 0 = par ignorado */
     bom_rechazo_t rechazo;
     bool evento_bloqueada;          /* B06, B13, B15: publicar `bomba_bloqueada` */
 } bom_accion_t;

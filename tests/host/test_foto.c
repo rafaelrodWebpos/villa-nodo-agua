@@ -25,7 +25,8 @@ TickType_t xTaskGetTickCount(void) { return 0; }
 /* Planta de la tarea de protección real: válvula con sus finales, medidas cada 250 ms, watchdog de 30 s y NVS */
 static struct { double pos, carrera_ms; bool trabada, casa_abierta; uint32_t cuelga, vuelve, hasta, abrir_ms, llegan_ms, ult_wdt, motor_ms; int vueltas_wdt, fallas_val, consumo; bool motor, bucle, pulsos;
                 int p3; double por_pulso; int n_anormal; char anormal[100]; uint32_t rearme_ms; const char *resp; int n_resp;
-                struct { char k[16]; char v[1100]; size_t n; } nvs[12]; int n_claves; bool nvs_rota; const char *rota; int ven_motor; int escr[12]; char orden_nvs[200]; uint32_t boton_ms, suelta_ms, cerro_ms; } P;
+                struct { char k[16]; char v[1100]; size_t n; } nvs[12]; int n_claves; bool nvs_rota; const char *rota; int ven_motor; int escr[12]; char orden_nvs[200]; uint32_t boton_ms, suelta_ms, cerro_ms;
+                const char *lee_mal, *borra_mal; uint32_t abre_rw; int lee_veces, abre_mal, esperas, orden, n_falla; char falla[40]; bool mojada; } P;
 enum { SALIO = 1, REINICIO };
 es_hw_digitales_t es_hw_digitales(void)
 {
@@ -51,18 +52,26 @@ void vTaskDelayUntil(TickType_t *t, TickType_t n)
     if (s_t - P.ult_wdt >= 30000) longjmp(s_salir, REINICIO);
     if (s_t >= P.hasta) longjmp(s_salir, SALIO);
     if (s_t % 250 == 0 && (s_t < P.cuelga || s_t >= P.vuelve)) {
-        static const float V[12] = { 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.8f, 1.5f, 2.2f, 3.3f };
+        const float V[12] = { P.mojada ? 0.6f : 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.65f, 1.8f, 1.5f, 2.2f, 3.3f };
         es_ads_t a[ES_N_ADS] = { 0 };
         for (int k = 0; k < ES_N_ADS; k++) { a[k].ok = a[k].fresca = true; memcpy(a[k].v, &V[k * ES_ADS_CANALES], sizeof a[k].v); }
         dejar_medidas(a, true);
         s_vueltas_med = s_vueltas_med + 1;
     }
 }
-esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h) { *h = !strcmp(e, NVS_ESPACIO); return ESP_OK; }
+esp_err_t nvs_open(const char *e, int m, nvs_handle_t *h)
+{
+    *h = !strcmp(e, NVS_ESPACIO);
+    if (*h && m == NVS_READONLY && P.abre_mal) { P.abre_mal--; return -1; }     /* las próximas `abre_mal` veces */
+    if (*h && m == NVS_READWRITE && s_t < P.abre_rw) return -1;                 /* hasta ese instante */
+    if (*h && m == NVS_READONLY && !P.n_claves) return ESP_ERR_NVS_NOT_FOUND;   /* nodo nuevo: el espacio no existe */
+    return ESP_OK;
+}
 esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *v, size_t *n)
 {
     for (int i = 0; h && i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) {
         if (*n < P.nvs[i].n) return -1;
+        if (P.lee_mal && P.lee_veces && !strcmp(P.lee_mal, k)) { P.lee_veces--; return -1; }
         memcpy(v, P.nvs[i].v, P.nvs[i].n); *n = P.nvs[i].n;
         return ESP_OK;
     }
@@ -82,13 +91,20 @@ esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t n)
 }
 esp_err_t nvs_get_u8(nvs_handle_t h, const char *k, uint8_t *v) { size_t n = 1; return nvs_get_blob(h, k, v, &n); }
 esp_err_t nvs_set_u8(nvs_handle_t h, const char *k, uint8_t v) { return nvs_set_blob(h, k, &v, 1); }
+esp_err_t nvs_erase_key(nvs_handle_t h, const char *k)
+{
+    if (!h) abort();
+    if (P.nvs_rota || (P.borra_mal && !strcmp(P.borra_mal, k))) return -1;
+    for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) { P.n_claves--; P.nvs[i] = P.nvs[P.n_claves]; P.escr[i] = P.escr[P.n_claves]; P.escr[P.n_claves] = 0; return ESP_OK; }
+    return ESP_ERR_NVS_NOT_FOUND;
+}
 esp_err_t nvs_commit(nvs_handle_t h) { return ESP_OK; }
 void nvs_close(nvs_handle_t h) { }
 int xQueueReceive(QueueHandle_t q, void *d, TickType_t t)
 {
     if (P.rearme_ms && s_t == P.rearme_ms) { *(int *)d = PORD_REARMAR_CONSUMO; return pdTRUE; }
     if (!P.abrir_ms || s_t != P.abrir_ms) return 0;
-    *(int *)d = PORD_ABRIR;
+    *(int *)d = P.orden ? P.orden : PORD_ABRIR;
     return pdTRUE;
 }
 static bool s_cola_llena;
@@ -100,6 +116,7 @@ int xQueueSend(QueueHandle_t q, const void *d, TickType_t t)
     if (s_cola_llena) return 0;
     if (!strcmp(((const cev_t *)d)->tipo, "consumo_anormal")) { P.n_anormal++; strcpy(P.anormal, ((const cev_t *)d)->extra); }
     const char *x = ((const cev_t *)d)->tipo;
+    if (!strcmp(x, "falla_nvs")) { P.n_falla++; strcpy(P.falla, ((const cev_t *)d)->extra); }
     P.fallas_val += !strcmp(x, "falla_valvula"); P.consumo += !strcmp(x, "consumo_casa_cerrada");
     return 1;
 }
@@ -108,7 +125,7 @@ esp_reset_reason_t esp_reset_reason(void) { return s_por_wdt ? ESP_RST_TASK_WDT 
 void es_hw_i2c_iniciar(char *ack, int cap) { ack[0] = 0; }
 NO(bool es_hw_pinza_iniciar(void))
 NO(bool es_hw_pinza_muestras(int16_t *mv, int n))
-NO(void vTaskDelay(TickType_t t))
+void vTaskDelay(TickType_t t) { if (P.bucle && s_t) abort(); P.esperas += (int)(t * 1000 / configTICK_RATE_HZ); }   /* solo al arrancar */
 int xTaskCreate(void (*f)(void *), const char *n, int pila, void *arg, int prio, void *h) { return 1; }
 QueueHandle_t xQueueCreate(int n, size_t tam) { static char c[3]; static int i; if (tam == sizeof(cev_t)) s_puestos = n; return &c[i++ % 3]; }
 
@@ -122,14 +139,17 @@ static bool arranque(bool por_wdt, uint32_t cuelga, uint32_t vuelve, uint32_t ha
     memset(&s_med, 0, sizeof s_med); s_vueltas_med = 0;
     memset(&s_mc, 0, sizeof s_mc); memset(&s_mp, 0, sizeof s_mp);
     proteccion_ganchos_t g = s_g; s_por_wdt = por_wdt;
+    s_nvs_pend = false; s_nvs_falla = false;
     proteccion_iniciar(&g);                                    /* el de verdad; después, la configuración de la prueba */
     prot_config_t c; prot_config_fabrica(&c);
     c.casa_cerrada = !P.casa_abierta; if (P.p3) c.t_carrera_max_s = (uint32_t)P.p3;
+    const bool d0 = s_dudoso_nvs; const uint8_t c0 = s_cierre_nvs;
     prot_persistente_t n = nvs_leer();
+    s_dudoso_nvs = d0; s_cierre_nvs = c0;                      /* lo que sabe proteccion_iniciar(), que en el nodo es la única lectura */
     if (P.por_pulso) { c.cisterna_gal_por_cm = 0.01;   /* sin margen que cuente */ s_mcfg.galones_por_pulso = P.por_pulso; }
     prot_iniciar(&s_prot, &c, &n, 0);
     corte_leer(0);
-    s_cor_gal = 0; s_cor_permitido = false; s_nvs_pend = false;
+    s_cor_gal = 0; s_cor_permitido = false;
     int r = setjmp(s_salir);
     if (!r) tarea_proteccion(NULL);
     P.bucle = false; P.motor = false;
@@ -280,6 +300,95 @@ static void corte_en_la_tarea(void)
     OK(pc.corte_gal == 77 && pc.corte_ventana_s == 33 * 60 && pc.cisterna_gal_por_cm == 4.5, "parámetros del corte");
 }
 
+/* TC-PER-A6: `estado` existe y no se puede leer o no se entiende (decisión del propietario del 27-dic) */
+static void nvs_pon(const char *k, const void *v, size_t n) { nvs_set_blob(1, k, v, n); for (int i = 0; i < P.n_claves; i++) if (!strcmp(P.nvs[i].k, k)) P.escr[i] = 0; }
+static const uint8_t SANO[7] = { 2 }, CON_FUGA[7] = { 2, 1, VCP_FUGA };
+static void casa_con(const void *estado, size_t n, double pos) { planta(3, 0); P.casa_abierta = true; P.pos = pos; if (estado) nvs_pon("estado", estado, n); }
+static bool corre(uint32_t ms) { P.motor_ms = 0; P.n_falla = 0; P.falla[0] = 0; P.esperas = 0; return arranque(false, NUNCA, NUNCA, ms); }
+static void sigue(uint32_t ms) { P.hasta = s_t + ms; P.bucle = true; if (!setjmp(s_salir)) tarea_proteccion(NULL); P.bucle = false; P.motor = false; }
+static bool quieto(void) { return s_prot.dudoso && !P.motor_ms && s_prot.bom.estado == BOM_CORTADA && P.n_falla == 1 && !strcmp(P.falla, "\"motivo\":\"ilegible\""); }
+static void boton(uint32_t a, uint32_t b) { P.boton_ms = a; P.suelta_ms = b; }
+#define SI_ESTA(k) (nvs_de(k) != NULL)
+static void estado_ilegible(void)
+{
+    static const struct { const char *que; uint8_t b[9]; size_t n; const char *mal, *otra; } K[] = {
+        { "error de lectura", { 2 }, 7, "estado", NULL }, { "corto", { 2 }, 5, NULL, NULL }, { "largo", { 2 }, 9, NULL, NULL },
+        { "versión 3", { 3 }, 7, NULL, NULL }, { "versión 0", { 0 }, 7, NULL, NULL }, { "v2 con tamaño de v1", { 2 }, 6, NULL, NULL }, { "v1 con tamaño de v2", { 1 }, 7, NULL, NULL },
+        { "bloqueo 2", { 2, 2 }, 7, NULL, NULL }, { "cerrada_por 99", { 2, 0, 99 }, 7, NULL, NULL }, { "bomba 9", { 2, 0, 0, 9 }, 7, NULL, NULL },
+        { "motivo 99", { 2, 0, 0, 0, 99 }, 7, NULL, NULL }, { "cortes 200", { 2, 0, 0, 0, 0, 200 }, 7, NULL, NULL }, { "rearme 7", { 2, 0, 0, 0, 0, 0, 7 }, 7, NULL, NULL },
+        { "falta, y está cierre", { 0 }, 0, NULL, "cierre" }, { "falta, y está consumo", { 0 }, 0, NULL, "consumo" }, { "falta, y está rearme_rem", { 0 }, 0, NULL, "rearme_rem" },
+        { "marca de un arranque anterior", { 2 }, 7, NULL, "dudoso" }, { "marca que no se lee", { 2 }, 7, "dudoso", "dudoso" } };
+    static const uint8_t OTRA[4] = { 0 }, CONSUMO0[4] = { 1, 0, 0, 0 }, REARME0[3] = { 1, 0, 0 };
+    for (unsigned i = 0; i < sizeof K / sizeof *K; i++) for (int ab = 0; ab < 2; ab++) {
+        casa_con(K[i].n ? K[i].b : NULL, K[i].n, ab);
+        if (K[i].otra) { const bool c = !strcmp(K[i].otra, "consumo"), r = !strcmp(K[i].otra, "rearme_rem"); nvs_pon(K[i].otra, c ? CONSUMO0 : r ? REARME0 : OTRA, c ? sizeof(prot_consumo_nvs_t) : r ? sizeof(prot_remoto_nvs_t) : 1); }
+        P.lee_mal = K[i].mal; P.lee_veces = -1; P.abrir_ms = 9000;
+        for (int v = 0; v < 3; v++) {                          /* arranques seguidos: lo mismo, y avisa en cada uno */
+            corre(15000);
+            OK(quieto() && P.pos == ab && s_nvs_falla, "%s, abierta %d, arranque %d: dudoso %d, motor %u ms, bomba %d, %d avisos %s", K[i].que, ab, v, s_prot.dudoso, P.motor_ms, s_prot.bom.estado, P.n_falla, P.falla);
+            OK(!escrituras("estado") && SI_ESTA("estado") == (K[i].n > 0) && (!K[i].n || !memcmp(nvs_de("estado"), K[i].b, K[i].n)), "%s: `estado` pisado", K[i].que);
+            OK((!SI_ESTA("consumo") || !escrituras("consumo")) && (!SI_ESTA("rearme_rem") || !escrituras("rearme_rem")) && SI_ESTA("dudoso"), "%s: otras claves pisadas, o sin la marca", K[i].que);
+            OK(P.esperas <= 2 * 500, "%s: espera %d ms al arrancar", K[i].que, P.esperas);
+        }
+        P.abrir_ms = 0; boton(5000, 9000); corre(15000);       /* en persona */
+        OK(!s_prot.dudoso && P.pos >= 1 && s_prot.bom.estado == BOM_PERMITIDA && SI_ESTA("estado") && nvs_de("estado")[0] == 2 && !SI_ESTA("dudoso"), "%s: la pulsación larga no lo deja sano", K[i].que);
+        boton(0, 0); P.lee_mal = NULL; corre(8000);
+        OK(!s_prot.dudoso && !P.n_falla && s_prot.bom.estado == BOM_PERMITIDA && P.pos >= 1 && !P.motor_ms, "%s: el arranque siguiente no está sano", K[i].que);
+    }
+    /* `estado` ilegible a la primera y borrado por ESP-IDF al leerlo, sin ninguna otra clave */
+    casa_con(SANO, 7, 1); s_estado_visto = false; P.lee_mal = "estado"; P.lee_veces = 1; prot_persistente_t q; OK(!nvs_leer_una(&q) && q.dudoso, "error suelto");
+    P.n_claves = 0; nvs_pon("cor_reloj", OTRA, 4); OK(!nvs_leer_una(&q) && q.dudoso, "existía y ya no: cuenta como nodo nuevo");
+    /* nodo nuevo, o uno al que solo le falta `estado` y las claves de la cuenta del consumo: como hoy */
+    casa_con(NULL, 0, 1); corre(8000); OK(!s_prot.dudoso && !P.n_falla && s_prot.bom.estado == BOM_PERMITIDA && !P.motor_ms && !P.esperas && !SI_ESTA("dudoso"), "nodo nuevo");
+    casa_con(NULL, 0, 0); nvs_pon("cor_reloj", OTRA, 4); P.abrir_ms = 5000; corre(12000); OK(!s_prot.dudoso && !P.n_falla && P.pos >= 1, "nodo nuevo con la cuenta del consumo");
+    static const uint8_t V1[6] = { 1, 1, VCP_FUGA }; casa_con(V1, 6, 0); corre(8000); OK(!s_prot.dudoso && s_prot.val.bloqueo_fuga && !P.esperas, "la versión 1 se entiende");
+    /* un fallo suelto no es una falla: hasta 4 seguidos se recupera, y con lo guardado */
+    for (int abre = 0; abre < 2; abre++) for (int n = 1; n <= 5; n++) {
+        casa_con(CON_FUGA, 7, 0); P.abre_mal = abre ? n : 0; P.lee_mal = abre ? NULL : "estado"; P.lee_veces = abre ? 0 : n; corre(5000);
+        OK(s_prot.dudoso == (n == 5) && P.n_falla == (n == 5) && s_prot.val.bloqueo_fuga && P.esperas == 100 * (n < 5 ? n : 4), "%s, %d fallos: dudoso %d, %d ms", abre ? "abrir" : "leer", n, s_prot.dudoso, P.esperas);
+    }
+    /* la NVS no abre: igual. Al recuperarse en otro arranque sigue pidiendo la confirmación, aunque `estado` diga que todo va bien */
+    casa_con(SANO, 7, 1); P.abre_mal = 10; P.abrir_ms = 9000; corre(15000); OK(quieto() && !escrituras("estado") && SI_ESTA("dudoso"), "no abre");
+    P.mojada = true; corre(15000); OK(P.pos <= 0 && s_prot.val.bloqueo_fuga && s_prot.dudoso && !escrituras("estado") && nvs_de("cierre")[0] == 0, "con agua no cierra igual: %.1f", P.pos);
+    P.mojada = false; corre(15000); OK(quieto() && P.pos <= 0, "tras la fuga, un `estado` viejo que se lee bien la reabre");
+    /* la marca no se pudo escribir: se reintenta cada 60 s */
+    casa_con(SANO, 7, 1); P.lee_mal = "estado"; P.lee_veces = -1; P.nvs_rota = true; corre(5000); OK(s_prot.dudoso && !SI_ESTA("dudoso"), "NVS rota");
+    P.nvs_rota = false; sigue(62000); OK(SI_ESTA("dudoso") && !escrituras("estado"), "la marca no se reintenta");
+    casa_con(SANO, 5, 0); P.rota = "dudoso"; boton(5000, 9000); corre(15000); boton(0, 0);   /* ni se escribió: no hay nada que borrar */
+    OK(!s_prot.dudoso && !s_nvs_pend && escrituras("estado") && P.pos >= 1, "confirmado sin haber podido poner la marca");
+    casa_con(SANO, 7, 0); nvs_pon("dudoso", OTRA, 1); P.abre_mal = 10; P.abre_rw = 6000; boton(5000, 9000); corre(15000); boton(0, 0);
+    OK(!s_prot.dudoso && !SI_ESTA("dudoso"), "la marca que no se llegó a leer se queda puesta");
+    /* confirmado, y no se puede escribir o no se puede borrar la marca: vale en este arranque; se reintenta, y un reinicio antes la vuelve a pedir */
+    for (int k = 0; k < 2; k++) {
+        casa_con(SANO, 5, 0); boton(5000, 9000); P.rota = k ? NULL : "estado"; P.borra_mal = k ? "dudoso" : NULL; corre(15000);
+        OK(!s_prot.dudoso && P.pos >= 1 && s_prot.bom.estado == BOM_PERMITIDA && SI_ESTA("dudoso") && s_nvs_pend, "confirmado sin poder guardar, %d", k);
+        boton(0, 0); corre(8000); OK(quieto() && P.pos >= 1, "reinicio sin haber guardado la confirmación, %d", k);
+        boton(5000, 9000); corre(15000); P.rota = P.borra_mal = NULL; boton(0, 0); sigue(62000);
+        OK(!SI_ESTA("dudoso") && nvs_de("estado")[0] == 2 && !nvs_de("estado")[1] && escrituras("estado"), "la confirmación no se reintenta, %d", k);
+        corre(8000); OK(!s_prot.dudoso && !P.n_falla, "reintentada, %d", k);
+    }
+    /* reinicio a medio recorrido. Con un cierre mandado (`cierre`) se termina; sin él, o si tampoco se lee, quieta */
+    static const uint8_t UNO = 1, CERO = 0;
+    casa_con(SANO, 5, 0.5); nvs_pon("cierre", &UNO, 1); corre(15000);
+    OK(P.pos <= 0 && s_prot.val.estado == VAL_CERRADA && s_prot.dudoso && s_prot.bom.estado == BOM_CORTADA && !escrituras("estado") && nvs_de("cierre")[0] == 0, "no termina el cierre: %.1f", P.pos);
+    casa_con(SANO, 5, 0.5); nvs_pon("cierre", &UNO, 1); P.trabada = true;       /* no llega nunca: 3 intentos entre reinicios, no sin fin (V32) */
+    for (int v = 0; v < 5; v++) corre(1500);
+    OK(!P.motor_ms && s_prot.dudoso, "el cierre se reintenta sin fin");
+    for (int k = 0; k < 3; k++) {
+        casa_con(SANO, 5, 0.5); if (k) nvs_pon("cierre", k == 1 ? &CERO : &UNO, 1);
+        P.lee_mal = k == 2 ? "cierre" : NULL; P.lee_veces = -1; P.abrir_ms = 9000; corre(200000);
+        OK(quieto() && P.pos == 0.5 && s_prot.val.estado == VAL_DESCONOCIDA && (!k || !escrituras("cierre")), "a medio recorrido %d: %.2f", k, P.pos);
+        P.orden = PORD_CERRAR; corre(15000); OK(P.pos <= 0 && s_prot.dudoso, "`cerrar` no cierra a medio recorrido %d", k);
+    }
+    /* rearme del consumo a distancia: no, y no gasta el de las 24 h */
+    casa_con(SANO, 5, 0); static const prot_consumo_nvs_t MARCA = { 1, 1, 0, 1 }; static const prot_remoto_nvs_t LIBRE = { 1, 0, 0 };
+    nvs_pon(NVS_CLAVE_CONSUMO, &MARCA, sizeof MARCA); nvs_pon(NVS_CLAVE_REARME, &LIBRE, sizeof LIBRE); P.rearme_ms = 5000; corre(8000);
+    OK(P.n_resp == 1 && P.resp && !strcmp(P.resp, "estado") && s_prot.corte.bloqueo && !escrituras(NVS_CLAVE_REARME) && !escrituras(NVS_CLAVE_CONSUMO), "rearme a distancia: %s", P.resp ? P.resp : "ok");
+    /* volver al portal (10 s) no confirma */
+    casa_con(SANO, 5, 0); s_portales = 0; s_g.reentrada_portal = al_portal; boton(5000, 16000); corre(18000); s_g.reentrada_portal = NULL; boton(0, 0);
+    OK(s_portales == 1 && s_prot.dudoso && !escrituras("estado") && SI_ESTA("dudoso"), "el portal confirma");
+}
+
 int main(void)
 {
     for (int mudo = 0; mudo < 2; mudo++) {                     /* la tarea de medidas de verdad, tres vueltas, con el bus bien y trabado */
@@ -292,6 +401,7 @@ int main(void)
     reinicio_por_medidas();
     corte_en_la_tarea();
     corte_alrededor();
+    estado_ilegible();
     OK(g_wdt_altas > altas, "la tarea de protección no está en el watchdog");
     /* A-40 (P23, FR-PUB-05): 32 puestos hacia el publicador, y lo que no cabe se cuenta */
     OK(s_puestos == 32 && CEV_CAP == 32, "cola hacia el publicador de %d puestos", s_puestos);

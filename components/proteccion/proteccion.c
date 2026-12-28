@@ -34,6 +34,8 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
     const cor_cfg_t cc = cor_de(cfg);
     cor_iniciar(&p->corte, &cc, &nvs->consumo, nvs->remoto_dudoso, t_s);
     if (p->corte.bloqueo && p->bom.estado == BOM_PERMITIDA) { p->bom.estado = BOM_CORTADA; p->bom.motivo = BMOT_CONSUMO; }
+    p->dudoso = nvs->dudoso;
+    if (p->dudoso && p->bom.estado == BOM_PERMITIDA) { p->bom.estado = BOM_CORTADA; p->bom.motivo = BMOT_ORDEN; }
     /* Los instantes de antes del reinicio no se conocen en este reloj: se cuentan como
      * ocurridos ahora, que es lo más conservador (siguen contando 24 h más). */
     for (int i = 0; i < nvs->n_cortes && i < BOM_MAX_CORTES; i++) p->bom.cortes[p->bom.n_cortes++] = t_s;
@@ -42,7 +44,7 @@ void prot_iniciar(prot_t *p, const prot_config_t *cfg, const prot_persistente_t 
     if (nvs->rearme_reciente) { p->bom.hay_rearme = true; p->bom.rearme_t = t_s; }   /* FR-PER-02 (Q-06) */
     for (int i = 0; i < PROT_N_SONDAS; i++) {
         p->clase[i] = -2;               /* sin lectura todavía */
-        if (nvs->bloqueo_fuga) p->retenida[i] = PRET_ARRANQUE;     /* P53: la fuga sigue sin resolver y aún no se sabe cuál fue */
+        if (nvs->bloqueo_fuga || nvs->dudoso) p->retenida[i] = PRET_ARRANQUE;     /* P53: la fuga sigue sin resolver y aún no se sabe cuál fue */
     }
     for (int k = 0; k < ES_N_ADS; k++) p->ads_ok[k] = true;
     p->motor = ES_MOTOR_PARADO;
@@ -107,7 +109,7 @@ void prot_de_nvs(prot_persistente_t *p, const prot_consumo_nvs_t *c, bool c_ok, 
 
 const char *prot_arranque_nvs(prot_persistente_t *p, prot_nvs_t e)
 {
-    if (e == PNVS_OK) return NULL;
+    if (e == PNVS_OK) return p->dudoso ? "ilegible" : NULL;      /* la bomba la corta prot_iniciar */
     p->bomba = BOM_CORTADA;
     p->motivo = BMOT_ORDEN;
     return e == PNVS_BORRADA ? "borrada" : "init";
@@ -124,7 +126,7 @@ prot_persistente_t prot_persistente(const prot_t *p)
 {
     return (prot_persistente_t){ p->val.bloqueo_fuga, p->val.cerrada_por, p->bom.estado,
                                  p->bom.estado == BOM_CORTADA ? p->bom.motivo : BMOT_NINGUNO, p->bom.n_cortes,
-                                 bom_rearme_reciente(&p->bom, p->t_s), p->val.cierre, cor_marcas(&p->corte), false };
+                                 bom_rearme_reciente(&p->bom, p->t_s), p->val.cierre, cor_marcas(&p->corte), false, p->dudoso };
 }
 
 bool prot_sonda_mojada(const prot_t *p)
@@ -160,7 +162,7 @@ static void rechazo(prot_t *p, uint32_t t_ms) { p->rechazo_hasta_ms = t_ms + 200
 static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t ev, prot_salida_t *s)
 {
     val_estado_t desde = p->val.estado;
-    val_entrada_t ve = { ev, p->finales, !prot_sonda_mojada(p), e->t_ms, prot_g_ciego(p), prot_g_bateria(p), p->corte.bloqueo };
+    val_entrada_t ve = { ev, p->finales, !prot_sonda_mojada(p), e->t_ms, prot_g_ciego(p), prot_g_bateria(p), p->corte.bloqueo, p->dudoso };
     val_accion_t a = val_evento(&p->val, &ve);
     if (a.fila == 0) return a;
     emitir(s, PEV_VAL, a.fila, desde, p->val.estado, ev);
@@ -184,14 +186,14 @@ static val_accion_t aplicar_val(prot_t *p, const prot_entrada_t *e, val_evento_t
 static bom_accion_t aplicar_bom(prot_t *p, const prot_entrada_t *e, bom_evento_t ev, prot_salida_t *s)
 {
     bom_estado_t desde = p->bom.estado;
-    bom_entrada_t be = { ev, p->flotador_agua, p->nivel_valido, p->nivel_pct, e->t_s, p->corte.bloqueo };
+    bom_entrada_t be = { ev, p->flotador_agua, p->nivel_valido, p->nivel_pct, e->t_s, p->corte.bloqueo, p->dudoso };
     bom_accion_t a = bom_evento(&p->bom, &be);
     if (a.fila == 0) return a;
     emitir(s, PEV_BOM, a.fila, desde, p->bom.estado, ev);
     if (a.evento_bloqueada) emitir(s, PEV_BOMBA_BLOQUEADA, 0, 0, 0, 0);
-    if (a.rechazo != BRECH_NINGUNO && ev == BEV_PULSACION) {     /* patrón de rechazo (§8): B08, B16, B19 */
+    if (a.rechazo != BRECH_NINGUNO && ev == BEV_PULSACION) {     /* patrón de rechazo (§8): B08, B16, B19, B20 */
         rechazo(p, e->t_ms);
-        emitir(s, PEV_RECHAZO, a.rechazo == BRECH_NIVEL_BAJO ? 4 : a.rechazo == BRECH_CONSUMO ? 7 : 2, 0, 0, 0);
+        emitir(s, PEV_RECHAZO, a.rechazo == BRECH_NIVEL_BAJO ? 4 : a.rechazo == BRECH_CONSUMO ? 7 : a.rechazo == BRECH_ESTADO ? 6 : 2, 0, 0, 0);
     }
     return a;
 }
@@ -454,7 +456,8 @@ static const char *val_rechazo_nombre(val_rechazo_t r)
 
 static const char *bom_rechazo_nombre(bom_rechazo_t r)
 {
-    return r == BRECH_SIN_AGUA ? "sin_agua" : r == BRECH_NIVEL_BAJO ? "nivel_bajo" : r == BRECH_BLOQUEADA ? "bloqueada" : r == BRECH_CONSUMO ? "consumo" : NULL;
+    return r == BRECH_SIN_AGUA ? "sin_agua" : r == BRECH_NIVEL_BAJO ? "nivel_bajo" : r == BRECH_BLOQUEADA ? "bloqueada" : r == BRECH_CONSUMO ? "consumo" :
+           r == BRECH_ESTADO ? "estado" : NULL;
 }
 
 /* FR-ORD-01: aplica la orden del paso y deja la respuesta en la salida */
@@ -463,6 +466,7 @@ static void orden(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     s->hay_resp = true;
     if (e->orden == PORD_REARMAR_CONSUMO) {                              /* FR-MED-15: borra la marca y no mueve nada */
         s->resp_medidor = true;
+        if (p->dudoso) { s->resp_rechazo = "estado"; return; }           /* a distancia no se quita ningún bloqueo */
         cor_rearme_t r = cor_remoto_puede(&p->corte);
         if (r == CREA_OK && e->rearme_guardado) { cor_rearmar_remoto(&p->corte, e->t_s); emitir(s, PEV_REARME_CONSUMO, 0, 0, 0, 0); }
         else s->resp_rechazo = r == CREA_ESTADO ? "estado" : r == CREA_CONSUMO ? "consumo" : "ocupado";
@@ -567,8 +571,10 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
         p->val.estado != VAL_CERRANDO && p->val.estado != VAL_ABRIENDO)
         emitir(s, PEV_PORTAL, 0, 0, 0, 0);
     if (b == ES_BOTON_LARGA) {                                  /* FR-LOC-03: V10/V11 y B07/B08/B16 */
-        if (p->arrancado && !prot_sonda_mojada(p) && !prot_g_ciego(p) && !prot_g_bateria(p) &&
-            cor_rearmar_persona(&p->corte, e->t_s)) emitir(s, PEV_REARME_CONSUMO, 1, 0, 0, 0);     /* FR-MED-15 */
+        if (p->arrancado && !prot_sonda_mojada(p) && !prot_g_ciego(p) && !prot_g_bateria(p)) {
+            if (cor_rearmar_persona(&p->corte, e->t_s)) emitir(s, PEV_REARME_CONSUMO, 1, 0, 0, 0);     /* FR-MED-15 */
+            if (p->dudoso) { p->dudoso = false; emitir(s, PEV_CONFIRMADO, 0, 0, 0, 0); }
+        }
         aplicar_val(p, e, VEV_PULSACION_LARGA, s);
         aplicar_bom(p, e, BEV_PULSACION, s);
     }
@@ -588,7 +594,7 @@ void prot_paso(prot_t *p, const prot_entrada_t *e, prot_salida_t *s)
     prot_persistente_t ahora = prot_persistente(p);             /* FR-PER-01: solo en los cambios */
     const prot_persistente_t *g = &p->guardado;
     if (ahora.bloqueo_fuga != g->bloqueo_fuga || ahora.cerrada_por != g->cerrada_por || ahora.bomba != g->bomba ||
-        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre ||
+        ahora.motivo != g->motivo || ahora.n_cortes != g->n_cortes || ahora.rearme_reciente != g->rearme_reciente || ahora.cierre != g->cierre || ahora.dudoso != g->dudoso ||
         ahora.consumo.bloqueo != g->consumo.bloqueo || ahora.consumo.solo_persona != g->consumo.solo_persona ||
         ahora.consumo.remoto != g->consumo.remoto || ahora.consumo.modo_recibido != g->consumo.modo_recibido) {
         s->persistir_antes = (ahora.cierre > 0 && ahora.cierre != g->cierre) ||   /* todo cierre nuevo o retomado */

@@ -369,6 +369,16 @@ static void val(void)
                 "g_consumo quita un cierre: %s × %s → V%02d", val_nombre_estado(s), val_nombre_evento(ev), a.fila);
             if (v.cerrada_por == VCP_BATERIA) OK(cp == VCP_BATERIA || a.fila == 27 || a.fila == 30, "V22 deja bateria con la marca: V23 abriría sola");
         }
+        /* V37, g_dudoso: ninguna fila abre ni empieza un ejercicio, y todo lo demás (cierres, finales, marcas) sale idéntico */
+        val_t d = antes; val_entrada_t ed = e; ed.g_dudoso = true;
+        val_accion_t ad = val_evento(&d, &ed);
+        OK(ad.motor != VMOT_ABRIR && ad.fila != 13, "con g_dudoso mueve: %s × %s → V%02d", val_nombre_estado(s), val_nombre_evento(ev), ad.fila);
+        if (ad.fila == 37) OK(ad.rechazo == VRECH_ESTADO && ad.motor == VMOT_SIN_CAMBIO && ad.patron_rechazo == (ev == VEV_PULSACION_LARGA) && seco && !ci && !bt && !memcmp(&antes, &d, sizeof d),
+            "V37 fuera de sitio: %s × %s", val_nombre_estado(s), val_nombre_evento(ev));
+        if (!co && a.motor != VMOT_ABRIR && a.fila != 13 && ad.fila != 37 && a.fila != 14 && a.fila != 23 && a.fila != 30)
+            OK(!memcmp(&a, &ad, sizeof a) && !memcmp(&v, &d, sizeof v), "g_dudoso cambia otra cosa: %s × %s → V%02d y V%02d", val_nombre_estado(s), val_nombre_evento(ev), a.fila, ad.fila);
+        if ((s == VAL_CERRADA || s == VAL_FALLA) && (ev == VEV_ABRIR || ev == VEV_PULSACION_LARGA) && seco && !ci && !bt)
+            OK(ad.fila == 37, "abrir con g_dudoso: %s → V%02d", val_nombre_estado(s), ad.fila);
         /* V33–V35: el corte siempre acaba cerrando o cerrada, sin tocar bloqueo_fuga; no borra «fuga» salvo desde V33 */
         if (ev == VEV_CONSUMO && s != VAL_ARRANQUE) {
             OK((v.estado == VAL_CERRANDO || v.estado == VAL_CERRADA) && v.bloqueo_fuga == antes.bloqueo_fuga && a.rechazo == VRECH_NINGUNO, "corte desde %s", val_nombre_estado(s));
@@ -540,6 +550,15 @@ static void bom(void)
             bom_t q = antes; bom_entrada_t eq = e; eq.g_consumo = true;
             bom_accion_t aq = bom_evento(&q, &eq);
             OK(aq.fila == a.fila && !memcmp(&q, &b, sizeof q), "la marca cambia un corte: evento %d", ev);
+        }
+        /* B20: igual con g_dudoso, que gana a B19 */
+        for (int gc = 0; gc < 2; gc++) {
+            bom_t q = antes; bom_entrada_t eq = e; eq.g_dudoso = true; eq.g_consumo = gc;
+            bom_accion_t aq = bom_evento(&q, &eq);
+            bool pide = ev == BEV_REARMAR || ev == BEV_PERMITIR || ev == BEV_PULSACION;
+            if (s == BOM_PERMITIDA) OK(aq.fila == a.fila && !memcmp(&q, &b, sizeof q), "g_dudoso cambia un corte: evento %d", ev);
+            else OK(!memcmp(&antes, &q, sizeof q) && !aq.evento_bloqueada && aq.rechazo == (pide ? BRECH_ESTADO : BRECH_NINGUNO) &&
+                    aq.fila == (ev == BEV_CONSUMO ? 18 : pide || ev == BEV_REARME_CUMPLIDO ? 20 : 0), "B20: estado %d motivo %d evento %d → B%02d", s, m, ev, aq.fila);
         }
         /* FR-BOM-08: nunca PERMITIDA con el flotador sin agua por una orden */
         if (!agua && (ev == BEV_REARMAR || ev == BEV_PERMITIR || ev == BEV_PULSACION)) OK(b.estado != BOM_PERMITIDA || s == BOM_PERMITIDA, "orden a PERMITIDA sin agua");
