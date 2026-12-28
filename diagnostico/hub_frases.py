@@ -18,7 +18,8 @@ Los avisos van aparte: un error suyo se registra y las frases siguen.
     retenidos pedidos otra vez REPEDIR_S después de oír al nodo (`nivel`, cada 60 s).
     **La duda solo frena las buenas noticias:** una avería más grave sale en el acto, venga de donde venga; otra menos
     grave, si ya se vieron la válvula y la casa. Si faltan datos, lo dice en el registro.
-  - Para olvidar un nodo retirado: con el hub andando, borrar su retenido `hub/frase` (publicarlo vacío).
+  - Para olvidar un nodo retirado: con el hub andando, borrar (publicar vacíos) sus retenidos `hub/frase`, `hub/aviso/*`
+    y `hub/vivo`; con solo `hub/frase`, un aviso que quede lo vuelve a dar de alta.
   - Guarda en disco (STATE_DIRECTORY) su última salida y los eventos del arranque: un corte de luz que deje al
     broker con datos viejos no repite el aviso, y un evento ya confirmado al broker no se pierde.
 
