@@ -20,7 +20,7 @@
 
 automation:
   - id: agua_aviso_eventos
-    alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido, falla de NVS, flotador pegado, bomba, batería y palanca
+    alias: Nodo de agua — aviso de casa cerrada, sondas, consumo permitido, falla de NVS, flotador pegado, bomba y batería
     mode: queued                       # un aviso por evento, aunque lleguen varios juntos
     max: 100
     triggers:
@@ -33,7 +33,7 @@ automation:
           {{ trigger.topic.split('/')[2].startswith('agua-')
              and trigger.payload_json is defined and trigger.payload_json is mapping
              and trigger.payload_json.get('tipo') in ['casa_cerrada', 'sondas_config', 'consumo_permitido', 'falla_nvs', 'flotador_pegado',
-                                                  'bomba_seco', 'bomba_bloqueada', 'ciclado_anormal', 'bateria_baja', 'bateria_critica', 'movimiento_manual'] }}
+                                                  'bomba_seco', 'bomba_bloqueada', 'ciclado_anormal', 'bateria_baja', 'bateria_critica'] }}
     variables:
       p: "{{ trigger.payload_json }}"
       t_evento: "{{ p.ts if p.get('ts') is number else now().timestamp() - (p.get('edad_s', 0) | float(0)) }}"
@@ -57,8 +57,6 @@ automation:
           Agua: la batería de respaldo está baja ({{ hora }}). Con luz de la red, espere a que cargue.
         {%- elif p.tipo == 'bateria_critica' -%}
           Agua: batería crítica ({{ hora }}). Sin luz de la red, el nodo cierra el agua para no quedarse a ciegas. Ahorre agua; se abre sola cuando vuelva la corriente.
-        {%- elif p.tipo == 'movimiento_manual' -%}
-          La válvula se movió sin orden del nodo ({{ hora }}).
         {%- else -%}
           Agua: falla de la memoria del nodo (NVS, {{ p.get('motivo', 'sin motivo') }}) ({{ hora }}).
         {%- endif -%}
@@ -92,6 +90,63 @@ automation:
           x: "{{ 'fuga' if p.tipo == 'fuga' else 'falla' }}"
           t_evento: "{{ t_evento }}"
           clave: "{{ p.get('sonda', '-') }}/{{ p.get('ts', '-') }}/"
+
+  # La palanca (o un final de carrera flojo) puede dar cientos de eventos en minutos y los avisos salen en fila, también el de
+  # fuga: el primero sale en el acto y después como mucho uno por hora. Lo callado se cuenta y sale al vencer la hora, con la
+  # hora del último movimiento. Automatización aparte: su cola no retrasa la de fuga.
+  - id: agua_aviso_palanca
+    alias: Nodo de agua — aviso de válvula movida sin orden (uno por hora)
+    mode: queued
+    max: 100
+    max_exceeded: silent
+    triggers:
+      - trigger: mqtt
+        id: evento
+        topic: "+/+/+/evento"
+        qos: 1
+      - {trigger: time_pattern, minutes: "/5", id: pendiente}
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'pendiente'
+             or (trigger.topic.split('/')[2].startswith('agua-')
+                 and trigger.payload_json is defined and trigger.payload_json is mapping
+                 and trigger.payload_json.get('tipo') == 'movimiento_manual') }}
+    actions:
+      - variables:
+          ahora: "{{ now().timestamp() }}"
+          p: "{{ trigger.payload_json if trigger.id == 'evento' else {} }}"
+          t: >-
+            {%- if trigger.id == 'evento' -%}{{ p.ts if p.get('ts') is number else ahora | float(0) - (p.get('edad_s', 0) | float(0)) }}
+            {%- else -%}{{ states('input_number.agua_aviso_palanca_ultima_ts') | float(0) }}{%- endif -%}
+          libre: "{{ not (0 <= ahora | float(0) - (states('input_number.agua_aviso_palanca_ts') | float(0)) < 3600) }}"
+          callados: "{{ states('input_number.agua_aviso_palanca_callados') | int(0) }}"
+      - if:
+          - condition: template
+            value_template: "{{ libre | bool and (trigger.id == 'evento' or callados | int(0) > 0) }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_aviso_palanca_ts}
+            data: {value: "{{ ahora | int(0) }}"}
+          - action: input_number.set_value
+            target: {entity_id: input_number.agua_aviso_palanca_callados}
+            data: {value: 0}
+          - action: script.agua_aviso
+            data:
+              mensaje: "La válvula se movió sin orden del nodo ({{ t | float(0) | timestamp_custom('%d/%m %H:%M') }})."
+              hora: "{{ t | float(0) | timestamp_custom('%H:%M') }}"
+          - action: homeassistant.save_persistent_states
+        else:
+          - if:
+              - condition: template
+                value_template: "{{ trigger.id == 'evento' }}"
+            then:
+              - action: input_number.set_value
+                target: {entity_id: input_number.agua_aviso_palanca_callados}
+                data: {value: "{{ callados | int(0) + 1 }}"}
+              - action: input_number.set_value
+                target: {entity_id: input_number.agua_aviso_palanca_ultima_ts}
+                data: {value: "{{ t | float(0) | int(0) }}"}
 
   - id: agua_aviso_por_estado
     alias: Nodo de agua — aviso de fuga y de válvula trabada (si el evento no llegó)
@@ -330,6 +385,9 @@ input_number:
   agua_aviso_falla_abre_avisada_ts: {name: Agua hora del último aviso de que la válvula no abrió, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_cierra_avisada_ts: {name: Agua hora del último aviso de que la válvula no cerró, min: 0, max: 9999999999, step: 1, mode: box}
   agua_aviso_falla_entro_ts: {name: Agua hora en que la válvula entró en falla, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_palanca_ts: {name: Agua hora del último aviso de válvula movida, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_palanca_ultima_ts: {name: Agua hora del último movimiento callado, min: 0, max: 9999999999, step: 1, mode: box}
+  agua_aviso_palanca_callados: {name: Agua movimientos de válvula callados, min: 0, max: 999999, step: 1, mode: box}
 input_text:
   agua_aviso_fuga_vistos: {name: Agua últimos eventos de fuga, max: 255}
   agua_aviso_falla_vistos: {name: Agua últimos eventos de válvula, max: 255}
